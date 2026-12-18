@@ -539,6 +539,26 @@ test('a lag-spike catch-up inside the budget is accepted; sustained speed hackin
   const { out } = runWith(250, 0, (t, p) => [p.x, p.y, p.z + M.runnerSpeed(0) * 3 / 60]); // 3x speed
   assert.notStrictEqual(out.done, 'finish', 'triple speed never reaches home inside the wall time');
 });
+test('SUSTAINED 1.25x speed is not funded: landing 180, level 0 (wall 7.77 s)', () => {
+  const honest = runWith(180, 0, runSpeed(0));
+  assert.strictEqual(honest.out.done, 'captured', 'honest level-0 runner loses this shot');
+  const hack = runWith(180, 0, (t, p) => [p.x, p.y, p.z + M.runnerSpeed(0) * 1.25 / 60]);
+  assert.notStrictEqual(hack.out.done === 'finish' ? M.decide(hack.out.t, hack.rec.wallTime, M.C.chase.TieEpsilon) : 'captured', 'success');
+  assert.strictEqual(M.C.chase.SpeedTolerance, 1);
+});
+test('SKIPPED Reveal frames: a hitch across Reveal/Countdown/Escape still starts the run at the impact point', () => {
+  const s = M.newRun(); M.beginRun(s); M.launchRun(s, item('h'), 0, 1.5);
+  const entered = M.advance(s, 7.01);
+  assert.deepStrictEqual(entered, ['Reveal', 'Countdown', 'Escape']);
+  const origin = { z: 0 }, impact = { z: -250 };
+  let pos = origin;
+  for (const ph of entered) pos = M.applyPhaseEntry(pos, ph, origin, impact);
+  assert.strictEqual(pos, impact);
+  const sv = read('src/server/ChaseService.luau');
+  assert.ok(/phase == "Countdown" then\s*placeAtImpact\(rec\)/.test(sv));
+  assert.ok(/rec\.escapeStart = rec\.logic\.escapeAt\s*placeAtImpact\(rec\)/.test(sv));
+  assert.ok(sv.indexOf('placeAtImpact(rec)', sv.indexOf('rec.escapeStart')) < sv.indexOf('rec.walker = {'), 'placed before the walker is seeded');
+});
 test('a runner who stands still is captured; a slow level-0 runner at D=250 loses, level 6 wins', () => {
   assert.strictEqual(runWith(60, 0, (t, p) => [p.x, p.y, p.z]).out.done, 'captured');
   const slow = runWith(250, 0, runSpeed(0)), fast = runWith(250, 6, runSpeed(6));

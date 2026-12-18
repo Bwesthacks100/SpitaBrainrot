@@ -131,7 +131,11 @@ function stepEscapeMirror(rec, x, y, z, t) {
 function newEscape(landing, level, impactZ) {
   const wallSpeed_ = wallSpeed(landing), start = wallStart(landing);
   return { v: runnerSpeed(level), wallSpeed: wallSpeed_, wallStart: start, wallTime: wallCrossTime(start, wallSpeed_, 0),
-    walker: { x: 0, y: 3, z: impactZ, bucket: 0, t: 0 }, prevS: landing, prevT: 0 };
+    walker: { x: 0, y: 3, z: impactZ, bucket: C.chase.ProgressSlack, t: 0 }, prevS: landing, prevT: 0 };
+}
+// Mirror of ChaseService.enterPhase position effects (Reveal at origin, Countdown/Escape at impact).
+function applyPhaseEntry(pos, phase, origin, impact) {
+  return phase === 'Reveal' ? origin : (phase === 'Countdown' || phase === 'Escape') ? impact : pos;
 }
 function placeItem(profile, id) {
   if (typeof id !== 'string') return false;
@@ -219,6 +223,6 @@ function migrateProfile(raw) {
 
 module.exports = {
   wallSpeedFor, wallStart, wallPos, wallCrossTime, gapOf, progress, crossingTime, decide, isCaught,
-  suggestion, pickCreature, proximity, acceptStep, stepEscapeMirror, newEscape, placeItem, canMove, isLive, newRun, beginRun, cancelRun, launchRun, advance, resolve,
+  suggestion, pickCreature, proximity, applyPhaseEntry, acceptStep, stepEscapeMirror, newEscape, placeItem, canMove, isLive, newRun, beginRun, cancelRun, launchRun, advance, resolve,
   settle, finishRun, clearCooldown, migrateProfile, C, ORDER, meterValue, tierForMeter, distance, wallSpeed, runnerSpeed, lead, spareSeconds,
   riskLabel, rarityFor, isOnPad, predict, newState, begin, cancel, release, flightTime };

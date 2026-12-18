@@ -286,6 +286,17 @@ local function settle(rec: Rec, outcome: Types.RunOutcome, runnerTime: number?)
 	resolveOutcome(rec, result.outcome :: Types.RunOutcome, result)
 end
 
+-- Authoritative resting place of the frozen runner: on the impact point, facing home. Called on
+-- Countdown and Escape entry too, so a server hitch that skips the Reveal glide cannot leave the
+-- avatar at the pad.
+local function placeAtImpact(rec: Rec)
+	local _, root = parts(rec.player)
+	if root then
+		local at = rec.impact + Vector3.new(0, 3, 0)
+		root.CFrame = CFrame.lookAt(at, at - Config.World.Forward)
+	end
+end
+
 local function enterPhase(rec: Rec, phase: Types.RunPhase)
 	if phase == "Reveal" then
 		local char, root, hum = parts(rec.player)
@@ -303,9 +314,11 @@ local function enterPhase(rec: Rec, phase: Types.RunPhase)
 		-- Everyone sees the reveal and the wall waiting behind the landing point; it holds until RUN.
 		toAll(describe(rec, "Reveal"))
 	elseif phase == "Countdown" then
+		placeAtImpact(rec)
 		toRunner(rec, describe(rec, "Countdown"))
 	elseif phase == "Escape" then
 		rec.escapeStart = rec.logic.escapeAt
+		placeAtImpact(rec)
 		rec.prevS, rec.prevT, rec.lastSync = rec.landing, 0, 0
 		local _, r0 = parts(rec.player)
 		if r0 then
