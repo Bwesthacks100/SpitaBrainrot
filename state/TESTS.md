@@ -47,3 +47,6 @@ Limits: still JS mirrors and source checks; ChaseService itself and the complete
 Command: `npm test` -> 94 passed, 0 failed.
 Fixes: movement budget refills at exactly the authorised WalkSpeed (SpeedTolerance 1.0; start budget and bank cap = ProgressSlack 12, a one-off jitter allowance), so sustained 1.25x is not funded (landing 180 regression); Countdown and Escape entry call `placeAtImpact`, so a hitch that skips the Reveal glide cannot start the run at the pad (regression drives `advance` to 7.01 and checks the entry sequence ends at impact, plus source-order checks).
 Limits unchanged: JS mirrors and source checks; the Roblox loop (P-011..P-014) has not run. Sustained-speed headroom is bounded by the 12-stud one-off allowance, which Studio must confirm does not reject honest runners under real replication.
+
+## T-006 | 2026-12-18 | review fix round 4 (Rex) | Node v22.22.1
+`npm test` passes (95 tests). ChaseService now seeds the walker with `bucket = Config.Chase.ProgressSlack` (was 0), matching mirror `newEscape` and T-005's description. New test: a 1.2-stud first sample after 0.05 s at speed 20 is accepted, and sustained 24 studs/s is eventually refused. Studio checks P-010..P-014 still pending.

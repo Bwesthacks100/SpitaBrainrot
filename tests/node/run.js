@@ -559,6 +559,17 @@ test('SKIPPED Reveal frames: a hitch across Reveal/Countdown/Escape still starts
   assert.ok(/rec\.escapeStart = rec\.logic\.escapeAt\s*placeAtImpact\(rec\)/.test(sv));
   assert.ok(sv.indexOf('placeAtImpact(rec)', sv.indexOf('rec.escapeStart')) < sv.indexOf('rec.walker = {'), 'placed before the walker is seeded');
 });
+test('startup sample: server seeds the walker with the same ProgressSlack allowance as the mirror', () => {
+  assert.ok(/bucket = Config\.Chase\.ProgressSlack, t = 0 \}/.test(read('src/server/ChaseService.luau')));
+  const rec = M.newEscape(180, 0, zAt(180));
+  assert.strictEqual(rec.walker.bucket, M.C.chase.ProgressSlack);
+  // first sample 0.05 s after RUN that moved 1.2 studs (just above 20*0.05 = 1): accepted
+  assert.strictEqual(M.acceptStep(rec.walker, 0, 3, rec.walker.z + 1.2, 0.05, 20), true);
+  // but the allowance is one-off: the same overshoot repeated forever is refused once spent
+  let refused = 0;
+  for (let i = 1; i <= 200; i++) if (!M.acceptStep(rec.walker, 0, 3, rec.walker.z + 1.2, 0.05 + i * 0.05, 20)) refused++;
+  assert.ok(refused > 0, 'sustained 1.2 studs / 0.05 s (24 studs/s) is eventually refused');
+});
 test('a runner who stands still is captured; a slow level-0 runner at D=250 loses, level 6 wins', () => {
   assert.strictEqual(runWith(60, 0, (t, p) => [p.x, p.y, p.z]).out.done, 'captured');
   const slow = runWith(250, 0, runSpeed(0)), fast = runWith(250, 6, runSpeed(6));

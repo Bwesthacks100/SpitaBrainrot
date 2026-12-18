@@ -323,7 +323,7 @@ local function enterPhase(rec: Rec, phase: Types.RunPhase)
 		local _, r0 = parts(rec.player)
 		if r0 then
 			local p0 = r0.Position
-			rec.walker = { x = p0.X, y = p0.Y, z = p0.Z, bucket = 0, t = 0 }
+			rec.walker = { x = p0.X, y = p0.Y, z = p0.Z, bucket = Config.Chase.ProgressSlack, t = 0 } -- one-off start allowance
 			rec.prevS = ChaseMath.alongAlley(p0, home(), Config.World.Forward)
 		end
 		unfreeze(rec, rec.runnerSpeed) -- WalkSpeed is set by the server; `saved` kept for the final restore
