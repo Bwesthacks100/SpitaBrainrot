@@ -17,6 +17,10 @@ local ChargeMeter = require(script.Parent:WaitForChild("ChargeMeter"))
 
 local FlightController = {}
 
+-- Generation of the newest own flight. Delayed callbacks (recover, hide, watchdog) act only if
+-- their flight is still the newest, so a finished shot can never touch the next shot's camera.
+local currentOwnFlight = 0
+
 local function makeBall(color: Color3, reduced: boolean): (Part, Attachment)
 	local b = Instance.new("Part")
 	b.Name = "SlimeBall"
@@ -92,6 +96,11 @@ function FlightController.play(result: Types.ShotResult)
 	local origin, impact, distance = result.origin, result.impact, result.distance
 	local apex = LaunchMath.apexHeight(distance)
 	local duration = result.flightTime
+	local myFlight = 0
+	if mine then
+		currentOwnFlight += 1
+		myFlight = currentOwnFlight
+	end
 	local ball = makeBall(Color3.fromRGB(110, 235, 110), reduced)
 
 	local startedAt = os.clock()
@@ -116,9 +125,15 @@ function FlightController.play(result: Types.ShotResult)
 				ChargeMeter.showBest(("Best: %d"):format(math.floor((result.personalBest or 0) + 0.5)))
 			end
 			ClientState.bestDistance = result.personalBest or ClientState.bestDistance
-			task.delay(0.8, CameraRig.recover)
+			task.delay(0.8, function()
+				if currentOwnFlight == myFlight then
+					CameraRig.recover()
+				end
+			end)
 			task.delay(4, function()
-				ChargeMeter.showCounter(nil)
+				if currentOwnFlight == myFlight then
+					ChargeMeter.showCounter(nil)
+				end
 			end)
 		end
 	end
@@ -157,7 +172,7 @@ function FlightController.play(result: Types.ShotResult)
 		if not done then
 			finish()
 		end
-		if mine and CameraRig.isActive() then
+		if mine and currentOwnFlight == myFlight and CameraRig.isActive() then
 			CameraRig.recover()
 		end
 	end)

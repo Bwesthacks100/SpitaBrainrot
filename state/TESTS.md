@@ -17,3 +17,11 @@ Result: PASSED for what it covers. Limits: JS mirror of Luau logic with constant
 - P-006 Output window inspection for errors/warnings; Luau type check.
 - P-007 Save a .rbxlx and screenshots.
 Why pending: the only connected Studio instance holds the owner's saved place `Spit_on_a Lucky_Wall.rbxl`; it was left untouched to avoid modifying existing user work.
+
+## T-002 | 2026-12-18 | review fixes (Cy) | Node v22.22.1
+Command: `npm test` -> 38 passed, 0 failed.
+Covers: DataService lease mirror (idle renewal, takeover, stale save rejected, foreign-lock save/release fail, both UpdateAsync cancel-result variants), ProfileSync burst bound, source checks for Weld-based cheeks and flight-generation guarded camera recovery.
+Limits: mirror + source checks only; no Luau executed.
+- P-008 (pending, Studio) tests/studio/Animator.spec.luau: HumanoidRootPart stationary during charge.
+- P-009 (pending, Studio) consecutive-shot camera test: second shot's camera not detached by first shot's watchdog.
+- P-002 now also includes the lease cases in Launch.spec.luau.

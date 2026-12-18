@@ -44,6 +44,35 @@ return function(): number
 	check("rarity inclusive", LaunchMath.rarityFor(100) == "Common" and LaunchMath.rarityFor(100.001) == "Uncommon")
 	check("balance example", math.abs(LaunchMath.runnerSpeed(6) - 32) < 1e-9 and math.abs(250 / 32 - 7.8125) < 1e-9)
 
+	-- DataService lease: a foreign lock must make save/release fail, keep data dirty, and never overwrite.
+	do
+		local store: any = {}
+		local cancelReturnsOld = true
+		DataService.setBackend({
+			update = function(key, fn)
+				local old = store[key]
+				local new = fn(old)
+				if new == nil then
+					return true, if cancelReturnsOld then old else nil
+				end
+				store[key] = new
+				return true, new
+			end,
+		})
+		local p = { UserId = -2 } :: any
+		local e = DataService.load(p)
+		check("lease: load commits", e.locked and not e.loadFailed)
+		e.profile.bestDistance = 28
+		DataService.markDirty(p)
+		store["player_-2"].lock = { jobId = "OTHER", at = os.time() } -- another server took over
+		store["player_-2"].profile.bestDistance = 54
+		check("lease: stale save fails", DataService.save(p) == false)
+		check("lease: newer progress kept", store["player_-2"].profile.bestDistance == 54)
+		check("lease: ownership lost stops saving", DataService.isReadOnly(p) and DataService.save(p, true) == false)
+		DataService.release(p)
+		DataService.setBackend(nil)
+	end
+
 	-- DataService: a failed load must never be saved over.
 	local writes = 0
 	DataService.setBackend({

@@ -16,7 +16,7 @@ local Types = require(Shared:WaitForChild("Types"))
 
 local DataService = {}
 
-type Entry = { profile: Types.Profile, key: string, locked: boolean, loadFailed: boolean, dirty: boolean }
+type Entry = { profile: Types.Profile, key: string, locked: boolean, loadFailed: boolean, dirty: boolean, lost: boolean }
 local entries: { [Player]: Entry } = {}
 
 -- Backend is injectable so specs can run without DataStore access.
@@ -98,6 +98,19 @@ local function lockedByOther(stored: any, jobId: string, now: number): boolean
 	return lock ~= nil and lock.jobId ~= jobId and now - lock.at < Config.Data.LockSeconds
 end
 
+-- Every write stamps the record with a fresh value. A write counts as committed only when the
+-- record UpdateAsync hands back carries our stamp; a cancelled callback (return nil) or a
+-- retried callback can therefore never be mistaken for success.
+local stampCounter = 0
+local function newStamp(jobId: string): string
+	stampCounter += 1
+	return ("%s:%d:%d:%f"):format(jobId, os.time(), stampCounter, os.clock())
+end
+
+local function committed(ok: boolean, result: any, stamp: string?): boolean
+	return ok and type(result) == "table" and stamp ~= nil and result.stamp == stamp
+end
+
 -- Loads (and locks) a profile. Returns the entry; `loadFailed` entries are read-only.
 function DataService.load(player: Player): Entry
 	local b = backend or realBackend()
@@ -105,34 +118,34 @@ function DataService.load(player: Player): Entry
 	local jobId = game.JobId
 	local lastErr: any = nil
 	for attempt = 1, Config.Data.LoadRetries do
-		local loaded: any = nil
-		local refused = false
-		local ok, err = b.update(key, function(old)
+		local stamp: string? = nil
+		local profile: Types.Profile? = nil
+		local ok, result = b.update(key, function(old)
+			-- UpdateAsync may run this callback several times: reset all captured state.
+			stamp, profile = nil, nil
 			if old ~= nil and lockedByOther(old, jobId, os.time()) then
-				refused = true
-				return nil -- nil from UpdateAsync cancels the write
-			end
-			local profile = if old == nil then DataService.defaultProfile() else DataService.migrate(old.profile)
-			if profile == nil then
-				refused = true
 				return nil
 			end
-			loaded = profile
-			return { profile = profile, lock = { jobId = jobId, at = os.time() } }
+			local p = if old == nil then DataService.defaultProfile() else DataService.migrate(old.profile)
+			if p == nil then
+				return nil
+			end
+			stamp, profile = newStamp(jobId), p
+			return { profile = p, lock = { jobId = jobId, at = os.time() }, stamp = stamp }
 		end)
-		if ok and loaded then
-			local e: Entry = { profile = loaded, key = key, locked = true, loadFailed = false, dirty = false }
+		if committed(ok, result, stamp) and profile then
+			local e: Entry = { profile = profile, key = key, locked = true, loadFailed = false, dirty = false, lost = false }
 			entries[player] = e
 			return e
 		end
-		lastErr = if ok then (if refused then "locked or unreadable" else "no result") else err
+		lastErr = if not ok then result else "locked by another server or unreadable"
 		if attempt < Config.Data.LoadRetries then
 			task.wait(Config.Data.RetryDelay)
 		end
 	end
 	warn(("[Spit] profile load failed for %d: %s (session is read-only, nothing will be saved)"):format(player.UserId, tostring(lastErr)))
 	-- Temporary defaults let the player play, but loadFailed blocks every save.
-	local e: Entry = { profile = DataService.defaultProfile(), key = key, locked = false, loadFailed = true, dirty = false }
+	local e: Entry = { profile = DataService.defaultProfile(), key = key, locked = false, loadFailed = true, dirty = false, lost = false }
 	entries[player] = e
 	return e
 end
@@ -144,7 +157,7 @@ end
 
 function DataService.isReadOnly(player: Player): boolean
 	local e = entries[player]
-	return e == nil or e.loadFailed
+	return e == nil or e.loadFailed or e.lost
 end
 
 function DataService.markDirty(player: Player)
@@ -154,34 +167,56 @@ function DataService.markDirty(player: Player)
 	end
 end
 
+-- Writes the profile and renews our lease. Only the server that currently owns the lock may
+-- write; if another server took over, we stop saving for good (lost) instead of overwriting it.
+-- Returns true only when the write was actually committed. Pending changes stay dirty otherwise.
 function DataService.save(player: Player, release: boolean?): boolean
 	local e = entries[player]
-	if not e or e.loadFailed or not e.locked then
-		return false -- never overwrite after a failed load
+	if not e or e.loadFailed or not e.locked or e.lost then
+		return false -- never overwrite after a failed load or lost ownership
 	end
 	local b = backend or realBackend()
 	local jobId = game.JobId
-	local ok = b.update(e.key, function(old)
-		if old ~= nil and lockedByOther(old, jobId, os.time()) then
-			return nil
+	local stamp: string? = nil
+	local owned = true
+	local ok, result = b.update(e.key, function(old)
+		stamp = nil
+		owned = old ~= nil and old.lock ~= nil and old.lock.jobId == jobId
+		if not owned then
+			return nil -- someone else owns it (or it is gone): cancel the write
 		end
+		stamp = newStamp(jobId)
 		if release then
 			e.profile.lastLogout = os.time()
 		end
-		return { profile = e.profile, lock = if release then nil else { jobId = jobId, at = os.time() } }
+		return { profile = e.profile, lock = if release then nil else { jobId = jobId, at = os.time() }, stamp = stamp }
 	end)
-	if ok then
+	if committed(ok, result, stamp) then
 		e.dirty = false
 		if release then
 			e.locked = false
 		end
+		return true
 	end
-	return ok
+	if ok and not owned then
+		e.lost = true
+		warn(("[Spit] lost profile ownership for key %s; saving stopped"):format(e.key))
+	end
+	return false
 end
 
 function DataService.release(player: Player)
 	DataService.save(player, true)
 	entries[player] = nil
+end
+
+-- Renews every owned lease (dirty or not) and flushes dirty data.
+function DataService.renewAll()
+	for p, e in pairs(entries) do
+		if e.locked and not e.loadFailed and not e.lost then
+			DataService.save(p)
+		end
+	end
 end
 
 function DataService.start()
@@ -196,11 +231,7 @@ function DataService.start()
 	task.spawn(function()
 		while true do
 			task.wait(Config.Data.AutosaveSeconds)
-			for p, e in pairs(entries) do
-				if e.dirty then
-					DataService.save(p)
-				end
-			end
+			DataService.renewAll()
 		end
 	end)
 end

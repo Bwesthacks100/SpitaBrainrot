@@ -53,7 +53,12 @@ local function onJoin(player: Player)
 end
 
 -- A client that connects after the push above asks again.
-Remotes.get("ProfileSync").OnServerEvent:Connect(sync)
+local syncLimiter = Util.newRateLimiter(3, 10)
+Remotes.get("ProfileSync").OnServerEvent:Connect(function(player)
+	if syncLimiter:allow(player, os.clock()) then
+		sync(player)
+	end
+end)
 
 -- Slot assignment is synchronous so RespawnLocation is set before the first character spawns.
 Players.PlayerAdded:Connect(function(p)
@@ -65,6 +70,7 @@ for _, p in Players:GetPlayers() do
 	task.spawn(onJoin, p)
 end
 Players.PlayerRemoving:Connect(function(p)
+	syncLimiter:forget(p)
 	for i, owner in slots do
 		if owner == p then
 			slots[i] = nil

@@ -68,9 +68,9 @@ local function step(dt: number, reduced: boolean)
 	for i, c in cheeks do
 		local s = 0.35 + (charge * 0.55) + breath
 		c.Size = Vector3.one * s
-		local head = c.Parent :: BasePart?
-		if head then
-			c.CFrame = head.CFrame * CFrame.new((i == 1 and -1 or 1) * (0.55 + charge * 0.15), -0.15, -0.55)
+		local w = c:FindFirstChild("CheekWeld") :: Weld?
+		if w then
+			w.C0 = CFrame.new((i == 1 and -1 or 1) * (0.55 + charge * 0.15), -0.15, -0.55)
 		end
 	end
 	if highlight then
@@ -105,9 +105,14 @@ function SpitAnimator.beginCharge()
 			c.Material = Enum.Material.SmoothPlastic
 			c.Color = Color3.fromRGB(120, 235, 120)
 			c.CanCollide, c.CanQuery, c.CanTouch, c.Massless = false, false, false, true
+			c.Size = Vector3.one * 0.35
 			c.Parent = head
-			local w = Instance.new("WeldConstraint")
-			w.Part0, w.Part1 = c, head
+			-- A plain Weld: the cheek's offset is set through C0 each frame, so
+			-- the character's assembly is never moved by a world-CFrame write.
+			local w = Instance.new("Weld")
+			w.Name = "CheekWeld"
+			w.Part0, w.Part1 = head, c
+			w.C0 = CFrame.new((#cheeks == 0 and -1 or 1) * 0.55, -0.15, -0.55)
 			w.Parent = c
 			table.insert(cheeks, c)
 		end

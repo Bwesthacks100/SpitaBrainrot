@@ -198,5 +198,84 @@ test('distance is clamped to MaxDistance', () => {
   assert.strictEqual(M.predict(1e6, 0, 1).distance, M.C.shot.MaxDistance);
 });
 
+console.log('DataService leases (JS mirror)');
+const { makeBackend, Server, LOCK } = require('./datamirror');
+for (const cancelReturns of ['old', 'nil']) {
+  test(`idle server renewing its lease keeps ownership; takeover refused (cancel returns ${cancelReturns})`, () => {
+    const clock = { now: 0 }, b = makeBackend(cancelReturns);
+    const A = new Server('A', b, clock), B = new Server('B', b, clock);
+    const ea = A.load('k');
+    assert.ok(ea.locked && !ea.loadFailed);
+    for (let t = 60; t <= 300; t += 60) { clock.now = t; A.renewAll(); } // idle, never dirty
+    assert.ok(B.load('k').loadFailed, 'B must not load while A renews');
+    assert.strictEqual(B.save('k'), false, 'read-only B cannot save');
+  });
+  test(`stale server cannot overwrite after takeover (cancel returns ${cancelReturns})`, () => {
+    const clock = { now: 0 }, b = makeBackend(cancelReturns);
+    const A = new Server('A', b, clock), B = new Server('B', b, clock);
+    const ea = A.load('k');
+    clock.now = LOCK + 1; // A stalled past the lease without renewing
+    const eb = B.load('k');
+    assert.ok(eb.locked, 'B takes over the expired lease');
+    eb.profile.bestDistance = 54;
+    assert.strictEqual(B.save('k', true), true);
+    ea.profile.bestDistance = 28; ea.dirty = true;
+    assert.strictEqual(A.save('k'), false, 'stale save must fail');
+    assert.strictEqual(b.store.k.profile.bestDistance, 54, 'newer progress preserved');
+    assert.ok(ea.lost && ea.dirty, 'A stops saving and keeps its pending flag');
+    assert.strictEqual(A.save('k', true), false);
+  });
+  test(`save/release under a foreign lock report failure and keep dirty (cancel returns ${cancelReturns})`, () => {
+    const clock = { now: 0 }, b = makeBackend(cancelReturns);
+    const A = new Server('A', b, clock), B = new Server('B', b, clock);
+    const ea = A.load('k');
+    b.store.k.lock = { jobId: 'B', at: 0 }; // B owns it now
+    ea.dirty = true;
+    assert.strictEqual(A.save('k'), false);
+    assert.strictEqual(ea.dirty, true);
+    assert.strictEqual(A.save('k', true), false);
+    assert.strictEqual(ea.locked, true, 'must not claim the lock was released');
+  });
+}
+test('normal save, release and reload round-trip', () => {
+  const clock = { now: 0 }, b = makeBackend('old');
+  const A = new Server('A', b, clock), B = new Server('B', b, clock);
+  const ea = A.load('k'); ea.profile.bestDistance = 40; ea.dirty = true;
+  assert.ok(A.save('k') && !ea.dirty);
+  assert.ok(A.save('k', true));
+  assert.strictEqual(B.load('k').profile.bestDistance, 40);
+});
+test('DataService source: ownership-checked saves, stamp commit check, lease renewal for all entries', () => {
+  const s = read('src/server/DataService.luau');
+  assert.ok(s.includes('old.lock.jobId == jobId') && s.includes('committed('));
+  assert.ok(/function DataService\.renewAll/.test(s) && !/if e\.dirty then\s*DataService\.save/.test(s));
+});
+
+console.log('Request limiting');
+test('Util rate limiter mirror bounds a burst and recovers next window', () => {
+  const lim = { b: {}, allow(k, now) { const x = this.b[k]; if (!x || now - x.s >= 10) { this.b[k] = { s: now, n: 1 }; return true; } if (x.n >= 3) return false; x.n++; return true; } };
+  let allowed = 0; for (let i = 0; i < 1000; i++) if (lim.allow('p', 1)) allowed++;
+  assert.strictEqual(allowed, 3);
+  assert.ok(lim.allow('p', 11));
+});
+test('every client-initiated remote handler is rate limited', () => {
+  const b = read('src/server/Bootstrap.server.luau');
+  assert.ok(/ProfileSync"\)\.OnServerEvent:Connect\(function\(player\)\s*if syncLimiter:allow/.test(b));
+  assert.ok(b.includes('syncLimiter:forget'));
+  const sv = read('src/server/ShotService.luau');
+  assert.strictEqual((sv.match(/OnServerEvent:Connect/g) || []).length, (sv.match(/limiter:allow/g) || []).length);
+});
+
+console.log('Client regressions (source checks; runtime pending in Studio)');
+test('cheeks use a Weld offset, never a world CFrame write; no WeldConstraint', () => {
+  const s = read('src/client/SpitAnimator.luau');
+  assert.ok(!s.includes('WeldConstraint') && !/c\.CFrame\s*=/.test(s) && s.includes('w.C0 ='));
+});
+test('delayed camera recovery is tied to a flight generation', () => {
+  const s = read('src/client/FlightController.luau');
+  assert.strictEqual((s.match(/currentOwnFlight == myFlight/g) || []).length, 3);
+  assert.ok(!/task\.delay\([^\n]*CameraRig\.recover\)/.test(s));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
