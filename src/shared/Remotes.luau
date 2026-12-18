@@ -12,6 +12,9 @@ local NAMES = {
 	"ShotRejected", -- server -> shooter (reason: string)
 	"ProfileSync", -- server -> client (bestDistance, settings)
 	"SetSetting", -- client -> server (key: string, value: boolean)
+	"RunState", -- server -> clients (Types.RunState); Reveal/Countdown go to the runner only
+	"RunSync", -- server -> runner (Types.RunSync), wall position every Config.Chase.SyncInterval
+	"RunFinishClaim", -- client -> server (runId: number); the server re-samples, the claim proves nothing
 }
 
 local Remotes = {}

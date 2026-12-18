@@ -16,6 +16,8 @@ local Types = require(Shared:WaitForChild("Types"))
 local ShotLogic = require(script.Parent:WaitForChild("ShotLogic"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local WorldBuilder = require(script.Parent:WaitForChild("WorldBuilder"))
+local ChaseService = require(script.Parent:WaitForChild("ChaseService"))
+local ChaseMath = require(Shared:WaitForChild("ChaseMath"))
 
 local ShotService = {}
 
@@ -46,6 +48,11 @@ local function stateFor(player: Player): ShotLogic.State
 end
 
 function ShotService.start()
+	ChaseService.start({
+		clearCooldown = function(player)
+			ShotLogic.clearCooldown(stateFor(player))
+		end,
+	})
 	Players.PlayerRemoving:Connect(function(p)
 		states[p] = nil
 		limiter:forget(p)
@@ -58,11 +65,16 @@ function ShotService.start()
 		if not DataService.get(player) then
 			return rejectTo(player, "no_profile")
 		end
+		if not ChaseService.canStart(player) then
+			return rejectTo(player, "run_active") -- one run at a time per player
+		end
 		local onPad = padOk(player)
 		local r = ShotLogic.begin(stateFor(player), os.clock(), onPad)
 		if not r.ok then
 			rejectTo(player, r.reason :: Types.ShotRejection)
+			return
 		end
+		ChaseService.onCharge(player)
 	end)
 
 	Remotes.get("ChargeCancel").OnServerEvent:Connect(function(player)
@@ -70,20 +82,24 @@ function ShotService.start()
 			return
 		end
 		ShotLogic.cancel(stateFor(player))
+		ChaseService.onCancel(player)
 	end)
 
 	Remotes.get("ChargeRelease").OnServerEvent:Connect(function(player, claimed: any)
 		if not limiter:allow(player, os.clock()) then
 			ShotLogic.cancel(stateFor(player))
+			ChaseService.onCancel(player)
 			return rejectTo(player, "rate_limited")
 		end
 		local profile = DataService.get(player)
 		if not profile then
+			ChaseService.onCancel(player)
 			return rejectTo(player, "no_profile")
 		end
 		local onPad, origin = padOk(player)
 		local r = ShotLogic.release(stateFor(player), os.clock(), claimed, onPad, profile.power, profile.speedLevel)
 		if not r.ok or not origin then
+			ChaseService.onCancel(player)
 			return rejectTo(player, r.reason or "no_character")
 		end
 		local distance = r.distance :: number
@@ -95,7 +111,9 @@ function ShotService.start()
 			profile.bestDistance = distance
 			DataService.markDirty(player)
 		end
-		local spare = LaunchMath.spareSeconds(distance, profile.speedLevel)
+		-- Wall speed and rarity use the actual landing distance from home, not the nominal shot.
+		local landing = ChaseMath.alongAlley(impact, pad, WorldBuilder.Forward)
+		local spare = LaunchMath.spareSeconds(landing, profile.speedLevel)
 		local result: Types.ShotResult = {
 			userId = player.UserId,
 			ok = true,
@@ -108,8 +126,9 @@ function ShotService.start()
 			personalBest = profile.bestDistance,
 			newBest = newBest,
 			risk = LaunchMath.riskLabel(spare),
-			rarity = LaunchMath.rarityFor(distance),
+			rarity = LaunchMath.rarityFor(landing),
 		}
+		ChaseService.onLaunch(player, { landing = landing, impact = impact, flightTime = r.flightTime :: number }, profile)
 		Remotes.get("ShotResult"):FireAllClients(result)
 	end)
 

@@ -55,11 +55,19 @@ function DataService.defaultProfile(): Types.Profile
 		bestDistance = 0,
 		settings = { reducedCameraMotion = false },
 		lastLogout = 0,
+		inventory = {},
 	}
 end
 
 -- Ordered migrations: migrations[n] upgrades version n to n+1.
-local migrations: { [number]: (any) -> () } = {}
+local migrations: { [number]: (any) -> () } = {
+	-- v1 -> v2: adds the creature inventory; every existing field is kept as it is.
+	[1] = function(raw)
+		if type(raw.inventory) ~= "table" then
+			raw.inventory = {}
+		end
+	end,
+}
 
 function DataService.migrate(raw: any): Types.Profile?
 	if type(raw) ~= "table" then
@@ -85,6 +93,9 @@ function DataService.migrate(raw: any): Types.Profile?
 	end
 	if type(raw.settings) ~= "table" then
 		raw.settings = Util.deepCopy(base.settings)
+	end
+	if type(raw.inventory) ~= "table" then
+		raw.inventory = {}
 	end
 	return raw :: Types.Profile
 end

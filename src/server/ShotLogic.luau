@@ -21,6 +21,11 @@ function ShotLogic.newState(): State
 	return { session = nil, cooldownUntil = 0 }
 end
 
+-- A captured runner may retry immediately: the cooldown is dropped, nothing else changes.
+function ShotLogic.clearCooldown(state: State)
+	state.cooldownUntil = 0
+end
+
 export type Begin = { ok: boolean, reason: Types.ShotRejection? }
 
 function ShotLogic.begin(state: State, now: number, onPad: boolean): Begin

@@ -10,7 +10,7 @@ local Types = require(Shared:WaitForChild("Types"))
 local WorldBuilder = {}
 
 -- Alley runs along -Z from the pad. Forward is exported so server and client agree.
-WorldBuilder.Forward = Vector3.new(0, 0, -1)
+WorldBuilder.Forward = Config.World.Forward
 
 local function folder(name: string): Folder
 	local f = workspace:FindFirstChild(name)

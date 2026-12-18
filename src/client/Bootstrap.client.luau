@@ -20,8 +20,9 @@ local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local ChargeMeter = require(script.Parent:WaitForChild("ChargeMeter"))
 local SpitAnimator = require(script.Parent:WaitForChild("SpitAnimator"))
-local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local FlightController = require(script.Parent:WaitForChild("FlightController"))
+local ChaseHud = require(script.Parent:WaitForChild("ChaseHud"))
+local ChaseClient = require(script.Parent:WaitForChild("ChaseClient"))
 local LaunchMath = require(Shared:WaitForChild("LaunchMath"))
 local RunService = game:GetService("RunService")
 
@@ -32,6 +33,8 @@ local chargeCancel = Remotes.get("ChargeCancel")
 
 ChargeMeter.build()
 ChargeMeter.refreshMotionButton()
+ChaseHud.build()
+ChaseClient.start()
 
 local function setReduced(on: boolean)
 	ClientState.reducedMotion = on
@@ -47,14 +50,14 @@ local function onCharacter(char: Model)
 	InputController.reset()
 	SpitAnimator.attach(char)
 	ChargeMeter.show(false)
-	CameraRig.recover()
+	ChaseClient.reset()
 	local hum = char:WaitForChild("Humanoid", 10) :: Humanoid?
 	if hum then
 		hum.Died:Connect(function()
 			InputController.reset()
 			SpitAnimator.cancel()
 			ChargeMeter.show(false)
-			CameraRig.recover()
+			ChaseClient.reset() -- also recovers camera and controls
 		end)
 	end
 end

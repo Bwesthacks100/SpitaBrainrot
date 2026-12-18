@@ -8,6 +8,7 @@ local ClientState = {
 	speedLevel = Config.Balance.StartSpeedLevel,
 	bestDistance = 0,
 	reducedMotion = false,
+	runCamera = false, -- true while the chase owns the camera (stops flight watchdogs recovering it)
 }
 
 return ClientState

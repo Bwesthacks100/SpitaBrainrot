@@ -11,6 +11,14 @@ export type Settings = {
 	reducedCameraMotion: boolean,
 }
 
+export type InventoryItem = {
+	id: string, -- unique instance id, assigned by the server when the creature is rolled
+	creature: string,
+	rarity: RarityName,
+	distance: number,
+	acquired: number,
+}
+
 export type Profile = {
 	version: number,
 	money: number,
@@ -19,11 +27,12 @@ export type Profile = {
 	bestDistance: number,
 	settings: Settings,
 	lastLogout: number,
+	inventory: { InventoryItem },
 }
 
 export type ShotRejection =
 	"rate_limited" | "out_of_pad" | "no_character" | "busy" | "cooldown" | "not_charging"
-	| "bad_timestamp" | "too_short" | "timeout" | "no_profile"
+	| "bad_timestamp" | "too_short" | "timeout" | "no_profile" | "run_active"
 
 export type ShotResult = {
 	userId: number,
@@ -39,6 +48,37 @@ export type ShotResult = {
 	newBest: boolean?,
 	risk: RiskLabel?,
 	rarity: RarityName?,
+}
+
+export type RunPhase = "Idle" | "Charging" | "Flight" | "Reveal" | "Countdown" | "Escape" | "Resolved"
+
+export type RunOutcome = "success" | "captured" | "aborted"
+
+-- Server -> client run description. Fields not relevant to a phase are nil.
+export type RunState = {
+	userId: number,
+	runId: number,
+	phase: RunPhase,
+	creature: string?,
+	rarity: RarityName?,
+	income: number?,
+	wallName: string?,
+	landing: number?,
+	impact: Vector3?,
+	wallStart: number?,
+	wallSpeed: number?,
+	runnerSpeed: number?,
+	startedAt: number?, -- GetServerTimeNow() when RUN happens (Countdown: when it will happen)
+	outcome: RunOutcome?,
+	suggestion: string?,
+	spare: number?,
+}
+
+export type RunSync = {
+	runId: number,
+	serverTime: number,
+	wallS: number,
+	runnerS: number,
 }
 
 export type PadSpec = {

@@ -76,5 +76,113 @@ function release(st, now, claimed, onPad, power, level) {
   return { ok: true, tier: p.tier, distance: p.distance, flightTime: ft };
 }
 
-module.exports = { C, ORDER, meterValue, tierForMeter, distance, wallSpeed, runnerSpeed, lead, spareSeconds,
+// ---- ChaseMath mirror (src/shared/ChaseMath.luau) ----
+C.chase = Object.fromEntries(['CountdownSeconds', 'RevealSeconds', 'WallSpawnOffset', 'WallWidth', 'FinishTolerance',
+  'TieEpsilon', 'ProgressSlack', 'CaptureSeconds', 'ShakeDistance', 'ProximityDistance', 'ClaimRateCount']
+  .map((k) => [k, num(k)]));
+C.alleyWidth = num('AlleyWidth');
+C.dataVersion = num('Version');
+C.creatures = Object.fromEntries([...cfgSrc.matchAll(/^\s*(\w+) = \{ ((?:"[^"]+",? ?)+)\},$/gm)]
+  .map((m) => [m[1], [...m[2].matchAll(/"([^"]+)"/g)].map((x) => x[1])]));
+C.income = Object.fromEntries([...cfgSrc.matchAll(/^\t(\w+) = (\d+),$/gm)]
+  .filter((m) => C.rarity.some((r) => r.name === m[1])).map((m) => [m[1], Number(m[2])]));
+const style = [...cfgSrc.matchAll(/^\t(\w+) = \{ Wall = "([^"]+)", Color/gm)];
+C.wallNames = Object.fromEntries(style.map((m) => [m[1], m[2]]));
+
+const wallSpeedFor = (landing) => wallSpeed(landing); // depends on distance only, never on level
+const wallStart = (landing) => landing + lead(landing) + C.chase.WallSpawnOffset;
+const wallPos = (start, speed, t) => start - speed * Math.max(t, 0);
+const wallCrossTime = (start, speed, line) => (start - line) / speed;
+const gapOf = (wallS, runnerS) => wallS - runnerS;
+const progress = (s, landing) => (landing <= 0 ? 1 : Math.min(1, Math.max(0, 1 - s / landing)));
+function crossingTime(s0, t0, s1, t1, line) {
+  if (s0 <= line || s1 > line) return null;
+  const span = s0 - s1;
+  return span <= 0 ? t1 : t0 + (t1 - t0) * ((s0 - line) / span);
+}
+const decide = (tr, tw, eps) => (tr <= tw + eps ? 'success' : 'captured');
+const isCaught = (gap, w, eps) => gap < -w * eps;
+const minAllowedS = (landing, t, v, slack) => landing - (v * Math.max(t, 0) + slack);
+const suggestion = (landing, level) => (spareSeconds(landing * 0.5, level) < C.risk.dangerous ? 'speed' : 'shorter');
+const pickCreature = (rarity, roll) => {
+  const list = C.creatures[rarity];
+  return list[Math.min(list.length, Math.floor(Math.min(Math.max(roll, 0), 0.999999) * list.length) + 1) - 1];
+};
+const proximity = (gap, range) => (gap >= range ? 0 : Math.min(1, Math.max(0, 1 - Math.max(gap, 0) / range)));
+
+// ---- RunLogic mirror (src/server/RunLogic.luau) ----
+const NEXT = {
+  Idle: ['Charging'], Charging: ['Idle', 'Flight'], Flight: ['Reveal'], Reveal: ['Countdown'],
+  Countdown: ['Escape'], Escape: ['Resolved'], Resolved: ['Charging', 'Idle'],
+};
+const canMove = (from, to) => (NEXT[from] || []).includes(to);
+const isLive = (s) => ['Flight', 'Reveal', 'Countdown', 'Escape'].includes(s.phase);
+const newRun = () => ({ phase: 'Idle', runId: 0, nextRunId: 1, pending: null, outcome: null, landAt: 0, revealEnd: 0, escapeAt: 0 });
+function beginRun(s) {
+  if (!canMove(s.phase, 'Charging')) return { ok: false, reason: 'busy' };
+  s.phase = 'Charging'; s.runId = s.nextRunId++; s.pending = null; s.outcome = null;
+  return { ok: true, runId: s.runId };
+}
+function cancelRun(s) { if (s.phase !== 'Charging') return false; s.phase = 'Idle'; return true; }
+function launchRun(s, pending, now, flight) {
+  if (!canMove(s.phase, 'Flight')) return false;
+  s.phase = 'Flight'; s.pending = pending; s.landAt = now + flight;
+  s.revealEnd = s.landAt + C.chase.RevealSeconds; s.escapeAt = s.revealEnd + C.chase.CountdownSeconds;
+  return true;
+}
+function advance(s, now) {
+  const entered = [];
+  for (;;) {
+    if (s.phase === 'Flight' && now >= s.landAt) s.phase = 'Reveal';
+    else if (s.phase === 'Reveal' && now >= s.revealEnd) s.phase = 'Countdown';
+    else if (s.phase === 'Countdown' && now >= s.escapeAt) s.phase = 'Escape';
+    else break;
+    entered.push(s.phase);
+  }
+  return entered;
+}
+function resolve(s, runId, outcome) {
+  if (runId !== s.runId) return { ok: false, reason: 'stale_run' };
+  if (s.phase === 'Resolved') return { ok: false, reason: 'already_resolved' };
+  if (outcome === 'aborted') { if (!isLive(s)) return { ok: false, reason: 'not_live' }; }
+  else if (s.phase !== 'Escape') return { ok: false, reason: 'not_escaping' };
+  s.phase = 'Resolved'; s.outcome = outcome;
+  return { ok: true, outcome };
+}
+function settle(s, profile, runId, outcome) {
+  const r = resolve(s, runId, outcome);
+  if (!r.ok) return { ok: false, reason: r.reason };
+  const pending = s.pending; s.pending = null;
+  let awarded = null;
+  if (outcome === 'success' && pending && !profile.inventory.some((i) => i.id === pending.id)) {
+    profile.inventory.push(pending); awarded = pending;
+  }
+  return { ok: true, outcome, awarded };
+}
+function finishRun(s, profile, runId, tr, tw) {
+  if (s.phase !== 'Escape' && s.phase !== 'Resolved') return { ok: false, reason: 'not_escaping' };
+  return settle(s, profile, runId, decide(tr, tw, C.chase.TieEpsilon));
+}
+const clearCooldown = (st) => { st.cooldownUntil = 0; };
+
+// ---- DataService migration mirror ----
+function migrateProfile(raw) {
+  if (raw === null || typeof raw !== 'object') return null;
+  const v = raw.version;
+  if (typeof v !== 'number' || !Number.isFinite(v) || v > C.dataVersion) return null;
+  for (let n = v; n < C.dataVersion; n++) {
+    if (n === 1 && (raw.inventory === null || typeof raw.inventory !== 'object')) raw.inventory = [];
+    raw.version = n + 1;
+  }
+  const base = { money: 0, power: C.B.StartPower, speedLevel: 0, bestDistance: 0, settings: { reducedCameraMotion: false }, lastLogout: 0, inventory: [] };
+  for (const [k, val] of Object.entries(base)) if (raw[k] === undefined) raw[k] = JSON.parse(JSON.stringify(val));
+  if (typeof raw.settings !== 'object' || raw.settings === null) raw.settings = { reducedCameraMotion: false };
+  if (typeof raw.inventory !== 'object' || raw.inventory === null) raw.inventory = [];
+  return raw;
+}
+
+module.exports = {
+  wallSpeedFor, wallStart, wallPos, wallCrossTime, gapOf, progress, crossingTime, decide, isCaught, minAllowedS,
+  suggestion, pickCreature, proximity, canMove, isLive, newRun, beginRun, cancelRun, launchRun, advance, resolve,
+  settle, finishRun, clearCooldown, migrateProfile, C, ORDER, meterValue, tierForMeter, distance, wallSpeed, runnerSpeed, lead, spareSeconds,
   riskLabel, rarityFor, isOnPad, predict, newState, begin, cancel, release, flightTime };

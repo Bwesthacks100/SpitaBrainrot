@@ -84,10 +84,81 @@ Config.World = {
 	PadPosition = Vector3.new(0, 1, 0),
 	SpawnSlots = 8,
 	MaxPlayers = 8,
+	Forward = Vector3.new(0, 0, -1), -- alley direction away from home (server and client agree)
+}
+
+Config.Chase = {
+	CountdownSeconds = 3,
+	RevealSeconds = 2.5,
+	CinematicSeconds = 1.2, -- client camera move to the impact point (inside RevealSeconds)
+	WallSpawnOffset = 0, -- extra studs behind the balance lead (LaunchMath.lead); 0 keeps balance.md exact
+	WallWidth = 24, -- equals World.AlleyWidth
+	WallHeight = 30,
+	WallThickness = 4,
+	FinishTolerance = 2, -- studs from the pad plane; same line for runner and wall
+	TieEpsilon = 0.0167, -- one frame at 60 Hz; a tie goes to the runner
+	ProgressSlack = 8, -- studs of lag allowance when validating runner position
+	CaptureSeconds = 1.8, -- squash time before the retry teleport
+	SyncInterval = 0.1, -- RunSync cadence to the runner
+	ProximityDistance = 60, -- wall gap (studs) where the proximity sound starts
+	ShakeDistance = 25, -- wall gap (studs) where optional shake starts
+	ClaimRateCount = 6,
+	ClaimRateWindow = 2,
+	DissolveSeconds = 1.0,
+	ResultSeconds = 6,
+	DefaultWalkSpeed = 16, -- restored when the saved value is unavailable
+}
+
+-- Fixed creature list per rarity; the server picks one at random on impact (collection.md).
+Config.Creatures = {
+	Common = { "Toasty Toado", "Banana Bandito", "Waffle Walrus" },
+	Uncommon = { "Espresso Gecko", "Burrito Burrito", "Microwave Moose" },
+	Rare = { "Turbo Turtello", "Croissant Commander", "Flamingo Fridge" },
+	Epic = { "Pancake Panther", "Blender Bison", "Taco Tortoise" },
+	Legendary = { "Sir Splattington", "Lasagna Lynx", "Jukebox Jaguar" },
+	Mythic = { "Frostbite Fridgeon", "Popsicle Pangolin", "Igloo Iguana" },
+	Godly = { "Nimbus Noodle", "Thunder Toaster", "Cumulus Cobra" },
+	Secret = { "Astro Avocado", "Meteor Macaron", "Orbit Octopus" },
+	Divine = { "Halo Hotdog", "Seraph Sundae", "Angel Anchovy" },
+	Cosmic = { "Galactic Guacamole", "Nebula Nacho", "Quasar Quokka" },
+	Eternal = { "Chrono Chowder", "Epoch Eclair", "Forever Falafel" },
+	Transcendent = { "The Infinite Pickle", "Omega Omelette", "Paradox Pretzel" },
+}
+
+-- Income per second example per rarity (balance.md).
+Config.Income = {
+	Common = 1,
+	Uncommon = 5,
+	Rare = 25,
+	Epic = 125,
+	Legendary = 625,
+	Mythic = 3125,
+	Godly = 15625,
+	Secret = 78125,
+	Divine = 390625,
+	Cosmic = 1953125,
+	Eternal = 9765625,
+	Transcendent = 48828125,
+}
+
+-- Wall name per rarity (balance.md) and the colour used for reveal and wall.
+Config.RarityStyle = {
+	Common = { Wall = "Angry Slime", Color = Color3.fromRGB(120, 220, 90) },
+	Uncommon = { Wall = "Foam Roller", Color = Color3.fromRGB(255, 150, 200) },
+	Rare = { Wall = "Tsunami", Color = Color3.fromRGB(80, 200, 255) },
+	Epic = { Wall = "Lava", Color = Color3.fromRGB(255, 110, 40) },
+	Legendary = { Wall = "Golden Crusher", Color = Color3.fromRGB(255, 205, 60) },
+	Mythic = { Wall = "Avalanche", Color = Color3.fromRGB(190, 235, 255) },
+	Godly = { Wall = "Lightning", Color = Color3.fromRGB(255, 245, 120) },
+	Secret = { Wall = "Shadow Monster", Color = Color3.fromRGB(90, 60, 140) },
+	Divine = { Wall = "Celestial Wave", Color = Color3.fromRGB(255, 240, 220) },
+	Cosmic = { Wall = "Gravity Wall", Color = Color3.fromRGB(170, 110, 255) },
+	Eternal = { Wall = "Reality Glitch", Color = Color3.fromRGB(60, 255, 200) },
+	Transcendent = { Wall = "Dimensional Collapse", Color = Color3.fromRGB(255, 255, 255) },
 }
 
 Config.Data = {
-	Version = 1,
+	Version = 2,
 	StoreName = "SpitBrainrotProfiles",
 	DevSuffix = "_Dev", -- Studio and unpublished places never touch production keys
 	KeyPrefix = "player_",

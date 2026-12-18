@@ -25,3 +25,14 @@ Limits: mirror + source checks only; no Luau executed.
 - P-008 (pending, Studio) tests/studio/Animator.spec.luau: HumanoidRootPart stationary during charge.
 - P-009 (pending, Studio) consecutive-shot camera test: second shot's camera not detached by first shot's watchdog.
 - P-002 now also includes the lease cases in Launch.spec.luau.
+
+## T-003 | 2026-12-18 | 03-Chase + 04-Banking | commit on branch agent-office-ask-27-... | Node v22.22.1 (WSL)
+Command: `npm test` -> 79 passed, 0 failed (was 38).
+Covers (JS mirror of ChaseMath/RunLogic/ShotLogic.clearCooldown/DataService.migrate, constants parsed from Config.luau): same distance -> same wall speed after a speed upgrade; longer shot -> faster wall; balance.md timelines; crossing-time interpolation; tie to runner; two independent runners (one wall passes the other runner harmlessly); win, loss, repeated finish events (x25), reset during reveal, disconnect in chase, stale run ID, finish before RUN, first-resolution-wins, each with inventory delta of exactly one or zero; capture removes only the pending reward; retry skips cooldown; migration keeps every existing field and an existing inventory; source checks for per-player records, server-set WalkSpeed, rate-limited claim, cleanup on death/reset/disconnect, dirty only on award, no inventory access outside RunLogic.
+Limits: mirror + source checks only. No Luau executed or type-checked (rojo, luau, selene not installed). Client UI, camera, sound, arrow rotation sign and wall visuals were NOT seen running.
+- P-010 (pending, Studio) tests/studio/Chase.spec.luau against real modules.
+- P-011 (pending, Studio) Play Mode single player: shoot -> reveal -> 3,2,1,RUN! -> run home (win) and stand still (capture) -> immediate retry; Output clean.
+- P-012 (pending, Studio, 2+ clients) two simultaneous runners: independent walls, one wall passing the other runner is harmless; disconnect mid-chase leaves no wall.
+- P-013 (pending, Studio) reset/death during Flight, Reveal, Countdown, Escape: camera Custom, controls enabled, WalkSpeed restored, avatar unanchored (CameraRig.recover()).
+- P-014 (pending, Studio) HUD: home arrow direction, proximity sound loudness, shake off with Reduced Motion, success panel (rarity, income, placement stub), capture squash and tip.
+- Known risk to check in P-011: logical distance beyond AlleyLength (1200) has no floor; default power reaches only ~54 studs.
