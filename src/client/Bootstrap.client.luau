@@ -1,0 +1,111 @@
+--!strict
+-- Client entry point. Runs exactly once per client.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Util = require(Shared:WaitForChild("Util"))
+
+if not Util.runOnce("ClientBootstrap") then
+	warn("[Spit] client bootstrap attempted twice; ignoring")
+	return
+end
+
+print("[Spit] client bootstrap")
+
+local Config = require(Shared:WaitForChild("Config"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local ClientState = require(script.Parent:WaitForChild("ClientState"))
+local InputController = require(script.Parent:WaitForChild("InputController"))
+local ChargeMeter = require(script.Parent:WaitForChild("ChargeMeter"))
+local SpitAnimator = require(script.Parent:WaitForChild("SpitAnimator"))
+local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
+local FlightController = require(script.Parent:WaitForChild("FlightController"))
+local LaunchMath = require(Shared:WaitForChild("LaunchMath"))
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local chargeBegin = Remotes.get("ChargeBegin")
+local chargeRelease = Remotes.get("ChargeRelease")
+local chargeCancel = Remotes.get("ChargeCancel")
+
+ChargeMeter.build()
+ChargeMeter.refreshMotionButton()
+
+local function setReduced(on: boolean)
+	ClientState.reducedMotion = on
+	ChargeMeter.refreshMotionButton()
+	Remotes.get("SetSetting"):FireServer("reducedCameraMotion", on)
+end
+ChargeMeter.onMotionButton(function()
+	setReduced(not ClientState.reducedMotion)
+end)
+
+-- Camera and animation state must recover on every new character (death / reset / respawn).
+local function onCharacter(char: Model)
+	InputController.reset()
+	SpitAnimator.attach(char)
+	ChargeMeter.show(false)
+	CameraRig.recover()
+	local hum = char:WaitForChild("Humanoid", 10) :: Humanoid?
+	if hum then
+		hum.Died:Connect(function()
+			InputController.reset()
+			SpitAnimator.cancel()
+			ChargeMeter.show(false)
+			CameraRig.recover()
+		end)
+	end
+end
+player.CharacterAdded:Connect(onCharacter)
+if player.Character then
+	task.spawn(onCharacter, player.Character)
+end
+
+InputController.start({
+	begin = function()
+		chargeBegin:FireServer()
+		SpitAnimator.beginCharge()
+		ChargeMeter.show(true)
+		ChargeMeter.showBest(nil)
+	end,
+	release = function(elapsed)
+		chargeRelease:FireServer(elapsed)
+		SpitAnimator.release()
+		ChargeMeter.show(false)
+	end,
+	cancel = function()
+		chargeCancel:FireServer()
+		SpitAnimator.cancel()
+		ChargeMeter.show(false)
+	end,
+	toggleMotion = function()
+		setReduced(not ClientState.reducedMotion)
+	end,
+})
+
+RunService.RenderStepped:Connect(function()
+	if InputController.isHolding() then
+		local m = ChargeMeter.update(InputController.elapsed())
+		SpitAnimator.setCharge(m, Config.Tiers[LaunchMath.tierForMeter(m)].Color)
+	end
+end)
+
+Remotes.get("ShotResult").OnClientEvent:Connect(FlightController.play)
+Remotes.get("ShotRejected").OnClientEvent:Connect(function(reason: string)
+	-- Server refused: drop any local charge visuals so the UI never lies.
+	InputController.reset()
+	SpitAnimator.cancel()
+	ChargeMeter.show(false)
+	print("[Spit] shot rejected: " .. tostring(reason))
+end)
+Remotes.get("ProfileSync").OnClientEvent:Connect(function(best: number, settings: any, power: number, level: number)
+	ClientState.bestDistance = best
+	ClientState.power = power
+	ClientState.speedLevel = level
+	ClientState.reducedMotion = settings.reducedCameraMotion == true
+	ChargeMeter.refreshMotionButton()
+end)
+
+Remotes.get("ProfileSync"):FireServer() -- request the initial profile once handlers are connected

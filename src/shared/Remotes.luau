@@ -1,0 +1,50 @@
+--!strict
+-- Single place that declares remotes. Server creates them; client waits for them.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local NAMES = {
+	"ChargeBegin", -- client -> server
+	"ChargeRelease", -- client -> server (claimedElapsed: number)
+	"ChargeCancel", -- client -> server
+	"ShotResult", -- server -> clients (ShotResult)
+	"ShotRejected", -- server -> shooter (reason: string)
+	"ProfileSync", -- server -> client (bestDistance, settings)
+	"SetSetting", -- client -> server (key: string, value: boolean)
+}
+
+local Remotes = {}
+Remotes.Names = NAMES
+
+local function folder(): Folder
+	local f = ReplicatedStorage:FindFirstChild("Remotes")
+	if f then
+		return f :: Folder
+	end
+	if RunService:IsServer() then
+		local nf = Instance.new("Folder")
+		nf.Name = "Remotes"
+		nf.Parent = ReplicatedStorage
+		return nf
+	end
+	return ReplicatedStorage:WaitForChild("Remotes") :: Folder
+end
+
+function Remotes.init()
+	assert(RunService:IsServer(), "Remotes.init is server only")
+	local f = folder()
+	for _, name in NAMES do
+		if not f:FindFirstChild(name) then
+			local r = Instance.new("RemoteEvent")
+			r.Name = name
+			r.Parent = f
+		end
+	end
+end
+
+function Remotes.get(name: string): RemoteEvent
+	return folder():WaitForChild(name) :: RemoteEvent
+end
+
+return Remotes

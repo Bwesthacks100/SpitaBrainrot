@@ -1,0 +1,64 @@
+--!strict
+-- Studio only: tests/ is not Rojo-mapped. Paste this file into a temporary ModuleScript under
+-- ServerScriptService, then in the command bar: require(game.ServerScriptService.LaunchSpec)()
+-- Returns number of failures. Mirrors tests/node/run.js against the REAL Luau modules.
+-- STATUS: not yet run (no Studio session available to this task); see state/TESTS.md.
+
+local RS = game:GetService("ReplicatedStorage")
+local SSS = game:GetService("ServerScriptService")
+local LaunchMath = require(RS.Shared.LaunchMath)
+local Config = require(RS.Shared.Config)
+local ShotLogic = require(SSS.Server.ShotLogic)
+local DataService = require(SSS.Server.DataService)
+
+return function(): number
+	local failures = 0
+	local function check(name: string, cond: boolean)
+		if not cond then
+			failures += 1
+		end
+		print((cond and "PASS " or "FAIL ") .. name)
+	end
+
+	local function shot(meter: number)
+		local st = ShotLogic.newState()
+		ShotLogic.begin(st, 0, true)
+		local t = meter * Config.Shot.MeterPeriod / 2
+		return ShotLogic.release(st, t, t, true, 10, 0)
+	end
+
+	local weak, normal, perfect = shot(0.2), shot(0.65), shot(0.93)
+	check("tiers", weak.tier == "Weak" and normal.tier == "Good" and perfect.tier == "Perfect")
+	check("distance increases with tier", (weak.distance :: number) < (normal.distance :: number) and (normal.distance :: number) < (perfect.distance :: number))
+
+	local st = ShotLogic.newState()
+	check("begin off-pad rejected", ShotLogic.begin(st, 0, true).ok and ShotLogic.cancel(st) and ShotLogic.begin(st, 0, false).reason == "out_of_pad")
+	ShotLogic.begin(st, 0, true)
+	check("release off-pad rejected", ShotLogic.release(st, 1, 1, false, 10, 0).reason == "out_of_pad")
+
+	local c = ShotLogic.newState()
+	ShotLogic.begin(c, 0, true)
+	ShotLogic.cancel(c)
+	check("cancelled input yields no shot", ShotLogic.release(c, 1, 1, true, 10, 0).reason == "not_charging")
+
+	check("rarity inclusive", LaunchMath.rarityFor(100) == "Common" and LaunchMath.rarityFor(100.001) == "Uncommon")
+	check("balance example", math.abs(LaunchMath.runnerSpeed(6) - 32) < 1e-9 and math.abs(250 / 32 - 7.8125) < 1e-9)
+
+	-- DataService: a failed load must never be saved over.
+	local writes = 0
+	DataService.setBackend({
+		update = function(_key, _fn)
+			writes += 1
+			return false, "simulated outage"
+		end,
+	})
+	local fake = { UserId = -1 } :: any
+	Config.Data.RetryDelay = 0
+	local entry = DataService.load(fake)
+	local before = writes
+	check("failed load is read-only", entry.loadFailed and DataService.save(fake) == false and writes == before)
+	DataService.setBackend(nil)
+
+	print(failures == 0 and "ALL PASS" or (failures .. " FAILED"))
+	return failures
+end

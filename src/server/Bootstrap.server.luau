@@ -1,0 +1,73 @@
+--!strict
+-- Server entry point. Runs exactly once per server.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Util = require(Shared:WaitForChild("Util"))
+
+if not Util.runOnce("ServerBootstrap") then
+	warn("[Spit] server bootstrap attempted twice; ignoring")
+	return
+end
+
+local Config = require(Shared:WaitForChild("Config"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local DataService = require(script.Parent:WaitForChild("DataService"))
+local WorldBuilder = require(script.Parent:WaitForChild("WorldBuilder"))
+local ShotService = require(script.Parent:WaitForChild("ShotService"))
+
+print("[Spit] server bootstrap")
+
+Remotes.init()
+WorldBuilder.build()
+DataService.start()
+ShotService.start()
+
+local slots: { [number]: Player } = {}
+
+local function assignSlot(player: Player)
+	for i = 1, Config.World.SpawnSlots do
+		if slots[i] == nil then
+			slots[i] = player
+			local spawn = WorldBuilder.spawnFor(i)
+			if spawn then
+				player.RespawnLocation = spawn
+			end
+			return
+		end
+	end
+end
+
+local function sync(player: Player)
+	local profile = DataService.get(player)
+	if profile then
+		Remotes.get("ProfileSync"):FireClient(player, profile.bestDistance, profile.settings, profile.power, profile.speedLevel)
+	end
+end
+
+local function onJoin(player: Player)
+	DataService.load(player)
+	sync(player)
+end
+
+-- A client that connects after the push above asks again.
+Remotes.get("ProfileSync").OnServerEvent:Connect(sync)
+
+-- Slot assignment is synchronous so RespawnLocation is set before the first character spawns.
+Players.PlayerAdded:Connect(function(p)
+	assignSlot(p)
+	task.spawn(onJoin, p)
+end)
+for _, p in Players:GetPlayers() do
+	assignSlot(p)
+	task.spawn(onJoin, p)
+end
+Players.PlayerRemoving:Connect(function(p)
+	for i, owner in slots do
+		if owner == p then
+			slots[i] = nil
+		end
+	end
+end)

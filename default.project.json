@@ -1,0 +1,35 @@
+{
+  "name": "SpitABrainrot",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Shared": { "$path": "src/shared" }
+    },
+    "ServerStorage": {
+      "$className": "ServerStorage",
+      "Templates": { "$className": "Folder" }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "Server": { "$path": "src/server" }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "Client": { "$path": "src/client" }
+      }
+    },
+    "StarterGui": { "$className": "StarterGui" },
+    "Workspace": {
+      "$className": "Workspace",
+      "Lobby": { "$className": "Folder" },
+      "Bases": { "$className": "Folder" },
+      "Alley": { "$className": "Folder" },
+      "Shops": { "$className": "Folder" },
+      "Events": { "$className": "Folder" },
+      "SafeLine": { "$className": "Folder" }
+    }
+  }
+}

@@ -1,1 +1,33 @@
-# spit-a-brainrot
+# Spit a Brainrot!
+
+Original eight-player Roblox simulator in Luau. A longer spit gives a better creature and a faster pursuing wall.
+This repo is built by the PAM mission; start every session with `requirements/MASTER.md`, then `state/CURRENT.md` and `state/TASKS.md`.
+
+## Status
+Tasks 01-Foundation and 02-Launch are implemented. Studio runtime checks are **pending** (see `state/TESTS.md`).
+
+## Setup
+1. Install [Rojo](https://rojo.space) (and the Studio plugin). Nothing else is required.
+2. `rojo serve` in this folder, then **Connect** from Studio on an empty Baseplate (delete the baseplate part; the script builds the world).
+   Or build a file: `rojo build -o build/SpitABrainrot.rbxlx`.
+3. Game Settings -> Players -> Max Players = 8 (cannot be set from scripts).
+4. Press Play. Output should show exactly one `[Spit] server bootstrap` and one `[Spit] client bootstrap` per client.
+
+Do not publish without the owner's approval.
+
+## Controls
+Walk onto the purple pad. Hold left mouse, the touch **Hold / Spit** button or controller R2, then release.
+Release near the peak for longer shots; releasing early gives intentional short shots. `X` / controller B or X / touch **Cancel** cancels.
+`R`, controller Y or the top-right button toggles reduced camera motion (saved in the profile).
+
+## Tests
+```
+npm test
+```
+Needs only Node (no install). It checks the Rojo mapping, that mapped files exist, that each bootstrap is guarded to run once, persistence guard rails, and a JS mirror of the balance and shot math whose constants are parsed from `src/shared/Config.luau`.
+It does **not** execute Luau. `tests/studio/Launch.spec.luau` runs the real modules in Studio (see its header).
+
+## Saves
+`DataService` uses `SpitBrainrotProfiles_Dev` in Studio or unpublished places, and `SpitBrainrotProfiles` only in published servers. A failed load makes the session read-only so defaults can never overwrite real data.
+
+Module ownership: `docs/ARCHITECTURE.md`.
