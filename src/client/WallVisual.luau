@@ -99,7 +99,7 @@ local function place(w: Wall)
 	local st = w.state
 	local t = workspace:GetServerTimeNow() - (st.startedAt or 0)
 	local s = ChaseMath.wallPos(st.wallStart or 0, st.wallSpeed or 0, t) + w.correction
-	local home = Config.World.PadPosition
+	local home = ChaseMath.home()
 	-- Front face at s; the body trails behind it (farther from home).
 	local centre = home + Config.World.Forward * (s + Config.Chase.WallThickness / 2)
 	w.part.CFrame = CFrame.new(centre.X, Config.Chase.WallHeight / 2, centre.Z)
@@ -119,6 +119,11 @@ local function ensureLoop()
 end
 
 function WallVisual.spawn(state: Types.RunState)
+	local existing = walls[state.userId]
+	if existing and existing.state.runId == state.runId then
+		existing.state = state -- Escape refreshes the held wall; no rebuild, no flicker
+		return
+	end
 	WallVisual.remove(state.userId, false)
 	local w: Wall = { part = build(state), state = state, correction = 0, dissolving = false }
 	walls[state.userId] = w

@@ -151,12 +151,12 @@ local function startEscape(st: Types.RunState)
 		if not cur or not root or not cam then
 			return
 		end
-		local home = Config.World.PadPosition
+		local home = ChaseMath.home()
 		local s = ChaseMath.alongAlley(root.Position, home, Config.World.Forward)
 		local look = cam.CFrame.LookVector
 		ChaseHud.update(s, wallNow(cur), cur.landing or 0, home - root.Position, Vector3.new(look.X, 0, look.Z), ClientState.reducedMotion, hum)
 		-- Ask the server to re-check once home. The claim proves nothing; it only skips one frame.
-		if not claimed and s <= Config.Chase.FinishTolerance then
+		if not claimed and s <= 0 then
 			claimed = true
 			Remotes.get("RunFinishClaim"):FireServer(cur.runId)
 		end
@@ -201,6 +201,9 @@ local function onRunState(st: Types.RunState)
 		CameraRig.recover()
 		return
 	end
+	if st.phase == "Reveal" then
+		WallVisual.spawn(st) -- the wall waits behind the landing point, held until RUN
+	end
 	if not mine then
 		return
 	end
@@ -212,7 +215,7 @@ local function onRunState(st: Types.RunState)
 		local at = (st.impact or Vector3.zero) + Vector3.new(0, 3, 0)
 		burst(at + Vector3.new(0, 3, 0), style.Color, st.rarity or "Common")
 		ChaseHud.reveal(st, ClientState.reducedMotion)
-		local home = Config.World.PadPosition
+		local home = ChaseMath.home()
 		CameraRig.cinematic(function()
 			local _, root = character()
 			local p = if root then root.Position else at
@@ -243,6 +246,12 @@ local function onRunState(st: Types.RunState)
 end
 
 function ChaseClient.start()
+	ChaseHud.onPlace(function(itemId: string)
+		Remotes.get("PlaceCreature"):FireServer(itemId)
+	end)
+	Remotes.get("PlaceResult").OnClientEvent:Connect(function(itemId: string, ok: boolean)
+		ChaseHud.placed(itemId, ok)
+	end)
 	Remotes.get("RunState").OnClientEvent:Connect(onRunState)
 	Remotes.get("RunSync").OnClientEvent:Connect(function(sync: Types.RunSync)
 		local cur = current

@@ -309,12 +309,14 @@ test('capture allowance never kills a runner the tie rule would save', () => {
   assert.strictEqual(M.isCaught(-v * CH.TieEpsilon * 2, v, CH.TieEpsilon), true);
   assert.strictEqual(M.isCaught(3, v, CH.TieEpsilon), false);
 });
-test('movement validation: teleporting past speed*time+slack is clamped, honest running is not', () => {
-  const v = M.runnerSpeed(0);
-  assert.ok(M.minAllowedS(100, 2, v, CH.ProgressSlack) <= 100 - v * 2);
-  assert.ok(100 - v * 2 >= M.minAllowedS(100, 2, v, CH.ProgressSlack), 'honest runner stays legal');
-  assert.ok(0 < M.minAllowedS(100, 2, v, CH.ProgressSlack), 'a teleport to home at t=2 is illegal');
-  assert.strictEqual(M.minAllowedS(100, -1, v, CH.ProgressSlack), 100 - CH.ProgressSlack);
+test('finish line is the visible safe line, shared by SafeLine, ChaseMath.home and both crossing times', () => {
+  assert.strictEqual(M.C.safeLineZ, 12);
+  assert.ok(read('src/server/WorldBuilder.luau').includes('Config.World.SafeLineZ'));
+  assert.ok(/Vector3\.new\(pad\.X, pad\.Y, Config\.World\.SafeLineZ\)/.test(read('src/shared/ChaseMath.luau')));
+  const sv = read('src/server/ChaseService.luau');
+  assert.ok(/wallCrossTime\(rec\.wallStart, rec\.wallSpeed, 0\)/.test(sv) && /crossingTime\(rec\.prevS, rec\.prevT, s, t, 0\)/.test(sv));
+  assert.ok(!/FinishTolerance/.test(sv), 'the server has no early-finish tolerance');
+  assert.ok(/landing = ChaseMath\.alongAlley\(impact, ChaseMath\.home\(\)/.test(read('src/server/ShotService.luau')));
 });
 test('suggestion: speed when even half the shot is unsafe, otherwise a shorter shot', () => {
   assert.strictEqual(M.suggestion(2000, 0), 'speed');
@@ -491,6 +493,79 @@ test('retry after capture skips the shot cooldown; nothing else changes', () => 
   assert.ok(r.flightTime > 0);
 });
 
+console.log('Movement validation (service-level mirror of stepEscape)');
+// z of the safe line is 12; an avatar at alley distance s stands at z = 12 - s.
+const zAt = (s) => M.C.safeLineZ - s;
+function runWith(landing, level, plan, dt = 1 / 60) {
+  const rec = M.newEscape(landing, level, zAt(landing));
+  let x = 0, y = 3, z = zAt(landing), t = 0, out = { done: null };
+  for (let i = 0; i < 60 * 60 && !out.done; i++) {
+    t = (i + 1) * dt;
+    [x, y, z] = plan(t, { x, y, z, rec });
+    out = M.stepEscapeMirror(rec, x, y, z, t);
+  }
+  return { out, rec, t };
+}
+const runSpeed = (level) => (t, p) => [p.x, p.y, Math.max(p.z + M.runnerSpeed(level) / 60, -1e9)]; // runs toward home (+z)
+test('honest runner at speed 0 beats a D=40 wall and finishes at the safe line (z=12)', () => {
+  const { out, rec } = runWith(40, 0, runSpeed(0));
+  assert.strictEqual(out.done, 'finish');
+  near(rec.walker.z, 12, 0.5, 'finished at the visible line, not 14 studs earlier');
+  assert.strictEqual(M.decide(out.t, rec.wallTime, M.C.chase.TieEpsilon), 'success');
+});
+test('STATIONARY then teleport home: no award (landing 40, speed 20, t=1.6)', () => {
+  let teleported = false;
+  const { out } = runWith(40, 0, (t, p) => {
+    if (t >= 1.6 && !teleported) { teleported = true; return [p.x, p.y, 12]; }
+    return [p.x, p.y, p.z];
+  });
+  assert.strictEqual(out.done, 'captured', 'the teleport is refused each frame and the wall wins');
+});
+test('banked time is capped: a runner idle for 5 s cannot move more than the ProgressSlack in one step', () => {
+  const w = { x: 0, y: 3, z: 0, bucket: 0, t: 0 };
+  assert.strictEqual(M.acceptStep(w, 0, 3, 0, 5, 20), true);
+  assert.strictEqual(M.acceptStep(w, 0, 3, -(M.C.chase.ProgressSlack + 1), 5.001, 20), false);
+  assert.strictEqual(M.acceptStep(w, 0, 3, -(M.C.chase.ProgressSlack - 1), 5.002, 20), true);
+});
+test('OFF-WORLD finish positions award nothing (X=10000, Y=10000, NaN, Infinity)', () => {
+  for (const bad of [[10000, 3, 12], [0, 10000, 12], [NaN, 3, 12], [0, 3, Infinity], [0, -500, 12]]) {
+    const { out } = runWith(40, 0, (t, p) => (t >= 1 ? bad : [p.x, p.y, p.z]));
+    assert.notStrictEqual(out.done, 'finish', JSON.stringify(bad));
+  }
+});
+test('a lag-spike catch-up inside the budget is accepted; sustained speed hacking is not', () => {
+  const w = { x: 0, y: 3, z: 100, bucket: 0, t: 0 };
+  assert.ok(M.acceptStep(w, 0, 3, 100 - 6, 0.3, 20), 'one 0.3 s hitch of honest running');
+  const { out } = runWith(250, 0, (t, p) => [p.x, p.y, p.z + M.runnerSpeed(0) * 3 / 60]); // 3x speed
+  assert.notStrictEqual(out.done, 'finish', 'triple speed never reaches home inside the wall time');
+});
+test('a runner who stands still is captured; a slow level-0 runner at D=250 loses, level 6 wins', () => {
+  assert.strictEqual(runWith(60, 0, (t, p) => [p.x, p.y, p.z]).out.done, 'captured');
+  const slow = runWith(250, 0, runSpeed(0)), fast = runWith(250, 6, runSpeed(6));
+  assert.strictEqual(slow.out.done === 'finish' ? M.decide(slow.out.t, slow.rec.wallTime, M.C.chase.TieEpsilon) : 'captured', 'captured');
+  assert.strictEqual(M.decide(fast.out.t, fast.rec.wallTime, M.C.chase.TieEpsilon), 'success');
+});
+test('FULL LOOP (mirror): shot -> flight -> reveal -> countdown -> escape -> finish -> one award; then a captured retry', () => {
+  const s = M.newRun(), p = { inventory: [] };
+  const cycle = (level, plan, id) => {
+    assert.ok(M.beginRun(s).ok);
+    assert.ok(M.launchRun(s, item(id), 0, 1.5));
+    const phases = [];
+    for (const t of [1.5, 1.5 + CH.RevealSeconds, 1.5 + CH.RevealSeconds + CH.CountdownSeconds]) phases.push(...M.advance(s, t));
+    assert.deepStrictEqual(phases, ['Reveal', 'Countdown', 'Escape']);
+    const { out, rec } = runWith(40, level, plan);
+    if (out.done === 'finish') M.finishRun(s, p, s.runId, out.t, rec.wallTime);
+    else M.settle(s, p, s.runId, 'captured');
+    return s.outcome;
+  };
+  assert.strictEqual(cycle(0, runSpeed(0), 'w1'), 'success');
+  assert.strictEqual(p.inventory.length, 1);
+  assert.strictEqual(cycle(0, (t, q) => [q.x, q.y, q.z], 'l1'), 'captured');
+  assert.strictEqual(p.inventory.length, 1);
+  assert.strictEqual(cycle(0, runSpeed(0), 'w2'), 'success');
+  assert.deepStrictEqual(p.inventory.map((i) => i.id), ['w1', 'w2']);
+});
+
 console.log('Independent runners');
 test('two simultaneous runners: each has its own wall; one wall passing the other runner is harmless', () => {
   const A = { landing: 250, level: 0, run: runToEscape(item('A')), p: profile() };
@@ -505,18 +580,18 @@ test('two simultaneous runners: each has its own wall; one wall passing the othe
   assert.ok(M.wallPos(B.start, B.v, 4.3) < aRunnerS, "B's wall has passed A's runner");
   assert.strictEqual(A.run.phase, 'Escape', "A's run is untouched by B's wall");
   // Outcomes resolve per player: B is fast enough, A is too slow at level 0.
-  const bWall = M.wallCrossTime(B.start, B.v, CH.FinishTolerance);
-  const aWall = M.wallCrossTime(A.start, A.v, CH.FinishTolerance);
-  M.finishRun(B.run, B.p, B.run.runId, (40 - CH.FinishTolerance) / M.runnerSpeed(0), bWall);
-  M.finishRun(A.run, A.p, A.run.runId, (250 - CH.FinishTolerance) / M.runnerSpeed(0), aWall);
+  const bWall = M.wallCrossTime(B.start, B.v, 0);
+  const aWall = M.wallCrossTime(A.start, A.v, 0);
+  M.finishRun(B.run, B.p, B.run.runId, 40 / M.runnerSpeed(0), bWall);
+  M.finishRun(A.run, A.p, A.run.runId, 250 / M.runnerSpeed(0), aWall);
   assert.strictEqual(B.p.inventory.length, 1);
   assert.strictEqual(A.p.inventory.length, 0);
   assert.strictEqual(A.run.outcome, 'captured');
   assert.strictEqual(B.run.outcome, 'success');
 });
 test('a speed upgrade turns the same shot from a capture into a win without changing the wall', () => {
-  const d = 250, wallT = M.wallCrossTime(M.wallStart(d), M.wallSpeedFor(d), CH.FinishTolerance);
-  const t0 = (d - CH.FinishTolerance) / M.runnerSpeed(0), t6 = (d - CH.FinishTolerance) / M.runnerSpeed(6);
+  const d = 250, wallT = M.wallCrossTime(M.wallStart(d), M.wallSpeedFor(d), 0);
+  const t0 = d / M.runnerSpeed(0), t6 = d / M.runnerSpeed(6);
   assert.strictEqual(M.decide(t0, wallT, CH.TieEpsilon), 'captured');
   assert.strictEqual(M.decide(t6, wallT, CH.TieEpsilon), 'success');
   assert.strictEqual(M.wallSpeedFor(d), 12 + 0.08 * d);
@@ -576,9 +651,48 @@ test('DataService source matches: version 2, v1->v2 step keeps fields, default h
   assert.ok(/inventory = \{\},/.test(sv));
   assert.ok(!/raw\.(money|power|speedLevel|bestDistance)\s*=/.test(sv.match(/local migrations[\s\S]*?\n\}\n/)[0]));
 });
-test('profile is dirtied only by an award (source)', () => {
+test('profile is dirtied only by an award or a valid placement (source)', () => {
   const sv = read('src/server/ChaseService.luau');
-  assert.strictEqual((sv.match(/DataService\.markDirty/g) || []).length, 1);
+  assert.strictEqual((sv.match(/DataService\.markDirty/g) || []).length, 2);
+});
+
+console.log('Presentation and placement');
+test('capture of a non-Common run still describes rarity and wall name (item survives resolution)', () => {
+  const sv = read('src/server/ChaseService.luau');
+  assert.ok(/local pending = rec\.item\s*local rarity = pending and pending\.rarity/.test(sv));
+  assert.ok(!/local pending = rec\.logic\.pending/.test(sv));
+  // The rarity -> wall/color lookup that describe() and the client use exists for every rarity.
+  for (const r of M.C.rarity) assert.ok(M.C.wallNames[r.name], r.name);
+});
+test('creature is rolled on impact (Reveal), not at release', () => {
+  const sv = read('src/server/ChaseService.luau');
+  const reveal = sv.slice(sv.indexOf('phase == "Reveal" then'));
+  assert.ok(reveal.indexOf('pickCreature') > 0 && reveal.indexOf('pickCreature') < reveal.indexOf('makeCarry'));
+  assert.ok(!/creature = ChaseMath\.pickCreature\(rarity/.test(sv));
+});
+test('wall is spawned on Reveal for every client and refreshed (not rebuilt) on Escape', () => {
+  const c = read('src/client/ChaseClient.luau'), w = read('src/client/WallVisual.luau');
+  assert.ok(/st\.phase == "Reveal" then\s*WallVisual\.spawn\(st\)/.test(c));
+  assert.ok(/existing\.state\.runId == state\.runId/.test(w));
+  assert.ok(/toAll\(describe\(rec, "Reveal"\)\)/.test(read('src/server/ChaseService.luau')));
+});
+test('avatar glides to impact during Reveal on the server (cinematic move)', () => {
+  assert.ok(/CinematicSeconds\) , 0, 1\)|CinematicSeconds, 0, 1\)/.test(read('src/server/ChaseService.luau')));
+});
+test('placement: owned item is marked once; unknown, repeated and non-string ids change nothing', () => {
+  const p = { inventory: [item('a'), item('b')] };
+  assert.strictEqual(M.placeItem(p, 'a'), true);
+  assert.strictEqual(M.placeItem(p, 'a'), false);
+  assert.strictEqual(M.placeItem(p, 'zzz'), false);
+  assert.strictEqual(M.placeItem(p, 42), false);
+  assert.strictEqual(M.placeItem(p, { id: 'b' }), false);
+  assert.deepStrictEqual(p.inventory.map((i) => !!i.placed), [true, false]);
+});
+test('placement button has an Activated handler wired to a rate-limited, validated server remote', () => {
+  const h = read('src/client/ChaseHud.luau'), sv = read('src/server/ChaseService.luau');
+  assert.ok(/placeButton\.Activated:Connect/.test(h) && !/display-only/.test(h));
+  assert.ok(/PlaceCreature"\)\.OnServerEvent:Connect\(function\(player, itemId: any\)\s*if not placeLimiter:allow/.test(sv));
+  assert.ok(/RunLogic\.place\(profile, itemId\)/.test(sv));
 });
 
 console.log('Request limiting');

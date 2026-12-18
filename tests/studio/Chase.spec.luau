@@ -82,6 +82,15 @@ return function(): number
 	ShotLogic.clearCooldown(st)
 	check("retry skips cooldown", ShotLogic.begin(st, 1.5, true).ok)
 
+	-- Movement validation and placement
+	local w = { x = 0, y = 3, z = 0, bucket = 0, t = 0 }
+	check("idle then teleport refused", ChaseMath.acceptStep(w, 0, 3, 0, 5, 20) and not ChaseMath.acceptStep(w, 0, 3, -(Config.Chase.ProgressSlack + 1), 5.001, 20))
+	check("off-world refused", not ChaseMath.acceptStep(w, 10000, 3, 0, 5.002, 20) and not ChaseMath.acceptStep(w, 0, 10000, 0, 5.003, 20))
+	local pp = profile()
+	table.insert(pp.inventory, item("pl"))
+	check("placement marks once", RunLogic.place(pp, "pl") and not RunLogic.place(pp, "pl") and not RunLogic.place(pp, 5))
+	check("home is the safe line", ChaseMath.home().Z == Config.World.SafeLineZ)
+
 	-- Migration
 	local v1: any = { version = 1, money = 500, power = 14, speedLevel = 3, bestDistance = 99, settings = { reducedCameraMotion = true }, lastLogout = 5 }
 	local m: any = DataService.migrate(v1)

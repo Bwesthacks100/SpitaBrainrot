@@ -112,7 +112,7 @@ function ShotService.start()
 			DataService.markDirty(player)
 		end
 		-- Wall speed and rarity use the actual landing distance from home, not the nominal shot.
-		local landing = ChaseMath.alongAlley(impact, pad, WorldBuilder.Forward)
+		local landing = ChaseMath.alongAlley(impact, ChaseMath.home(), WorldBuilder.Forward)
 		local spare = LaunchMath.spareSeconds(landing, profile.speedLevel)
 		local result: Types.ShotResult = {
 			userId = player.UserId,
@@ -128,7 +128,7 @@ function ShotService.start()
 			risk = LaunchMath.riskLabel(spare),
 			rarity = LaunchMath.rarityFor(landing),
 		}
-		ChaseService.onLaunch(player, { landing = landing, impact = impact, flightTime = r.flightTime :: number }, profile)
+		ChaseService.onLaunch(player, { landing = landing, impact = impact, origin = launchOrigin, flightTime = r.flightTime :: number }, profile)
 		Remotes.get("ShotResult"):FireAllClients(result)
 	end)
 

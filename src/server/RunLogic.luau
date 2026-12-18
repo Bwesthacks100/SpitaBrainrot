@@ -167,4 +167,22 @@ function RunLogic.finish(s: State, profile: Types.Profile, runId: number, runner
 	return RunLogic.settle(s, profile, runId, ChaseMath.decide(runnerTime, wallTime, Config.Chase.TieEpsilon))
 end
 
+-- Placement option: marks one owned item as chosen for display (Economy builds on this).
+-- Unknown ids and repeats change nothing.
+function RunLogic.place(profile: Types.Profile, itemId: any): boolean
+	if type(itemId) ~= "string" then
+		return false
+	end
+	for _, item in profile.inventory do
+		if item.id == itemId then
+			if item.placed then
+				return false
+			end
+			item.placed = true
+			return true
+		end
+	end
+	return false
+end
+
 return RunLogic

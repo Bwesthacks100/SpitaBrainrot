@@ -61,7 +61,7 @@ function WorldBuilder.build()
 	padPart.Orientation = Vector3.new(0, 0, 90)
 
 	-- Safe line: bright strip on the lobby side of the pad (runners must cross back over it).
-	part(safe, "SafeLine", Vector3.new(120, 0.2, 2), Vector3.new(0, 1.05, 12), Color3.fromRGB(80, 220, 120))
+	part(safe, "SafeLine", Vector3.new(120, 0.2, 2), Vector3.new(0, 1.05, Config.World.SafeLineZ), Color3.fromRGB(80, 220, 120))
 
 	-- Straight alley along -Z with distance markers.
 	local mid = pad + WorldBuilder.Forward * (W.AlleyLength / 2)

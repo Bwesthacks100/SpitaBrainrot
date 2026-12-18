@@ -31,6 +31,8 @@ local panelTip: TextLabel
 local placeButton: TextButton
 local sound: Sound
 local panelToken = 0
+local itemId: string? = nil -- the creature the success panel offers to place
+local placeCallback: ((string) -> ())? = nil
 
 local function text(parent: Instance, size: UDim2, pos: UDim2, textSize: number): TextLabel
 	local t = Instance.new("TextLabel")
@@ -107,12 +109,18 @@ function ChaseHud.build()
 	placeButton.Size = UDim2.fromOffset(300, 44)
 	placeButton.Font = Enum.Font.FredokaOne
 	placeButton.TextSize = 20
-	placeButton.AutoButtonColor = false -- display-only stub until the Economy task adds placement
-	placeButton.Text = "Place on your base (coming soon)"
-	placeButton.BackgroundColor3 = Color3.fromRGB(70, 70, 90)
-	placeButton.TextColor3 = Color3.fromRGB(200, 200, 215)
+	placeButton.Text = "Place on your base"
+	placeButton.BackgroundColor3 = Color3.fromRGB(60, 160, 90)
+	placeButton.TextColor3 = Color3.new(1, 1, 1)
 	placeButton.Parent = panel
 	Instance.new("UICorner", placeButton)
+	placeButton.Activated:Connect(function()
+		if itemId and placeCallback and placeButton.Active then
+			placeButton.Active = false
+			placeButton.Text = "Placing..."
+			placeCallback(itemId)
+		end
+	end)
 
 	sound = Instance.new("Sound")
 	sound.Name = "WallProximity"
@@ -120,6 +128,20 @@ function ChaseHud.build()
 	sound.Looped = true
 	sound.Volume = 0
 	sound.Parent = gui
+end
+
+function ChaseHud.onPlace(cb: (string) -> ())
+	placeCallback = cb
+end
+
+-- Server answer to the placement request. Passive income arrives with the Economy task.
+function ChaseHud.placed(id: string, ok: boolean)
+	if id ~= itemId then
+		return
+	end
+	placeButton.Text = if ok then "Placed! (income starts with Economy)" else "Could not place"
+	placeButton.BackgroundColor3 = if ok then Color3.fromRGB(70, 70, 90) else Color3.fromRGB(160, 70, 60)
+	placeButton.Active = not ok
 end
 
 local function formatNumber(n: number): string
@@ -220,6 +242,10 @@ function ChaseHud.success(state: Types.RunState, reduced: boolean)
 	panelRarity.Text, panelRarity.TextColor3 = state.rarity or "", style.Color
 	panelIncome.Text = ("Income: $%s / sec"):format(formatNumber(state.income or 0))
 	panelTip.Visible = false
+	itemId = state.itemId
+	placeButton.Active = state.itemId ~= nil
+	placeButton.Text = "Place on your base"
+	placeButton.BackgroundColor3 = Color3.fromRGB(60, 160, 90)
 	placeButton.Visible = true
 	if not reduced then
 		panel.Size = UDim2.fromOffset(120, 80)
@@ -236,6 +262,7 @@ function ChaseHud.captured(state: Types.RunState, reduced: boolean)
 		then "Tip: buy a speed upgrade, or spit a shorter shot."
 		else "Tip: a shorter shot gives you a slower wall."
 	panelTip.Visible = true
+	itemId = nil
 	placeButton.Visible = false
 	if not reduced then
 		-- Cartoon squash: flattened and wide, then bouncing up to size.

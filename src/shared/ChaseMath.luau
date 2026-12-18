@@ -75,9 +75,36 @@ function ChaseMath.isCaught(gap: number, wallSpeedNow: number, eps: number): boo
 	return gap < -wallSpeedNow * eps
 end
 
--- Lowest s the runner may legitimately have reached t seconds after RUN.
-function ChaseMath.minAllowedS(landing: number, t: number, runnerSpeed: number, slack: number): number
-	return landing - (runnerSpeed * math.max(t, 0) + slack)
+-- Home is the visible safe line: runner and wall race to the same physical line.
+function ChaseMath.home(): Vector3
+	local pad = Config.World.PadPosition
+	return Vector3.new(pad.X, pad.Y, Config.World.SafeLineZ)
+end
+
+export type Walker = { x: number, y: number, z: number, bucket: number, t: number }
+
+-- Movement validation against the previous ACCEPTED position. The budget refills at
+-- WalkSpeed * SpeedTolerance and is capped at ProgressSlack, so standing still never banks
+-- distance for a later teleport. Off-region positions are refused. Returns true when accepted
+-- (the walker advances); false means the caller must put the avatar back at (w.x, w.y, w.z).
+function ChaseMath.acceptStep(w: Walker, x: number, y: number, z: number, t: number, speed: number): boolean
+	local C = Config.Chase
+	local dt = math.max(t - w.t, 0)
+	w.t = t
+	w.bucket = math.min(w.bucket + speed * C.SpeedTolerance * dt, C.ProgressSlack)
+	if not (Util.isFiniteNumber(x) and Util.isFiniteNumber(y) and Util.isFiniteNumber(z)) then
+		return false
+	end
+	if math.abs(x - Config.World.PadPosition.X) > C.RegionHalfWidth or y > C.RegionMaxY or y < -10 then
+		return false
+	end
+	local d = math.sqrt((x - w.x) ^ 2 + (z - w.z) ^ 2)
+	if d > w.bucket then
+		return false
+	end
+	w.bucket -= d
+	w.x, w.y, w.z = x, y, z
+	return true
 end
 
 -- "speed" if even half the shot would not be safe at this level, otherwise "shorter".

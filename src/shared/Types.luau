@@ -17,6 +17,7 @@ export type InventoryItem = {
 	rarity: RarityName,
 	distance: number,
 	acquired: number,
+	placed: boolean?, -- set when the player picks the placement option (Economy builds on this)
 }
 
 export type Profile = {
@@ -70,6 +71,7 @@ export type RunState = {
 	runnerSpeed: number?,
 	startedAt: number?, -- GetServerTimeNow() when RUN happens (Countdown: when it will happen)
 	outcome: RunOutcome?,
+	itemId: string?,
 	suggestion: string?,
 	spare: number?,
 }

@@ -28,6 +28,9 @@ type Rec = {
 	logic: RunLogic.State,
 	landing: number,
 	impact: Vector3,
+	origin: Vector3,
+	item: Types.InventoryItem?, -- survives resolution so the result can still describe it
+	walker: ChaseMath.Walker,
 	speedLevel: number,
 	wallStart: number,
 	wallSpeed: number,
@@ -35,6 +38,7 @@ type Rec = {
 	escapeStart: number,
 	prevS: number,
 	prevT: number,
+	wallTime: number, -- seconds after RUN at which the wall reaches the safe line
 	lastSync: number,
 	saved: Saved?,
 	carry: Part?,
@@ -52,14 +56,15 @@ local function now(): number
 end
 
 local function home(): Vector3
-	return Config.World.PadPosition
+	return ChaseMath.home() -- the visible safe line
 end
 
 local function recFor(player: Player): Rec
 	local r = recs[player]
 	if not r then
 		r = {
-			player = player, logic = RunLogic.new(), landing = 0, impact = Vector3.zero, speedLevel = 0,
+			player = player, logic = RunLogic.new(), landing = 0, impact = Vector3.zero, origin = Vector3.zero, item = nil,
+			walker = { x = 0, y = 0, z = 0, bucket = 0, t = 0 }, wallTime = 0, speedLevel = 0,
 			wallStart = 0, wallSpeed = 0, runnerSpeed = 0, escapeStart = 0, prevS = 0, prevT = 0,
 			lastSync = 0, saved = nil, carry = nil, conns = {}, recoverAt = nil,
 		}
@@ -76,7 +81,7 @@ local function parts(player: Player): (Model?, BasePart?, Humanoid?)
 end
 
 local function describe(rec: Rec, phase: Types.RunPhase): Types.RunState
-	local pending = rec.logic.pending
+	local pending = rec.item
 	local rarity = pending and pending.rarity
 	local style = rarity and (Config.RarityStyle :: any)[rarity]
 	return {
@@ -149,7 +154,7 @@ local function makeCarry(rec: Rec)
 	destroyCarry(rec)
 	local char = rec.player.Character
 	local head = char and char:FindFirstChild("Head") :: BasePart?
-	local pending = rec.logic.pending
+	local pending = rec.item
 	if not head or not pending then
 		return
 	end
@@ -229,6 +234,7 @@ local function resolveOutcome(rec: Rec, outcome: Types.RunOutcome, result: RunLo
 	local profile = DataService.get(rec.player)
 	if outcome == "success" and result.awarded then
 		DataService.markDirty(rec.player) -- only a real award dirties the profile
+		state.itemId = result.awarded.id
 		state.creature = result.awarded.creature
 		state.rarity = result.awarded.rarity
 		state.income = (Config.Income :: any)[result.awarded.rarity]
@@ -254,7 +260,7 @@ local function recoverFromCapture(rec: Rec)
 	local _, root = parts(rec.player)
 	if root then
 		root.Anchored = false
-		local pad = home()
+		local pad = Config.World.PadPosition
 		root.CFrame = CFrame.lookAt(pad + Vector3.new(0, 3, 0), pad + Vector3.new(0, 3, 0) + Config.World.Forward)
 	end
 	unfreeze(rec)
@@ -270,8 +276,7 @@ local function settle(rec: Rec, outcome: Types.RunOutcome, runnerTime: number?)
 	local logic = rec.logic
 	local result: RunLogic.Settled
 	if runnerTime then
-		local wallTime = ChaseMath.wallCrossTime(rec.wallStart, rec.wallSpeed, Config.Chase.FinishTolerance)
-		result = RunLogic.finish(logic, profile, logic.runId, runnerTime, wallTime)
+		result = RunLogic.finish(logic, profile, logic.runId, runnerTime, rec.wallTime)
 	else
 		result = RunLogic.settle(logic, profile, logic.runId, outcome)
 	end
@@ -288,15 +293,26 @@ local function enterPhase(rec: Rec, phase: Types.RunPhase)
 			return cleanup(rec, "no_character")
 		end
 		freeze(rec)
-		local at = rec.impact + Vector3.new(0, 3, 0)
-		root.CFrame = CFrame.lookAt(at, at - Config.World.Forward) -- face home
+		-- The creature is rolled on impact from the landing-zone rarity (server only).
+		local item = rec.item
+		if item then
+			item.creature = ChaseMath.pickCreature(item.rarity, rng:NextNumber())
+		end
 		makeCarry(rec)
-		toRunner(rec, describe(rec, "Reveal"))
+		root.CFrame = CFrame.lookAt(rec.origin + Vector3.new(0, 3, 0), rec.origin + Vector3.new(0, 3, 0) - Config.World.Forward)
+		-- Everyone sees the reveal and the wall waiting behind the landing point; it holds until RUN.
+		toAll(describe(rec, "Reveal"))
 	elseif phase == "Countdown" then
 		toRunner(rec, describe(rec, "Countdown"))
 	elseif phase == "Escape" then
 		rec.escapeStart = rec.logic.escapeAt
 		rec.prevS, rec.prevT, rec.lastSync = rec.landing, 0, 0
+		local _, r0 = parts(rec.player)
+		if r0 then
+			local p0 = r0.Position
+			rec.walker = { x = p0.X, y = p0.Y, z = p0.Z, bucket = 0, t = 0 }
+			rec.prevS = ChaseMath.alongAlley(p0, home(), Config.World.Forward)
+		end
 		unfreeze(rec, rec.runnerSpeed) -- WalkSpeed is set by the server; `saved` kept for the final restore
 		toAll(describe(rec, "Escape"))
 	end
@@ -308,26 +324,21 @@ local function stepEscape(rec: Rec, t: number)
 		return cleanup(rec, "no_character")
 	end
 	local C = Config.Chase
-	local s = ChaseMath.alongAlley(root.Position, home(), Config.World.Forward)
-	if not Util.isFiniteNumber(s) then
-		return cleanup(rec, "bad_position")
+	local pos = root.Position
+	local w = rec.walker
+	if not ChaseMath.acceptStep(w, pos.X, pos.Y, pos.Z, t, rec.runnerSpeed) then
+		-- Teleport, off-region or faster than WalkSpeed allows: put the avatar back where it was.
+		root.CFrame = CFrame.new(w.x, w.y, w.z) * root.CFrame.Rotation
+		root.AssemblyLinearVelocity = Vector3.zero
 	end
-	-- Movement validation: the server set WalkSpeed, so progress beyond speed*time+slack is a teleport.
-	local minS = ChaseMath.minAllowedS(rec.landing, t, rec.runnerSpeed, C.ProgressSlack)
-	if s < minS then
-		local pos = root.Position
-		local fixed = pos + Config.World.Forward * (minS - s) -- back to the farthest legal point
-		root.CFrame = CFrame.new(fixed.X, pos.Y, fixed.Z) * root.CFrame.Rotation
-		s = minS
-	end
-	local crossed = ChaseMath.crossingTime(rec.prevS, rec.prevT, s, t, C.FinishTolerance)
+	local s = ChaseMath.alongAlley(Vector3.new(w.x, w.y, w.z), home(), Config.World.Forward)
+	local crossed = ChaseMath.crossingTime(rec.prevS, rec.prevT, s, t, 0)
 	rec.prevS, rec.prevT = s, t
 	if crossed then
 		return settle(rec, "success", crossed)
 	end
 	local wallS = ChaseMath.wallPos(rec.wallStart, rec.wallSpeed, t)
-	local wallTime = ChaseMath.wallCrossTime(rec.wallStart, rec.wallSpeed, C.FinishTolerance)
-	if ChaseMath.isCaught(ChaseMath.gap(wallS, s), rec.wallSpeed, C.TieEpsilon) or t > wallTime + C.TieEpsilon then
+	if ChaseMath.isCaught(ChaseMath.gap(wallS, s), rec.wallSpeed, C.TieEpsilon) or t > rec.wallTime + C.TieEpsilon then
 		return settle(rec, "captured", nil)
 	end
 	local clock = now()
@@ -347,7 +358,16 @@ local function step()
 		for _, phase in RunLogic.advance(rec.logic, clock) do
 			enterPhase(rec, phase)
 		end
-		if rec.logic.phase == "Escape" then
+		if rec.logic.phase == "Reveal" then
+			-- Cinematic move: the frozen avatar glides from the pad to the impact point.
+			local _, root = parts(rec.player)
+			if root then
+				local a = math.clamp((clock - rec.logic.landAt) / Config.Chase.CinematicSeconds, 0, 1)
+				local apex = LaunchMath.apexHeight(rec.landing) * 0.1
+				local at = LaunchMath.arcPoint(rec.origin, rec.impact, apex, a * a * (3 - 2 * a)) + Vector3.new(0, 3, 0)
+				root.CFrame = CFrame.lookAt(at, at - Config.World.Forward)
+			end
+		elseif rec.logic.phase == "Escape" then
 			stepEscape(rec, clock - rec.escapeStart)
 		end
 	end
@@ -373,8 +393,9 @@ function ChaseService.onCancel(player: Player)
 end
 
 export type Shot = {
-	landing: number, -- actual landing distance from home along the alley
+	landing: number, -- actual landing distance from the safe line along the alley
 	impact: Vector3,
+	origin: Vector3,
 	flightTime: number,
 }
 
@@ -388,15 +409,17 @@ function ChaseService.onLaunch(player: Player, shot: Shot, profile: Types.Profil
 	local rarity = LaunchMath.rarityFor(shot.landing)
 	local item: Types.InventoryItem = {
 		id = HttpService:GenerateGUID(false),
-		creature = ChaseMath.pickCreature(rarity, rng:NextNumber()),
+		creature = "", -- rolled on impact (Reveal)
 		rarity = rarity,
 		distance = shot.landing,
 		acquired = os.time(),
 	}
-	rec.landing, rec.impact, rec.speedLevel = shot.landing, shot.impact, profile.speedLevel
+	rec.landing, rec.impact, rec.origin, rec.speedLevel = shot.landing, shot.impact, shot.origin, profile.speedLevel
+	rec.item = item
 	rec.wallSpeed = ChaseMath.wallSpeed(shot.landing)
 	rec.wallStart = ChaseMath.wallStart(shot.landing)
 	rec.runnerSpeed = LaunchMath.runnerSpeed(profile.speedLevel)
+	rec.wallTime = ChaseMath.wallCrossTime(rec.wallStart, rec.wallSpeed, 0)
 	rec.saved, rec.recoverAt = nil, nil
 	RunLogic.launch(rec.logic, item, now(), shot.flightTime)
 	disconnectAll(rec)
@@ -435,6 +458,18 @@ function ChaseService.start(h: { clearCooldown: (Player) -> () })
 		if rec and rec.logic.runId == runId and rec.logic.phase == "Escape" then
 			stepEscape(rec, now() - rec.escapeStart)
 		end
+	end)
+	local placeLimiter = Util.newRateLimiter(Config.Chase.PlaceRateCount, Config.Chase.PlaceRateWindow)
+	Remotes.get("PlaceCreature").OnServerEvent:Connect(function(player, itemId: any)
+		if not placeLimiter:allow(player, os.clock()) then
+			return
+		end
+		local profile = DataService.get(player)
+		local ok = profile ~= nil and RunLogic.place(profile, itemId)
+		if ok then
+			DataService.markDirty(player)
+		end
+		Remotes.get("PlaceResult"):FireClient(player, itemId, ok)
 	end)
 	RunService.Heartbeat:Connect(step)
 end

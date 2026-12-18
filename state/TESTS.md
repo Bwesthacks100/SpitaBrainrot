@@ -36,3 +36,9 @@ Limits: mirror + source checks only. No Luau executed or type-checked (rojo, lua
 - P-013 (pending, Studio) reset/death during Flight, Reveal, Countdown, Escape: camera Custom, controls enabled, WalkSpeed restored, avatar unanchored (CameraRig.recover()).
 - P-014 (pending, Studio) HUD: home arrow direction, proximity sound loudness, shake off with Reduced Motion, success panel (rarity, income, placement stub), capture squash and tip.
 - Known risk to check in P-011: logical distance beyond AlleyLength (1200) has no floor; default power reaches only ~54 studs.
+
+## T-004 | 2026-12-18 | review fixes (Rex) | Node v22.22.1
+Command: `npm test` -> 92 passed, 0 failed.
+Fixes covered: leaky movement budget against the last ACCEPTED position (`ChaseMath.acceptStep`, capped at ProgressSlack, region check) so idle-then-teleport, X=10000 / Y=10000 / NaN / Infinity finishes award nothing; one finish line = the visible SafeLine (`Config.World.SafeLineZ`, `ChaseMath.home()`) for runner and wall, no early-finish tolerance on the server; wall spawned on Reveal for every client and held until RUN; placement button wired to server remote `PlaceCreature` (rate-limited, validated, `RunLogic.place`); presentation data survives resolution (`rec.item`) so non-Common captures keep rarity and wall name; creature rolled on impact; avatar glides to impact on the server during Reveal.
+New tests: service-level mirror of stepEscape (`stepEscapeMirror`), honest win finishing at z=12, stationary-then-teleport, banked-time cap, off-world positions, lag spike vs triple speed, full-loop mirror (win, captured retry, win -> inventory ids w1,w2), placement, source checks.
+Limits: still JS mirrors and source checks; ChaseService itself and the complete Roblox loop have NOT run. The loop demonstration (P-011) is the blocking first action for the next worker with Studio access.
