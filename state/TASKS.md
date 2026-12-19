@@ -13,5 +13,5 @@ Use pending, active, blocked, implemented awaiting verification, or passed. Link
 - 09-Social.md | implemented, Studio verified (real modules + live 2-client trade and gift) | T-024; pending: click/touch/controller activation of the Social menu, published-place rejoin and real DataStore leaderboards/MessagingService, a trade between two real accounts
 - 10-Events.md | implemented, Studio verified | T-025; pending: world-event visuals/audio seen on a real screen (screenshots unavailable), real-clock rollover on a published server, GUI activation
 - 11-Store.md | implemented, every product DISABLED with no id | T-026; pending (needs the owner): verify the catalog against current platform rules, create real passes/products, enable, then a Roblox-side test purchase; nothing was bought
-- 12-Polish.md | pending
+- 12-Polish.md | active | T-028 initial smoke and idle sample; eight-client start timed out at four clients; acceptance pending
 - 13-Release.md | pending

@@ -230,3 +230,8 @@ Fixes: (1) ProgressionClient lists rebuild only when a structural key changes (a
 ## T-027 | 2026-12-19 | Phase 09–11 review changes | Node v22; separate Studio working copy of rebuilt place
 `npm test` -> 302 passed, 0 failed. SocialSpec, EventsSpec and StoreSpec each returned 0 failures against the rebuilt Luau modules. The late-transfer test also checks that the first owner retains the received creature after 150 subsequent transfers.
 - Published DataStore, real purchase, and visual/input checks are deferred for later manual testing.
+
+## T-028 | 2026-12-19 | task 6 initial checks | isolated task 6 worktree and Studio copy
+`npm test` -> 302 passed, 0 failed; `npm run build:place` generated a 613724-byte place. Opened that place in a separate Studio instance and started solo Play. Server log snapshot: expected unpublished DataStore load failure/read-only warning, no other warnings/errors. Client had a character, Custom camera, SpitUi, SpitHud and ChaseHud.
+Idle solo MicroProfiler (3 s; edit/server/client share one process): 67 frames, mean 46.1 ms, p95 97.8 ms, 21.7 presented FPS; spikes dominated by Render Present/GPU wait. Stats total memory snapshot 3421.8 MB; no baseline, network measurement, active run or representative-device inference. See `docs/RELEASE-READINESS.md` for remaining checks.
+Eight-client multiplayer start timed out after detecting server and four clients; Studio MCP confirmed teardown. No eight-player run or profiling was completed.
