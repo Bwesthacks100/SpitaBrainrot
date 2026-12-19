@@ -27,7 +27,7 @@ local function current(key: string): any
 	return v
 end
 
-local function set(key: string, value: any)
+function SettingsMenu.set(key: string, value: any)
 	local ok = SettingsLogic.validate(key, value)
 	if ok == nil then
 		return
@@ -38,6 +38,7 @@ local function set(key: string, value: any)
 	Remotes.get("UiRequest"):FireServer("setting", key, ok)
 	SettingsMenu.refresh()
 end
+local set = SettingsMenu.set
 
 local function show(key: string): string
 	local spec = SettingsLogic.keys[key]

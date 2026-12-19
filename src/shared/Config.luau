@@ -388,6 +388,9 @@ Config.Ui = {
 -- First-run guide (07): the steps are TutorialLogic.steps; arrows are drawn by client/TutorialClient.
 Config.Tutorial = {
 	ArrowBobHeight = 2.5,
+	MarchRate = 2, -- chevrons travel this many spacings per second
+	HighlightRate = 4, -- lit chevron steps per second
+	BobRate = 4, -- radians per second of the marker bob
 	ArrowSpacing = 9, -- studs between the chevrons that lead the way
 	ArrowCount = 6,
 	ArrowHeight = 0.4,

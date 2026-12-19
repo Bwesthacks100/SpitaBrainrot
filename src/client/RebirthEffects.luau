@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
+local SettingsApply = require(script.Parent:WaitForChild("SettingsApply"))
 
 local RebirthEffects = {}
 
@@ -77,6 +78,12 @@ local function watch(player: Player)
 end
 
 function RebirthEffects.start()
+	-- Graphics and Reduced motion change how existing effects must look: rebuild them for everyone.
+	SettingsApply.onChange(function()
+		for _, p in Players:GetPlayers() do
+			task.defer(apply, p)
+		end
+	end)
 	for _, p in Players:GetPlayers() do
 		watch(p)
 	end

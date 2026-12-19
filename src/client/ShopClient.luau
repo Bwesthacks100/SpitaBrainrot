@@ -5,6 +5,7 @@
 -- stored creatures (place, favourite, sell), pads (take off, swap), every upgrade, spit styles.
 -- Display only: every action is a request the server validates.
 
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -55,7 +56,13 @@ local BASE_KINDS = { "Base", "Income", "Offline", "Storage", "Luck", "Mutation",
 
 local fmt = UiKit.fmt
 local label = UiKit.label
-local button = UiKit.button
+-- Buttons are named "<focusKey>|<label>" so a rebuilt list can find the one the controller had selected.
+local focusKey = ""
+local function button(parent: Instance, text: string, size: UDim2, color: Color3, onClick: () -> ()): TextButton
+	local b = UiKit.button(parent, text, size, color, onClick)
+	b.Name = focusKey .. "|" .. text:gsub("[%s%*]", ""):gsub("\n.*", "")
+	return b
+end
 
 local GOOD, BAD = UiKit.colors.good, UiKit.colors.bad
 
@@ -177,6 +184,7 @@ local function buildManage()
 	local hasItems = false
 	for _, it in snapshot.items or {} do
 		hasItems = true
+		focusKey = "item" .. it.id
 		local r = row(44)
 		local entry = WorldData.entry(it.creature)
 		if entry then
@@ -211,6 +219,7 @@ local function buildManage()
 
 	header(("Pads  (%d slots)  - tap Swap, then another pad"):format(snapshot.slots or 0))
 	for i = 1, snapshot.slots or 0 do
+		focusKey = "pad" .. i
 		local p = snapshot.pads and snapshot.pads[tostring(i)]
 		local r = row(36)
 		local t = label(r, UDim2.new(0.5, 0, 1, 0), UDim2.new(0, 6, 0, 0), 14)
@@ -241,6 +250,7 @@ local function buildManage()
 	end
 
 	header("Upgrades  (buy size:)")
+	focusKey = "bulk"
 	local sizes = row(36)
 	local lay = Instance.new("UIListLayout")
 	lay.FillDirection = Enum.FillDirection.Horizontal
@@ -256,6 +266,7 @@ local function buildManage()
 		bulkButtons[tostring(step)].LayoutOrder = index
 	end
 	for _, kind in BASE_KINDS do
+		focusKey = "up" .. kind
 		local r = row(48)
 		local stats = label(r, UDim2.new(0.55, 0, 1, 0), UDim2.new(0, 6, 0, 0), 13)
 		stats.TextXAlignment = Enum.TextXAlignment.Left
@@ -270,6 +281,7 @@ local function buildManage()
 	header("Spit styles (unlock by spitting into new zones)")
 	if snapshot.spit then
 		for _, s in snapshot.spit.styles do
+			focusKey = "style" .. s.id
 			local r = row(34)
 			local t = label(r, UDim2.new(0.6, 0, 1, 0), UDim2.new(0, 6, 0, 0), 14)
 			t.TextXAlignment = Enum.TextXAlignment.Left
@@ -290,9 +302,39 @@ local function refreshManage()
 	local key = buildKey()
 	if key ~= builtKey then
 		local pos = manageList.CanvasPosition
+		local before = {}
+		for _, d in manageList:GetDescendants() do
+			if d:IsA("GuiButton") then
+				table.insert(before, d.Name)
+			end
+		end
+		local sel = GuiService.SelectedObject
+		local keep = if sel and sel:IsDescendantOf(manageList) then sel.Name else nil
 		builtKey = key
 		buildManage()
 		manageList.CanvasPosition = pos
+		if keep then -- controller focus: the same button, else the one that took its place, else the next best
+			local found = manageList:FindFirstChild(keep, true)
+			local after = {}
+			for _, d in manageList:GetDescendants() do
+				if d:IsA("GuiButton") then
+					table.insert(after, d)
+				end
+			end
+			if swapFrom and not found then
+				for _, d in after do
+					if d.Name:find("|Movehere", 1, true) then
+						found = d
+						break
+					end
+				end
+			end
+			if not found then
+				local at = table.find(before, keep) or 1
+				found = after[math.min(at, #after)]
+			end
+			GuiService.SelectedObject = found
+		end
 	end
 	-- Follow the snapshot: capacity, income and the daily estimate change with purchases while the
 	-- panel is open, and the key above ignores them on purpose (it only tracks structure).
@@ -360,7 +402,7 @@ function ShopClient.build()
 		end)
 		b.Name = tostring(step)
 		b.LayoutOrder = index
-		b.TextSize = 14
+		UiKit.setText(b, 14)
 		shopButtons[tostring(step)] = b
 	end
 	Menus.register("shop", shopFrame, nil, function()

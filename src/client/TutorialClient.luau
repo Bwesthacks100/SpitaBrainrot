@@ -195,17 +195,17 @@ local function animate()
 	local n = #chevrons
 	for i, m in chevrons do
 		-- chevrons march from the player toward the target; the lit one travels along the path
-		local along = (i - 1 + (t * 2) % 1) * Config.Tutorial.ArrowSpacing + 6
+		local along = (i - 1 + (t * Config.Tutorial.MarchRate) % 1) * Config.Tutorial.ArrowSpacing + 6
 		if visible and along < dist - 4 then
 			local p = from + dir * along
-			local lit = (math.floor(t * 4) % n) + 1
+			local lit = (math.floor(t * Config.Tutorial.HighlightRate) % n) + 1
 			poseChevron(m, Vector3.new(p.X, groundY(Vector3.new(p.X, r.Position.Y, p.Z)), p.Z), dir, if i == lit then 0 else 0.55)
 		else
 			poseChevron(m, Vector3.new(0, -500, 0), dir, 1)
 		end
 	end
 	if marker then
-		local bob = math.sin(t * 4) * Config.Tutorial.ArrowBobHeight * 0.5
+		local bob = math.sin(t * Config.Tutorial.BobRate) * Config.Tutorial.ArrowBobHeight * 0.5
 		poseChevron(marker, target + Vector3.new(0, 9 + bob, 0), dir, 0, true)
 	end
 end
@@ -349,7 +349,7 @@ function TutorialClient.build()
 	textLabel.LayoutOrder = 2
 	skipButton = UiKit.button(panel, "Skip guide", UDim2.new(0, 120, 0, 36), UiKit.colors.bad, TutorialClient.skip)
 	skipButton.LayoutOrder = 3
-	skipButton.TextSize = 14
+	UiKit.setText(skipButton, 14)
 
 	chargeHint = UiKit.label(canvas, UDim2.fromOffset(260, 40), UDim2.new(), 24)
 	chargeHint.Text = "HOLD, then let go  v"
@@ -365,7 +365,7 @@ function TutorialClient.build()
 		local text = math.max(16, math.ceil(13 / scale)) -- readable on phones
 		titleLabel.TextSize = text + 3
 		textLabel.TextSize = text
-		skipButton.TextSize = text - 2
+		UiKit.setText(skipButton, text - 2)
 		chargeHint.Position = UDim2.fromOffset(l.designW / 2, l.designH - l.margin - 130)
 	end)
 end

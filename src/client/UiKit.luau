@@ -36,7 +36,7 @@ UiKit.rightCount = 0
 
 local scaleObject: UIScale? = nil
 local minSizes: { UISizeConstraint } = {}
-local texts: { { label: TextLabel, base: number } } = {}
+local texts: { { label: TextLabel | TextButton, base: number } } = {}
 local listeners: { { fn: (UiLayout.Layout) -> (), owner: Instance? } } = {}
 local lastInputGamepad = false
 
@@ -107,7 +107,7 @@ function UiKit.relayout()
 		local e = texts[i]
 		if e.label.Parent then
 			if not e.label.TextScaled then
-				e.label.TextSize = math.max(e.base, readable)
+				e.label.TextSize = math.max((e.label:GetAttribute("BaseTextSize") or e.base) :: number, readable)
 			end
 		else
 			table.remove(texts, i)
@@ -168,6 +168,14 @@ end
 
 -- ---- widgets ----
 
+-- Sets the design font size of a label or button; the readable minimum (Config.Ui.TextMinPixels once
+-- scaled) is applied on top at every layout, so callers can only make text larger on phones.
+function UiKit.setText(obj: TextLabel | TextButton, size: number)
+	obj:SetAttribute("BaseTextSize", size)
+	local l = UiKit.layout
+	obj.TextSize = math.max(size, if l then math.ceil(Config.Ui.TextMinPixels / l.scale) else size)
+end
+
 function UiKit.label(parent: Instance, size: UDim2, pos: UDim2, textSize: number): TextLabel
 	local t = Instance.new("TextLabel")
 	t.BackgroundTransparency = 1
@@ -178,6 +186,7 @@ function UiKit.label(parent: Instance, size: UDim2, pos: UDim2, textSize: number
 	t.TextColor3 = UiKit.colors.text
 	t.TextStrokeTransparency = 0.3
 	t.Parent = parent
+	t:SetAttribute("BaseTextSize", textSize)
 	table.insert(texts, { label = t, base = textSize })
 	if UiKit.layout then
 		t.TextSize = math.max(textSize, math.ceil(Config.Ui.TextMinPixels / UiKit.layout.scale))
@@ -197,6 +206,11 @@ function UiKit.button(parent: Instance, text: string, size: UDim2, color: Color3
 	b.TextColor3 = UiKit.colors.text
 	b.TextStrokeTransparency = 0.4
 	b.TextWrapped = true
+	b:SetAttribute("BaseTextSize", 16)
+	table.insert(texts, { label = b, base = 16 })
+	if UiKit.layout then
+		b.TextSize = math.max(16, math.ceil(Config.Ui.TextMinPixels / UiKit.layout.scale))
+	end
 	b.AutoButtonColor = true
 	b.Selectable = true
 	b.Parent = parent

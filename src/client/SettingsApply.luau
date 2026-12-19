@@ -12,6 +12,12 @@ local ClientState = require(script.Parent:WaitForChild("ClientState"))
 
 local SettingsApply = {}
 
+local listeners: { () -> () } = {}
+
+function SettingsApply.onChange(fn: () -> ())
+	table.insert(listeners, fn)
+end
+
 local function group(name: string): SoundGroup
 	local g = SoundService:FindFirstChild(name)
 	if g and g:IsA("SoundGroup") then
@@ -40,6 +46,9 @@ function SettingsApply.apply(settings: { [string]: any })
 	SettingsApply.musicGroup().Volume = s.music
 	SettingsApply.effectsGroup().Volume = s.effects
 	Lighting.GlobalShadows = s.graphics >= 2
+	for _, fn in listeners do
+		fn()
+	end
 end
 
 return SettingsApply

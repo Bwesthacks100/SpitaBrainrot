@@ -60,9 +60,8 @@ end)
 task.spawn(CreatureAnimator.start)
 
 local function setReduced(on: boolean)
-	ClientState.reducedMotion = on
+	SettingsMenu.set("reducedCameraMotion", on) -- one path: applies, saves and keeps the Settings screen truthful
 	ChargeMeter.refreshMotionButton()
-	Remotes.get("SetSetting"):FireServer("reducedCameraMotion", on)
 end
 ChargeMeter.onMotionButton(function()
 	setReduced(not ClientState.reducedMotion)
@@ -133,7 +132,7 @@ Remotes.get("ProfileSync").OnClientEvent:Connect(function(best: number, settings
 	ClientState.bestDistance = best
 	ClientState.power = power
 	ClientState.speedLevel = level
-	ClientState.reducedMotion = settings.reducedCameraMotion == true
+	SettingsApply.apply(settings)
 	ChargeMeter.refreshMotionButton()
 end)
 

@@ -1957,5 +1957,46 @@ test('interface audio: click, open/close, purchase, rebirth, fusion, mutation an
   assert.ok(/Sfx\.play\(if ok and \(action == "upgrade"/.test(read('src/client/ShopClient.luau')), 'shop purchases');
 });
 
+console.log('Review fixes 3 (Hana): inventory focus, button text, one settings path, effects follow settings, tutorial rates');
+test('inventory manager keeps controller focus: named buttons, same button or its successor, Move here after Swap', () => {
+  const c = read('src/client/ShopClient.luau');
+  assert.ok(/b\.Name = focusKey \.\. "\|" \.\. text/.test(c));
+  for (const k of ['focusKey = "item" .. it.id', 'focusKey = "pad" .. i', 'focusKey = "bulk"', 'focusKey = "up" .. kind', 'focusKey = "style" .. s.id']) assert.ok(c.includes(k), k);
+  assert.ok(/GuiService\.SelectedObject = found/.test(c) && /\|Movehere/.test(c) && /table\.find\(before, keep\)/.test(c), 'restores or picks a successor, prefers Move here');
+  // the naming rule: stable across Fav / Fav * and distinct per row
+  const nm = (key, text) => key + '|' + text.replace(/[\s*]/g, '').replace(/\n.*/, '');
+  assert.strictEqual(nm('itemA', 'Fav *'), nm('itemA', 'Fav')); assert.notStrictEqual(nm('itemA', 'Sell'), nm('itemB', 'Sell'));
+  assert.strictEqual(nm('pad3', 'Move here'), 'pad3|Movehere');
+});
+test('button text is under the readable minimum rule too, including caller overrides', () => {
+  const k = read('src/client/UiKit.luau');
+  assert.ok(/b:SetAttribute\("BaseTextSize", 16\)/.test(k) && /table\.insert\(texts, \{ label = b, base = 16 \}\)/.test(k) && /GetAttribute\("BaseTextSize"\)/.test(k) && /function UiKit\.setText/.test(k));
+  for (const f of ['ShopClient', 'TutorialClient', 'SettingsMenu', 'ProgressionClient', 'Hud']) assert.ok(!/\b(b|skipButton|btn|yes|no)\.TextSize = /.test(read(`src/client/${f}.luau`)), f + ' sets button text through UiKit.setText');
+  for (const [, w, hh, touch, cons] of DEVICES) { const l = UI.rects(w, hh, touch, cons, 3, 1); const px = Math.max(14, Math.ceil(UI.U.TextMinPixels / l.scale)); assert.ok(px * l.scale >= UI.U.TextMinPixels - 1e-9, 'even a 14-design-px override reaches 12 px'); }
+});
+test('the motion shortcut/button and the Settings screen share one path (set -> apply -> UiRequest) and ProfileSync applies full settings', () => {
+  const b = read('src/client/Bootstrap.client.luau'), sm = read('src/client/SettingsMenu.luau');
+  assert.ok(/SettingsMenu\.set\("reducedCameraMotion", on\)/.test(b) && !/Remotes\.get\("SetSetting"\)/.test(b));
+  assert.ok(/function SettingsMenu\.set\(key: string, value: any\)/.test(sm) && /ClientState\.settings/.test(sm) && /FireServer\("setting", key, ok\)/.test(sm));
+  assert.ok(/SettingsApply\.apply\(settings\)/.test(b.slice(b.indexOf('ProfileSync").OnClientEvent'))));
+  // model of the old bug: shortcut changed reducedMotion only, so Settings still showed OFF and Toggle sent true again
+  const state = { settings: { reducedCameraMotion: false }, reducedMotion: false };
+  const set = (k, v) => { state.settings = { ...state.settings, [k]: v }; state.reducedMotion = state.settings.reducedCameraMotion; };
+  set('reducedCameraMotion', true); assert.strictEqual(state.settings.reducedCameraMotion, true, 'Settings sees ON after the shortcut');
+  set('reducedCameraMotion', !state.settings.reducedCameraMotion); assert.strictEqual(state.reducedMotion, false, 'Toggle now turns it OFF');
+});
+test('rebirth effects are rebuilt for everyone when Graphics or Reduced motion change', () => {
+  const sa = read('src/client/SettingsApply.luau'), re = read('src/client/RebirthEffects.luau');
+  assert.ok(/function SettingsApply\.onChange/.test(sa) && /for _, fn in listeners do/.test(sa));
+  assert.ok(/SettingsApply\.onChange\(function\(\)[\s\S]{0,160}task\.defer\(apply, p\)/.test(re));
+  assert.ok(/ClientState\.graphics >= 2/.test(re) && /ClientState\.reducedMotion/.test(re), 'apply reads both settings and recreates the emitter');
+});
+test('guide animation rates are Config values', () => {
+  const t = read('src/client/TutorialClient.luau'), cfg = read('src/shared/Config.luau');
+  for (const k of ['MarchRate', 'HighlightRate', 'BobRate']) assert.ok(new RegExp(k + ' = [0-9.]+,').test(cfg) && t.includes('Config.Tutorial.' + k), k);
+  assert.ok(!/t \* 2\)|t \* 4\)/.test(t), 'no rate literals left');
+  assert.strictEqual(Object.keys(UI.T).includes('MarchRate'), true);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
