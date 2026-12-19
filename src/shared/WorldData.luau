@@ -35,6 +35,7 @@ export type Entry = {
 	carry: string, -- key of WorldData.carryScales (size of the carried model)
 	sound: string, -- key of WorldData.sounds; client CreatureAudio plays it at the reveal
 	icon: string, -- "viewport:<id>"; CreatureModel.icon renders it from the model
+	exclusive: boolean?, -- granted by progression only, never rolled from a zone
 }
 
 export type SpitStyle = {
@@ -149,6 +150,33 @@ do
 	end
 end
 WorldData.roster = roster
+
+-- Exclusive creatures (Config.Exclusive): same model/catalog fields, positions after the roster,
+-- findable through entry() but not part of the roster the zones roll from.
+local exclusive: { Entry } = {}
+do
+	local n = #roster
+	for _, ex in Config.Exclusive do
+		local tier = 0
+		for i, rule in Config.Rarity do
+			if rule.Name == ex.Rarity then
+				tier = i
+			end
+		end
+		local recipe = WorldData.recipeFor(n, tier)
+		local e: Entry = {
+			id = slug(ex.Name), name = ex.Name, rarity = ex.Rarity, tier = tier, index = n + 1,
+			income = (Config.Income :: any)[ex.Rarity], sale = (Config.Economy.Sell :: any)[ex.Rarity],
+			recipe = recipe, signature = WorldData.signature(recipe),
+			idle = WorldData.idles[n % #WorldData.idles + 1], carry = WorldData.carryKeys[n % #WorldData.carryKeys + 1],
+			sound = WorldData.soundKeys[(tier - 1) % #WorldData.soundKeys + 1], icon = "viewport:" .. slug(ex.Name), exclusive = true,
+		}
+		table.insert(exclusive, e)
+		byId[e.id] = e
+		n += 1
+	end
+end
+WorldData.exclusive = exclusive
 
 function WorldData.entry(idOrName: string): Entry?
 	return byId[idOrName] or byId[slug(idOrName)]

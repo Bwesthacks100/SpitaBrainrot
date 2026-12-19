@@ -258,6 +258,63 @@ Config.Upgrades = {
 	Income = { Base = 1500, Growth = 1.9, MaxLevel = 60, Step = 0.1 },
 }
 
+-- Progression (08). Rebirth n (0-based count already done) needs RebirthMoneyBase * RebirthMoneyGrowth^n
+-- cash AND a creature of rarity RebirthRarityGoals[n+1] (the last entry repeats). tests/node/run.js
+-- simulates retained income against these numbers; change them together with that simulation.
+Config.Progression = {
+	RebirthMoneyBase = 500000,
+	RebirthMoneyGrowth = 6,
+	RebirthMaxCount = 30,
+	IncomePerRebirth = 0.25, -- permanent income multiplier: 1 + this * rebirths
+	LuckLevelsPerRebirth = 1, -- permanent Luck levels (same scale as the Luck upgrade)
+	ShardsBase = 2, -- rebirth currency granted: ShardsBase + ShardsPerRebirth * rebirths done
+	ShardsPerRebirth = 1,
+	ConfirmSeconds = 60, -- a preview stays confirmable this long
+	FuseCount = 3, -- identical creatures consumed by one fusion
+	MachineCostFactor = 4, -- mutation machine price = factor * the creature's sale price
+	MachineMinCost = 250,
+	MachineFailChance = 0.25, -- chance the machine does nothing (the price is still paid)
+	PrestigeEnabled = 1, -- 0 turns advanced prestige off
+	PrestigeRebirths = 10, -- rebirths needed to ascend
+	PrestigeIncomePerLevel = 0.5, -- permanent income multiplier per prestige level
+	PrestigeShardBonus = 10,
+	PlazaRange = 60, -- studs from a plaza station to use the mutation machine or fusion
+	RequestRateCount = 10,
+	RequestRateWindow = 3,
+	RebirthRarityGoals = { "Epic", "Legendary", "Mythic", "Godly", "Secret", "Divine", "Cosmic", "Eternal", "Transcendent" },
+}
+
+-- Rebirth shop: bought with shards, kept through every rebirth. cost(level) = floor(Cost * Growth^level).
+Config.Perks = {
+	StartCash = { Cost = 2, Growth = 2, MaxLevel = 6, Step = 250000 },
+	Lucky = { Cost = 3, Growth = 2, MaxLevel = 5, Step = 2 },
+}
+
+-- Titles, special effects and exclusive creatures unlock from the best rebirth count ever reached and
+-- the prestige level (both are kept when you ascend).
+Config.Titles = {
+	{ Name = "Rookie Spitter", Rebirths = 0, Prestige = 0 },
+	{ Name = "Reborn", Rebirths = 1, Prestige = 0 },
+	{ Name = "Wall Dodger", Rebirths = 3, Prestige = 0 },
+	{ Name = "Brainrot Baron", Rebirths = 6, Prestige = 0 },
+	{ Name = "Spit Legend", Rebirths = 10, Prestige = 0 },
+	{ Name = "Ascendant", Rebirths = 0, Prestige = 1 },
+	{ Name = "Eternal Spitter", Rebirths = 0, Prestige = 3 },
+}
+Config.RebirthEffects = {
+	{ Id = "Sparks", Rebirths = 1, Prestige = 0 },
+	{ Id = "Flames", Rebirths = 3, Prestige = 0 },
+	{ Id = "Galaxy", Rebirths = 6, Prestige = 0 },
+	{ Id = "Halo", Rebirths = 0, Prestige = 1 },
+}
+-- Exclusive creatures: granted once, never rolled from a zone (WorldData.exclusive, not the roster).
+Config.Exclusive = {
+	{ Name = "Rebirth Rooster", Rarity = "Legendary", Rebirths = 1, Prestige = 0 },
+	{ Name = "Phoenix Pancake", Rarity = "Godly", Rebirths = 3, Prestige = 0 },
+	{ Name = "Cosmic Cheddar", Rarity = "Cosmic", Rebirths = 6, Prestige = 0 },
+	{ Name = "Ascended Avocado", Rarity = "Transcendent", Rebirths = 0, Prestige = 1 },
+}
+
 -- Interface (07). Layout is computed in "design pixels" (a 1280x720 canvas scaled to the viewport);
 -- shared/UiLayout is the one place that turns these into rectangles, tests/node/uimirror.js mirrors it.
 Config.Ui = {
@@ -268,6 +325,7 @@ Config.Ui = {
 	PhoneBoost = 1.15, -- phones are viewed close up: scale the canvas up a little
 	PhoneShortSide = 500, -- touch devices with a shorter side (px) than this are phones, the rest tablets
 	TouchMinPixels = 44, -- smallest button side after scaling (touch target)
+	TextMinPixels = 12, -- smallest label text after scaling (readable on phones)
 	MarginDesktop = 12,
 	MarginTouch = 16,
 	MarginConsole = 48, -- TV safe area
@@ -309,7 +367,7 @@ Config.Settings = {
 }
 
 Config.Data = {
-	Version = 3,
+	Version = 4,
 	StoreName = "SpitBrainrotProfiles",
 	DevSuffix = "_Dev", -- Studio and unpublished places never touch production keys
 	KeyPrefix = "player_",

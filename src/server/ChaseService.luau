@@ -22,6 +22,7 @@ local WorldData = require(Shared:WaitForChild("WorldData"))
 local CreatureModel = require(Shared:WaitForChild("CreatureModel"))
 local EconomyMath = require(Shared:WaitForChild("EconomyMath"))
 local EconomyLogic = require(script.Parent:WaitForChild("EconomyLogic"))
+local ProgressionLogic = require(script.Parent:WaitForChild("ProgressionLogic"))
 
 local ChaseService = {}
 
@@ -468,7 +469,7 @@ function ChaseService.onLaunch(player: Player, shot: Shot, profile: Types.Profil
 	rec.landing, rec.logical, rec.impact, rec.origin, rec.speedLevel =
 		shot.landing, shot.logical, shot.impact, shot.origin, profile.speedLevel
 	rec.item = item
-	rec.zoneRarity, rec.luckLevel, rec.mutationLevel = rarity, profile.upgrades.Luck or 0, profile.upgrades.Mutation or 0
+	rec.zoneRarity, rec.luckLevel, rec.mutationLevel = rarity, (profile.upgrades.Luck or 0) + ProgressionLogic.luckLevels(profile), profile.upgrades.Mutation or 0
 	-- Compressed travel: the run is balanced in logical studs, played in physical studs. Wall start,
 	-- wall speed and the runner's WalkSpeed shrink by the same factor, so every time in seconds is
 	-- unchanged (scale is 1 while the shot lands inside the 1:1 zones).

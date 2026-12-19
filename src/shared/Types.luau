@@ -26,6 +26,7 @@ export type InventoryItem = {
 	placed: boolean?, -- true while the item sits on a pad (see Profile.placements)
 	mutation: string?, -- Config.Mutations key; nil = Normal
 	favorite: boolean?,
+	exclusive: boolean?, -- granted by a rebirth milestone
 }
 
 export type Offline = {
@@ -34,6 +35,21 @@ export type Offline = {
 	away: number, -- seconds away that produced `pending` (display)
 	claimedAt: number, -- os.time() of the last claim
 }
+
+export type Progression = {
+	rebirths: number, -- rebirths since the last prestige
+	totalRebirths: number,
+	bestRebirths: number, -- highest `rebirths` ever (unlocks titles, effects, exclusives)
+	prestige: number,
+	shards: number, -- rebirth currency
+	perks: { [string]: number },
+	title: string,
+	claimed: { [string]: boolean }, -- exclusive creatures already granted
+	txn: string, -- last committed rebirth/prestige id (replay guard)
+	fuseTxn: string, -- last committed fusion id
+}
+
+export type Discovery = { first: number, mutations: { [string]: boolean } }
 
 export type Upgrades = { [string]: number }
 
@@ -45,6 +61,8 @@ export type Profile = {
 	bestDistance: number,
 	settings: Settings,
 	tutorial: Tutorial,
+	progression: Progression,
+	discovered: { [string]: Discovery }, -- creature id -> first time found and mutations seen (kept after a sale)
 	lastLogout: number,
 	inventory: { InventoryItem },
 	placements: { [string]: string }, -- pad index ("1".."64") -> item id

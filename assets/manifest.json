@@ -1407,5 +1407,59 @@
    "sound": "snap",
    "icon": "viewport:final_form_fridge"
   }
+ ],
+ "exclusive": [
+  {
+   "id": "rebirth_rooster",
+   "name": "Rebirth Rooster",
+   "rarity": "Legendary",
+   "tier": 5,
+   "income": 625,
+   "sale": 3125,
+   "signature": "Ball1.Ball.antenna.two.-",
+   "idle": "bob",
+   "carry": "small",
+   "sound": "thud",
+   "icon": "viewport:rebirth_rooster"
+  },
+  {
+   "id": "phoenix_pancake",
+   "name": "Phoenix Pancake",
+   "rarity": "Godly",
+   "tier": 7,
+   "income": 15625,
+   "sale": 78125,
+   "signature": "Block1.Ball.antenna.two.-",
+   "idle": "sway",
+   "carry": "normal",
+   "sound": "snap",
+   "icon": "viewport:phoenix_pancake"
+  },
+  {
+   "id": "cosmic_cheddar",
+   "name": "Cosmic Cheddar",
+   "rarity": "Cosmic",
+   "tier": 10,
+   "income": 1953125,
+   "sale": 9765625,
+   "signature": "Cylinder1.Ball.antenna.two.-",
+   "idle": "hop",
+   "carry": "big",
+   "sound": "thud",
+   "icon": "viewport:cosmic_cheddar"
+  },
+  {
+   "id": "ascended_avocado",
+   "name": "Ascended Avocado",
+   "rarity": "Transcendent",
+   "tier": 12,
+   "income": 48828125,
+   "sale": 244140625,
+   "signature": "Ball2.Ball.antenna.two.-",
+   "idle": "spin",
+   "carry": "small",
+   "sound": "snap",
+   "icon": "viewport:ascended_avocado"
+  }
  ]
 }

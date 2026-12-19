@@ -35,6 +35,7 @@ UiKit.rightCount = 0
 
 local scaleObject: UIScale? = nil
 local minSizes: { UISizeConstraint } = {}
+local texts: { { label: TextLabel, base: number } } = {}
 local listeners: { (UiLayout.Layout) -> () } = {}
 local lastInputGamepad = false
 
@@ -83,6 +84,17 @@ function UiKit.relayout()
 	UiKit.layout = l
 	scaleObject.Scale = l.scale
 	canvas.Size = UDim2.fromOffset(l.designW, l.designH)
+	local readable = math.ceil(Config.Ui.TextMinPixels / l.scale) -- text stays readable once scaled down on phones
+	for i = #texts, 1, -1 do
+		local e = texts[i]
+		if e.label.Parent then
+			if not e.label.TextScaled then
+				e.label.TextSize = math.max(e.base, readable)
+			end
+		else
+			table.remove(texts, i)
+		end
+	end
 	local t = UiKit.touch()
 	for i = #minSizes, 1, -1 do
 		local c = minSizes[i]
@@ -147,6 +159,10 @@ function UiKit.label(parent: Instance, size: UDim2, pos: UDim2, textSize: number
 	t.TextColor3 = UiKit.colors.text
 	t.TextStrokeTransparency = 0.3
 	t.Parent = parent
+	table.insert(texts, { label = t, base = textSize })
+	if UiKit.layout then
+		t.TextSize = math.max(textSize, math.ceil(Config.Ui.TextMinPixels / UiKit.layout.scale))
+	end
 	return t
 end
 

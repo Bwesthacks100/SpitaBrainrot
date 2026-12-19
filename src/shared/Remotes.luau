@@ -21,6 +21,9 @@ local NAMES = {
 	"EconomyReply", -- server -> client (action: string, ok: boolean, reason: string?, data: table?)
 	"EconomySync", -- server -> client (snapshot table from EconomyLogic.snapshot); display only
 	"ShopOpen", -- server -> client (kind: string); a stand prompt was triggered near the player
+	"ProgressionRequest", -- client -> server (action: string, a: any, b: any); previews, confirmations, perks, titles, machine, fusion
+	"ProgressionReply", -- server -> client (action: string, ok: boolean, reason: string?, data: table?)
+	"ProgressionSync", -- server -> client (ProgressionLogic.snapshot); display only
 	"UiRequest", -- client -> server (action: "sync" | "setting" | "tutorial", a: any, b: any); validated and rate-limited
 	"UiSync", -- server -> client ({ settings = Types.Settings, tutorial = Types.Tutorial }); display only
 }

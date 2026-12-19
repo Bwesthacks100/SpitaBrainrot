@@ -9,6 +9,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local ChaseMath = require(Shared:WaitForChild("ChaseMath"))
 local Types = require(Shared:WaitForChild("Types"))
+local ProgressionLogic = require(script.Parent:WaitForChild("ProgressionLogic"))
 
 export type State = {
 	phase: Types.RunPhase,
@@ -154,6 +155,7 @@ function RunLogic.settle(s: State, profile: Types.Profile, runId: number, outcom
 	local awarded: Types.InventoryItem? = nil
 	if outcome == "success" and pending and not hasItem(profile, pending.id) then
 		table.insert(profile.inventory, pending)
+		ProgressionLogic.discover(profile, pending, os.time()) -- the index keeps it even after a sale
 		awarded = pending
 	end
 	return { ok = true, outcome = outcome, awarded = awarded }

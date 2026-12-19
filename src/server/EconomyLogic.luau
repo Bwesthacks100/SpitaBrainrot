@@ -10,6 +10,7 @@ local EconomyMath = require(Shared:WaitForChild("EconomyMath"))
 local Util = require(Shared:WaitForChild("Util"))
 local WorldData = require(Shared:WaitForChild("WorldData"))
 local Types = require(Shared:WaitForChild("Types"))
+local ProgressionMath = require(Shared:WaitForChild("ProgressionMath"))
 
 local EconomyLogic = {}
 
@@ -79,7 +80,9 @@ function EconomyLogic.padRate(profile: Types.Profile, pad: number): number
 	if not item then
 		return 0
 	end
-	return EconomyMath.itemIncome(item.rarity, item.mutation) * EconomyMath.incomeMultiplier(profile.upgrades.Income or 0)
+	local pr = profile.progression -- permanent rebirth / prestige income
+	local permanent = if pr then ProgressionMath.incomeMultiplier(pr.rebirths, pr.prestige) else 1
+	return EconomyMath.itemIncome(item.rarity, item.mutation) * EconomyMath.incomeMultiplier(profile.upgrades.Income or 0) * permanent
 end
 
 -- Base total with the Income upgrade applied: sum over occupied pads.

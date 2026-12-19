@@ -199,7 +199,7 @@ function settle(s, profile, runId, outcome) {
   const pending = s.pending; s.pending = null;
   let awarded = null;
   if (outcome === 'success' && pending && !profile.inventory.some((i) => i.id === pending.id)) {
-    profile.inventory.push(pending); awarded = pending;
+    profile.inventory.push(pending); discover(profile, pending, 0); awarded = pending;
   }
   return { ok: true, outcome, awarded };
 }
@@ -223,6 +223,14 @@ C.upgrades = Object.fromEntries([...block('Config.Upgrades = {').matchAll(/^\t(\
 C.mutations = Object.fromEntries([...block('Config.Mutations = {').matchAll(/^\t(\w+) = (\d+),$/gm)].map((m) => [m[1], Number(m[2])]));
 C.zones = [...cfgSrc.matchAll(/\{ Name = "(\w+)", Theme = "([^"]+)", Local = (\d+) \},/g)].map((m) => ({ name: m[1], theme: m[2], local: Number(m[3]) }));
 C.world = Object.fromEntries(['PadColumns', 'PadSpacing', 'IdleAnimateDistance', 'PlazaRadius', 'BaseRingRadius', 'BaseRingOffsetDegrees', 'SpawnSlots', 'MaxPlayers'].map((k) => [k, num(k)]));
+
+const pblock = (h) => block(h);
+C.prog = Object.fromEntries([...pblock('Config.Progression = {').matchAll(/^\t(\w+) = (-?[0-9.]+),/gm)].map((m) => [m[1], Number(m[2])]));
+C.prog.goals = [...cfgSrc.match(/RebirthRarityGoals = \{ ([^}]*) \}/)[1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
+C.perks = Object.fromEntries([...pblock('Config.Perks = {').matchAll(/^\t(\w+) = \{ Cost = ([0-9.]+), Growth = ([0-9.]+), MaxLevel = (\d+), Step = ([0-9.]+) \},$/gm)].map((m) => [m[1], { cost: Number(m[2]), growth: Number(m[3]), max: Number(m[4]), step: Number(m[5]) }]));
+C.titles = [...pblock('Config.Titles = {').matchAll(/\{ Name = "([^"]+)", Rebirths = (\d+), Prestige = (\d+) \}/g)].map((m) => ({ name: m[1], rebirths: Number(m[2]), prestige: Number(m[3]) }));
+C.effects = [...pblock('Config.RebirthEffects = {').matchAll(/\{ Id = "(\w+)", Rebirths = (\d+), Prestige = (\d+) \}/g)].map((m) => ({ id: m[1], rebirths: Number(m[2]), prestige: Number(m[3]) }));
+C.exclusive = [...pblock('Config.Exclusive = {').matchAll(/\{ Name = "([^"]+)", Rarity = "(\w+)", Rebirths = (\d+), Prestige = (\d+) \}/g)].map((m) => ({ name: m[1], rarity: m[2], rebirths: Number(m[3]), prestige: Number(m[4]) }));
 
 // ---- EconomyMath mirror (src/shared/EconomyMath.luau) ----
 const KINDS = ['Power', 'Speed', 'Luck', 'Offline', 'Storage', 'Base', 'Mutation', 'Assist', 'Income'];
@@ -261,7 +269,8 @@ const timeToFirstUpgrades = (rate) => ({ power: upgradeCost('Power', 0) / effect
 const dailyEstimate = (rate, offRate) => ({ perDay: offlineAmount(rate, 86400, offRate, offlineCapSeconds()), capHours: C.econ.OfflineCapHours });
 
 // ---- EconomyLogic mirror (src/server/EconomyLogic.luau) ----
-const newProfile = () => ({ version: C.dataVersion, money: 0, power: C.B.StartPower, speedLevel: 0, bestDistance: 0, settings: require('./uimirror').settingsDefaults(), tutorial: require('./uimirror').tutorialDefault(),
+const defaultProgression = () => ({ rebirths: 0, totalRebirths: 0, bestRebirths: 0, prestige: 0, shards: 0, perks: {}, title: C.titles[0].name, claimed: {}, txn: '', fuseTxn: '' });
+const newProfile = () => ({ version: C.dataVersion, money: 0, power: C.B.StartPower, speedLevel: 0, bestDistance: 0, settings: require('./uimirror').settingsDefaults(), tutorial: require('./uimirror').tutorialDefault(), progression: defaultProgression(), discovered: {},
   lastLogout: 0, inventory: [], placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic' });
 const eFail = (reason) => ({ ok: false, reason });
 const eSlots = (p) => slotCount(p.baseLevel);
@@ -270,7 +279,7 @@ const ePad = (p, pad) => (typeof pad === 'number' && Number.isFinite(pad) && pad
 const padOfItem = (p, id) => Object.keys(p.placements).find((k) => p.placements[k] === id) || null;
 const firstFree = (p) => { for (let i = 1; i <= eSlots(p); i++) if (p.placements[String(i)] === undefined) return i; return null; };
 const itemAt = (p, pad) => { const id = p.placements[String(pad)]; return id ? eFind(p, id)[0] : null; };
-const padRate = (p, pad) => { const it = itemAt(p, pad); return it ? itemIncome(it.rarity, it.mutation) * incomeMultiplier(p.upgrades.Income || 0) : 0; };
+const padRate = (p, pad) => { const it = itemAt(p, pad); return it ? itemIncome(it.rarity, it.mutation) * incomeMultiplier(p.upgrades.Income || 0) * (p.progression ? permanentMultiplier(p.progression.rebirths, p.progression.prestige) : 1) : 0; };
 const totalRate = (p) => { const a = []; for (let i = 1; i <= eSlots(p); i++) a.push(padRate(p, i)); return baseTotal(a); };
 function ePlace(p, itemId, pad) {
   const [item] = eFind(p, itemId);
@@ -445,6 +454,16 @@ function migrateProfile(raw) {
         if (it && it.placed === true) { if (k < C.econ.slots[0]) { k++; raw.placements[String(k)] = it.id; } else it.placed = false; }
       }
     }
+    if (n === 3) {
+      raw.progression = raw.progression && typeof raw.progression === 'object' ? raw.progression : defaultProgression();
+      raw.discovered = raw.discovered && typeof raw.discovered === 'object' ? raw.discovered : {};
+      if (Array.isArray(raw.inventory)) for (const it of raw.inventory) {
+        const e = it && typeof it === 'object' ? entryOf(it.creature) : null;
+        if (!e) continue;
+        const rec = raw.discovered[e.id] || (raw.discovered[e.id] = { first: typeof it.acquired === 'number' ? it.acquired : 0, mutations: {} });
+        rec.mutations[it.mutation || 'Normal'] = true;
+      }
+    }
     raw.version = n + 1;
   }
   if (raw.tutorial === undefined && ((Array.isArray(raw.inventory) && raw.inventory.length > 0) || (typeof raw.bestDistance === 'number' && raw.bestDistance > 0))) raw.tutorial = require('./uimirror').veteran();
@@ -452,6 +471,9 @@ function migrateProfile(raw) {
   for (const [k, val] of Object.entries(base)) if (raw[k] === undefined) raw[k] = JSON.parse(JSON.stringify(val));
   raw.settings = require('./uimirror').settingsClean(raw.settings);
   raw.tutorial = require('./uimirror').tutorialClean(raw.tutorial);
+  if (raw.progression === null || typeof raw.progression !== 'object') raw.progression = defaultProgression();
+  for (const [k, val] of Object.entries(defaultProgression())) if (typeof raw.progression[k] !== typeof val) raw.progression[k] = val;
+  if (raw.discovered === null || typeof raw.discovered !== 'object') raw.discovered = {};
   if (typeof raw.inventory !== 'object' || raw.inventory === null) raw.inventory = [];
   for (const k of ['placements', 'padCash', 'upgrades']) if (typeof raw[k] !== 'object' || raw[k] === null) raw[k] = {};
   if (typeof raw.offline !== 'object' || raw.offline === null) raw.offline = { accounted: 0, pending: 0, away: 0, claimedAt: 0 };
@@ -496,7 +518,196 @@ function compressRun(logical, level) {
   return { landing, scale, wallSpeed: wallSpeed(logical) * scale, wallStart: wallStart(logical) * scale, runnerSpeed: runnerSpeed(level) * scale };
 }
 
+// ---- Exclusive creatures (WorldData.exclusive) ----
+const exclusive = C.exclusive.map((ex, k) => {
+  const n = roster.length + k, tier = C.rarity.findIndex((r) => r.name === ex.rarity) + 1, recipe = recipeFor(n, tier);
+  return { id: slug(ex.name), name: ex.name, rarity: ex.rarity, tier, index: n + 1, income: C.income[ex.rarity], sale: C.econ.sell[ex.rarity], recipe, signature: signature(recipe),
+    idle: IDLES[n % IDLES.length], carry: CARRY_KEYS[n % CARRY_KEYS.length], sound: SOUND_KEYS[(tier - 1) % SOUND_KEYS.length], icon: 'viewport:' + slug(ex.name), exclusive: true };
+});
+function entryOf(idOrName) { return roster.find((e) => e.id === idOrName || e.id === slug(idOrName)) || exclusive.find((e) => e.id === idOrName || e.id === slug(idOrName)) || null; }
+
+// ---- ProgressionMath mirror (src/shared/ProgressionMath.luau) ----
+const PR = C.prog;
+const rarityIndex = (name) => C.rarity.findIndex((r) => r.name === name) + 1;
+const rebirthMoney = (done) => Math.floor(PR.RebirthMoneyBase * PR.RebirthMoneyGrowth ** done);
+const rebirthRarity = (done) => PR.goals[Math.min(done + 1, PR.goals.length) - 1];
+const permanentMultiplier = (rebirths, prestige) => (1 + PR.IncomePerRebirth * rebirths) * (1 + PR.PrestigeIncomePerLevel * prestige);
+const shardsFor = (done) => PR.ShardsBase + PR.ShardsPerRebirth * done;
+const perkCost = (id, level) => (!C.perks[id] || level >= C.perks[id].max ? null : Math.floor(C.perks[id].cost * C.perks[id].growth ** level));
+const perkEffect = (id, level) => (C.perks[id] ? C.perks[id].step * level : 0);
+const unlockedOf = (list, best, prestige) => list.filter((e) => best >= e.rebirths && prestige >= e.prestige);
+const titlesFor = (best, prestige) => unlockedOf(C.titles, best, prestige).map((t) => t.name);
+const effectFor = (best, prestige) => { const l = unlockedOf(C.effects, best, prestige); return l.length ? l[l.length - 1].id : null; };
+const exclusivesFor = (best, prestige) => unlockedOf(C.exclusive, best, prestige);
+const LADDER = ['Normal', ...MUTATIONS];
+const nextMutation = (m) => { const i = LADDER.indexOf(m || 'Normal'); return i >= 0 && i + 1 < LADDER.length ? LADDER[i + 1] : null; };
+const machineCostFor = (sale) => Math.max(PR.MachineMinCost, Math.floor(PR.MachineCostFactor * sale));
+function machineOdds() {
+  const total = MUTATIONS.reduce((a, n) => a + 1 / mutationFactor(n), 0);
+  return [{ name: 'Nothing', chance: PR.MachineFailChance }, ...MUTATIONS.map((n) => ({ name: n, chance: (1 - PR.MachineFailChance) * (1 / mutationFactor(n)) / total }))];
+}
+const machineRoll = (r) => (r < PR.MachineFailChance ? null : pickMutation((r - PR.MachineFailChance) / (1 - PR.MachineFailChance)));
+
+// ---- ProgressionLogic mirror (src/server/ProgressionLogic.luau) ----
+function discover(profile, item, now) {
+  const e = entryOf(item.creature);
+  if (!e) return false;
+  if (!profile.discovered) profile.discovered = {};
+  let rec = profile.discovered[e.id]; const isNew = !rec;
+  if (!rec) { rec = { first: now, mutations: {} }; profile.discovered[e.id] = rec; }
+  rec.mutations[item.mutation || 'Normal'] = true;
+  return isNew;
+}
+function indexSummary(p) {
+  let found = 0, mut = 0, exFound = 0;
+  for (const e of roster) { const r = p.discovered[e.id]; if (r) { found++; mut += Object.keys(r.mutations).length; } }
+  for (const e of exclusive) if (p.discovered[e.id]) exFound++;
+  return { found, total: roster.length, exclusiveFound: exFound, exclusiveTotal: exclusive.length, mutationsFound: mut };
+}
+const progIncomeMultiplier = (p) => (p.progression ? permanentMultiplier(p.progression.rebirths, p.progression.prestige) : 1);
+const luckLevels = (p) => (p.progression ? PR.LuckLevelsPerRebirth * p.progression.rebirths + perkEffect('Lucky', p.progression.perks.Lucky || 0) : 0);
+function goals(p) {
+  const done = p.progression.rebirths, money = rebirthMoney(done), rarity = rebirthRarity(done);
+  const mm = p.money >= money, rm = p.inventory.some((i) => rarityIndex(i.rarity) >= rarityIndex(rarity));
+  return { money, rarity, moneyMet: mm, rarityMet: rm, met: mm && rm && done < PR.RebirthMaxCount };
+}
+const clone = (o) => JSON.parse(JSON.stringify(o));
+function transact(p, fn) {
+  const backup = clone({ money: p.money, power: p.power, speedLevel: p.speedLevel, pending: p.offline.pending, padCash: p.padCash, upgrades: p.upgrades, progression: p.progression, inventory: p.inventory, discovered: p.discovered });
+  try { return fn(); } catch (e) {
+    p.money = backup.money; p.power = backup.power; p.speedLevel = backup.speedLevel; p.offline.pending = backup.pending;
+    for (const k of ['padCash', 'upgrades', 'progression', 'discovered']) { for (const x of Object.keys(p[k])) delete p[k][x]; Object.assign(p[k], backup[k]); }
+    p.inventory.length = 0; p.inventory.push(...backup.inventory);
+    return { ok: false, reason: 'failed' };
+  }
+}
+function grantExclusives(p, ctx) {
+  const pr = p.progression, granted = [];
+  for (const ex of exclusivesFor(pr.bestRebirths, pr.prestige)) {
+    const id = slug(ex.name);
+    if (!pr.claimed[id]) {
+      const item = { id: ctx.newId(), creature: ex.name, rarity: ex.rarity, distance: 0, acquired: ctx.now, exclusive: true };
+      p.inventory.push(item); discover(p, item, ctx.now); pr.claimed[id] = true; granted.push(ex.name);
+    }
+  }
+  return granted;
+}
+const lossOf = (p) => ({ money: p.money, padCash: Object.values(p.padCash).reduce((a, b) => a + b, 0), offlinePending: p.offline.pending, powerLevel: p.upgrades.Power || 0, speedLevel: p.upgrades.Speed || 0 });
+function rebirthPreview(p) {
+  const pr = p.progression, g = goals(p), after = pr.rebirths + 1, best = Math.max(pr.bestRebirths, after);
+  return { ok: g.met, reason: g.met ? undefined : (pr.rebirths >= PR.RebirthMaxCount ? 'max' : 'goals'), goals: g, lose: lossOf(p),
+    gain: { incomeBefore: permanentMultiplier(pr.rebirths, pr.prestige), incomeAfter: permanentMultiplier(after, pr.prestige), luckLevels: PR.LuckLevelsPerRebirth, shards: shardsFor(pr.rebirths),
+      exclusives: exclusivesFor(best, pr.prestige).filter((ex) => !pr.claimed[slug(ex.name)]).map((ex) => ex.name), effect: effectFor(best, pr.prestige), startCash: perkEffect('StartCash', pr.perks.StartCash || 0) } };
+}
+function applyReset(p) {
+  const pr = p.progression;
+  p.money = perkEffect('StartCash', pr.perks.StartCash || 0);
+  for (const k of Object.keys(p.padCash)) delete p.padCash[k];
+  p.offline.pending = 0; delete p.upgrades.Power; delete p.upgrades.Speed;
+  p.power = C.B.StartPower; p.speedLevel = C.B.StartSpeedLevel;
+}
+const badTxn = (txn, last) => (typeof txn !== 'string' || txn === '' ? { ok: false, reason: 'bad_txn' } : last === txn ? { ok: false, reason: 'repeat' } : null);
+function rebirth(p, txn, ctx) {
+  const pr = p.progression, bad = badTxn(txn, pr.txn);
+  if (bad) return bad;
+  if (pr.rebirths >= PR.RebirthMaxCount) return { ok: false, reason: 'max' };
+  if (!goals(p).met) return { ok: false, reason: 'goals' };
+  return transact(p, () => {
+    const done = pr.rebirths, shards = shardsFor(done);
+    applyReset(p);
+    pr.rebirths = done + 1; pr.totalRebirths += 1; pr.bestRebirths = Math.max(pr.bestRebirths, pr.rebirths); pr.shards += shards; pr.txn = txn;
+    const granted = grantExclusives(p, ctx);
+    if (ctx.fault) ctx.fault();
+    return { ok: true, rebirths: pr.rebirths, shards, exclusives: granted };
+  });
+}
+function prestigePreview(p) {
+  const pr = p.progression, can = PR.PrestigeEnabled === 1 && pr.rebirths >= PR.PrestigeRebirths;
+  return { ok: can, reason: can ? undefined : (PR.PrestigeEnabled === 1 ? 'goals' : 'disabled'), need: PR.PrestigeRebirths, have: pr.rebirths, lose: { ...lossOf(p), rebirths: pr.rebirths, shards: pr.shards },
+    gain: { incomeBefore: permanentMultiplier(pr.rebirths, pr.prestige), incomeAfter: permanentMultiplier(0, pr.prestige + 1), shards: PR.PrestigeShardBonus,
+      exclusives: exclusivesFor(pr.bestRebirths, pr.prestige + 1).filter((ex) => !pr.claimed[slug(ex.name)]).map((ex) => ex.name) } };
+}
+function prestige(p, txn, ctx) {
+  const pr = p.progression, bad = badTxn(txn, pr.txn);
+  if (bad) return bad;
+  if (PR.PrestigeEnabled !== 1) return { ok: false, reason: 'disabled' };
+  if (pr.rebirths < PR.PrestigeRebirths) return { ok: false, reason: 'goals' };
+  return transact(p, () => {
+    applyReset(p);
+    pr.rebirths = 0; pr.prestige += 1; pr.shards = PR.PrestigeShardBonus; pr.txn = txn;
+    const granted = grantExclusives(p, ctx);
+    if (ctx.fault) ctx.fault();
+    return { ok: true, prestige: pr.prestige, exclusives: granted };
+  });
+}
+function buyPerk(p, id) {
+  if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(C.perks, id)) return { ok: false, reason: 'bad_perk' };
+  const pr = p.progression, level = pr.perks[id] || 0, cost = perkCost(id, level);
+  if (cost === null) return { ok: false, reason: 'max_level' };
+  if (pr.shards < cost) return { ok: false, reason: 'unaffordable' };
+  pr.shards -= cost; pr.perks[id] = level + 1;
+  return { ok: true, level: level + 1, cost };
+}
+function setTitle(p, name) {
+  if (typeof name !== 'string') return { ok: false, reason: 'bad_title' };
+  const pr = p.progression;
+  if (titlesFor(pr.bestRebirths, pr.prestige).includes(name)) { pr.title = name; return { ok: true, title: name }; }
+  return { ok: false, reason: 'locked' };
+}
+const machineCostOf = (item) => machineCostFor(sellPrice(item.rarity, null));
+function machine(p, itemId, roll, ctx) {
+  const [item] = eFind(p, itemId);
+  if (!item) return { ok: false, reason: 'unknown_item' };
+  if (typeof roll !== 'number' || !Number.isFinite(roll) || roll < 0 || roll >= 1) return { ok: false, reason: 'bad_roll' };
+  const cost = machineCostOf(item);
+  if (p.money < cost) return { ok: false, reason: 'unaffordable' };
+  return transact(p, () => {
+    p.money -= cost;
+    const before = item.mutation || 'Normal', rolled = machineRoll(roll);
+    let after = before, outcome = 'nothing';
+    if (rolled) {
+      discover(p, { creature: item.creature, mutation: rolled }, ctx.now);
+      if (mutationFactor(rolled) > mutationFactor(before)) { item.mutation = rolled; after = rolled; outcome = 'upgraded'; } else outcome = 'kept';
+    }
+    if (ctx.fault) ctx.fault();
+    return { ok: true, cost, before, rolled, after, outcome };
+  });
+}
+function fusePlan(p, ids) {
+  if (!Array.isArray(ids) || ids.length !== PR.FuseCount) return { ok: false, reason: 'bad_count' };
+  const seen = new Set(); let first = null;
+  for (const id of ids) {
+    const [item] = eFind(p, id);
+    if (!item) return { ok: false, reason: 'unknown_item' };
+    if (seen.has(item.id)) return { ok: false, reason: 'duplicate' };
+    seen.add(item.id);
+    if (item.favorite) return { ok: false, reason: 'favorite' };
+    if (padOfItem(p, item.id)) return { ok: false, reason: 'placed' };
+    if (first && (item.creature !== first.creature || (item.mutation || 'Normal') !== (first.mutation || 'Normal'))) return { ok: false, reason: 'mismatch' };
+    first = first || item;
+  }
+  const to = nextMutation(first.mutation);
+  if (!to) return { ok: false, reason: 'max_mutation' };
+  return { ok: true, creature: first.creature, rarity: first.rarity, from: first.mutation || 'Normal', to, count: ids.length };
+}
+function fuse(p, ids, txn, ctx) {
+  const pr = p.progression, bad = badTxn(txn, pr.fuseTxn);
+  if (bad) return bad;
+  const plan = fusePlan(p, ids);
+  if (!plan.ok) return plan;
+  return transact(p, () => {
+    const base = eFind(p, ids[0])[0];
+    const output = { id: '', creature: base.creature, rarity: base.rarity, distance: base.distance, acquired: ctx.now, mutation: plan.to };
+    for (const id of ids) p.inventory.splice(eFind(p, id)[1], 1);
+    if (ctx.fault) ctx.fault();
+    output.id = ctx.newId(); p.inventory.push(output); discover(p, output, ctx.now); pr.fuseTxn = txn;
+    return { ok: true, output, from: plan.from, to: plan.to };
+  });
+}
+
 module.exports = {
+  exclusive, entryOf, rarityIndex, rebirthMoney, rebirthRarity, permanentMultiplier, shardsFor, perkCost, perkEffect, titlesFor, effectFor, exclusivesFor, LADDER, nextMutation, machineCostFor, machineOdds, machineRoll,
+  discover, indexSummary, progIncomeMultiplier, luckLevels, goals, rebirthPreview, rebirth, prestigePreview, prestige, buyPerk, setTitle, machineCostOf, machine, fusePlan, fuse, defaultProgression, transact,
   wallSpeedFor, wallStart, wallPos, wallCrossTime, gapOf, progress, crossingTime, decide, isCaught,
   suggestion, pickCreature, proximity, bankCap, applyPhaseEntry, acceptStep, stepEscapeMirror, newEscape, placeItem, canMove, isLive, newRun, beginRun, cancelRun, launchRun, advance, resolve,
   settle, finishRun, clearCooldown, migrateProfile, C,

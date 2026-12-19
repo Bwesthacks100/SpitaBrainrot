@@ -1,0 +1,175 @@
+--!strict
+-- Studio only (npm run build:place adds it as ProgressionSpec): require(ServerScriptService.ProgressionSpec)().
+-- Runs the REAL ProgressionLogic / ProgressionMath / DataService against profiles, including a save,
+-- rejoin and replay round trip through a JSON-serialising backend. Returns the failure count.
+
+local RS = game:GetService("ReplicatedStorage")
+local SSS = game:GetService("ServerScriptService")
+local HttpService = game:GetService("HttpService")
+local Config = require(RS.Shared.Config)
+local EconomyMath = require(RS.Shared.EconomyMath)
+local ProgressionMath = require(RS.Shared.ProgressionMath)
+local WorldData = require(RS.Shared.WorldData)
+local DataService = require(SSS.Server.DataService)
+local EconomyLogic = require(SSS.Server.EconomyLogic)
+local ProgressionLogic = require(SSS.Server.ProgressionLogic)
+
+return function(): number
+	local failures = 0
+	local function check(name: string, cond: boolean)
+		if not cond then
+			failures += 1
+		end
+		print((cond and "PASS " or "FAIL ") .. name)
+	end
+	local n = 0
+	local function ctx(fault: (() -> ())?): ProgressionLogic.Ctx
+		return { now = 1000, newId = function()
+			n += 1
+			return "id" .. n
+		end, fault = fault }
+	end
+	local function item(id: string, rarity: string, extra: any?): any
+		local it: any = { id = id, creature = "Turbo Turtello", rarity = rarity, distance = 10, acquired = 1 }
+		for k, v in extra or {} do
+			it[k] = v
+		end
+		return it
+	end
+	local function same(x: any, y: any): boolean
+		if type(x) == "table" and type(y) == "table" then
+			for k, v in x do
+				if not same(v, y[k]) then
+					return false
+				end
+			end
+			for k in y do
+				if x[k] == nil then
+					return false
+				end
+			end
+			return true
+		end
+		return x == y
+	end
+	local function rich(): any
+		local p: any = DataService.defaultProfile()
+		p.money, p.power, p.speedLevel, p.baseLevel, p.bestDistance, p.spit = 1e13, 77, 9, 3, 5000, "fire"
+		p.upgrades = { Power = 30, Speed = 20, Base = 2, Luck = 3 }
+		p.padCash = { ["1"] = 55 }
+		p.offline.pending = 999
+		p.inventory = { item("e1", "Epic", { placed = true }), item("c1", "Common", { favorite = true }) }
+		p.placements = { ["1"] = "e1" }
+		p.passes, p.achievements, p.cosmetics = { vip = true }, { first = 1 }, { hat = "red" }
+		return p
+	end
+	local function copy(t: any): any
+		return HttpService:JSONDecode(HttpService:JSONEncode(t))
+	end
+
+	check("default profile has progression and an empty index", DataService.defaultProfile().progression.rebirths == 0 and next(DataService.defaultProfile().discovered) == nil and Config.Data.Version == 4)
+	check("goals grow", ProgressionMath.rebirthMoney(1) > ProgressionMath.rebirthMoney(0) and ProgressionMath.rebirthRarity(99) == Config.Progression.RebirthRarityGoals[#Config.Progression.RebirthRarityGoals])
+
+	local p = rich()
+	local before = copy(p)
+	local pv = ProgressionLogic.rebirthPreview(p)
+	check("preview is read only and lists losses", pv.ok and pv.lose.padCash == 55 and pv.lose.powerLevel == 30 and same(copy(p), before))
+	local r = ProgressionLogic.rebirth(p, "t1", ctx())
+	check("rebirth resets the listed fields", r.ok and p.money == 0 and next(p.padCash) == nil and p.offline.pending == 0 and p.power == Config.Balance.StartPower and p.speedLevel == 0 and p.upgrades.Power == nil and p.upgrades.Speed == nil)
+	check("rebirth keeps the protected parts", p.baseLevel == 3 and p.upgrades.Base == 2 and p.spit == "fire" and p.bestDistance == 5000 and p.passes.vip == true and p.achievements.first == 1 and p.cosmetics.hat == "red" and p.placements["1"] == "e1" and #p.inventory == 3)
+	check("exclusive granted once and discovered", p.inventory[3].exclusive == true and p.discovered.rebirth_rooster ~= nil and p.progression.claimed.rebirth_rooster == true)
+	local after = copy(p)
+	check("replay refused, profile unchanged", ProgressionLogic.rebirth(p, "t1", ctx()).reason == "repeat" and same(copy(p), after))
+	local p2 = rich()
+	local snapshot = copy(p2)
+	local rf = ProgressionLogic.rebirth(p2, "tf", ctx(function()
+		error("boom")
+	end))
+	check("failed rebirth rolls back completely", not rf.ok and rf.reason == "failed" and same(copy(p2), snapshot))
+	check("income multiplier applies to pads", math.abs(EconomyLogic.padRate(p, 1) - EconomyMath.itemIncome("Epic", nil) * (1 + Config.Progression.IncomePerRebirth)) < 1e-6 and ProgressionLogic.luckLevels(p) == Config.Progression.LuckLevelsPerRebirth)
+
+	-- machine
+	local m = rich()
+	m.money = 1e9
+	table.insert(m.inventory, item("r1", "Rare"))
+	local mr = ProgressionLogic.machine(m, "r1", 0.5, ctx())
+	check("machine upgrades and discovers", mr.ok and mr.outcome == "upgraded" and m.inventory[3].mutation == mr.rolled and m.discovered.turbo_turtello.mutations[mr.rolled] == true)
+	local mb = copy(m)
+	check("machine failure restores money and creature", ProgressionLogic.machine(m, "r1", 0.5, ctx(function()
+		error("x")
+	end)).reason == "failed" and same(copy(m), mb))
+	check("machine rejects bad rolls", ProgressionLogic.machine(m, "r1", 1, ctx()).reason == "bad_roll" and ProgressionLogic.machine(m, "zz", 0.5, ctx()).reason == "unknown_item")
+	local odds = ProgressionMath.machineOdds()
+	local total = 0
+	for _, o in odds do
+		total += o.chance
+	end
+	check("machine odds are normalised", math.abs(total - 1) < 1e-9 and ProgressionMath.machineRoll(0) == nil and ProgressionMath.machineRoll(Config.Progression.MachineFailChance) == "Golden")
+
+	-- fusion
+	local f = rich()
+	f.inventory, f.placements = { item("t1", "Rare"), item("t2", "Rare"), item("t3", "Rare"), item("t4", "Rare") }, {}
+	local fb = copy(f)
+	local plan = ProgressionLogic.fusePlan(f, { "t1", "t2", "t3" })
+	check("fusion preview is read only", plan.ok and plan.to == "Golden" and same(copy(f), fb))
+	local ff = ProgressionLogic.fuse(f, { "t1", "t2", "t3" }, "x1", ctx(function()
+		error("boom")
+	end))
+	check("failed fusion restores inputs", ff.reason == "failed" and same(copy(f), fb))
+	local fr = ProgressionLogic.fuse(f, { "t1", "t2", "t3" }, "x1", ctx())
+	check("fusion commits once", fr.ok and #f.inventory == 2 and f.inventory[2].mutation == "Golden" and ProgressionLogic.fuse(f, { "t1", "t2", "t3" }, "x1", ctx()).reason == "repeat")
+	check("fusion protects favourites", (function()
+		f.inventory[1].favorite = true
+		local ok = ProgressionLogic.fusePlan(f, { "t4", "t4", "t4" }).reason == "favorite"
+		f.inventory[1].favorite = nil
+		return ok
+	end)())
+	check("fusion refuses duplicates", ProgressionLogic.fusePlan(f, { "t4", "t4", "t4" }).reason == "duplicate" and ProgressionLogic.fusePlan(f, { "t4", "t5", "t6" }).reason == "unknown_item")
+
+	-- prestige
+	local pr = rich()
+	pr.progression.rebirths, pr.progression.bestRebirths, pr.progression.shards = Config.Progression.PrestigeRebirths, Config.Progression.PrestigeRebirths, 50
+	local pp = ProgressionLogic.prestige(pr, "p1", ctx())
+	check("prestige resets rebirths and shards, keeps best and grants the exclusive", pp.ok and pr.progression.rebirths == 0 and pr.progression.prestige == 1 and pr.progression.shards == Config.Progression.PrestigeShardBonus and pr.progression.bestRebirths == Config.Progression.PrestigeRebirths and pr.progression.claimed.ascended_avocado == true)
+	check("title and perk rules", ProgressionLogic.setTitle(pr, "Ascendant").ok and ProgressionLogic.setTitle(pr, "Nope").reason == "locked" and ProgressionLogic.buyPerk(pr, "x").reason == "bad_perk")
+
+	-- exclusive catalogue
+	check("exclusive creatures resolve through WorldData but are not in the roster", WorldData.entry("Phoenix Pancake") ~= nil and #WorldData.roster == 108 and #WorldData.exclusive == #Config.Exclusive)
+
+	-- persistence: save, rejoin, replay
+	do
+		local store: { [string]: string } = {}
+		DataService.setBackend({
+			update = function(key, fn)
+				local old: any = if store[key] then HttpService:JSONDecode(store[key]) else nil
+				local new = fn(old)
+				if new == nil then
+					return true, old
+				end
+				store[key] = HttpService:JSONEncode(new)
+				return true, HttpService:JSONDecode(store[key])
+			end,
+		})
+		local user = { UserId = -88 } :: any
+		store["player_-88"] = HttpService:JSONEncode({ profile = { version = 3, money = 5, power = 10, speedLevel = 0, bestDistance = 40, settings = { reducedCameraMotion = false }, lastLogout = 0,
+			inventory = { { id = "m1", creature = "Toasty Toado", rarity = "Common", distance = 5, acquired = 1, mutation = "Lava" } }, placements = {}, padCash = {}, baseLevel = 1, upgrades = {}, offline = { accounted = 0, pending = 0, away = 0, claimedAt = 0 }, spit = "basic" } })
+		local e1 = DataService.load(user)
+		local a: any = e1.profile
+		check("persist: v3 record migrates to v4 with its creature discovered", not e1.loadFailed and a.version == 4 and a.discovered.toasty_toado ~= nil and a.discovered.toasty_toado.mutations.Lava == true and a.progression.rebirths == 0)
+		a.money = 1e13
+		table.insert(a.inventory, item("e1", "Epic"))
+		local rb = ProgressionLogic.rebirth(a, "tx", ctx())
+		DataService.markDirty(user)
+		local saved = copy({ inv = a.inventory, prog = a.progression, disc = a.discovered, money = a.money, power = a.power })
+		DataService.release(user)
+		local e2 = DataService.load(user)
+		local b: any = e2.profile
+		check("persist: rebirth, shards, exclusive, discoveries and reset stats survive a rejoin", rb.ok and same(saved, copy({ inv = b.inventory, prog = b.progression, disc = b.discovered, money = b.money, power = b.power })))
+		check("persist: a replayed confirmation after the rejoin changes nothing", ProgressionLogic.rebirth(b, "tx", ctx()).reason == "repeat" and b.progression.rebirths == 1)
+		DataService.release(user)
+		DataService.setBackend(nil)
+	end
+
+	print(failures == 0 and "ALL PASS" or (failures .. " FAILED"))
+	return failures
+end

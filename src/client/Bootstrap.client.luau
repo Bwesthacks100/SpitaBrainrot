@@ -30,6 +30,8 @@ local Hud = require(script.Parent:WaitForChild("Hud"))
 local SettingsApply = require(script.Parent:WaitForChild("SettingsApply"))
 local SettingsMenu = require(script.Parent:WaitForChild("SettingsMenu"))
 local TutorialClient = require(script.Parent:WaitForChild("TutorialClient"))
+local ProgressionClient = require(script.Parent:WaitForChild("ProgressionClient"))
+local RebirthEffects = require(script.Parent:WaitForChild("RebirthEffects"))
 local LaunchMath = require(Shared:WaitForChild("LaunchMath"))
 local RunService = game:GetService("RunService")
 
@@ -48,6 +50,13 @@ Hud.build()
 SettingsMenu.build(TutorialClient.replay)
 ShopClient.start()
 TutorialClient.start()
+ProgressionClient.start()
+RebirthEffects.start()
+Remotes.get("ShopOpen").OnClientEvent:Connect(function(kind: string)
+	if kind == "Tutorial" then
+		TutorialClient.replay()
+	end
+end)
 task.spawn(CreatureAnimator.start)
 
 local function setReduced(on: boolean)

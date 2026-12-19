@@ -39,6 +39,14 @@ Principle: the server owns money, run outcomes, rewards, movement validation and
 | shared/EconomyText | Economy | Pure label text for the base manager (header, storage, estimate, pad lines), refreshed from each snapshot |
 | shared/WorldData | World | Roster (108 creatures + recipes), 12 zones, spit styles, compressed travel `localDistance`, base layout |
 | shared/CreatureModel | World | Builds a distinct original part model from a roster recipe |
+| shared/UiLayout | Interface | Pure layout: device class, scale, safe margins, rail columns, every always-visible rectangle (mirrored in tests/node/uimirror.js) |
+| shared/TutorialLogic, SettingsLogic | Interface | First-run steps/rules and the settings validator |
+| server/UiService | Interface | `UiRequest` (setting, tutorial) validated, rate limited, saved; `UiSync` |
+| client/UiKit, Menus, Hud | Interface | Scaled canvas and widgets; one-menu-at-a-time registry with controller focus and rail buttons; stats/banner/rails, collapse during a chase |
+| client/SettingsMenu, SettingsApply, TutorialClient, ShopClient | Interface/Economy | Settings screen and their effects; guide panel and arrows; the economy screens inside the shared framework |
+| shared/ProgressionMath | Progression | Rebirth goals and rewards, prestige, perks, titles, effects, exclusives, machine odds, fusion ladder |
+| server/ProgressionLogic, ProgressionService | Progression | Pure index/rebirth/prestige/machine/fusion with txn guards and rollback; validated preview -> confirm requests |
+| client/ProgressionClient, RebirthEffects | Progression | Index, Rebirth, Mutation Machine and Fusion screens; titles and effects over avatars |
 
 Rules for later tasks: new remotes go through `Remotes.NAMES`; new tuning goes in `Config`; every server remote handler rate-limits and validates types; add pure logic beside a node mirror when practical; run `npm test` before handoff.
 
@@ -49,3 +57,7 @@ Chase flow: `ChargeBegin` -> `ChaseService.canStart` (one live run per player) -
 Economy flow: `EconomyService.attach` (after the profile loads) converts time since `lastLogout` into pending offline earnings (once per logout) and pushes `EconomySync`. Every second the server accrues income onto occupied pads (`EconomyLogic.accrue`) and refreshes the base display. `EconomyRequest(action, a, b)` is rate limited and validated, then calls `EconomyLogic`; money only changes inside `EconomyLogic`. `PlaceCreature` (chase result panel) now assigns the first free pad and refreshes the base.
 
 Compressed travel: `ShotService` computes the logical landing distance, `WorldData.localDistance` maps it to a physical stretch of the alley, and `ChaseService.onLaunch` scales wall start, wall speed and the runner's WalkSpeed by physical/logical so races last the same seconds. Rarity, spare seconds and item distance stay logical. Profile v3 fields: placements, padCash, baseLevel, upgrades, offline.
+
+Interface flow: `UiKit.build` makes one ScreenGui (CoreUISafeInsets) with a scaled canvas; `UiLayout.rects` places stats, banner and the two rails; menus register with `Menus.register` and (optionally) `Menus.registerButton` so the rails show only available features. `UiRequest` stores settings and the guide stage; the guide observes server events and snapshots.
+
+Progression flow: profile v4 adds `progression`, `discovered` (kept after a sale), `tutorial` and full `settings`. `RunLogic.settle` records the discovery at the award; `EconomyLogic.padRate` and the Reveal roll read the permanent rebirth/prestige bonuses. `ProgressionRequest` previews return a one-time txn the confirm must present; each commit is atomic (rolled back on error) and replay-guarded.

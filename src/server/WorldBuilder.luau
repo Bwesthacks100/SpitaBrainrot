@@ -307,12 +307,12 @@ end
 
 -- Lobby plaza with the giant spit fountain; the stations stand on a ring inside it.
 local STATIONS = {
-	{ name = "Index", color = Color3.fromRGB(255, 200, 80) }, { name = "Store", color = Color3.fromRGB(80, 220, 120) },
-	{ name = "Rebirth", color = Color3.fromRGB(255, 120, 200) }, { name = "Trade", color = Color3.fromRGB(100, 180, 255) },
-	{ name = "Mutation", color = Color3.fromRGB(180, 255, 80) }, { name = "Fusion", color = Color3.fromRGB(255, 130, 60) },
+	{ name = "Index", screen = true, color = Color3.fromRGB(255, 200, 80) }, { name = "Store", color = Color3.fromRGB(80, 220, 120) },
+	{ name = "Rebirth", screen = true, color = Color3.fromRGB(255, 120, 200) }, { name = "Trade", color = Color3.fromRGB(100, 180, 255) },
+	{ name = "Mutation", screen = true, color = Color3.fromRGB(180, 255, 80) }, { name = "Fusion", screen = true, color = Color3.fromRGB(255, 130, 60) },
 	{ name = "Mailbox", color = Color3.fromRGB(240, 240, 240) }, { name = "Events", color = Color3.fromRGB(255, 90, 90) },
 	{ name = "Passes", color = Color3.fromRGB(200, 120, 255) }, { name = "Rankings", color = Color3.fromRGB(255, 220, 60) },
-	{ name = "VIP", color = Color3.fromRGB(255, 205, 60) }, { name = "Tutorial", color = Color3.fromRGB(120, 255, 220) },
+	{ name = "VIP", color = Color3.fromRGB(255, 205, 60) }, { name = "Tutorial", screen = true, color = Color3.fromRGB(120, 255, 220) },
 }
 WorldBuilder.StationNames = STATIONS
 
@@ -361,6 +361,9 @@ function WorldBuilder.buildPlaza(lobby: Folder)
 		pad.Transparency = 0.2
 		pad.CanCollide = false
 		pad:SetAttribute("Station", st.name)
+		if st.screen then -- stations with a screen of their own open it from a prompt (ProgressionService)
+			prompt(pad, "Open", st.name, { Kind = "Station", Station = st.name })
+		end
 		local tag = scenery(cpart(stations, st.name .. "_Tag", Vector3.new(1, 1, 1), CFrame.new(pos + Vector3.new(0, 6, 0)), st.color, Enum.Material.Neon, Enum.PartType.Ball))
 		tag.Transparency = 0.4
 		billboard(tag, st.name:upper(), 2.5, 200)

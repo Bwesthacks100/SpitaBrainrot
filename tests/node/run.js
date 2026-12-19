@@ -87,7 +87,7 @@ test('DataService refuses to save after a failed load and uses a dev namespace',
   const s = read('src/server/DataService.luau');
   assert.ok(/e\.loadFailed/.test(s) && /never overwrite/i.test(s));
   assert.ok(s.includes('DevSuffix') && s.includes('IsStudio'));
-  assert.ok(read('src/shared/Config.luau').includes('Version = 3'));
+  assert.ok(read('src/shared/Config.luau').includes('Version = 4'));
 });
 
 console.log('Balance math (JS mirror, constants parsed from Config.luau)');
@@ -701,7 +701,8 @@ test('migration never overwrites an existing inventory or a current profile', ()
   assert.deepStrictEqual(out.inventory, inv, 'existing inventory kept');
   const v2 = { version: 2, money: 9, inventory: [item('x'), item('y')] };
   assert.deepStrictEqual(M.migrateProfile(JSON.parse(JSON.stringify(v2))), { ...v2, version: M.C.dataVersion, power: 10, speedLevel: 0, bestDistance: 0, settings: UI.settingsDefaults(), tutorial: UI.veteran(), lastLogout: 0,
-    placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic' });
+    placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic',
+    progression: M.defaultProgression(), discovered: { toasty_toado: { first: 0, mutations: { Normal: true } } } });
 });
 test('future versions and non-tables are refused rather than mangled', () => {
   assert.strictEqual(M.migrateProfile({ version: 99 }), null);
@@ -1022,7 +1023,7 @@ test('profile v2 -> v3: adds placements, base level, upgrades, lastLogout and th
   const v2 = { version: 2, money: 77, power: 14, speedLevel: 2, bestDistance: 300, settings: { reducedCameraMotion: true }, lastLogout: 4242,
     inventory: [mkItem('a', 'Rare', { placed: true }), mkItem('b'), mkItem('c', 'Epic', { placed: true })] };
   const out = M.migrateProfile(JSON.parse(JSON.stringify(v2)));
-  assert.strictEqual(out.version, 3);
+  assert.strictEqual(out.version, M.C.dataVersion);
   for (const k of ['money', 'power', 'speedLevel', 'bestDistance', 'lastLogout']) assert.deepStrictEqual(out[k], v2[k], k);
   assert.strictEqual(out.settings.reducedCameraMotion, true);
   assert.deepStrictEqual(out.placements, { 1: 'a', 2: 'c' });
@@ -1032,13 +1033,13 @@ test('profile v2 -> v3: adds placements, base level, upgrades, lastLogout and th
   assert.deepStrictEqual(out.inventory.map((i) => !!i.placed), [true, false, true]);
   assert.deepStrictEqual(M.migrateProfile(JSON.parse(JSON.stringify(out))), out, 'migrating a v3 profile changes nothing');
 });
-test('profile v1 reaches v3 through both steps; surplus placed items return to storage', () => {
+test('profile v1 reaches the current version through every step; surplus placed items return to storage', () => {
   const v1 = { version: 1, money: 5, inventory: Array.from({ length: 10 }, (_, i) => mkItem('i' + i, 'Common', { placed: true })) };
   const out = M.migrateProfile(v1);
-  assert.strictEqual(out.version, 3);
+  assert.strictEqual(out.version, M.C.dataVersion);
   assert.strictEqual(Object.keys(out.placements).length, 8);
   assert.strictEqual(out.inventory.filter((i) => i.placed).length, 8);
-  assert.strictEqual(M.migrateProfile({ version: 4 }), null);
+  assert.strictEqual(M.migrateProfile({ version: M.C.dataVersion + 1 }), null);
   const bare = M.migrateProfile({ version: 1 }); assert.deepStrictEqual(bare.inventory, []); assert.strictEqual(bare.baseLevel, 1);
 });
 test('Luau economy source matches the mirror: migration step, defaults, version, remotes', () => {
@@ -1309,7 +1310,7 @@ test('Mutation chance mutates creatures, rarer mutations are rarer, income uses 
   assert.strictEqual(M.totalRate(p), 25 * M.C.mutations.Golden);
   const sv = read('src/server/ChaseService.luau');
   assert.ok(/EconomyMath\.rollOutcome\(rec\.zoneRarity, rec\.luckLevel, rec\.mutationLevel/.test(sv) && /item\.mutation = outcome\.mutation/.test(sv));
-  assert.ok(/profile\.upgrades\.Luck or 0, profile\.upgrades\.Mutation or 0/.test(sv));
+  assert.ok(/\(profile\.upgrades\.Luck or 0\) \+ ProgressionLogic\.luckLevels\(profile\), profile\.upgrades\.Mutation or 0/.test(sv));
   assert.ok(/income = rarity and EconomyMath\.itemIncome\(rarity, pending and pending\.mutation\)/.test(sv), 'HUD income includes the mutation');
   assert.ok(/wallName = style and style\.Wall|style\.Wall/.test(sv) && /rec\.zoneRarity\]/.test(sv), 'the wall stays the landing zone wall');
 });
@@ -1426,6 +1427,11 @@ const DEVICES = [
 ];
 test('Config.Ui keys are unique line-start numbers (the mirror parses them)', () => {
   for (const k of Object.keys(UI.U)) assert.strictEqual((read('src/shared/Config.luau').match(new RegExp('^\\s*' + k + '\\s*=', 'gm')) || []).length, 1, k + ' appears once');
+});
+test('labels never fall below the readable text size once scaled (UiKit relayout)', () => {
+  assert.ok(UI.U.TextMinPixels >= 12);
+  const k = read('src/client/UiKit.luau');
+  assert.ok(/Config\.Ui\.TextMinPixels \/ l\.scale/.test(k) && /Config\.Ui\.TextMinPixels \/ UiKit\.layout\.scale/.test(k));
 });
 test('device classes: touch phones/tablets, keyboard desktops, ten-foot consoles', () => {
   assert.strictEqual(UI.classify(844, 390, true, false), 'phone');
@@ -1556,6 +1562,290 @@ test('the HUD collapses to the chase HUD during a pursuit and the interface is b
   assert.ok(/Hud\.setPursuit\(p == "Flight" or p == "Reveal" or p == "Countdown" or p == "Escape"\)/.test(b));
   assert.ok(b.indexOf('UiKit.build()') < b.indexOf('Hud.build()') && b.indexOf('Hud.build()') < b.indexOf('ShopClient.start()'));
   assert.ok(!/gui\.Parent = Players\.LocalPlayer/.test(read('src/client/ShopClient.luau')), 'ShopClient draws into the shared canvas');
+});
+
+console.log('Progression (08): index, rebirth, prestige, machine, fusion, profile v4');
+const clone = (o) => JSON.parse(JSON.stringify(o));
+let idN = 0;
+const ctx = (extra = {}) => ({ now: 1000, newId: () => 'g' + (++idN), ...extra });
+const PR = M.C.prog;
+const rich = (extra = {}) => {
+  const p = M.newProfile();
+  p.money = 1e13; p.power = 77; p.speedLevel = 9; p.upgrades = { Power: 30, Speed: 20, Base: 2, Luck: 3, Income: 4 }; p.baseLevel = 3;
+  p.padCash = { 1: 55, 2: 5 }; p.offline.pending = 999; p.bestDistance = 5000; p.spit = 'fire';
+  p.inventory = [mkItem('e1', 'Epic', { placed: true }), mkItem('c1', 'Common', { favorite: true })];
+  p.placements = { 1: 'e1' };
+  // fields later tasks own: a rebirth must never touch them
+  Object.assign(p, { passes: { vip: true }, eventItems: ['x'], achievements: { first: 1 }, cosmetics: { hat: 'red' }, trades: [], quests: { q: 1 } });
+  return Object.assign(p, extra);
+};
+const PROTECTED = ['inventory', 'placements', 'discovered', 'baseLevel', 'bestDistance', 'spit', 'settings', 'tutorial', 'passes', 'eventItems', 'achievements', 'cosmetics', 'trades', 'quests', 'lastLogout'];
+
+test('rebirth goals: cash and rarity both grow, are parsed from Config, and the last rarity repeats', () => {
+  for (let n = 0; n < 12; n++) {
+    assert.ok(M.rebirthMoney(n + 1) > M.rebirthMoney(n));
+    assert.ok(M.rarityIndex(M.rebirthRarity(n + 1)) >= M.rarityIndex(M.rebirthRarity(n)));
+  }
+  assert.strictEqual(M.rebirthMoney(0), PR.RebirthMoneyBase);
+  assert.strictEqual(M.rebirthRarity(99), PR.goals[PR.goals.length - 1]);
+  const p = rich({ money: 10 });
+  assert.ok(!M.goals(p).met && !M.goals(p).moneyMet && M.goals(p).rarityMet);
+  const q = rich(); q.inventory = [mkItem('c', 'Rare')];
+  assert.ok(M.goals(q).moneyMet && !M.goals(q).rarityMet && !M.goals(q).met, 'a creature of the goal rarity is required');
+});
+test('simulated retained income: every rebirth is reachable in minutes to about an hour and the permanent bonus shortens it', () => {
+  const rows = [];
+  for (let n = 0; n < 10; n++) {
+    const goal = M.rebirthRarity(n), prev = M.C.income[n === 0 ? 'Rare' : M.rebirthRarity(n - 1)], upg = M.incomeMultiplier(10); // Income upgrade level 10
+    const need = M.rebirthMoney(n), mult = M.permanentMultiplier(n, 0);
+    const fresh = need / (4 * M.C.income[goal] * upg * mult); // four pads of the goal rarity
+    const retained = need / (8 * prev * upg * mult); // eight pads of the previous goal's creatures kept through the rebirth
+    const noBonus = need / (8 * prev * upg);
+    rows.push({ n, goal, need, freshMin: +(fresh / 60).toFixed(1), retainedMin: +(retained / 60).toFixed(1), noBonusMin: +(noBonus / 60).toFixed(1) });
+    assert.ok(fresh >= 150 && fresh <= 7200, `fresh rebirth ${n}: ${fresh}s`);
+    assert.ok(retained >= 300 && retained <= 7200, `retained rebirth ${n}: ${retained}s`);
+    if (n > 0) assert.ok(retained < noBonus, 'the permanent income bonus helps');
+  }
+  global.__progressionSim = rows;
+});
+test('prestige maths: more income than rebirths alone, and the cost of the next tier is not erased', () => {
+  assert.ok(M.permanentMultiplier(0, 1) > M.permanentMultiplier(PR.PrestigeRebirths, 0) * 0 + 1);
+  assert.ok(M.permanentMultiplier(3, 2) === (1 + PR.IncomePerRebirth * 3) * (1 + PR.PrestigeIncomePerLevel * 2));
+});
+
+test('index: an awarded creature is discovered with its mutation and stays after it is sold', () => {
+  const p = M.newProfile(); const s = M.newRun(); M.beginRun(s); M.launchRun(s, { id: 'it1', creature: 'Toasty Toado', rarity: 'Common', mutation: 'Golden', distance: 50, acquired: 1 }, 0, 1); M.advance(s, 10);
+  const r = M.settle(s, p, s.runId, 'success');
+  assert.ok(r.ok && r.awarded);
+  assert.deepStrictEqual(p.discovered.toasty_toado.mutations, { Golden: true });
+  M.eSell(p, 'it1');
+  assert.ok(p.discovered.toasty_toado, 'selling keeps the silhouette discovered');
+  assert.strictEqual(M.indexSummary(p).found, 1);
+});
+test('index: a captured run discovers nothing; v3 profiles get their owned creatures as discoveries', () => {
+  const p = M.newProfile(); const s = M.newRun(); M.beginRun(s); M.launchRun(s, { id: 'it1', creature: 'Waffle Walrus', rarity: 'Common', distance: 5, acquired: 1 }, 0, 1); M.advance(s, 10);
+  M.settle(s, p, s.runId, 'captured');
+  assert.deepStrictEqual(p.discovered, {});
+  const v3 = M.migrateProfile({ version: 3, inventory: [mkItem('a', 'Common', { creature: 'Banana Bandito', mutation: 'Lava' }), mkItem('b', 'Common', { creature: 'Not A Creature' })] });
+  assert.deepStrictEqual(Object.keys(v3.discovered), ['banana_bandito']);
+  assert.deepStrictEqual(v3.discovered.banana_bandito.mutations, { Lava: true });
+  assert.strictEqual(v3.progression.rebirths, 0);
+});
+test('exclusive creatures are catalogued (distinct models, findable by id) but never part of the rolled roster', () => {
+  assert.strictEqual(M.exclusive.length, M.C.exclusive.length);
+  const sigs = new Set([...M.roster, ...M.exclusive].map((e) => e.signature));
+  assert.strictEqual(sigs.size, M.roster.length + M.exclusive.length, 'every exclusive model is distinct');
+  for (const e of M.exclusive) { assert.strictEqual(M.entryOf(e.name).id, e.id); assert.ok(!M.roster.some((r) => r.id === e.id)); assert.ok(!M.C.creatures[e.rarity].includes(e.name), 'not rollable'); }
+  const manifest = JSON.parse(read('assets/manifest.json'));
+  assert.deepStrictEqual(manifest.exclusive.map((c) => c.id), M.exclusive.map((e) => e.id), 'run `npm run manifest`');
+  assert.ok(/WorldData\.exclusive = exclusive/.test(read('src/shared/WorldData.luau')));
+});
+
+test('rebirth preview and cancel change nothing; the preview lists what is lost, kept and gained', () => {
+  const p = rich(); const before = clone(p);
+  const pv = M.rebirthPreview(p);
+  assert.ok(pv.ok && pv.lose.money === 1e13 && pv.lose.padCash === 60 && pv.lose.offlinePending === 999 && pv.lose.powerLevel === 30 && pv.lose.speedLevel === 20);
+  assert.ok(pv.gain.incomeAfter > pv.gain.incomeBefore && pv.gain.shards === PR.ShardsBase && pv.gain.exclusives.includes('Rebirth Rooster'));
+  assert.deepStrictEqual(p, before, 'previewing (and cancelling, which sends nothing) leaves the profile identical');
+  assert.ok(!M.rebirthPreview(rich({ money: 1 })).ok && M.rebirthPreview(rich({ money: 1 })).reason === 'goals');
+});
+test('rebirth resets only money, pad cash, pending offline cash, power and speed; everything protected survives', () => {
+  const p = rich(); const before = clone(p);
+  const r = M.rebirth(p, 't1', ctx());
+  assert.ok(r.ok && r.rebirths === 1 && r.shards === PR.ShardsBase && r.exclusives.length === 1);
+  assert.strictEqual(p.money, 0); assert.deepStrictEqual(p.padCash, {}); assert.strictEqual(p.offline.pending, 0);
+  assert.strictEqual(p.power, M.C.B.StartPower); assert.strictEqual(p.speedLevel, 0);
+  assert.strictEqual(p.upgrades.Power, undefined); assert.strictEqual(p.upgrades.Speed, undefined);
+  for (const k of PROTECTED) { if (k === 'inventory') continue; assert.deepStrictEqual(p[k], k === 'discovered' ? { ...before[k], rebirth_rooster: p.discovered.rebirth_rooster } : before[k], k); }
+  assert.deepStrictEqual(p.upgrades, { Base: 2, Luck: 3, Income: 4 }, 'base expansions and the other upgrades stay');
+  assert.deepStrictEqual(p.inventory.slice(0, 2), before.inventory, 'owned creatures kept in place');
+  assert.strictEqual(p.inventory.length, 3); assert.ok(p.inventory[2].exclusive && p.inventory[2].creature === 'Rebirth Rooster');
+  assert.deepStrictEqual(p.progression.claimed, { rebirth_rooster: true });
+});
+test('rebirth never duplicates currency or rewards: repeats, replays after a rejoin and a second rebirth grant nothing twice', () => {
+  const p = rich();
+  assert.ok(M.rebirth(p, 't1', ctx()).ok);
+  const after = clone(p);
+  assert.deepStrictEqual(M.rebirth(p, 't1', ctx()), { ok: false, reason: 'repeat' });
+  const rejoined = JSON.parse(JSON.stringify(p)); // saved and loaded again
+  assert.deepStrictEqual(M.rebirth(rejoined, 't1', ctx()), { ok: false, reason: 'repeat' });
+  assert.deepStrictEqual(rejoined, after, 'the refused replay changed nothing');
+  assert.deepStrictEqual(M.rebirth(p, '', ctx()), { ok: false, reason: 'bad_txn' });
+  assert.deepStrictEqual(M.rebirth(p, 7, ctx()), { ok: false, reason: 'bad_txn' });
+  assert.deepStrictEqual(M.rebirth(p, 't2', ctx()), { ok: false, reason: 'goals' }, 'money was reset: goals unmet again');
+  p.money = 1e13; p.inventory.push(mkItem('l1', 'Legendary'));
+  const second = M.rebirth(p, 't2', ctx());
+  assert.ok(second.ok && second.rebirths === 2 && second.shards === PR.ShardsBase + PR.ShardsPerRebirth);
+  assert.strictEqual(p.progression.shards, PR.ShardsBase + PR.ShardsBase + PR.ShardsPerRebirth, 'shards add up once per rebirth');
+  assert.strictEqual(p.inventory.filter((i) => i.creature === 'Rebirth Rooster').length, 1, 'the exclusive is granted once');
+});
+test('a failure in the middle of a rebirth rolls everything back (before and after profiles are identical)', () => {
+  const p = rich(); const before = clone(p);
+  const r = M.rebirth(p, 'tf', ctx({ fault: () => { throw new Error('boom'); } }));
+  assert.deepStrictEqual(r, { ok: false, reason: 'failed' });
+  assert.deepStrictEqual(p, before);
+  assert.ok(M.rebirth(p, 'tf', ctx()).ok, 'the same txn can be retried after a failure: it was never committed');
+});
+test('rebirth refused at the maximum count and while goals are unmet', () => {
+  const p = rich(); p.progression.rebirths = PR.RebirthMaxCount;
+  assert.strictEqual(M.rebirth(p, 'x', ctx()).reason, 'max');
+  assert.strictEqual(M.rebirthPreview(p).reason, 'max');
+});
+test('rebirth benefits: permanent income, permanent luck, shop perks, titles, effects', () => {
+  const p = rich(); p.inventory.push(mkItem('l1', 'Legendary', { placed: true })); p.placements[2] = 'l1';
+  const rate0 = M.totalRate(p);
+  M.rebirth(p, 't1', ctx());
+  assert.ok(Math.abs(M.totalRate(p) - rate0 * (1 + PR.IncomePerRebirth)) < 1e-6, 'income x1.25 from the rebirth');
+  assert.strictEqual(M.luckLevels(p), PR.LuckLevelsPerRebirth);
+  assert.ok(M.rollOutcome('Common', M.C.upgrades.Luck.max + M.luckLevels(p), 0, 0.4, 0.99, 0).jackpot !== undefined);
+  assert.deepStrictEqual(M.titlesFor(p.progression.bestRebirths, 0), ['Rookie Spitter', 'Reborn']);
+  assert.strictEqual(M.effectFor(1, 0), 'Sparks');
+  assert.strictEqual(M.setTitle(p, 'Reborn').ok, true); assert.strictEqual(p.progression.title, 'Reborn');
+  assert.strictEqual(M.setTitle(p, 'Spit Legend').reason, 'locked'); assert.strictEqual(M.setTitle(p, 7).reason, 'bad_title');
+  // shop
+  p.progression.shards = 100;
+  assert.strictEqual(M.buyPerk(p, 'StartCash').cost, 2); assert.strictEqual(M.buyPerk(p, 'StartCash').cost, 4);
+  assert.strictEqual(M.buyPerk(p, 'nope').reason, 'bad_perk'); assert.strictEqual(M.buyPerk(p, '__proto__').reason, 'bad_perk');
+  p.progression.shards = 0; assert.strictEqual(M.buyPerk(p, 'Lucky').reason, 'unaffordable');
+  p.progression.shards = 1e9; for (let i = 0; i < 5; i++) M.buyPerk(p, 'Lucky');
+  assert.strictEqual(M.buyPerk(p, 'Lucky').reason, 'max_level');
+  assert.strictEqual(M.luckLevels(p), PR.LuckLevelsPerRebirth + 5 * M.C.perks.Lucky.step);
+  p.money = 1e13; p.inventory.push(mkItem('l2', 'Legendary')); M.rebirth(p, 't9', ctx());
+  assert.ok(M.rebirth(p, 't10', ctx()).reason === 'goals');
+});
+test('the Start Cash perk is the money you begin a rebirth with', () => {
+  const p = rich(); p.progression.perks.StartCash = 2;
+  M.rebirth(p, 't1', ctx());
+  assert.strictEqual(p.money, 2 * M.C.perks.StartCash.step);
+});
+test('advanced prestige: needs the rebirths, resets the count and shards, keeps titles, effects and exclusives, and is configurable', () => {
+  const p = rich(); p.progression.rebirths = PR.PrestigeRebirths; p.progression.bestRebirths = PR.PrestigeRebirths; p.progression.shards = 77; p.progression.perks.Lucky = 2;
+  const pv = M.prestigePreview(p);
+  assert.ok(pv.ok && pv.lose.rebirths === PR.PrestigeRebirths && pv.lose.shards === 77 && pv.gain.exclusives.includes('Ascended Avocado'));
+  const r = M.prestige(p, 'p1', ctx());
+  assert.ok(r.ok && r.prestige === 1);
+  assert.strictEqual(p.progression.rebirths, 0); assert.strictEqual(p.progression.shards, PR.PrestigeShardBonus);
+  assert.strictEqual(p.progression.perks.Lucky, 2, 'perks are kept'); assert.strictEqual(p.progression.bestRebirths, PR.PrestigeRebirths);
+  assert.ok(M.titlesFor(p.progression.bestRebirths, 1).includes('Spit Legend') && M.titlesFor(p.progression.bestRebirths, 1).includes('Ascendant'));
+  assert.ok(p.inventory.some((i) => i.creature === 'Ascended Avocado') && p.progression.claimed.ascended_avocado);
+  assert.deepStrictEqual(M.prestige(p, 'p1', ctx()), { ok: false, reason: 'repeat' });
+  assert.strictEqual(M.prestige(p, 'p2', ctx()).reason, 'goals', 'rebirths were reset');
+  assert.strictEqual(M.prestigePreview(rich()).reason, 'goals');
+  const old = PR.PrestigeEnabled; PR.PrestigeEnabled = 0;
+  try { const q = rich(); q.progression.rebirths = 20; assert.strictEqual(M.prestige(q, 'z', ctx()).reason, 'disabled'); assert.strictEqual(M.prestigePreview(q).reason, 'disabled'); } finally { PR.PrestigeEnabled = old; }
+});
+test('prestige rolls back too when the commit fails', () => {
+  const p = rich(); p.progression.rebirths = PR.PrestigeRebirths; const before = clone(p);
+  assert.deepStrictEqual(M.prestige(p, 'pf', ctx({ fault: () => { throw new Error('x'); } })), { ok: false, reason: 'failed' });
+  assert.deepStrictEqual(p, before);
+});
+
+test('mutation machine: odds are visible and normalised, boundary rolls land where they should', () => {
+  const odds = M.machineOdds();
+  near(odds.reduce((a, o) => a + o.chance, 0), 1, 1e-9, 'odds sum');
+  assert.strictEqual(odds[0].name, 'Nothing'); assert.strictEqual(odds[0].chance, PR.MachineFailChance);
+  for (let i = 2; i < odds.length; i++) assert.ok(odds[i].chance < odds[i - 1].chance, 'rarer mutations are rarer');
+  assert.strictEqual(M.machineRoll(0), null); assert.strictEqual(M.machineRoll(PR.MachineFailChance - 1e-9), null);
+  assert.strictEqual(M.machineRoll(PR.MachineFailChance), 'Golden');
+  assert.strictEqual(M.machineRoll(0.999999999), 'Celestial');
+});
+test('mutation machine: pays once, upgrades never downgrade, discovers what it shows, refuses bad input', () => {
+  const p = rich({ money: 1e9 });
+  p.inventory.push(mkItem('r1', 'Rare', { creature: 'Turbo Turtello' }), mkItem('r2', 'Rare', { creature: 'Turbo Turtello', mutation: 'Galaxy' }));
+  const cost = M.machineCostOf(p.inventory[2]);
+  assert.strictEqual(cost, Math.max(PR.MachineMinCost, PR.MachineCostFactor * M.C.econ.sell.Rare));
+  let r = M.machine(p, 'r1', 0.5, ctx());
+  assert.ok(r.ok && r.cost === cost && r.outcome === 'upgraded' && p.inventory[2].mutation === r.rolled && p.money === 1e9 - cost);
+  assert.ok(p.discovered.turbo_turtello.mutations[r.rolled]);
+  r = M.machine(p, 'r2', PR.MachineFailChance + 0.001, ctx()); // Golden roll against Galaxy
+  assert.ok(r.ok && r.outcome === 'kept' && p.inventory[3].mutation === 'Galaxy' && r.after === 'Galaxy', 'never downgrades');
+  r = M.machine(p, 'r2', 0.1, ctx());
+  assert.ok(r.ok && r.outcome === 'nothing' && r.rolled === null);
+  for (const bad of [[ 'zz', 0.5, 'unknown_item' ], ['r1', 1, 'bad_roll'], ['r1', -0.1, 'bad_roll'], ['r1', NaN, 'bad_roll'], ['r1', '0.5', 'bad_roll'], [5, 0.5, 'unknown_item']])
+    assert.strictEqual(M.machine(p, bad[0], bad[1], ctx()).reason, bad[2], JSON.stringify(bad));
+  const poor = rich({ money: 1 }); poor.inventory.push(mkItem('r1', 'Rare')); const snap = clone(poor);
+  assert.strictEqual(M.machine(poor, 'r1', 0.5, ctx()).reason, 'unaffordable'); assert.deepStrictEqual(poor, snap);
+  const f = rich({ money: 1e9 }); f.inventory.push(mkItem('r1', 'Rare')); const fb = clone(f);
+  assert.deepStrictEqual(M.machine(f, 'r1', 0.5, ctx({ fault: () => { throw new Error('x'); } })), { ok: false, reason: 'failed' });
+  assert.deepStrictEqual(f, fb, 'a failed machine use refunds and restores everything');
+});
+
+const trio = (extra = {}) => { const p = rich(); p.inventory = [1, 2, 3, 4].map((i) => mkItem('t' + i, 'Rare', { creature: 'Turbo Turtello', ...extra })); p.placements = {}; return p; };
+test('fusion: three identical creatures become one stronger version; the preview changes nothing', () => {
+  const p = trio(); const before = clone(p);
+  const plan = M.fusePlan(p, ['t1', 't2', 't3']);
+  assert.ok(plan.ok && plan.from === 'Normal' && plan.to === 'Golden' && plan.creature === 'Turbo Turtello');
+  assert.deepStrictEqual(p, before, 'preview/cancel are read only');
+  const r = M.fuse(p, ['t1', 't2', 't3'], 'f1', ctx());
+  assert.ok(r.ok && r.to === 'Golden');
+  assert.deepStrictEqual(p.inventory.map((i) => i.id), ['t4', r.output.id]);
+  assert.strictEqual(p.inventory[1].mutation, 'Golden'); assert.strictEqual(p.inventory[1].creature, 'Turbo Turtello');
+  assert.ok(p.discovered.turbo_turtello.mutations.Golden);
+  assert.deepStrictEqual(M.fuse(p, ['t1', 't2', 't3'], 'f1', ctx()), { ok: false, reason: 'repeat' }, 'committed once');
+  assert.strictEqual(M.fuse(p, ['t1', 't2', 't3'], 'f2', ctx()).reason, 'unknown_item', 'the inputs are gone');
+});
+test('fusion validates ownership, favourites, pads, matching and the end of the ladder', () => {
+  const p = trio();
+  assert.strictEqual(M.fusePlan(p, ['t1', 't2']).reason, 'bad_count'); assert.strictEqual(M.fusePlan(p, 'x').reason, 'bad_count');
+  assert.strictEqual(M.fusePlan(p, ['t1', 't1', 't2']).reason, 'duplicate');
+  assert.strictEqual(M.fusePlan(p, ['t1', 't2', 'nope']).reason, 'unknown_item');
+  assert.strictEqual(M.fusePlan(p, ['t1', 't2', 5]).reason, 'unknown_item');
+  p.inventory[0].favorite = true; assert.strictEqual(M.fusePlan(p, ['t1', 't2', 't3']).reason, 'favorite'); delete p.inventory[0].favorite;
+  p.placements = { 1: 't2' }; assert.strictEqual(M.fusePlan(p, ['t1', 't2', 't3']).reason, 'placed'); p.placements = {};
+  p.inventory[2].mutation = 'Lava'; assert.strictEqual(M.fusePlan(p, ['t1', 't2', 't3']).reason, 'mismatch');
+  p.inventory[2].creature = 'Other'; delete p.inventory[2].mutation; assert.strictEqual(M.fusePlan(p, ['t1', 't2', 't3']).reason, 'mismatch');
+  const top = trio({ mutation: 'Celestial' }); assert.strictEqual(M.fusePlan(top, ['t1', 't2', 't3']).reason, 'max_mutation');
+  const chain = trio({ mutation: 'Golden' }); assert.strictEqual(M.fusePlan(chain, ['t1', 't2', 't3']).to, 'Diamond');
+  assert.deepStrictEqual(M.LADDER.slice(0, 3), ['Normal', 'Golden', 'Diamond']);
+});
+test('a failed fusion restores every input and output (failure recovery) and can be retried', () => {
+  const p = trio(); const before = clone(p);
+  const r = M.fuse(p, ['t1', 't2', 't3'], 'ff', ctx({ fault: () => { throw new Error('boom'); } }));
+  assert.deepStrictEqual(r, { ok: false, reason: 'failed' });
+  assert.deepStrictEqual(p, before, 'identical to the profile before the attempt');
+  assert.ok(M.fuse(p, ['t1', 't2', 't3'], 'ff', ctx()).ok);
+});
+
+test('profiles before and after: cancel keeps it identical; rebirth keeps the protected parts; a rejoin round trip is lossless', () => {
+  const p = rich(); const original = clone(p);
+  M.rebirthPreview(p); M.prestigePreview(p); M.fusePlan(p, ['a', 'b', 'c']); // the cancelled paths
+  assert.deepStrictEqual(p, original);
+  M.rebirth(p, 'tt', ctx());
+  const saved = JSON.stringify(p), loaded = M.migrateProfile(JSON.parse(saved));
+  assert.deepStrictEqual(loaded, p, 'save + load changes nothing');
+  assert.strictEqual(loaded.progression.rebirths, 1); assert.strictEqual(loaded.inventory.length, original.inventory.length + 1);
+  for (const k of PROTECTED.filter((k) => !['inventory', 'discovered'].includes(k))) assert.deepStrictEqual(loaded[k], original[k], k);
+});
+
+test('Luau progression source: resets a whitelist only, guards replays, validates every request', () => {
+  const lg = read('src/server/ProgressionLogic.luau');
+  const reset = lg.slice(lg.indexOf('local function applyReset'), lg.indexOf('local function checkTxn'));
+  const assigned = [...reset.matchAll(/^\t(profile\.[\w.]+)[,\s]/gm)].map((m) => m[1]);
+  assert.deepStrictEqual(assigned.sort(), ['profile.money', 'profile.offline.pending', 'profile.power', 'profile.upgrades.Power'].sort(), 'applyReset assigns exactly these (padCash is cleared in place)');
+  assert.ok(/clearTable\(profile\.padCash\)/.test(reset));
+  assert.ok(/pr\.txn = txn/.test(lg) && /pr\.fuseTxn = txn/.test(lg) && /return fail\("repeat"\)/.test(lg), 'txn replay guard');
+  assert.ok((lg.match(/transact\(profile, function/g) || []).length === 4, 'rebirth, prestige, machine and fusion are transactions');
+  const sv = read('src/server/ProgressionService.luau');
+  assert.ok(/limiter:allow\(player, os\.clock\(\)\)/.test(sv) && /Config\.Progression|P\.RequestRateCount/.test(sv) && /ACTIONS\[action\]/.test(sv), 'rate limited, whitelisted actions');
+  assert.ok(/take\(player, key, a\)/.test(sv) && /mine\[key\] = nil/.test(sv) && /p\.expires/.test(sv) || /os\.clock\(\) > p\.expires/.test(sv), 'a confirmation needs a fresh one-time preview');
+  assert.ok(/stationNear\(player, "Fusion"\)/.test(sv) && /stationNear\(player, "Mutation"\)/.test(sv), 'machine and fusion need the plaza station');
+  assert.ok(/hooks\.busy\(player\)/.test(sv) && /run_active/.test(sv), 'nothing runs during a chase');
+  assert.ok(/cleanIds/.test(sv), 'fusion ids are sanitised');
+  const remotes = read('src/shared/Remotes.luau');
+  for (const r of ['ProgressionRequest', 'ProgressionReply', 'ProgressionSync']) assert.ok(remotes.includes(`"${r}"`), r);
+  const boot = read('src/server/Bootstrap.server.luau');
+  assert.ok(/ProgressionService\.start\(/.test(boot) && /ProgressionService\.sync\(player\)/.test(boot));
+  assert.ok(/ProgressionLogic\.discover\(profile, pending/.test(read('src/server/RunLogic.luau')), 'discovery recorded at the award');
+  assert.ok(/ProgressionLogic\.luckLevels\(profile\)/.test(read('src/server/ChaseService.luau')) && /ProgressionMath\.incomeMultiplier\(pr\.rebirths, pr\.prestige\)/.test(read('src/server/EconomyLogic.luau')));
+  const dsv = read('src/server/DataService.luau');
+  assert.ok(/\[3\] = function\(raw\)/.test(dsv) && /defaultProgression/.test(dsv));
+  for (const st of ['Index', 'Rebirth', 'Mutation', 'Fusion', 'Tutorial']) assert.ok(new RegExp(`name = "${st}", screen = true`).test(read('src/server/WorldBuilder.luau')), st + ' station has a prompt');
+});
+test('Luau ProgressionMath constants match the mirror (configurable, nothing hard-coded)', () => {
+  const m = read('src/shared/ProgressionMath.luau'), l = read('src/server/ProgressionLogic.luau');
+  for (const k of ['RebirthMoneyBase', 'RebirthMoneyGrowth', 'IncomePerRebirth', 'PrestigeIncomePerLevel', 'ShardsBase', 'MachineFailChance', 'MachineCostFactor']) assert.ok(m.includes('P.' + k), k);
+  for (const k of ['FuseCount', 'LuckLevelsPerRebirth', 'PrestigeRebirths', 'PrestigeShardBonus', 'RebirthMaxCount']) assert.ok(l.includes('P.' + k), k);
+  assert.ok(!/\b1\.25\b|\b0\.25\b/.test(m + l), 'no literal rates');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

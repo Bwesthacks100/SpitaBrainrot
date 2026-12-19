@@ -15,6 +15,7 @@ local Util = require(Shared:WaitForChild("Util"))
 local Types = require(Shared:WaitForChild("Types"))
 local SettingsLogic = require(Shared:WaitForChild("SettingsLogic"))
 local TutorialLogic = require(Shared:WaitForChild("TutorialLogic"))
+local WorldData = require(Shared:WaitForChild("WorldData"))
 
 local DataService = {}
 
@@ -59,6 +60,13 @@ function DataService.setBackend(b: Backend?)
 	backend = b
 end
 
+function DataService.defaultProgression(): Types.Progression
+	return {
+		rebirths = 0, totalRebirths = 0, bestRebirths = 0, prestige = 0, shards = 0, perks = {},
+		title = Config.Titles[1].Name, claimed = {}, txn = "", fuseTxn = "",
+	}
+end
+
 function DataService.defaultProfile(): Types.Profile
 	return {
 		version = Config.Data.Version,
@@ -68,6 +76,8 @@ function DataService.defaultProfile(): Types.Profile
 		bestDistance = 0,
 		settings = SettingsLogic.defaults(),
 		tutorial = TutorialLogic.default(),
+		progression = DataService.defaultProgression(),
+		discovered = {},
 		lastLogout = 0,
 		inventory = {},
 		placements = {},
@@ -111,6 +121,25 @@ local migrations: { [number]: (any) -> () } = {
 			end
 		end
 	end,
+	-- v3 -> v4: adds the index (every creature already owned counts as discovered, with its mutation),
+	-- rebirth/prestige state. Nothing existing is changed.
+	[3] = function(raw)
+		raw.progression = if type(raw.progression) == "table" then raw.progression else DataService.defaultProgression()
+		raw.discovered = if type(raw.discovered) == "table" then raw.discovered else {}
+		if type(raw.inventory) == "table" then
+			for _, item in raw.inventory do
+				local e = type(item) == "table" and WorldData.entry(item.creature)
+				if e then
+					local rec = raw.discovered[e.id]
+					if not rec then
+						rec = { first = if type(item.acquired) == "number" then item.acquired else 0, mutations = {} }
+						raw.discovered[e.id] = rec
+					end
+					rec.mutations[item.mutation or "Normal"] = true
+				end
+			end
+		end
+	end,
 }
 
 function DataService.migrate(raw: any): Types.Profile?
@@ -141,6 +170,20 @@ function DataService.migrate(raw: any): Types.Profile?
 	end
 	raw.settings = SettingsLogic.clean(raw.settings)
 	raw.tutorial = TutorialLogic.clean(raw.tutorial)
+	local pr = raw.progression
+	local dp = DataService.defaultProgression()
+	if type(pr) ~= "table" then
+		pr = dp
+		raw.progression = pr
+	end
+	for k, v in dp do
+		if type(pr[k]) ~= type(v) then
+			pr[k] = v
+		end
+	end
+	if type(raw.discovered) ~= "table" then
+		raw.discovered = {}
+	end
 	if type(raw.inventory) ~= "table" then
 		raw.inventory = {}
 	end

@@ -19,6 +19,8 @@ local WorldBuilder = require(script.Parent:WaitForChild("WorldBuilder"))
 local ShotService = require(script.Parent:WaitForChild("ShotService"))
 local EconomyService = require(script.Parent:WaitForChild("EconomyService"))
 local UiService = require(script.Parent:WaitForChild("UiService"))
+local ProgressionService = require(script.Parent:WaitForChild("ProgressionService"))
+local ChaseService = require(script.Parent:WaitForChild("ChaseService"))
 
 print("[Spit] server bootstrap")
 
@@ -52,6 +54,7 @@ local function onJoin(player: Player)
 	DataService.load(player)
 	sync(player)
 	UiService.sync(player)
+	ProgressionService.sync(player)
 	for slot, owner in slots do
 		if owner == player then
 			EconomyService.attach(player, slot)
@@ -63,6 +66,16 @@ end
 ShotService.start(EconomyService.refresh)
 EconomyService.start(sync)
 UiService.start()
+-- A rebirth changes power and speed (ShotService reads them) and the base display; it never runs mid-chase.
+ProgressionService.start({
+	changed = function(player)
+		EconomyService.refresh(player)
+		sync(player)
+	end,
+	busy = function(player)
+		return not ChaseService.canStart(player)
+	end,
+})
 
 -- A client that connects after the push above asks again.
 local syncLimiter = Util.newRateLimiter(3, 10)

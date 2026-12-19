@@ -72,7 +72,7 @@ return function(): number
 	local m0 = s.money
 	check("sell pays once", EconomyLogic.sell(s, "a").ok and s.money == m0 + Config.Economy.Sell.Rare and not EconomyLogic.sell(s, "a").ok)
 	local m2: any = DataService.migrate({ version = 2, money = 9, inventory = { { id = "x", creature = "a", rarity = "Common", distance = 1, acquired = 0, placed = true } } })
-	check("v2 -> v3 keeps fields and gives placed items pads", m2 ~= nil and m2.version == 3 and m2.money == 9 and m2.placements["1"] == "x" and m2.baseLevel == 1)
+	check("v2 -> current keeps fields and gives placed items pads", m2 ~= nil and m2.version == Config.Data.Version and m2.money == 9 and m2.placements["1"] == "x" and m2.baseLevel == 1)
 
 	local mig: any = DataService.migrate({ version = 2, money = 1e6, power = 14, speedLevel = 2, inventory = {} })
 	EconomyLogic.buyUpgrade(mig, "Power", 1)
@@ -142,7 +142,7 @@ return function(): number
 			inventory = { { id = "m1", creature = "Toasty Toado", rarity = "Common", distance = 5, acquired = 1, placed = true } } } })
 		local e1 = DataService.load(user)
 		local p1: any = e1.profile
-		check("persist: v2 record migrates on load", not e1.loadFailed and p1.version == 3 and p1.placements["1"] == "m1" and p1.power == 14)
+		check("persist: v2 record migrates on load", not e1.loadFailed and p1.version == Config.Data.Version and p1.placements["1"] == "m1" and p1.power == 14)
 		table.insert(p1.inventory, { id = "m2", creature = "Flamingo Fridge", rarity = "Rare", distance = 5, acquired = 1, mutation = "Golden", favorite = true })
 		EconomyLogic.place(p1, "m2", 5)
 		p1.money = 1e6
