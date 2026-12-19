@@ -62,9 +62,10 @@ function CreatureModel.applyMutation(model: Model, mutation: string?)
 		e.Name = "MutationShimmer"
 		e.Color = if mutation == "Rainbow" then RAINBOW else ColorSequence.new(look.Color)
 		e.Rate = look.Rate
-		e.Lifetime = NumberRange.new(0.6, 1.2)
-		e.Speed = NumberRange.new(1, 3)
-		e.Size = NumberSequence.new(0.35, 0)
+		local sh = Config.MutationShimmer
+		e.Lifetime = NumberRange.new(sh.LifeMin, sh.LifeMax)
+		e.Speed = NumberRange.new(sh.SpeedMin, sh.SpeedMax)
+		e.Size = NumberSequence.new(sh.Size, 0)
 		e.LightEmission = 1
 		e.SpreadAngle = Vector2.new(180, 180)
 		e.Parent = body

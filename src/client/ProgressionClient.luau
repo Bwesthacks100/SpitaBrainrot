@@ -18,6 +18,7 @@ local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
 
 local ProgressionClient = {}
 
@@ -30,7 +31,7 @@ local lists: { [string]: ScrollingFrame } = {}
 local feedback: { [string]: TextLabel } = {}
 local builtKeys: { [string]: string } = {}
 local confirm: { [string]: { txn: string?, ids: { string }? } } = { rebirth = {}, prestige = {}, fuse = {} }
-local lastOutcome: { [string]: string } = {}
+local INVALID = "\0invalid" -- a cache key no real key can equal, so a panel always redraws after this (even when empty)
 
 local REASONS: { [string]: string } = {
 	goals = "Goals not met yet", max = "Maximum rebirths reached", unaffordable = "Not enough money or shards", max_level = "Already maxed",
@@ -140,7 +141,7 @@ local function makePanel(id: string, title: string, onOpen: (() -> ())?): Frame
 	local fb = UiKit.label(f, UDim2.new(1, -20, 0, 30), UDim2.new(0, 10, 1, -34), 15)
 	feedback[id] = fb
 	Menus.register(id, f, function()
-		builtKeys[id] = ""
+		builtKeys[id] = INVALID
 		fb.Text = ""
 		request("sync") -- the index and goals reflect what happened since the last sync (catches, sales)
 		if onOpen then
@@ -412,17 +413,18 @@ local function showMachineResult(d: any)
 	local mine = spinning
 	local names = ProgressionMath.ladder()
 	local final = ("Rolled %s -> %s"):format(d.rolled or "nothing", if d.outcome == "upgraded" then "UPGRADED to " .. d.after else if d.outcome == "kept" then "kept " .. d.after .. " (not better)" else "nothing happened (paid $" .. fmt(d.cost) .. ")")
+	Sfx.play(if d.outcome == "upgraded" then "Mutation" else "Denied")
 	if ClientState.reducedMotion then
 		say("machine", final, d.outcome == "upgraded")
 		return
 	end
 	task.spawn(function()
-		for i = 1, 12 do
+		for i = 1, Config.Reveal.SpinSteps do
 			if spinning ~= mine then
 				return
 			end
 			say("machine", "Rolling... " .. names[(i * 3) % #names + 1], true)
-			task.wait(0.1)
+			task.wait(Config.Reveal.SpinStep)
 		end
 		if spinning == mine then
 			say("machine", final, d.outcome == "upgraded")
@@ -475,7 +477,7 @@ local function buildFusion()
 		local no = UiKit.button(r, "Cancel", UDim2.new(0.48, 0, 1, -8), C.bad, function()
 			request("fuseCancel")
 			confirm.fuse.txn, confirm.fuse.ids, snap.fusePreview = nil, nil, nil
-			builtKeys.fusion = ""
+			builtKeys.fusion = INVALID
 			pendingFocus = nil
 			ProgressionClient.render()
 		end)
@@ -539,13 +541,13 @@ local function revealFusion(output: any)
 	t.Text = ("NEW: %s %s!"):format(output.mutation or "", output.creature)
 	t.ZIndex = 32
 	t.TextColor3 = C.title
-	local full = UDim2.fromOffset(220, 240)
+	local full = UDim2.fromOffset(Config.Reveal.CardWidth, Config.Reveal.CardHeight)
 	if ClientState.reducedMotion then
 		card.Size = full
 	else
-		TweenService:Create(card, TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = full }):Play()
+		TweenService:Create(card, TweenInfo.new(Config.Reveal.PopSeconds, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = full }):Play()
 	end
-	task.delay(3, function()
+	task.delay(Config.Reveal.HoldSeconds, function()
 		card:Destroy()
 	end)
 end
@@ -581,6 +583,7 @@ local function handleReply(act: string, ok: boolean, reason: string?, data: any)
 			local gift = if data.exclusives and #data.exclusives > 0 then " Exclusive: " .. table.concat(data.exclusives, ", ") else ""
 			say("rebirth", (if kind == "rebirth" then ("Reborn! +%d shards."):format(data.shards or 0) else "Ascended!") .. gift, true)
 			Hud.notice(if kind == "rebirth" then "You were reborn!" else "You ascended!")
+			Sfx.play("Rebirth")
 		else
 			say("rebirth", reasonText(reason), false)
 		end
@@ -597,6 +600,7 @@ local function handleReply(act: string, ok: boolean, reason: string?, data: any)
 		if ok then
 			say("fusion", ("Fused! You got a %s %s."):format(data.to, data.output.creature), true)
 			revealFusion(data.output)
+			Sfx.play("Fusion")
 			Hud.notice(("Fusion: %s %s"):format(data.to, data.output.creature))
 		else
 			say("fusion", reasonText(reason), false)
@@ -609,8 +613,9 @@ local function handleReply(act: string, ok: boolean, reason: string?, data: any)
 		end
 	elseif act == "perk" or act == "title" then
 		say("rebirth", if ok then "Done" else reasonText(reason), ok)
+		Sfx.play(if ok then "Purchase" else "Denied")
 	end
-	builtKeys.machine, builtKeys.fusion, builtKeys.rebirth = "", "", ""
+	builtKeys.machine, builtKeys.fusion, builtKeys.rebirth = INVALID, INVALID, INVALID
 	ProgressionClient.render()
 end
 
@@ -665,7 +670,7 @@ function ProgressionClient.start()
 	end)
 	UiKit.onLayout(function()
 		for k in builtKeys do
-			builtKeys[k] = ""
+			builtKeys[k] = INVALID
 		end
 		ProgressionClient.render()
 	end)

@@ -8,6 +8,8 @@
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
+
 local Menus = {}
 
 export type Menu = { id: string, frame: GuiObject, onOpen: (() -> ())?, onClose: (() -> ())? }
@@ -69,6 +71,7 @@ function Menus.close()
 		end
 	end
 	ContextActionService:UnbindAction(CLOSE)
+	Sfx.play("Close")
 	GuiService.SelectedObject = nil -- controller focus goes back to gameplay
 	notify()
 end
@@ -96,6 +99,7 @@ function Menus.open(id: string)
 	end
 	current = id
 	m.frame.Visible = true
+	Sfx.play("Open")
 	if m.onOpen then
 		m.onOpen()
 	end

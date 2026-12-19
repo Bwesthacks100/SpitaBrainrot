@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local UiLayout = require(Shared:WaitForChild("UiLayout"))
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
 
 local UiKit = {}
 
@@ -215,7 +216,10 @@ function UiKit.button(parent: Instance, text: string, size: UDim2, color: Color3
 	min.MinSize = Vector2.new(UiKit.touch(), UiKit.touch())
 	min.Parent = b
 	table.insert(minSizes, min)
-	b.Activated:Connect(onClick)
+	b.Activated:Connect(function()
+		Sfx.play("Click")
+		onClick()
+	end)
 	return b
 end
 

@@ -1925,5 +1925,37 @@ test('fusion shows a reveal of the new creature', () => {
   assert.ok(/local function revealFusion/.test(c) && /revealFusion\(data\.output\)/.test(c) && /ClientState\.reducedMotion/.test(c.slice(c.indexOf('local function revealFusion'))));
 });
 
+console.log('Review fixes 2 (Ada): empty panels, tuning in Config, interface audio');
+test('panel caches are invalidated with a sentinel no real key equals, so empty Index / Machine / Fusion / Rebirth still draw', () => {
+  const c = read('src/client/ProgressionClient.luau');
+  assert.ok(/local INVALID = "\\0invalid"/.test(c));
+  assert.ok(!/builtKeys[\[\.\w\]]* = ""/.test(c) && !/= "", "", ""/.test(c), 'no empty-string invalidation left');
+  // simulate the cache rule: key computed from empty data is "" for the index; the sentinel differs from it
+  const keyFor = (disc) => Object.entries(disc).map(([id, m]) => id + Object.keys(m).length).sort().join(',');
+  const INVALID = '\0invalid';
+  let built = INVALID;
+  const draws = []; const open = (disc) => { built = INVALID; const k = keyFor(disc); if (built !== k) { built = k; draws.push(k); } };
+  open({}); assert.strictEqual(draws.length, 1, 'opening with zero discoveries draws');
+  open({ a: { Normal: true } }); open({}); assert.strictEqual(draws.length, 3, 'populated -> empty redraws');
+  const machineKey = (items) => items.map((i) => i.id).join(',');
+  assert.strictEqual(machineKey([]), '', 'the empty machine key is the empty string, which is why "" was a bad sentinel');
+});
+test('mutation shimmer, fusion reveal and spin tuning live in Config', () => {
+  const cm = read('src/shared/CreatureModel.luau'), c = read('src/client/ProgressionClient.luau'), cfg = read('src/shared/Config.luau');
+  assert.ok(/Config\.MutationShimmer/.test(cm) && !/NumberRange\.new\(0\.6, 1\.2\)|NumberRange\.new\(1, 3\)|NumberSequence\.new\(0\.35, 0\)/.test(cm));
+  assert.ok(/Config\.Reveal\.PopSeconds/.test(c) && /Config\.Reveal\.HoldSeconds/.test(c) && /Config\.Reveal\.SpinSteps/.test(c) && !/TweenInfo\.new\(0\.55/.test(c) && !/task\.delay\(3,/.test(c));
+  for (const k of ['PopSeconds', 'HoldSeconds', 'CardWidth', 'SpinSteps']) assert.ok(new RegExp(k + ' = ').test(cfg), k);
+});
+test('interface audio: click, open/close, purchase, rebirth, fusion, mutation and denied sounds play through the Effects volume', () => {
+  const cfg = read('src/shared/Config.luau'), sfx = read('src/client/Sfx.luau');
+  for (const n of ['Click', 'Open', 'Close', 'Purchase', 'Rebirth', 'Fusion', 'Mutation', 'Denied']) assert.ok(new RegExp(`\\t${n} = \\{ Id = "rbxasset://sounds/[\\w.]+", Volume = [0-9.]+, Pitch = [0-9.]+ \\}`).test(cfg), n);
+  assert.ok(/SoundGroup = SettingsApply\.effectsGroup\(\)/.test(sfx), 'effects volume controls it');
+  assert.ok(/Sfx\.play\("Click"\)/.test(read('src/client/UiKit.luau')), 'every button clicks');
+  const menus = read('src/client/Menus.luau'); assert.ok(/Sfx\.play\("Open"\)/.test(menus) && /Sfx\.play\("Close"\)/.test(menus));
+  const pc = read('src/client/ProgressionClient.luau');
+  for (const n of ['Fusion', 'Rebirth', 'Mutation', 'Purchase']) assert.ok(pc.includes(`Sfx.play(${n === 'Mutation' ? 'if d.outcome == "upgraded" then "Mutation"' : '"' + n + '"'}`) || pc.includes(`"${n}"`), n);
+  assert.ok(/Sfx\.play\(if ok and \(action == "upgrade"/.test(read('src/client/ShopClient.luau')), 'shop purchases');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

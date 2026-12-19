@@ -17,6 +17,7 @@ local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
 
 local ShopClient = {}
 
@@ -419,6 +420,7 @@ function ShopClient.start()
 		else
 			text = REASONS[reason or ""] or "Could not do that"
 		end
+		Sfx.play(if ok and (action == "upgrade" or action == "sell" or action == "sellSpare") then "Purchase" elseif ok then "Click" else "Denied")
 		local col = if ok then Color3.fromRGB(130, 255, 150) else Color3.fromRGB(255, 130, 120)
 		feedback.Text, feedback.TextColor3 = text, col
 		manageFeedback.Text, manageFeedback.TextColor3 = text, col

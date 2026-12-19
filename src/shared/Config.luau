@@ -333,6 +333,20 @@ Config.MutationLooks = {
 	Glitched = { Color = Color3.fromRGB(0, 255, 200), Mix = 0.8, Material = Enum.Material.ForceField, Rate = 10 },
 	Celestial = { Color = Color3.fromRGB(255, 250, 230), Mix = 0.85, Material = Enum.Material.Neon, Rate = 12 },
 }
+Config.MutationShimmer = { LifeMin = 0.6, LifeMax = 1.2, SpeedMin = 1, SpeedMax = 3, Size = 0.35 }
+-- Fusion reveal card and mutation machine spin (client/ProgressionClient).
+Config.Reveal = { PopSeconds = 0.55, HoldSeconds = 3, CardWidth = 220, CardHeight = 240, SpinSteps = 12, SpinStep = 0.1 }
+-- Interface sounds (built-in rbxasset sounds until the art pass); they play through the Effects volume.
+Config.Audio = {
+	Click = { Id = "rbxasset://sounds/clickfast.wav", Volume = 0.5, Pitch = 1 },
+	Open = { Id = "rbxasset://sounds/switch.wav", Volume = 0.5, Pitch = 1.1 },
+	Close = { Id = "rbxasset://sounds/switch.wav", Volume = 0.4, Pitch = 0.85 },
+	Purchase = { Id = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.6, Pitch = 1.4 },
+	Rebirth = { Id = "rbxasset://sounds/victory.wav", Volume = 0.7, Pitch = 1 },
+	Fusion = { Id = "rbxasset://sounds/snap.mp3", Volume = 0.7, Pitch = 0.8 },
+	Mutation = { Id = "rbxasset://sounds/action_jump.mp3", Volume = 0.7, Pitch = 1.6 },
+	Denied = { Id = "rbxasset://sounds/uuhhh.mp3", Volume = 0.4, Pitch = 1.2 },
+}
 -- Exclusive creatures: granted once, never rolled from a zone (WorldData.exclusive, not the roster).
 Config.Exclusive = {
 	{ Name = "Rebirth Rooster", Rarity = "Legendary", Rebirths = 1, Prestige = 0 },
