@@ -165,7 +165,7 @@ local function billboard(p: Part, text: string, y: number, width: number?): Text
 		gui.Size = UDim2.fromOffset(width or 220, 50)
 		gui.StudsOffset = Vector3.new(0, y, 0)
 		gui.AlwaysOnTop = false
-		gui.MaxDistance = 120
+		gui.MaxDistance = 45 -- near labels only: eight bases of labels must not pile up from the lobby
 		gui.Parent = p
 		local l = Instance.new("TextLabel")
 		l.Name = "Text"
