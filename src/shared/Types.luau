@@ -108,6 +108,8 @@ export type Profile = {
 	transfers: { [string]: Transfer }, -- unfinished multi-owner transfers (reserved items)
 	trades: { done: { [string]: number }, log: { { [string]: any } } }, -- applied txn ids (replay guard) and the display log
 	social: { tradeOptIn: boolean, visitsOpen: boolean },
+	events: any, -- EventsMath.defaults(): chest, login streak, playtime, missions, calendar, welcome-back, world-event claims
+	cosmetics: { [string]: boolean }, -- granted cosmetics (spit style ids)
 }
 
 export type ShotRejection =

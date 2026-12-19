@@ -61,8 +61,8 @@ return function(): number
 	-- profile v5
 	local v4 = { version = 4, money = 7, inventory = { item("a", { distance = 900 }), item("b", { distance = 120 }) }, bestDistance = 5000, extra = { keep = 1 } }
 	local m: any = DataService.migrate(copy(v4))
-	check("migration v4 -> v5 adds the social fields and keeps existing ones", m ~= nil and m.version == 5 and #m.mailbox == 0 and m.social.tradeOptIn == false and m.records.longestSpit == 900 and m.extra.keep == 1 and m.money == 7)
-	check("default profile is v5 and trading is opt-in", Config.Data.Version == 5 and DataService.defaultProfile().social.tradeOptIn == false and DataService.defaultProfile().social.visitsOpen == true)
+	check("migration v4 -> v5 adds the social fields and keeps existing ones", m ~= nil and m.version == Config.Data.Version and #m.mailbox == 0 and m.social.tradeOptIn == false and m.records.longestSpit == 900 and m.extra.keep == 1 and m.money == 7)
+	check("default profile is v5 and trading is opt-in", Config.Data.Version >= 5 and DataService.defaultProfile().social.tradeOptIn == false and DataService.defaultProfile().social.visitsOpen == true)
 	local broken: any = DataService.migrate({ version = 5, mailbox = "x", records = { escapes = "many" }, social = 5 })
 	check("a damaged social block is repaired, not trusted", broken ~= nil and #broken.mailbox == 0 and broken.records.escapes == 0 and broken.social.tradeOptIn == false)
 

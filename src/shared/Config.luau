@@ -354,6 +354,7 @@ Config.Exclusive = {
 	{ Name = "Phoenix Pancake", Rarity = "Godly", Rebirths = 3, Prestige = 0 },
 	{ Name = "Cosmic Cheddar", Rarity = "Cosmic", Rebirths = 6, Prestige = 0 },
 	{ Name = "Ascended Avocado", Rarity = "Transcendent", Rebirths = 0, Prestige = 1 },
+	{ Name = "Calendar Cupcake", Rarity = "Mythic", Rebirths = 9999, Prestige = 0 }, -- granted only by the event calendar (day 21); no rebirth count reaches 9999
 }
 
 -- Interface (07). Layout is computed in "design pixels" (a 1280x720 canvas scaled to the viewport);
@@ -473,8 +474,145 @@ Config.Achievements = {
 	{ Id = "host", Name = "Good Host", Stat = "visitsReceived", Goal = 5, Reward = 1500 },
 }
 
+-- Events (10). Everything runs on SERVER time (os.time, UTC days). Rewards are `Money` (a floor) or
+-- `Seconds` of the player's own income, whichever is larger, plus optional Shards, Pack, Cosmetic,
+-- Creature (+Mutation) and Exclusive. Nothing here is random and nothing is for sale.
+Config.Events = {
+	EventsRateCount = 12,
+	EventsRateWindow = 3,
+	DaySeconds = 86400,
+	ChestSeconds = 14400, -- free chest every 4 hours
+	ChestMoney = 500,
+	ChestIncomeSeconds = 300,
+	PlaytimeCreditMax = 30, -- most seconds one tick may add to the playtime clock
+	CalendarDays = 21,
+	CalendarRecoveryDays = 7, -- a missed day can be claimed this many days later
+	ReturnDays = 7, -- away this long: a welcome-back reward
+	ReturnMoney = 5000,
+	ReturnIncomeSeconds = 1800,
+	ReturnShards = 1,
+	MissionDailyCount = 3,
+	MissionWeeklyCount = 3,
+	WorldPeriod = 1800, -- one scheduled event per slot of this many seconds
+	WorldDuration = 300,
+	WorldWarnSeconds = 60, -- "starting soon" announcement
+	WorldMinSeconds = 30, -- time you must be present to earn the final reward
+	WorldClaimedKeep = 20,
+	ExclusiveRepeatShards = 5, -- an exclusive already owned pays shards instead
+}
+
+Config.LoginRewards = {
+	{ Day = 1, Money = 500, Seconds = 120 },
+	{ Day = 2, Money = 800, Seconds = 180 },
+	{ Day = 3, Money = 1200, Seconds = 300 },
+	{ Day = 4, Money = 2000, Seconds = 420 },
+	{ Day = 5, Money = 3000, Seconds = 600 },
+	{ Day = 6, Money = 4500, Seconds = 900 },
+	{ Day = 7, Money = 8000, Seconds = 1800, Shards = 2 },
+}
+
+Config.PlaytimeRewards = {
+	{ Id = "p5", Minutes = 5, Money = 300, Seconds = 60 },
+	{ Id = "p15", Minutes = 15, Money = 900, Seconds = 180 },
+	{ Id = "p30", Minutes = 30, Money = 2000, Seconds = 400 },
+	{ Id = "p60", Minutes = 60, Money = 5000, Seconds = 900, Shards = 1 },
+}
+
+-- Missions read the same records the leaderboards use (SocialMath.stats); progress is the gain since the mission was dealt.
+Config.DailyMissions = {
+	{ Id = "d_runs", Name = "Take 5 spits", Stat = "runs", Goal = 5, Money = 400, Seconds = 120 },
+	{ Id = "d_escapes", Name = "Escape 3 times", Stat = "escapes", Goal = 3, Money = 600, Seconds = 180 },
+	{ Id = "d_earn", Name = "Earn money", Stat = "lifetimeMoney", Goal = 5000, Money = 500, Seconds = 150 },
+	{ Id = "d_find", Name = "Discover a new creature", Stat = "discoveries", Goal = 1, Money = 800, Seconds = 240 },
+	{ Id = "d_visit", Name = "Visit a base", Stat = "visitsMade", Goal = 1, Money = 300, Seconds = 100 },
+}
+
+Config.WeeklyMissions = {
+	{ Id = "w_runs", Name = "Take 50 spits", Stat = "runs", Goal = 50, Money = 5000, Seconds = 1200, Shards = 1 },
+	{ Id = "w_escapes", Name = "Escape 25 times", Stat = "escapes", Goal = 25, Money = 6000, Seconds = 1500 },
+	{ Id = "w_earn", Name = "Earn a fortune", Stat = "lifetimeMoney", Goal = 200000, Money = 8000, Seconds = 1800 },
+	{ Id = "w_find", Name = "Discover 5 creatures", Stat = "discoveries", Goal = 5, Money = 7000, Seconds = 1500, Shards = 1 },
+	{ Id = "w_trade", Name = "Trade or gift 3 times", Stat = "tradeActions", Goal = 3, Money = 4000, Seconds = 1000 },
+}
+
+-- Fixed contents, never random. Day 5 pack, day 7 cosmetic, day 14 mutated creature, day 21 exclusive creature.
+Config.Packs = {
+	{ Id = "starter", Name = "Brainrot Pack", Money = 2500, Seconds = 600, Shards = 3 },
+}
+
+Config.CalendarRewards = {
+	{ Day = 1, Money = 300, Seconds = 60 },
+	{ Day = 2, Money = 400, Seconds = 80 },
+	{ Day = 3, Money = 600, Seconds = 120 },
+	{ Day = 4, Money = 800, Seconds = 160 },
+	{ Day = 5, Pack = "starter", Label = "Brainrot Pack" },
+	{ Day = 6, Money = 1200, Seconds = 240 },
+	{ Day = 7, Cosmetic = "bubblegum", Label = "Bubblegum spit style" },
+	{ Day = 8, Money = 1500, Seconds = 300 },
+	{ Day = 9, Money = 1800, Seconds = 360 },
+	{ Day = 10, Money = 2200, Seconds = 420, Shards = 1 },
+	{ Day = 11, Money = 2600, Seconds = 480 },
+	{ Day = 12, Money = 3000, Seconds = 540 },
+	{ Day = 13, Money = 3500, Seconds = 600 },
+	{ Day = 14, Creature = "Pancake Panther", Mutation = "Golden", Label = "Golden Pancake Panther" },
+	{ Day = 15, Money = 4000, Seconds = 700 },
+	{ Day = 16, Money = 4500, Seconds = 800 },
+	{ Day = 17, Money = 5000, Seconds = 900, Shards = 1 },
+	{ Day = 18, Money = 6000, Seconds = 1000 },
+	{ Day = 19, Money = 7000, Seconds = 1200 },
+	{ Day = 20, Money = 8000, Seconds = 1400, Shards = 2 },
+	{ Day = 21, Exclusive = "Calendar Cupcake", Label = "Calendar Cupcake (exclusive)" },
+}
+
+-- Seasons by date ("MM-DD", a window may wrap the new year). Easter moves every year: it is computed.
+-- Income/Luck/Mutation are extra fractions while the season runs. The anniversary dates are a placeholder until launch.
+Config.Seasons = {
+	{ Id = "newyear", Name = "New Year", From = "12-31", To = "01-03", Income = 0.15, Luck = 0.01, Mutation = 0 },
+	{ Id = "christmas", Name = "Christmas", From = "12-01", To = "12-30", Income = 0.1, Luck = 0.02, Mutation = 0 },
+	{ Id = "valentine", Name = "Valentine", From = "02-10", To = "02-16", Income = 0.1, Luck = 0.02, Mutation = 0 },
+	{ Id = "easter", Name = "Easter", Easter = 1, Before = 7, After = 1, Income = 0.1, Luck = 0, Mutation = 0.02 },
+	{ Id = "anniversary", Name = "Anniversary", From = "04-01", To = "04-07", Income = 0.2, Luck = 0.02, Mutation = 0.02 },
+	{ Id = "summer", Name = "Summer", From = "06-21", To = "08-31", Income = 0.05, Luck = 0, Mutation = 0.01 },
+	{ Id = "halloween", Name = "Halloween", From = "10-24", To = "11-01", Income = 0.1, Luck = 0, Mutation = 0.03 },
+}
+
+-- On Saturday and Sunday one of these runs; it changes every week.
+Config.WeekendRotation = {
+	{ Id = "weekend_income", Name = "Weekend Cash", Income = 0.25, Luck = 0, Mutation = 0 },
+	{ Id = "weekend_luck", Name = "Weekend Luck", Income = 0, Luck = 0.03, Mutation = 0 },
+	{ Id = "weekend_mutation", Name = "Weekend Mutations", Income = 0, Luck = 0, Mutation = 0.03 },
+}
+
+-- Scheduled world events: Income multiplies pad income, Luck / Mutation add a chance while it lasts. Reward is paid once at the end.
+Config.WorldEvents = {
+	{ Id = "meteor", Name = "Meteor Shower", Income = 1, Luck = 0, Mutation = 0.05, Money = 1000, Seconds = 300, Shards = 0 },
+	{ Id = "aurora", Name = "Aurora", Income = 1, Luck = 0.08, Mutation = 0, Money = 1000, Seconds = 300, Shards = 0 },
+	{ Id = "goldenrain", Name = "Golden Rain", Income = 1.5, Luck = 0, Mutation = 0, Money = 1500, Seconds = 400, Shards = 0 },
+	{ Id = "lightning", Name = "Lightning Storm", Income = 1.25, Luck = 0.02, Mutation = 0.02, Money = 1200, Seconds = 300, Shards = 0 },
+	{ Id = "rainbow", Name = "Rainbow", Income = 1, Luck = 0.05, Mutation = 0.03, Money = 1200, Seconds = 300, Shards = 0 },
+	{ Id = "alien", Name = "Alien Visit", Income = 1.25, Luck = 0.04, Mutation = 0, Money = 1500, Seconds = 400, Shards = 1 },
+	{ Id = "volcano", Name = "Volcano", Income = 1, Luck = 0, Mutation = 0.1, Money = 1500, Seconds = 400, Shards = 0 },
+	{ Id = "luck", Name = "Luck Hour", Income = 1, Luck = 0.15, Mutation = 0, Money = 1000, Seconds = 300, Shards = 0 },
+	{ Id = "mutation", Name = "Mutation Hour", Income = 1, Luck = 0, Mutation = 0.15, Money = 1000, Seconds = 300, Shards = 0 },
+	{ Id = "doubleincome", Name = "Double Income", Income = 2, Luck = 0, Mutation = 0, Money = 2000, Seconds = 600, Shards = 1 },
+}
+
+-- Client looks for the world events (tint of the sky and a particle shower); the server only sends the event id.
+Config.WorldEventLooks = {
+	meteor = { Tint = Color3.fromRGB(255, 190, 150), Particle = Color3.fromRGB(255, 140, 60), Rate = 14, Fall = 60 },
+	aurora = { Tint = Color3.fromRGB(150, 255, 200), Particle = Color3.fromRGB(120, 255, 190), Rate = 8, Fall = 4 },
+	goldenrain = { Tint = Color3.fromRGB(255, 235, 150), Particle = Color3.fromRGB(255, 215, 60), Rate = 30, Fall = 40 },
+	lightning = { Tint = Color3.fromRGB(190, 200, 255), Particle = Color3.fromRGB(255, 255, 160), Rate = 6, Fall = 80 },
+	rainbow = { Tint = Color3.fromRGB(255, 210, 255), Particle = Color3.fromRGB(255, 120, 200), Rate = 20, Fall = 20 },
+	alien = { Tint = Color3.fromRGB(170, 255, 170), Particle = Color3.fromRGB(120, 255, 120), Rate = 10, Fall = -6 },
+	volcano = { Tint = Color3.fromRGB(255, 150, 110), Particle = Color3.fromRGB(255, 90, 20), Rate = 18, Fall = -12 },
+	luck = { Tint = Color3.fromRGB(190, 255, 190), Particle = Color3.fromRGB(80, 255, 120), Rate = 16, Fall = 10 },
+	mutation = { Tint = Color3.fromRGB(230, 170, 255), Particle = Color3.fromRGB(190, 90, 255), Rate = 16, Fall = 10 },
+	doubleincome = { Tint = Color3.fromRGB(255, 240, 160), Particle = Color3.fromRGB(255, 230, 80), Rate = 24, Fall = 30 },
+}
+
 Config.Data = {
-	Version = 5,
+	Version = 6,
 	StoreName = "SpitBrainrotProfiles",
 	DevSuffix = "_Dev", -- Studio and unpublished places never touch production keys
 	KeyPrefix = "player_",

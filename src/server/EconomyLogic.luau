@@ -11,6 +11,7 @@ local Util = require(Shared:WaitForChild("Util"))
 local WorldData = require(Shared:WaitForChild("WorldData"))
 local Types = require(Shared:WaitForChild("Types"))
 local ProgressionMath = require(Shared:WaitForChild("ProgressionMath"))
+local BonusLogic = require(script.Parent:WaitForChild("BonusLogic"))
 
 local EconomyLogic = {}
 
@@ -89,7 +90,7 @@ function EconomyLogic.padRate(profile: Types.Profile, pad: number): number
 	end
 	local pr = profile.progression -- permanent rebirth / prestige income
 	local permanent = if pr then ProgressionMath.incomeMultiplier(pr.rebirths, pr.prestige) else 1
-	return EconomyMath.itemIncome(item.rarity, item.mutation) * EconomyMath.incomeMultiplier(profile.upgrades.Income or 0) * permanent
+	return EconomyMath.itemIncome(item.rarity, item.mutation) * EconomyMath.incomeMultiplier(profile.upgrades.Income or 0) * permanent * BonusLogic.income()
 end
 
 -- Base total with the Income upgrade applied: sum over occupied pads.
@@ -339,6 +340,10 @@ end
 function EconomyLogic.spitUnlocked(profile: Types.Profile, index: number): boolean
 	if index <= 1 then
 		return true
+	end
+	local style = WorldData.spitStyles[index]
+	if style and profile.cosmetics and profile.cosmetics[style.id] then
+		return true -- an event or store cosmetic grants the style outright
 	end
 	local zone = WorldData.zones[index - 1]
 	return zone ~= nil and profile.bestDistance > zone.upper

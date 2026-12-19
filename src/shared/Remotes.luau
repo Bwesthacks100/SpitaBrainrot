@@ -29,6 +29,9 @@ local NAMES = {
 	"SocialReply", -- server -> client (action: string, ok: boolean, reason: string?, data: table?)
 	"SocialSync", -- server -> client (SocialService snapshot); display only
 	"SocialAnnounce", -- server -> clients (kind: string, text: string, data: table?); rare finds, achievements, server and global alerts
+	"EventsRequest", -- client -> server (action: string, a: any); chest, login, playtime, mission, calendar, returning, sync
+	"EventsReply", -- server -> client (action: string, ok: boolean, reason: string?, data: table?)
+	"EventsSync", -- server -> client (EventsService snapshot); display only
 	"UiSync", -- server -> client ({ settings = Types.Settings, tutorial = Types.Tutorial }); display only
 }
 

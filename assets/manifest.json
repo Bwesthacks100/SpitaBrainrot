@@ -1460,6 +1460,19 @@
    "carry": "small",
    "sound": "snap",
    "icon": "viewport:ascended_avocado"
+  },
+  {
+   "id": "calendar_cupcake",
+   "name": "Calendar Cupcake",
+   "rarity": "Mythic",
+   "tier": 6,
+   "income": 3125,
+   "sale": 15625,
+   "signature": "Block2.Ball.antenna.two.-",
+   "idle": "pulse",
+   "carry": "normal",
+   "sound": "ping",
+   "icon": "viewport:calendar_cupcake"
   }
  ]
 }

@@ -22,6 +22,7 @@ local UiService = require(script.Parent:WaitForChild("UiService"))
 local ProgressionService = require(script.Parent:WaitForChild("ProgressionService"))
 local ChaseService = require(script.Parent:WaitForChild("ChaseService"))
 local SocialService = require(script.Parent:WaitForChild("SocialService"))
+local EventsService = require(script.Parent:WaitForChild("EventsService"))
 
 print("[Spit] server bootstrap")
 
@@ -57,6 +58,7 @@ local function onJoin(player: Player)
 	UiService.sync(player)
 	ProgressionService.sync(player)
 	SocialService.onJoin(player)
+	EventsService.onJoin(player)
 	for slot, owner in slots do
 		if owner == player then
 			EconomyService.attach(player, slot)
@@ -97,6 +99,15 @@ SocialService.start({
 		return nil
 	end,
 }, ChaseService)
+
+EventsService.start({
+	changed = function(player)
+		EconomyService.refresh(player)
+		ProgressionService.sync(player)
+		sync(player)
+	end,
+	announce = SocialService.announce,
+})
 
 -- A client that connects after the push above asks again.
 local syncLimiter = Util.newRateLimiter(3, 10)

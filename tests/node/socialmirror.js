@@ -32,7 +32,7 @@ const friendsLuck = (n) => (!Number.isFinite(n) || n <= 0 ? 0 : Math.min(S.Frien
 function stats(p, income) {
   const r = p.records;
   return { power: p.power, speed: p.speedLevel, longestSpit: r.longestSpit, lifetimeMoney: r.lifetimeMoney, income, rebirths: p.progression.totalRebirths, discoveries: Object.keys(p.discovered).length,
-    escapes: r.escapes, bestStreak: r.bestStreak, trades: r.trades, gifts: r.gifts, visitsMade: r.visitsMade, visitsReceived: r.visitsReceived };
+    escapes: r.escapes, bestStreak: r.bestStreak, runs: r.escapes + r.captures, tradeActions: r.trades + r.gifts, trades: r.trades, gifts: r.gifts, visitsMade: r.visitsMade, visitsReceived: r.visitsReceived };
 }
 const boardScore = (v) => (!Number.isFinite(v) || v <= 0 ? 0 : Math.min(S.BoardScoreMax, Math.floor(v)));
 function rank(entries, n) { return [...entries].sort((a, b) => (a.score !== b.score ? b.score - a.score : a.userId - b.userId)).slice(0, n); }

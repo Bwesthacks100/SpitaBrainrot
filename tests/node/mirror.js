@@ -299,7 +299,7 @@ const earned = (p, amount) => { if (p.records && amount > 0) p.records.lifetimeM
 // ---- EconomyLogic mirror (src/server/EconomyLogic.luau) ----
 const defaultProgression = () => ({ rebirths: 0, totalRebirths: 0, bestRebirths: 0, prestige: 0, shards: 0, perks: {}, title: C.titles[0].name, claimed: {}, txn: '', fuseTxn: '' });
 const newProfile = () => ({ version: C.dataVersion, money: 0, power: C.B.StartPower, speedLevel: 0, bestDistance: 0, settings: require('./uimirror').settingsDefaults(), tutorial: require('./uimirror').tutorialDefault(), progression: defaultProgression(), discovered: {},
-  lastLogout: 0, inventory: [], placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic', ...socialDefaults() });
+  lastLogout: 0, inventory: [], placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic', ...socialDefaults(), events: require('./eventsmirror').defaults(), cosmetics: {} });
 const eFail = (reason) => ({ ok: false, reason });
 const eSlots = (p) => slotCount(p.baseLevel);
 const eFind = (p, id) => { if (typeof id !== 'string') return [null, null]; const i = p.inventory.findIndex((x) => x.id === id); return i < 0 ? [null, null] : [p.inventory[i], i]; };
@@ -307,7 +307,8 @@ const ePad = (p, pad) => (typeof pad === 'number' && Number.isFinite(pad) && pad
 const padOfItem = (p, id) => Object.keys(p.placements).find((k) => p.placements[k] === id) || null;
 const firstFree = (p) => { for (let i = 1; i <= eSlots(p); i++) if (p.placements[String(i)] === undefined) return i; return null; };
 const itemAt = (p, pad) => { const id = p.placements[String(pad)]; return id ? eFind(p, id)[0] : null; };
-const padRate = (p, pad) => { const it = itemAt(p, pad); return it ? itemIncome(it.rarity, it.mutation) * incomeMultiplier(p.upgrades.Income || 0) * (p.progression ? permanentMultiplier(p.progression.rebirths, p.progression.prestige) : 1) : 0; };
+const bonusHook = { income: () => 1 };
+const padRate = (p, pad) => { const it = itemAt(p, pad); return it ? itemIncome(it.rarity, it.mutation) * incomeMultiplier(p.upgrades.Income || 0) * (p.progression ? permanentMultiplier(p.progression.rebirths, p.progression.prestige) : 1) * bonusHook.income() : 0; };
 const totalRate = (p) => { const a = []; for (let i = 1; i <= eSlots(p); i++) a.push(padRate(p, i)); return baseTotal(a); };
 function ePlace(p, itemId, pad) {
   const [item] = eFind(p, itemId);
@@ -439,7 +440,7 @@ function upgradeView(p, kind) {
   if (kind === 'Speed') return { current: p.speedLevel, next: atMax ? null : p.speedLevel + speedFor(level + 1) - speedFor(level) };
   return { current: null, next: null };
 }
-const spitUnlocked = (p, i) => i <= 1 || p.bestDistance > zonesRaw()[i - 2].upper;
+const spitUnlocked = (p, i) => i <= 1 || (p.cosmetics && p.cosmetics[SPIT_IDS[i - 1]]) || p.bestDistance > zonesRaw()[i - 2].upper;
 const zonesRaw = () => zones;
 function eEquipSpit(p, id) {
   if (typeof id !== 'string') return eFail('bad_value');
@@ -498,12 +499,13 @@ function migrateProfile(raw) {
       socialClean(raw);
       if (Array.isArray(raw.inventory)) for (const it of raw.inventory) if (it && typeof it.distance === 'number' && Number.isFinite(it.distance)) raw.records.longestSpit = Math.max(raw.records.longestSpit, it.distance);
     }
+    if (n === 5) require('./eventsmirror').clean(raw);
     raw.version = n + 1;
   }
   if (raw.tutorial === undefined && ((Array.isArray(raw.inventory) && raw.inventory.length > 0) || (typeof raw.bestDistance === 'number' && raw.bestDistance > 0))) raw.tutorial = require('./uimirror').veteran();
   const base = newProfile(); delete base.version;
   for (const [k, val] of Object.entries(base)) if (raw[k] === undefined) raw[k] = JSON.parse(JSON.stringify(val));
-  socialClean(raw);
+  socialClean(raw); require('./eventsmirror').clean(raw);
   raw.settings = require('./uimirror').settingsClean(raw.settings);
   raw.tutorial = require('./uimirror').tutorialClean(raw.tutorial);
   if (raw.progression === null || typeof raw.progression !== 'object') raw.progression = defaultProgression();
@@ -752,7 +754,7 @@ module.exports = {
   goalState, potentialRate, discover, indexSummary, progIncomeMultiplier, luckLevels, goals, rebirthPreview, rebirth, prestigePreview, prestige, buyPerk, setTitle, machineCostOf, machine, fusePlan, fuse, defaultProgression, transact,
   wallSpeedFor, wallStart, wallPos, wallCrossTime, gapOf, progress, crossingTime, decide, isCaught,
   suggestion, pickCreature, proximity, bankCap, applyPhaseEntry, acceptStep, stepEscapeMirror, newEscape, placeItem, canMove, isLive, newRun, beginRun, cancelRun, launchRun, advance, resolve,
-  settle, finishRun, clearCooldown, migrateProfile, C, socialDefaults, socialClean, noteRun, earned, titlesOf, achievementTitles,
+  settle, finishRun, clearCooldown, migrateProfile, C, bonusHook, socialDefaults, socialClean, noteRun, earned, titlesOf, achievementTitles,
   luckChance, mutationChance, assistBonus, hasRoom, MUTATIONS, pickMutation, nextRarity, rollOutcome, upgradeView, IDLES, CARRY_KEYS, SOUND_KEYS,
   eSnapshotLite, textOf, KINDS, speedFor, spitUnlocked, eEquipSpit, SPIT_IDS, mutationFactor, itemIncome, sellPrice, baseTotal, slotCount, incomeMultiplier, offlineRateFor, storageCapacity, powerFor, upgradeCost, planUpgrade,
   offlineCapSeconds, offlineAmount, effectiveRate, timeToFirstUpgrades, dailyEstimate, newProfile, ePlace, eSwap, eUnplace, eCollect, eCollectAll,

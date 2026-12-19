@@ -16,7 +16,7 @@ module.exports = function register({ test, assert, read }) {
   test('profile v5: the migration adds mailbox, trade log, records and achievements and keeps every existing field', () => {
     const v4 = { version: 4, money: 7, inventory: [item('a', { distance: 900 }), item('b', { distance: 120 })], bestDistance: 5000, tutorial: { stage: 2, done: false, skipped: false }, progression: M.defaultProgression(), discovered: {}, extra: { keep: 1 } };
     const out = M.migrateProfile(clone(v4));
-    assert.strictEqual(out.version, 5);
+    assert.strictEqual(out.version, M.C.dataVersion); assert.ok(M.C.dataVersion >= 5);
     assert.deepStrictEqual(out.mailbox, []); assert.deepStrictEqual(out.transfers, {}); assert.deepStrictEqual(out.trades, { done: {}, log: [] });
     assert.deepStrictEqual(out.social, { tradeOptIn: false, visitsOpen: true }, 'trading is opt-in');
     assert.strictEqual(out.records.longestSpit, 900, 'seeded from creatures already brought home, not from bestDistance of failed runs');
@@ -330,7 +330,7 @@ module.exports = function register({ test, assert, read }) {
     const d = read('src/server/DataService.luau');
     assert.ok(/migrations\[4\] = function\(raw\)\s+SocialMath\.clean\(raw\)/.test(d));
     assert.ok(/function DataService\.peek[\s\S]*return nil -- cancel: a peek never writes/.test(d));
-    assert.ok(read('src/shared/Config.luau').includes('Version = 5,'));
+    assert.ok(/Version = [5-9],/.test(read('src/shared/Config.luau')));
   });
   test('Luau: reserved items are refused by sale, placement, fusion and the machine; rare finds raise alerts', () => {
     for (const [f, re] of [['src/server/EconomyLogic.luau', /item\.reserved then\s+return fail\("reserved"\)/g], ['src/server/ProgressionLogic.luau', /item\.reserved then\s+(?:\t)*return fail\("reserved"\)/g]]) assert.ok((read(f).match(re) || []).length >= 2, f);

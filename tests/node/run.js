@@ -87,7 +87,7 @@ test('DataService refuses to save after a failed load and uses a dev namespace',
   const s = read('src/server/DataService.luau');
   assert.ok(/e\.loadFailed/.test(s) && /never overwrite/i.test(s));
   assert.ok(s.includes('DevSuffix') && s.includes('IsStudio'));
-  assert.ok(read('src/shared/Config.luau').includes('Version = 5'));
+  assert.ok(read('src/shared/Config.luau').includes('Version = 6'));
 });
 
 console.log('Balance math (JS mirror, constants parsed from Config.luau)');
@@ -702,7 +702,7 @@ test('migration never overwrites an existing inventory or a current profile', ()
   const v2 = { version: 2, money: 9, inventory: [item('x'), item('y')] };
   assert.deepStrictEqual(M.migrateProfile(JSON.parse(JSON.stringify(v2))), { ...v2, version: M.C.dataVersion, power: 10, speedLevel: 0, bestDistance: 0, settings: UI.settingsDefaults(), tutorial: UI.veteran(), lastLogout: 0,
     placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic',
-    progression: M.defaultProgression(), discovered: { toasty_toado: { first: 0, mutations: { Normal: true } } }, ...M.socialDefaults(), records: { ...M.socialDefaults().records, longestSpit: item('x').distance } });
+    progression: M.defaultProgression(), discovered: { toasty_toado: { first: 0, mutations: { Normal: true } } }, ...M.socialDefaults(), events: require('./eventsmirror').defaults(), cosmetics: {}, records: { ...M.socialDefaults().records, longestSpit: item('x').distance } });
 });
 test('future versions and non-tables are refused rather than mangled', () => {
   assert.strictEqual(M.migrateProfile({ version: 99 }), null);
@@ -2083,6 +2083,7 @@ test('menu header: the scaled close button (4..4+touch) never overlaps the first
 });
 
 require('./social.test.js')({ test, assert, read });
+require('./events.test.js')({ test, assert, read });
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

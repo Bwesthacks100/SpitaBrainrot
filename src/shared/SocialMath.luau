@@ -141,7 +141,7 @@ function SocialMath.stats(profile: Types.Profile, income: number): { [string]: n
 	return {
 		power = profile.power, speed = profile.speedLevel, longestSpit = r.longestSpit, lifetimeMoney = r.lifetimeMoney, income = income,
 		rebirths = profile.progression.totalRebirths, discoveries = found, escapes = r.escapes, bestStreak = r.bestStreak,
-		trades = r.trades, gifts = r.gifts, visitsMade = r.visitsMade, visitsReceived = r.visitsReceived,
+		runs = r.escapes + r.captures, tradeActions = r.trades + r.gifts, trades = r.trades, gifts = r.gifts, visitsMade = r.visitsMade, visitsReceived = r.visitsReceived,
 	}
 end
 
