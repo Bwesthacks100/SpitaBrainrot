@@ -17,8 +17,19 @@ export type InventoryItem = {
 	rarity: RarityName,
 	distance: number,
 	acquired: number,
-	placed: boolean?, -- set when the player picks the placement option (Economy builds on this)
+	placed: boolean?, -- true while the item sits on a pad (see Profile.placements)
+	mutation: string?, -- Config.Mutations key; nil = Normal
+	favorite: boolean?,
 }
+
+export type Offline = {
+	accounted: number, -- the lastLogout value already converted into `pending` (claim stamp)
+	pending: number, -- unclaimed offline earnings
+	away: number, -- seconds away that produced `pending` (display)
+	claimedAt: number, -- os.time() of the last claim
+}
+
+export type Upgrades = { [string]: number }
 
 export type Profile = {
 	version: number,
@@ -29,6 +40,11 @@ export type Profile = {
 	settings: Settings,
 	lastLogout: number,
 	inventory: { InventoryItem },
+	placements: { [string]: string }, -- pad index ("1".."64") -> item id
+	padCash: { [string]: number }, -- income stored on a pad until collected
+	baseLevel: number, -- 1..#Config.Economy.Slots
+	upgrades: Upgrades, -- purchased levels per kind (Power, Speed, ...)
+	offline: Offline,
 }
 
 export type ShotRejection =

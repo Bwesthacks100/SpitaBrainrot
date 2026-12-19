@@ -5,6 +5,7 @@
   "description": "Spit a Brainrot! Roblox Luau source. No dependencies; npm test needs only Node.",
   "scripts": {
     "test": "node tests/node/run.js",
-    "build:place": "python3 tools/build_place.py"
+    "build:place": "python3 tools/build_place.py",
+    "manifest": "node tools/gen_manifest.js"
   }
 }

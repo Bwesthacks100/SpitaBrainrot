@@ -1,0 +1,107 @@
+--!strict
+-- Studio only (tests/ is not Rojo-mapped; npm run build:place adds this as ServerScriptService.EconomySpec).
+-- In the command bar: require(game.ServerScriptService.EconomySpec)()  -> number of failures.
+-- Mirrors the Economy and World sections of tests/node/run.js against the REAL Luau modules.
+-- STATUS: not yet run (no Studio instance was connected); see state/TESTS.md P-020.
+
+local RS = game:GetService("ReplicatedStorage")
+local SSS = game:GetService("ServerScriptService")
+local Config = require(RS.Shared.Config)
+local EconomyMath = require(RS.Shared.EconomyMath)
+local WorldData = require(RS.Shared.WorldData)
+local CreatureModel = require(RS.Shared.CreatureModel)
+local EconomyLogic = require(SSS.Server.EconomyLogic)
+local DataService = require(SSS.Server.DataService)
+
+return function(): number
+	local failures = 0
+	local function check(name: string, cond: boolean)
+		if not cond then
+			failures += 1
+		end
+		print((cond and "PASS " or "FAIL ") .. name)
+	end
+	local function profile(): any
+		return DataService.migrate({ version = 1 }) :: any
+	end
+	local function item(id: string, rarity: string?): any
+		return { id = id, creature = "Toasty Toado", rarity = rarity or "Common", distance = 10, acquired = 0 }
+	end
+
+	-- Economy
+	check("slots", EconomyMath.slotCount(1) == 8 and EconomyMath.slotCount(7) == 64)
+	check("rare golden income", EconomyMath.itemIncome("Rare", "Golden") == 50)
+	local p = profile()
+	p.baseLevel = 2
+	for i = 1, 10 do
+		table.insert(p.inventory, item("c" .. i))
+		EconomyLogic.place(p, "c" .. i, nil)
+	end
+	check("ten $1 creatures = $10/s", EconomyLogic.totalRate(p) == 10)
+	p.lastLogout = 1000
+	local acc = EconomyLogic.accountOffline(p, 1000 + 24 * 3600)
+	check("24h away accounts $108,000", acc.ok and p.offline.pending == 108000)
+	check("same logout accounted once", not EconomyLogic.accountOffline(p, 1000 + 48 * 3600).ok)
+	local money = p.money
+	local c1 = EconomyLogic.claimOffline(p, 5)
+	check("claim pays once", c1.ok and p.money == money + 108000 and not EconomyLogic.claimOffline(p, 6).ok)
+	local q = profile()
+	q.money = 1234567
+	local before = q.money
+	local r = EconomyLogic.buyUpgrade(q, "Power", "MAX")
+	check("MAX never overspends", r.ok and q.money >= 0 and q.money == before - (r.cost :: number) and q.power == EconomyMath.powerFor(r.level :: number))
+	check("bad bulk request refused", not EconomyLogic.buyUpgrade(q, "Speed", 7).ok and not EconomyLogic.buyUpgrade(q, "Nope", 1).ok)
+	local z = profile()
+	local secs = 0
+	while z.money < EconomyMath.upgradeCost("Power", 0) and secs < 600 do
+		EconomyLogic.accrue(z, 1)
+		secs += 1
+	end
+	check("no-income player reaches the first upgrade", EconomyLogic.buyUpgrade(z, "Power", 1).ok and secs <= 60)
+	local s = profile()
+	table.insert(s.inventory, item("a", "Rare"))
+	table.insert(s.inventory, item("b"))
+	EconomyLogic.place(s, "a", nil)
+	EconomyLogic.accrue(s, 4)
+	check("pad stores income", s.padCash["1"] == 100)
+	check("collect once", EconomyLogic.collect(s, 1).ok and s.money >= 100 and not EconomyLogic.collect(s, 1).ok)
+	check("swap to empty pad", EconomyLogic.swap(s, 1, 5).ok and s.placements["5"] == "a")
+	EconomyLogic.favorite(s, "b", true)
+	check("favourite protected", EconomyLogic.sell(s, "b").reason == "favorite")
+	local m0 = s.money
+	check("sell pays once", EconomyLogic.sell(s, "a").ok and s.money == m0 + Config.Economy.Sell.Rare and not EconomyLogic.sell(s, "a").ok)
+	local m2: any = DataService.migrate({ version = 2, money = 9, inventory = { { id = "x", creature = "a", rarity = "Common", distance = 1, acquired = 0, placed = true } } })
+	check("v2 -> v3 keeps fields and gives placed items pads", m2 ~= nil and m2.version == 3 and m2.money == 9 and m2.placements["1"] == "x" and m2.baseLevel == 1)
+
+	-- World
+	check("roster >= 100", #WorldData.roster >= 100)
+	local sigs: { [string]: boolean } = {}
+	local distinct = 0
+	local builtOk = true
+	for _, e in WorldData.roster do
+		if not sigs[e.signature] then
+			sigs[e.signature] = true
+			distinct += 1
+		end
+		local ok, model = pcall(CreatureModel.build, e)
+		if not ok or #(model :: Model):GetChildren() < 5 then
+			builtOk = false
+		else
+			(model :: Model):Destroy()
+		end
+	end
+	check("every roster entry is a distinct finished model", distinct == #WorldData.roster and builtOk)
+	check("12 zones contiguous", #WorldData.zones == 12 and WorldData.zones[12].localHi == Config.World.AlleyLength)
+	local contiguous = true
+	for i = 2, 12 do
+		if WorldData.zones[i].lower ~= WorldData.zones[i - 1].upper or WorldData.zones[i].localLo ~= WorldData.zones[i - 1].localHi then
+			contiguous = false
+		end
+	end
+	check("zone bounds contiguous", contiguous)
+	check("1:1 early", WorldData.localDistance(300) == 300)
+	local zone, offset = WorldData.segmentFor(30000)
+	check("late-game segment", zone.rarity == "Cosmic" and offset >= 0 and WorldData.localDistance(1e9) < Config.World.AlleyLength)
+	check("12 spit styles", #WorldData.spitStyles == 12)
+	return failures
+end

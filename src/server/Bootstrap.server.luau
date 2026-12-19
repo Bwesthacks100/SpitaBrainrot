@@ -17,13 +17,13 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local WorldBuilder = require(script.Parent:WaitForChild("WorldBuilder"))
 local ShotService = require(script.Parent:WaitForChild("ShotService"))
+local EconomyService = require(script.Parent:WaitForChild("EconomyService"))
 
 print("[Spit] server bootstrap")
 
 Remotes.init()
 WorldBuilder.build()
 DataService.start()
-ShotService.start()
 
 local slots: { [number]: Player } = {}
 
@@ -50,7 +50,16 @@ end
 local function onJoin(player: Player)
 	DataService.load(player)
 	sync(player)
+	for slot, owner in slots do
+		if owner == player then
+			EconomyService.attach(player, slot)
+		end
+	end
 end
+
+-- Placement and upgrades change profile fields the other systems read (power, speed level).
+ShotService.start(EconomyService.refresh)
+EconomyService.start(sync)
 
 -- A client that connects after the push above asks again.
 local syncLimiter = Util.newRateLimiter(3, 10)

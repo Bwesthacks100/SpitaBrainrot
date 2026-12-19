@@ -86,7 +86,7 @@ test('DataService refuses to save after a failed load and uses a dev namespace',
   const s = read('src/server/DataService.luau');
   assert.ok(/e\.loadFailed/.test(s) && /never overwrite/i.test(s));
   assert.ok(s.includes('DevSuffix') && s.includes('IsStudio'));
-  assert.ok(read('src/shared/Config.luau').includes('Version = 2'));
+  assert.ok(read('src/shared/Config.luau').includes('Version = 3'));
 });
 
 console.log('Balance math (JS mirror, constants parsed from Config.luau)');
@@ -316,7 +316,7 @@ test('finish line is the visible safe line, shared by SafeLine, ChaseMath.home a
   const sv = read('src/server/ChaseService.luau');
   assert.ok(/wallCrossTime\(rec\.wallStart, rec\.wallSpeed, 0\)/.test(sv) && /crossingTime\(rec\.prevS, rec\.prevT, s, t, 0\)/.test(sv));
   assert.ok(!/FinishTolerance/.test(sv), 'the server has no early-finish tolerance');
-  assert.ok(/landing = ChaseMath\.alongAlley\(impact, ChaseMath\.home\(\)/.test(read('src/server/ShotService.luau')));
+  assert.ok(/local logical = ChaseMath\.alongAlley\(logicalImpact, ChaseMath\.home\(\)/.test(read('src/server/ShotService.luau')));
 });
 test('suggestion: speed when even half the shot is unsafe, otherwise a shorter shot', () => {
   assert.strictEqual(M.suggestion(2000, 0), 'speed');
@@ -325,11 +325,11 @@ test('suggestion: speed when even half the shot is unsafe, otherwise a shorter s
 test('every rarity has a fixed creature list, income and wall name; picks stay in the list', () => {
   for (const r of M.C.rarity) {
     const list = M.C.creatures[r.name];
-    assert.ok(list && list.length >= 3, 'creatures for ' + r.name);
+    assert.ok(list && list.length >= 9, 'creatures for ' + r.name);
     assert.ok(M.C.income[r.name] > 0 && M.C.wallNames[r.name], 'income and wall for ' + r.name);
     for (const roll of [0, 0.34, 0.999999, 1, -1]) assert.ok(list.includes(M.pickCreature(r.name, roll)));
   }
-  assert.strictEqual(new Set(M.C.rarity.flatMap((r) => M.C.creatures[r.name])).size, 36, 'creature names are unique');
+  assert.strictEqual(new Set(M.C.rarity.flatMap((r) => M.C.creatures[r.name])).size, 108, 'creature names are unique');
   assert.strictEqual(M.C.income.Common, 1);
   assert.strictEqual(M.C.income.Transcendent, 48828125);
   assert.strictEqual(M.C.wallNames.Rare, 'Tsunami');
@@ -697,7 +697,8 @@ test('migration never overwrites an existing inventory or a current profile', ()
   const out = M.migrateProfile({ version: 1, money: 1, inventory: inv });
   assert.deepStrictEqual(out.inventory, inv, 'existing inventory kept');
   const v2 = { version: 2, money: 9, inventory: [item('x'), item('y')] };
-  assert.deepStrictEqual(M.migrateProfile(JSON.parse(JSON.stringify(v2))), { ...v2, power: 10, speedLevel: 0, bestDistance: 0, settings: { reducedCameraMotion: false }, lastLogout: 0 });
+  assert.deepStrictEqual(M.migrateProfile(JSON.parse(JSON.stringify(v2))), { ...v2, version: M.C.dataVersion, power: 10, speedLevel: 0, bestDistance: 0, settings: { reducedCameraMotion: false }, lastLogout: 0,
+    placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 } });
 });
 test('future versions and non-tables are refused rather than mangled', () => {
   assert.strictEqual(M.migrateProfile({ version: 99 }), null);
@@ -765,7 +766,7 @@ test('placement button has an Activated handler wired to a rate-limited, validat
   const h = read('src/client/ChaseHud.luau'), sv = read('src/server/ChaseService.luau');
   assert.ok(/placeButton\.Activated:Connect/.test(h) && !/display-only/.test(h));
   assert.ok(/PlaceCreature"\)\.OnServerEvent:Connect\(function\(player, itemId: any\)\s*if not placeLimiter:allow/.test(sv));
-  assert.ok(/RunLogic\.place\(profile, itemId\)/.test(sv));
+  assert.ok(/EconomyLogic\.place\(profile, itemId, nil\)/.test(sv), 'placement now assigns a pad through EconomyLogic');
 });
 
 console.log('Request limiting');
@@ -792,6 +793,380 @@ test('delayed camera recovery is tied to a flight generation', () => {
   const s = read('src/client/FlightController.luau');
   assert.strictEqual((s.match(/currentOwnFlight == myFlight/g) || []).length, 3);
   assert.ok(!/task\.delay\([^\n]*CameraRig\.recover\)/.test(s));
+});
+
+
+console.log('Economy (JS mirror of EconomyMath / EconomyLogic)');
+const mkItem = (id, rarity = 'Common', extra = {}) => ({ id, creature: 'X', rarity, distance: 10, acquired: 1, ...extra });
+const withItems = (...items) => { const p = M.newProfile(); p.inventory.push(...items); return p; };
+test('item income = rarity income x mutation factor; base total sums occupied pads only', () => {
+  assert.strictEqual(M.itemIncome('Rare', 'Golden'), 25 * 2);
+  assert.strictEqual(M.itemIncome('Common'), 1);
+  assert.strictEqual(M.itemIncome('Epic', 'Celestial'), 125 * 50);
+  assert.strictEqual(M.itemIncome('Nope', 'Golden'), 0);
+  const p = withItems(mkItem('a', 'Common'), mkItem('b', 'Rare', { mutation: 'Golden' }), mkItem('c', 'Epic'));
+  M.ePlace(p, 'a'); M.ePlace(p, 'b'); // c stays in storage
+  assert.strictEqual(M.totalRate(p), 1 + 50);
+});
+test('display slots are 8/12/16/24/32/48/64 and base level is clamped', () => {
+  assert.deepStrictEqual(M.C.econ.slots, [8, 12, 16, 24, 32, 48, 64]);
+  assert.deepStrictEqual([1, 2, 3, 4, 5, 6, 7].map(M.slotCount), [8, 12, 16, 24, 32, 48, 64]);
+  assert.strictEqual(M.slotCount(0), 8); assert.strictEqual(M.slotCount(99), 64);
+});
+test('24 hours away at $10/s yields $108,000 exactly once (25% for 12 h, server time)', () => {
+  const p = withItems(mkItem('t', 'Common', { mutation: 'Normal' }));
+  // Ten $1/s creatures worth $10/s in total.
+  p.inventory = []; p.baseLevel = 2; for (let i = 0; i < 10; i++) p.inventory.push(mkItem('c' + i));
+  for (let i = 0; i < 10; i++) assert.ok(M.ePlace(p, 'c' + i).ok);
+  assert.strictEqual(M.totalRate(p), 10);
+  p.lastLogout = 1000;
+  assert.strictEqual(M.offlineAmount(10, 24 * 3600, M.C.econ.OfflineRate, M.offlineCapSeconds()), 108000);
+  const acc = M.eAccountOffline(p, 1000 + 24 * 3600);
+  assert.ok(acc.ok && acc.capped && acc.pending === 108000);
+  assert.strictEqual(M.eAccountOffline(p, 1000 + 24 * 3600).ok, false, 'the same logout is converted only once');
+  const money0 = p.money;
+  const c1 = M.eClaimOffline(p, 99999);
+  assert.ok(c1.ok && c1.amount === 108000 && p.money === money0 + 108000);
+  assert.strictEqual(M.eClaimOffline(p, 100000).ok, false, 'a second claim finds nothing');
+  assert.strictEqual(p.money, money0 + 108000);
+  assert.strictEqual(M.eAccountOffline(p, 1000 + 48 * 3600).ok, false, 'accounting is stamped by lastLogout');
+  assert.strictEqual(p.money, money0 + 108000);
+});
+test('offline earnings: capped at 12 h, linear below it, never negative, never from a bad clock', () => {
+  const cap = M.offlineCapSeconds();
+  assert.strictEqual(cap, 43200);
+  assert.strictEqual(M.offlineAmount(10, 3600, 0.25, cap), 10 * 0.25 * 3600);
+  assert.strictEqual(M.offlineAmount(10, 100 * 3600, 0.25, cap), M.offlineAmount(10, cap, 0.25, cap));
+  for (const bad of [-5, 0, NaN, Infinity]) assert.strictEqual(M.offlineAmount(10, bad, 0.25, cap), 0);
+  assert.strictEqual(M.offlineAmount(0, 5000, 0.25, cap), 0);
+  const p = M.newProfile(); p.lastLogout = 5000;
+  assert.ok(M.eAccountOffline(p, 100).ok, 'clock earlier than logout is clamped to zero away');
+  assert.strictEqual(p.offline.pending, 0);
+});
+test('daily estimate explains the cap: perDay = rate x offlineRate x 12 h', () => {
+  const e = M.dailyEstimate(10, 0.25);
+  assert.strictEqual(e.perDay, 108000);
+  assert.strictEqual(e.capHours, 12);
+  const src = read('src/shared/EconomyMath.luau');
+  assert.ok(/at most %d hours per trip/.test(src));
+});
+test('upgrade cost is geometric, floored and strictly rising for every kind', () => {
+  for (const k of M.KINDS) {
+    const u = M.C.upgrades[k];
+    assert.strictEqual(M.upgradeCost(k, 0), Math.floor(u.base));
+    for (let l = 1; l < Math.min(u.max, 12); l++) assert.ok(M.upgradeCost(k, l) > M.upgradeCost(k, l - 1), k + ' level ' + l);
+  }
+  assert.strictEqual(M.upgradeCost('Power', 0), 50);
+  assert.strictEqual(M.upgradeCost('Power', 2), Math.floor(50 * 1.35 * 1.35));
+});
+test('bulk +1/+5/+10/+25 charge exactly the summed cost and are all-or-nothing', () => {
+  assert.deepStrictEqual(M.C.econ.bulk, [1, 5, 10, 25]);
+  for (const n of M.C.econ.bulk) {
+    let sum = 0; for (let l = 3; l < 3 + n; l++) sum += M.upgradeCost('Speed', l);
+    const rich = M.planUpgrade('Speed', 3, sum, n);
+    assert.ok(rich.ok && rich.cost === sum && rich.newLevel === 3 + n && rich.count === n, '+' + n);
+    assert.strictEqual(M.planUpgrade('Speed', 3, sum - 1, n).ok, n === 0, '+' + n + ' one coin short buys nothing');
+  }
+  for (const bad of [0, 2, -1, 1.5, '5', null, undefined, NaN, 'max']) assert.strictEqual(M.planUpgrade('Power', 0, 1e9, bad).ok, false, String(bad));
+  assert.strictEqual(M.planUpgrade('Nope', 0, 1e9, 1).reason, 'bad_kind');
+  assert.strictEqual(M.planUpgrade('Power', 0, -1, 1).ok, false);
+  assert.strictEqual(M.planUpgrade('Power', 0, NaN, 1).ok, false);
+  assert.strictEqual(M.planUpgrade('Base', 6, 1e12, 'MAX').reason, 'max_level');
+  const clamp = M.planUpgrade('Base', 4, 1e12, 25); // only 2 levels left: clamped, not refused
+  assert.ok(clamp.ok && clamp.count === 2 && clamp.newLevel === 6);
+});
+test('MAX never overspends: swept over money, levels and kinds, and stops at the first unaffordable level', () => {
+  let rng = 12345; const rand = () => (rng = (rng * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  for (let i = 0; i < 4000; i++) {
+    const k = M.KINDS[Math.floor(rand() * M.KINDS.length)], u = M.C.upgrades[k];
+    const level = Math.floor(rand() * u.max), money = Math.floor(Math.pow(10, rand() * 12));
+    const r = M.planUpgrade(k, level, money, 'MAX');
+    if (r.ok) {
+      assert.ok(r.cost <= money, `overspend ${k} L${level} $${money}`);
+      assert.ok(r.newLevel <= u.max);
+      if (r.newLevel < u.max) assert.ok(r.cost + M.upgradeCost(k, r.newLevel) > money, 'MAX left money for another level');
+    } else assert.ok(money < M.upgradeCost(k, level) || level >= u.max);
+  }
+  const p = M.newProfile(); p.money = 1234567;
+  const before = p.money; const r = M.eBuyUpgrade(p, 'Power', 'MAX');
+  assert.ok(r.ok && p.money === before - r.cost && p.money >= 0 && p.power === M.powerFor(r.level) && p.upgrades.Power === r.level);
+  assert.strictEqual(M.eBuyUpgrade(p, 'Power', 'MAX').ok, M.upgradeCost('Power', r.level) <= p.money);
+});
+test('Speed and Power upgrades change what the shot and chase read (profile.power / speedLevel)', () => {
+  const p = M.newProfile(); p.money = 1e6;
+  assert.ok(M.eBuyUpgrade(p, 'Power', 5).ok); assert.strictEqual(p.power, 10 + 5 * M.C.upgrades.Power.step);
+  assert.ok(M.eBuyUpgrade(p, 'Speed', 5).ok); assert.strictEqual(p.speedLevel, 5 * M.C.upgrades.Speed.step);
+  assert.ok(M.runnerSpeed(p.speedLevel) > M.runnerSpeed(0));
+  assert.ok(M.eBuyUpgrade(p, 'Base', 1).ok && p.baseLevel === 2 && M.totalRate(p) === 0);
+  assert.strictEqual(M.slotCount(p.baseLevel), 12);
+});
+test('a player with no income can reach both first upgrades (the starter floor)', () => {
+  const t = M.timeToFirstUpgrades(0);
+  assert.ok(Number.isFinite(t.power) && Number.isFinite(t.speed) && t.power <= 60 && t.speed <= 60, JSON.stringify(t));
+  const p = M.newProfile(); let seconds = 0;
+  while ((p.money < M.upgradeCost('Power', 0) || p.money < M.upgradeCost('Speed', 0) * 0) && seconds < 600) { M.eAccrue(p, 1); seconds++; }
+  assert.ok(M.eBuyUpgrade(p, 'Power', 1).ok, 'first Power upgrade bought from $0 with nothing placed');
+  while (M.upgradeCost('Speed', 0) > p.money && seconds < 1200) { M.eAccrue(p, 1); seconds++; }
+  assert.ok(M.eBuyUpgrade(p, 'Speed', 1).ok, 'first Speed upgrade bought too');
+  assert.ok(seconds <= 120, 'both inside two minutes: ' + seconds);
+  assert.ok(M.timeToFirstUpgrades(1000).power < t.power, 'a bigger base is faster');
+  assert.strictEqual(M.timeToFirstUpgrades(1).power, t.power, 'a $1/s creature never makes things slower than the floor');
+});
+test('place assigns pads, rejects duplicates, taken pads, bad pads and foreign ids', () => {
+  const p = withItems(mkItem('a'), mkItem('b'), mkItem('c'));
+  assert.deepStrictEqual(M.ePlace(p, 'a'), { ok: true, pad: 1 });
+  assert.strictEqual(M.ePlace(p, 'a').reason, 'already_placed');
+  assert.deepStrictEqual(M.ePlace(p, 'b', 5), { ok: true, pad: 5 });
+  assert.strictEqual(M.ePlace(p, 'c', 5).reason, 'pad_taken');
+  for (const bad of [0, 9, -1, 1.5, NaN, '2', {}]) assert.strictEqual(M.ePlace(p, 'c', bad).reason, 'bad_pad', String(bad));
+  for (const bad of ['zz', 7, null, undefined, {}]) assert.strictEqual(M.ePlace(p, bad).reason, 'unknown_item');
+  assert.ok(p.inventory[0].placed && p.inventory[1].placed && !p.inventory[2].placed);
+  const full = withItems(...Array.from({ length: 9 }, (_, i) => mkItem('f' + i)));
+  for (let i = 0; i < 8; i++) assert.ok(M.ePlace(full, 'f' + i).ok);
+  assert.strictEqual(M.ePlace(full, 'f8').reason, 'base_full');
+});
+test('swap moves to an empty pad, exchanges two creatures and carries stored cash with them', () => {
+  const p = withItems(mkItem('a', 'Common'), mkItem('b', 'Rare'));
+  M.ePlace(p, 'a', 1); M.ePlace(p, 'b', 2); M.eAccrue(p, 5);
+  const ca = p.padCash['1'], cb = p.padCash['2'];
+  assert.ok(M.eSwap(p, 1, 2).ok);
+  assert.deepStrictEqual([p.placements['1'], p.placements['2']], ['b', 'a']);
+  assert.deepStrictEqual([p.padCash['1'], p.padCash['2']], [cb, ca]);
+  assert.ok(M.eSwap(p, 1, 7).ok);
+  assert.deepStrictEqual([p.placements['1'], p.placements['7'], p.padCash['1']], [undefined, 'b', undefined]);
+  assert.strictEqual(p.padCash['7'], cb);
+  assert.strictEqual(M.eSwap(p, 3, 4).reason, 'empty');
+  assert.strictEqual(M.eSwap(p, 2, 2).reason, 'same_pad');
+  assert.strictEqual(M.eSwap(p, 2, 9).reason, 'bad_pad');
+  assert.strictEqual(M.eSwap(p, 'x', 2).reason, 'bad_pad');
+});
+test('accrual stores income on pads (capped), collect and collect-all move it to money exactly once', () => {
+  const p = withItems(mkItem('a', 'Rare'), mkItem('b', 'Epic'));
+  M.ePlace(p, 'a'); M.ePlace(p, 'b');
+  M.eAccrue(p, 4);
+  assert.strictEqual(p.padCash['1'], 25 * 4); assert.strictEqual(p.padCash['2'], 125 * 4);
+  assert.strictEqual(p.money, 0, 'no starter top-up while the base total exceeds the floor');
+  const r = M.eCollect(p, 1);
+  assert.ok(r.ok && r.collected === 100 && p.money === 100);
+  assert.strictEqual(M.eCollect(p, 1).ok, false, 'a repeat finds nothing');
+  assert.strictEqual(M.eCollect(p, 3).reason, 'nothing');
+  assert.strictEqual(M.eCollect(p, 99).reason, 'bad_pad');
+  const all = M.eCollectAll(p);
+  assert.ok(all.ok && all.collected === 500 && p.money === 600);
+  assert.strictEqual(M.eCollectAll(p).ok, false);
+  for (let i = 0; i < 200; i++) M.eAccrue(p, 10);
+  assert.strictEqual(p.padCash['1'], 25 * M.C.econ.PadStoreSeconds, 'pad storage is capped');
+  const before = p.padCash['2']; M.eAccrue(p, 1e9);
+  assert.ok(p.padCash['2'] - before <= 125 * M.C.econ.MaxTickSeconds + 1e-9, 'one tick credits at most MaxTickSeconds');
+  for (const bad of [NaN, -3, 0, Infinity]) { const c = JSON.stringify(p); M.eAccrue(p, bad); assert.strictEqual(JSON.stringify(p), c); }
+});
+test('income upgrade multiplies the base total and unplace banks stored cash first', () => {
+  const p = withItems(mkItem('a', 'Rare')); M.ePlace(p, 'a'); p.money = 1e6;
+  M.eBuyUpgrade(p, 'Income', 5);
+  assert.strictEqual(M.totalRate(p), 25 * (1 + 5 * M.C.upgrades.Income.step));
+  M.eAccrue(p, 2);
+  const stored = p.padCash['1'], m0 = p.money;
+  const u = M.eUnplace(p, 1);
+  assert.ok(u.ok && p.money === m0 + stored && !p.inventory[0].placed && p.placements['1'] === undefined);
+  assert.strictEqual(M.eUnplace(p, 1).reason, 'empty');
+});
+test('sell pays once, protects favourites, frees the pad and banks its stored cash', () => {
+  const p = withItems(mkItem('a', 'Rare'), mkItem('b', 'Common', { mutation: 'Golden' }), mkItem('c', 'Epic'));
+  M.ePlace(p, 'a'); M.eAccrue(p, 3);
+  const stored = p.padCash['1'];
+  assert.ok(M.eFavorite(p, 'c', true).ok);
+  assert.strictEqual(M.eSell(p, 'c').reason, 'favorite');
+  assert.strictEqual(p.inventory.length, 3);
+  const s1 = M.eSell(p, 'a');
+  assert.ok(s1.ok && s1.price === M.C.econ.sell.Rare && p.money === M.C.econ.sell.Rare + stored);
+  assert.ok(p.placements['1'] === undefined && p.padCash['1'] === undefined && p.inventory.length === 2);
+  assert.strictEqual(M.eSell(p, 'a').reason, 'unknown_item', 'second sale of the same item pays nothing');
+  const s2 = M.eSell(p, 'b'); assert.strictEqual(s2.price, M.C.econ.sell.Common * 2);
+  assert.ok(M.eFavorite(p, 'c', false).ok && M.eSell(p, 'c').ok);
+  for (const bad of [null, 5, {}, 'nope']) assert.strictEqual(M.eSell(p, bad).reason, 'unknown_item');
+  assert.strictEqual(M.eFavorite(p, 'zz', true).reason, 'unknown_item');
+  assert.strictEqual(M.eFavorite(p, 'a', 'yes').reason, 'unknown_item');
+});
+test('place, collect, sell and rejoin: the whole loop survives a save/load round trip', () => {
+  let p = withItems(mkItem('a', 'Rare'), mkItem('b', 'Common'));
+  M.ePlace(p, 'a'); M.ePlace(p, 'b'); M.eAccrue(p, 10);
+  p = JSON.parse(JSON.stringify(p)); // saved and loaded: keys are strings, nothing is sparse
+  assert.strictEqual(M.totalRate(p), 26);
+  assert.ok(M.eCollectAll(p).ok);
+  const money = p.money;
+  assert.ok(M.eSell(p, 'b').ok);
+  p.lastLogout = 5000; p = JSON.parse(JSON.stringify(p));
+  assert.ok(M.eAccountOffline(p, 5000 + 3600).ok);
+  assert.strictEqual(p.offline.pending, 25 * 0.25 * 3600);
+  p = JSON.parse(JSON.stringify(p)); // quit before claiming: still pending, not accounted twice
+  assert.strictEqual(M.eAccountOffline(p, 5000 + 7200).ok, false);
+  assert.ok(M.eClaimOffline(p, 9e9).ok);
+  assert.strictEqual(p.money, money + M.C.econ.sell.Common + 25 * 0.25 * 3600);
+});
+test('a second logout adds to unclaimed offline earnings but never above the 12 h ceiling', () => {
+  const p = withItems(mkItem('a', 'Rare')); M.ePlace(p, 'a');
+  p.lastLogout = 1000; M.eAccountOffline(p, 1000 + 30 * 3600);
+  const ceiling = 25 * 0.25 * 43200; assert.strictEqual(p.offline.pending, ceiling);
+  p.lastLogout = 200000; M.eAccountOffline(p, 200000 + 30 * 3600);
+  assert.strictEqual(p.offline.pending, ceiling);
+});
+test('the offline upgrade raises the rate (to at most 100%) and storage/base capacity expose their effect', () => {
+  assert.strictEqual(M.offlineRateFor(0), 0.25);
+  assert.ok(M.offlineRateFor(1) > 0.25 && M.offlineRateFor(1e9) === 1);
+  assert.strictEqual(M.storageCapacity(2), 20 + 2 * M.C.upgrades.Storage.step);
+});
+test('profile v2 -> v3: adds placements, base level, upgrades, lastLogout and the claim stamp; keeps every field', () => {
+  const v2 = { version: 2, money: 77, power: 14, speedLevel: 2, bestDistance: 300, settings: { reducedCameraMotion: true }, lastLogout: 4242,
+    inventory: [mkItem('a', 'Rare', { placed: true }), mkItem('b'), mkItem('c', 'Epic', { placed: true })] };
+  const out = M.migrateProfile(JSON.parse(JSON.stringify(v2)));
+  assert.strictEqual(out.version, 3);
+  for (const k of ['money', 'power', 'speedLevel', 'bestDistance', 'settings', 'lastLogout']) assert.deepStrictEqual(out[k], v2[k], k);
+  assert.deepStrictEqual(out.placements, { 1: 'a', 2: 'c' });
+  assert.strictEqual(out.baseLevel, 1);
+  assert.deepStrictEqual(out.upgrades, {}); assert.deepStrictEqual(out.padCash, {});
+  assert.deepStrictEqual(out.offline, { accounted: 0, pending: 0, away: 0, claimedAt: 0 });
+  assert.deepStrictEqual(out.inventory.map((i) => !!i.placed), [true, false, true]);
+  assert.deepStrictEqual(M.migrateProfile(JSON.parse(JSON.stringify(out))), out, 'migrating a v3 profile changes nothing');
+});
+test('profile v1 reaches v3 through both steps; surplus placed items return to storage', () => {
+  const v1 = { version: 1, money: 5, inventory: Array.from({ length: 10 }, (_, i) => mkItem('i' + i, 'Common', { placed: true })) };
+  const out = M.migrateProfile(v1);
+  assert.strictEqual(out.version, 3);
+  assert.strictEqual(Object.keys(out.placements).length, 8);
+  assert.strictEqual(out.inventory.filter((i) => i.placed).length, 8);
+  assert.strictEqual(M.migrateProfile({ version: 4 }), null);
+  const bare = M.migrateProfile({ version: 1 }); assert.deepStrictEqual(bare.inventory, []); assert.strictEqual(bare.baseLevel, 1);
+});
+test('Luau economy source matches the mirror: migration step, defaults, version, remotes', () => {
+  const ds = read('src/server/DataService.luau');
+  assert.ok(/\[2\] = function\(raw\)/.test(ds) && /offline = \{ accounted = 0, pending = 0, away = 0, claimedAt = 0 \}/.test(ds));
+  assert.ok(/placements = \{\},\s*padCash = \{\},\s*baseLevel = 1,\s*upgrades = \{\},/.test(ds));
+  assert.ok(!/raw\.(money|power|speedLevel|bestDistance|lastLogout)\s*=/.test(ds.match(/local migrations[\s\S]*?\n\}\n/)[0]));
+  const names = read('src/shared/Remotes.luau');
+  for (const n of ['EconomyRequest', 'EconomyReply', 'EconomySync', 'ShopOpen']) assert.ok(new RegExp('"' + n + '"').test(names), n);
+  const svc = read('src/server/EconomyService.luau');
+  for (const m of svc.matchAll(/Remotes\.get\("(\w+)"\)/g)) assert.ok(names.includes('"' + m[1] + '"'), m[1]);
+  for (const m of read('src/client/ShopClient.luau').matchAll(/Remotes\.get\("(\w+)"\)/g)) assert.ok(names.includes('"' + m[1] + '"'), m[1]);
+});
+test('economy remotes are validated and rate limited; the client never sends an amount', () => {
+  const svc = read('src/server/EconomyService.luau');
+  assert.ok(/local function onRequest[\s\S]*?limiter:allow\(player, os\.clock\(\)\)[\s\S]*?handle\(/.test(svc));
+  assert.ok(/local function onPrompt[\s\S]*?limiter:allow/.test(svc));
+  assert.ok(/ACTIONS\[action\]/.test(svc) && /type\(action\) ~= "string"/.test(svc));
+  assert.strictEqual((svc.match(/OnServerEvent:Connect/g) || []).length, 1);
+  assert.ok(/limiter:forget\(p\)/.test(svc) && /walkLimiter:forget\(p\)/.test(svc));
+  for (const k of ['sell', 'upgrade', 'collect', 'claimOffline']) assert.ok(new RegExp('too_far').test(svc), k);
+  assert.ok(/Config\.Economy\.ShopRange/.test(svc) && /StationRange/.test(svc));
+  const client = read('src/client/ShopClient.luau');
+  assert.ok(!/FireServer\([^)]*(money|cost|price|amount)/i.test(client), 'no money in any request');
+  assert.ok(/EconomyRequest"\):FireServer\("upgrade", openKind, step\)/.test(client));
+});
+test('PlaceCreature still works and now assigns a pad; ChaseService still dirties the profile only on award/placement', () => {
+  const sv = read('src/server/ChaseService.luau');
+  assert.ok(/EconomyLogic\.place\(profile, itemId, nil\)/.test(sv) && /hooks\.onPlaced/.test(sv));
+  assert.strictEqual((sv.match(/DataService\.markDirty/g) || []).length, 2);
+  assert.ok(/ShotService\.start\(EconomyService\.refresh\)/.test(read('src/server/Bootstrap.server.luau')));
+  const p = withItems(mkItem('r1', 'Common')); const ok = M.ePlace(p, 'r1');
+  assert.ok(ok.ok && p.placements['1'] === 'r1' && p.inventory[0].placed === true);
+});
+
+console.log('World (JS mirror of WorldData; assets/manifest.json)');
+test('the roster has 100+ unique creatures across all 12 tiers with the catalog fields', () => {
+  assert.ok(M.roster.length >= 100, 'count ' + M.roster.length);
+  assert.strictEqual(new Set(M.roster.map((e) => e.id)).size, M.roster.length, 'unique ids');
+  assert.strictEqual(new Set(M.roster.map((e) => e.name)).size, M.roster.length, 'unique names');
+  for (const r of M.C.rarity) assert.ok(M.roster.filter((e) => e.rarity === r.name).length >= 8, r.name);
+  for (const e of M.roster) {
+    assert.ok(e.id && e.name && e.rarity && e.income > 0 && e.sale > 0 && e.recipe && e.signature, e.name);
+    assert.strictEqual(e.income, M.C.income[e.rarity]);
+  }
+  for (const n of ['Toasty Toado', 'Banana Bandito', 'Waffle Walrus', 'Espresso Gecko', 'Burrito Burrito', 'Microwave Moose', 'Turbo Turtello', 'Croissant Commander', 'Flamingo Fridge', 'Galactic Guacamole', 'Sir Splattington', 'The Infinite Pickle'])
+    assert.ok(M.roster.some((e) => e.name === n), n);
+});
+test('every roster entry is a distinct finished model, and the manifest lists exactly them', () => {
+  assert.strictEqual(new Set(M.roster.map((e) => e.signature)).size, M.roster.length, 'distinct part recipes');
+  const manifest = JSON.parse(read('assets/manifest.json'));
+  assert.deepStrictEqual(manifest.externalAssets, [], 'no external asset ids: nothing to license or load');
+  assert.deepStrictEqual(manifest.creatures.map((c) => [c.id, c.name, c.rarity, c.signature]), M.roster.map((e) => [e.id, e.name, e.rarity, e.signature]), 'run `npm run manifest` after changing the roster');
+  const luau = read('src/shared/CreatureModel.luau');
+  assert.ok(!/rbxassetid|rbxasset:/.test(luau), 'CreatureModel is parts only');
+  assert.ok(/model\.PrimaryPart = body/.test(luau));
+});
+test('Config.Creatures is the single source: WorldData builds the roster from it', () => {
+  const wd = read('src/shared/WorldData.luau');
+  assert.ok(/\(Config\.Creatures :: any\)\[rule\.Name\]/.test(wd) && !/"Toasty Toado"/.test(wd));
+  assert.ok(/ChaseMath\.pickCreature/.test(read('src/server/ChaseService.luau')));
+  for (const r of M.C.rarity) for (const n of M.C.creatures[r.name]) assert.ok(M.roster.find((e) => e.name === n && e.rarity === r.name));
+});
+test('12 spit cosmetic styles are listed', () => {
+  const wd = read('src/shared/WorldData.luau');
+  const ids = [...wd.matchAll(/\{ id = "(\w+)", name = "[^"]+", color/g)].map((m) => m[1]);
+  assert.deepStrictEqual(ids, ['basic', 'slime', 'bubblegum', 'fire', 'ice', 'electric', 'toxic', 'golden', 'rainbow', 'galaxy', 'blackhole', 'cosmic']);
+});
+test('12 zones: bounds contiguous and inclusive, themes and walls from balance.md, local stretches contiguous', () => {
+  assert.strictEqual(M.zones.length, 12);
+  assert.strictEqual(M.zones[0].lower, 0); assert.strictEqual(M.zones[11].upper, Infinity);
+  for (let i = 1; i < 12; i++) { assert.strictEqual(M.zones[i].lower, M.zones[i - 1].upper, 'logical gap at ' + i); assert.strictEqual(M.zones[i].localLo, M.zones[i - 1].localHi, 'local gap at ' + i); }
+  assert.strictEqual(M.zones[11].localHi, M.C.alleyLength, 'segments fill the physical alley exactly');
+  assert.deepStrictEqual(M.zones.map((z) => z.theme), ['Grassland', 'Candy Valley', 'Crystal Caves', 'Lava Canyon', 'Golden Kingdom', 'Frozen Wasteland', 'Cloud Kingdom', 'Outer Space', 'Celestial Realm', 'Black Hole', 'Dimensional Rift', 'Infinity Realm']);
+  assert.deepStrictEqual(M.zones.map((z) => z.wall).slice(0, 3), ['Angry Slime', 'Foam Roller', 'Tsunami']);
+  for (const b of [100, 250, 500, 1000, 2000, 4000, 7500, 12500, 20000, 35000, 50000]) {
+    assert.strictEqual(M.zoneFor(b).upper, b, 'bound ' + b + ' belongs to the zone it ends');
+    assert.strictEqual(M.zoneFor(b).rarity, M.rarityFor(b));
+    assert.strictEqual(M.zoneFor(b + 0.0001).lower, b, 'just above goes to the next zone');
+  }
+  assert.strictEqual(M.zoneFor(1e12).rarity, 'Transcendent');
+  const wb = read('src/server/WorldBuilder.luau');
+  assert.ok(/for _, zone in WorldData\.zones do/.test(wb));
+});
+test('compressed travel: monotonic, continuous at zone edges, 1:1 early, always on the physical alley', () => {
+  for (const d of [1, 40, 99.9, 100, 250, 499, 500]) assert.strictEqual(M.localDistance(d), d, '1:1 at ' + d);
+  let prev = -1;
+  for (const d of [0.5, 10, 100, 101, 250, 251, 500, 501, 1000, 1001, 2000, 4000, 7500, 12500, 20000, 35000, 50000, 50001, 1e5, 1e6, 1e9, 1e15]) {
+    const l = M.localDistance(d); assert.ok(l > prev, 'monotonic at ' + d); assert.ok(l < M.C.alleyLength, 'on the floor at ' + d + ': ' + l); prev = l;
+  }
+  for (const z of M.zones.slice(0, 11)) { near(M.localDistance(z.upper), z.localHi, 1e-9, 'edge ' + z.rarity); near(M.localDistance(z.upper + 1e-6), z.localHi, 1e-3, 'just past ' + z.rarity); }
+  assert.strictEqual(M.localDistance(0), 0); assert.strictEqual(M.localDistance(-5), 0); assert.strictEqual(M.localDistance(NaN), 0);
+  assert.ok(M.localDistance(5000) > M.C.alleyLength - 700 && M.localDistance(5000) < M.C.alleyLength, 'the old 5000-stud clamp lands inside the alley');
+});
+test('late-game mapping lands in the right segment; a late-game round trip keeps every time in seconds', () => {
+  const z = M.zoneFor(30000); assert.strictEqual(z.rarity, 'Cosmic');
+  const l = M.localDistance(30000); assert.ok(l >= z.localLo && l <= z.localHi, `Cosmic segment ${z.localLo}..${z.localHi}, got ${l}`);
+  assert.strictEqual(M.zoneFor(60000).rarity, 'Transcendent');
+  for (const d of [40, 300, 750, 5000, 30000, 49000, 80000]) {
+    const c = M.compressRun(d, 3), landing = M.localDistance(d);
+    assert.ok(c.scale > 0 && c.scale <= 1);
+    near(c.landing / c.runnerSpeed, d / M.runnerSpeed(3), 1e-9, 'runner seconds ' + d);
+    near((c.wallStart) / c.wallSpeed, M.wallStart(d) / M.wallSpeed(d), 1e-9, 'wall seconds ' + d);
+    const logicalDecision = M.decide(d / M.runnerSpeed(3), M.wallStart(d) / M.wallSpeed(d), M.C.chase.TieEpsilon);
+    const physicalDecision = M.decide(c.landing / c.runnerSpeed, c.wallStart / c.wallSpeed, M.C.chase.TieEpsilon);
+    assert.strictEqual(physicalDecision, logicalDecision, 'same outcome at ' + d);
+  }
+  assert.strictEqual(M.compressRun(300, 0).scale, 1, 'no compression inside the 1:1 zones');
+  const sv = read('src/server/ChaseService.luau');
+  assert.ok(/math\.min\(1, shot\.landing \/ shot\.logical\)/.test(sv) && /\* scale/.test(sv));
+  assert.ok(/LaunchMath\.rarityFor\(shot\.logical\)/.test(sv));
+});
+test('base layout: pad grid rows are configurable, positions unique, bases do not overlap or touch the lobby', () => {
+  assert.strictEqual(M.baseRows(64), 8); assert.strictEqual(M.baseRows(8), 1); assert.strictEqual(M.baseRows(12), 2);
+  const seen = new Set(); for (let i = 1; i <= 64; i++) { const p = M.padLocal(i, 64); seen.add(p.x + ',' + p.z); }
+  assert.strictEqual(seen.size, 64);
+  const W = M.C.world, ring = W.BaseRingRadius, half = (W.PadColumns * W.PadSpacing + 10) / 2;
+  const chord = 2 * ring * Math.sin(Math.PI / W.SpawnSlots);
+  assert.ok(chord > 2 * half + 10, `adjacent bases clear each other: chord ${chord.toFixed(0)} vs plot ${2 * half}`);
+  assert.ok(ring - W.PlazaRadius > 60, 'the base path fits between plaza and plots');
+  assert.strictEqual(W.SpawnSlots, 8);
+});
+test('WorldBuilder builds the plaza fountain, 8 bases, shops, stations and the 12 zones', () => {
+  const wb = read('src/server/WorldBuilder.luau');
+  for (const need of ['"SpitBlob"', 'ParticleEmitter', 'FountainSign', 'for slot = 1, W.SpawnSlots do', 'buildBase(bases, slot)', '"SellStation"', '"CollectAll"', '"Chest"', '"Storage"', '"Sign"', '"Pad_" .. i', 'PowerShop', 'SpeedShop', 'SPIT POWER SHOP', 'RUNNING SPEED SHOP', 'Keeper', 'TweenService:Create', '"Beacon"', '"InfinityGate"', 'Atmosphere', 'Clouds'])
+    assert.ok(wb.includes(need), 'missing ' + need);
+  for (const st of ['Index', 'Store', 'Rebirth', 'Trade', 'Mutation', 'Fusion', 'Mailbox', 'Events', 'Passes', 'Rankings', 'VIP', 'Tutorial']) assert.ok(new RegExp('"' + st + '"').test(wb), st);
+  assert.ok(/maxSlots/.test(wb) && /Config\.Economy\.Slots\[#Config\.Economy\.Slots\]/.test(wb), 'pad count follows the config');
+  assert.ok(!/for i = 1, 64 do/.test(wb), 'no hard-coded pad count');
+  assert.ok(/Folder/.test(wb) && wb.includes('folder("Shops")'));
+  // scenery must be cheap: non-colliding, non-queryable
+  assert.ok(/local function scenery[\s\S]*?CanCollide = false[\s\S]*?CanQuery = false/.test(wb));
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

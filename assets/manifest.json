@@ -1,0 +1,979 @@
+{
+ "generator": "tools/gen_manifest.js",
+ "source": "src/shared/WorldData.luau (recipes) + src/shared/CreatureModel.luau (builder)",
+ "externalAssets": [],
+ "creatures": [
+  {
+   "id": "toasty_toado",
+   "name": "Toasty Toado",
+   "rarity": "Common",
+   "tier": 1,
+   "income": 1,
+   "sale": 5,
+   "signature": "Ball1.Ball.none.two.-"
+  },
+  {
+   "id": "banana_bandito",
+   "name": "Banana Bandito",
+   "rarity": "Common",
+   "tier": 1,
+   "income": 1,
+   "sale": 5,
+   "signature": "Block1.Ball.none.two.-"
+  },
+  {
+   "id": "waffle_walrus",
+   "name": "Waffle Walrus",
+   "rarity": "Common",
+   "tier": 1,
+   "income": 1,
+   "sale": 5,
+   "signature": "Cylinder1.Ball.none.two.-"
+  },
+  {
+   "id": "pickle_pigeon",
+   "name": "Pickle Pigeon",
+   "rarity": "Common",
+   "tier": 1,
+   "income": 1,
+   "sale": 5,
+   "signature": "Ball2.Ball.none.two.-"
+  },
+  {
+   "id": "muffin_mole",
+   "name": "Muffin Mole",
+   "rarity": "Common",
+   "tier": 1,
+   "income": 1,
+   "sale": 5,
+   "signature": "Block2.Ball.none.two.-"
+  },
+  {
+   "id": "cheddar_chinchilla",
+   "name": "Cheddar Chinchilla",
+   "rarity": "Common",
+   "tier": 1,
+   "income": 1,
+   "sale": 5,
+   "signature": "Cylinder2.Ball.none.two.-"
+  },
+  {
+   "id": "noodle_newt",
+   "name": "Noodle Newt",
+   "rarity": "Common",
+   "tier": 1,
+   "income": 1,
+   "sale": 5,
+   "signature": "Ball3.Ball.none.two.-"
+  },
+  {
+   "id": "biscuit_badger",
+   "name": "Biscuit Badger",
+   "rarity": "Common",
+   "tier": 1,
+   "income": 1,
+   "sale": 5,
+   "signature": "Block3.Ball.none.two.-"
+  },
+  {
+   "id": "radish_raccoon",
+   "name": "Radish Raccoon",
+   "rarity": "Common",
+   "tier": 1,
+   "income": 1,
+   "sale": 5,
+   "signature": "Cylinder3.Ball.none.two.-"
+  },
+  {
+   "id": "espresso_gecko",
+   "name": "Espresso Gecko",
+   "rarity": "Uncommon",
+   "tier": 2,
+   "income": 5,
+   "sale": 25,
+   "signature": "Ball4.Ball.none.two.-"
+  },
+  {
+   "id": "burrito_burrito",
+   "name": "Burrito Burrito",
+   "rarity": "Uncommon",
+   "tier": 2,
+   "income": 5,
+   "sale": 25,
+   "signature": "Block4.Ball.none.two.-"
+  },
+  {
+   "id": "microwave_moose",
+   "name": "Microwave Moose",
+   "rarity": "Uncommon",
+   "tier": 2,
+   "income": 5,
+   "sale": 25,
+   "signature": "Cylinder4.Ball.none.two.-"
+  },
+  {
+   "id": "pretzel_penguin",
+   "name": "Pretzel Penguin",
+   "rarity": "Uncommon",
+   "tier": 2,
+   "income": 5,
+   "sale": 25,
+   "signature": "Ball1.Block.none.two.-"
+  },
+  {
+   "id": "kettle_koala",
+   "name": "Kettle Koala",
+   "rarity": "Uncommon",
+   "tier": 2,
+   "income": 5,
+   "sale": 25,
+   "signature": "Block1.Block.none.two.-"
+  },
+  {
+   "id": "sprinkle_sloth",
+   "name": "Sprinkle Sloth",
+   "rarity": "Uncommon",
+   "tier": 2,
+   "income": 5,
+   "sale": 25,
+   "signature": "Cylinder1.Block.none.two.-"
+  },
+  {
+   "id": "dumpling_dingo",
+   "name": "Dumpling Dingo",
+   "rarity": "Uncommon",
+   "tier": 2,
+   "income": 5,
+   "sale": 25,
+   "signature": "Ball2.Block.none.two.-"
+  },
+  {
+   "id": "cocoa_cassowary",
+   "name": "Cocoa Cassowary",
+   "rarity": "Uncommon",
+   "tier": 2,
+   "income": 5,
+   "sale": 25,
+   "signature": "Block2.Block.none.two.-"
+  },
+  {
+   "id": "mango_mantis",
+   "name": "Mango Mantis",
+   "rarity": "Uncommon",
+   "tier": 2,
+   "income": 5,
+   "sale": 25,
+   "signature": "Cylinder2.Block.none.two.-"
+  },
+  {
+   "id": "turbo_turtello",
+   "name": "Turbo Turtello",
+   "rarity": "Rare",
+   "tier": 3,
+   "income": 25,
+   "sale": 125,
+   "signature": "Ball3.Block.none.two.-"
+  },
+  {
+   "id": "croissant_commander",
+   "name": "Croissant Commander",
+   "rarity": "Rare",
+   "tier": 3,
+   "income": 25,
+   "sale": 125,
+   "signature": "Block3.Block.none.two.-"
+  },
+  {
+   "id": "flamingo_fridge",
+   "name": "Flamingo Fridge",
+   "rarity": "Rare",
+   "tier": 3,
+   "income": 25,
+   "sale": 125,
+   "signature": "Cylinder3.Block.none.two.-"
+  },
+  {
+   "id": "waffle_wombat",
+   "name": "Waffle Wombat",
+   "rarity": "Rare",
+   "tier": 3,
+   "income": 25,
+   "sale": 125,
+   "signature": "Ball4.Block.none.two.-"
+  },
+  {
+   "id": "skateboard_salmon",
+   "name": "Skateboard Salmon",
+   "rarity": "Rare",
+   "tier": 3,
+   "income": 25,
+   "sale": 125,
+   "signature": "Block4.Block.none.two.-"
+  },
+  {
+   "id": "ramen_rhino",
+   "name": "Ramen Rhino",
+   "rarity": "Rare",
+   "tier": 3,
+   "income": 25,
+   "sale": 125,
+   "signature": "Cylinder4.Block.none.two.-"
+  },
+  {
+   "id": "blender_beagle",
+   "name": "Blender Beagle",
+   "rarity": "Rare",
+   "tier": 3,
+   "income": 25,
+   "sale": 125,
+   "signature": "Ball1.Cylinder.none.two.-"
+  },
+  {
+   "id": "cupcake_cobra",
+   "name": "Cupcake Cobra",
+   "rarity": "Rare",
+   "tier": 3,
+   "income": 25,
+   "sale": 125,
+   "signature": "Block1.Cylinder.none.two.-"
+  },
+  {
+   "id": "hoverboard_hamster",
+   "name": "Hoverboard Hamster",
+   "rarity": "Rare",
+   "tier": 3,
+   "income": 25,
+   "sale": 125,
+   "signature": "Cylinder1.Cylinder.none.two.-"
+  },
+  {
+   "id": "pancake_panther",
+   "name": "Pancake Panther",
+   "rarity": "Epic",
+   "tier": 4,
+   "income": 125,
+   "sale": 625,
+   "signature": "Ball2.Cylinder.none.two.-"
+  },
+  {
+   "id": "blender_bison",
+   "name": "Blender Bison",
+   "rarity": "Epic",
+   "tier": 4,
+   "income": 125,
+   "sale": 625,
+   "signature": "Block2.Cylinder.none.two.-"
+  },
+  {
+   "id": "taco_tortoise",
+   "name": "Taco Tortoise",
+   "rarity": "Epic",
+   "tier": 4,
+   "income": 125,
+   "sale": 625,
+   "signature": "Cylinder2.Cylinder.none.two.-"
+  },
+  {
+   "id": "toaster_tiger",
+   "name": "Toaster Tiger",
+   "rarity": "Epic",
+   "tier": 4,
+   "income": 125,
+   "sale": 625,
+   "signature": "Ball3.Cylinder.none.two.-"
+  },
+  {
+   "id": "sushi_stallion",
+   "name": "Sushi Stallion",
+   "rarity": "Epic",
+   "tier": 4,
+   "income": 125,
+   "sale": 625,
+   "signature": "Block3.Cylinder.none.two.-"
+  },
+  {
+   "id": "pizza_pelican",
+   "name": "Pizza Pelican",
+   "rarity": "Epic",
+   "tier": 4,
+   "income": 125,
+   "sale": 625,
+   "signature": "Cylinder3.Cylinder.none.two.-"
+  },
+  {
+   "id": "doughnut_dolphin",
+   "name": "Doughnut Dolphin",
+   "rarity": "Epic",
+   "tier": 4,
+   "income": 125,
+   "sale": 625,
+   "signature": "Ball4.Cylinder.none.two.-"
+  },
+  {
+   "id": "fridge_ferret",
+   "name": "Fridge Ferret",
+   "rarity": "Epic",
+   "tier": 4,
+   "income": 125,
+   "sale": 625,
+   "signature": "Block4.Cylinder.none.two.-"
+  },
+  {
+   "id": "lemon_locomotive",
+   "name": "Lemon Locomotive",
+   "rarity": "Epic",
+   "tier": 4,
+   "income": 125,
+   "sale": 625,
+   "signature": "Cylinder4.Cylinder.none.two.-"
+  },
+  {
+   "id": "sir_splattington",
+   "name": "Sir Splattington",
+   "rarity": "Legendary",
+   "tier": 5,
+   "income": 625,
+   "sale": 3125,
+   "signature": "Ball1.Ball.horns.two.-"
+  },
+  {
+   "id": "lasagna_lynx",
+   "name": "Lasagna Lynx",
+   "rarity": "Legendary",
+   "tier": 5,
+   "income": 625,
+   "sale": 3125,
+   "signature": "Block1.Ball.horns.two.-"
+  },
+  {
+   "id": "jukebox_jaguar",
+   "name": "Jukebox Jaguar",
+   "rarity": "Legendary",
+   "tier": 5,
+   "income": 625,
+   "sale": 3125,
+   "signature": "Cylinder1.Ball.horns.two.-"
+  },
+  {
+   "id": "gelato_gorilla",
+   "name": "Gelato Gorilla",
+   "rarity": "Legendary",
+   "tier": 5,
+   "income": 625,
+   "sale": 3125,
+   "signature": "Ball2.Ball.horns.two.-"
+  },
+  {
+   "id": "pepper_pterodactyl",
+   "name": "Pepper Pterodactyl",
+   "rarity": "Legendary",
+   "tier": 5,
+   "income": 625,
+   "sale": 3125,
+   "signature": "Block2.Ball.horns.two.-"
+  },
+  {
+   "id": "waffle_warthog",
+   "name": "Waffle Warthog",
+   "rarity": "Legendary",
+   "tier": 5,
+   "income": 625,
+   "sale": 3125,
+   "signature": "Cylinder2.Ball.horns.two.-"
+  },
+  {
+   "id": "truffle_triceratops",
+   "name": "Truffle Triceratops",
+   "rarity": "Legendary",
+   "tier": 5,
+   "income": 625,
+   "sale": 3125,
+   "signature": "Ball3.Ball.horns.two.-"
+  },
+  {
+   "id": "oven_otter",
+   "name": "Oven Otter",
+   "rarity": "Legendary",
+   "tier": 5,
+   "income": 625,
+   "sale": 3125,
+   "signature": "Block3.Ball.horns.two.-"
+  },
+  {
+   "id": "samosa_stegosaurus",
+   "name": "Samosa Stegosaurus",
+   "rarity": "Legendary",
+   "tier": 5,
+   "income": 625,
+   "sale": 3125,
+   "signature": "Cylinder3.Ball.horns.two.-"
+  },
+  {
+   "id": "frostbite_fridgeon",
+   "name": "Frostbite Fridgeon",
+   "rarity": "Mythic",
+   "tier": 6,
+   "income": 3125,
+   "sale": 15625,
+   "signature": "Ball4.Ball.horns.two.-"
+  },
+  {
+   "id": "popsicle_pangolin",
+   "name": "Popsicle Pangolin",
+   "rarity": "Mythic",
+   "tier": 6,
+   "income": 3125,
+   "sale": 15625,
+   "signature": "Block4.Ball.horns.two.-"
+  },
+  {
+   "id": "igloo_iguana",
+   "name": "Igloo Iguana",
+   "rarity": "Mythic",
+   "tier": 6,
+   "income": 3125,
+   "sale": 15625,
+   "signature": "Cylinder4.Ball.horns.two.-"
+  },
+  {
+   "id": "snowcone_sealion",
+   "name": "Snowcone Sealion",
+   "rarity": "Mythic",
+   "tier": 6,
+   "income": 3125,
+   "sale": 15625,
+   "signature": "Ball1.Block.horns.two.-"
+  },
+  {
+   "id": "glacier_gazelle",
+   "name": "Glacier Gazelle",
+   "rarity": "Mythic",
+   "tier": 6,
+   "income": 3125,
+   "sale": 15625,
+   "signature": "Block1.Block.horns.two.-"
+  },
+  {
+   "id": "sorbet_salamander",
+   "name": "Sorbet Salamander",
+   "rarity": "Mythic",
+   "tier": 6,
+   "income": 3125,
+   "sale": 15625,
+   "signature": "Cylinder1.Block.horns.two.-"
+  },
+  {
+   "id": "yeti_yogurt",
+   "name": "Yeti Yogurt",
+   "rarity": "Mythic",
+   "tier": 6,
+   "income": 3125,
+   "sale": 15625,
+   "signature": "Ball2.Block.horns.two.-"
+  },
+  {
+   "id": "icicle_ibis",
+   "name": "Icicle Ibis",
+   "rarity": "Mythic",
+   "tier": 6,
+   "income": 3125,
+   "sale": 15625,
+   "signature": "Block2.Block.horns.two.-"
+  },
+  {
+   "id": "frozen_forklift",
+   "name": "Frozen Forklift",
+   "rarity": "Mythic",
+   "tier": 6,
+   "income": 3125,
+   "sale": 15625,
+   "signature": "Cylinder2.Block.horns.two.-"
+  },
+  {
+   "id": "nimbus_noodle",
+   "name": "Nimbus Noodle",
+   "rarity": "Godly",
+   "tier": 7,
+   "income": 15625,
+   "sale": 78125,
+   "signature": "Ball3.Block.horns.two.-"
+  },
+  {
+   "id": "thunder_toaster",
+   "name": "Thunder Toaster",
+   "rarity": "Godly",
+   "tier": 7,
+   "income": 15625,
+   "sale": 78125,
+   "signature": "Block3.Block.horns.two.-"
+  },
+  {
+   "id": "cumulus_cobra",
+   "name": "Cumulus Cobra",
+   "rarity": "Godly",
+   "tier": 7,
+   "income": 15625,
+   "sale": 78125,
+   "signature": "Cylinder3.Block.horns.two.-"
+  },
+  {
+   "id": "zeus_zebra",
+   "name": "Zeus Zebra",
+   "rarity": "Godly",
+   "tier": 7,
+   "income": 15625,
+   "sale": 78125,
+   "signature": "Ball4.Block.horns.two.-"
+  },
+  {
+   "id": "stormcloud_stroopwafel",
+   "name": "Stormcloud Stroopwafel",
+   "rarity": "Godly",
+   "tier": 7,
+   "income": 15625,
+   "sale": 78125,
+   "signature": "Block4.Block.horns.two.-"
+  },
+  {
+   "id": "rainbow_radiator",
+   "name": "Rainbow Radiator",
+   "rarity": "Godly",
+   "tier": 7,
+   "income": 15625,
+   "sale": 78125,
+   "signature": "Cylinder4.Block.horns.two.-"
+  },
+  {
+   "id": "lightning_llama",
+   "name": "Lightning Llama",
+   "rarity": "Godly",
+   "tier": 7,
+   "income": 15625,
+   "sale": 78125,
+   "signature": "Ball1.Cylinder.horns.two.-"
+  },
+  {
+   "id": "skyscraper_squid",
+   "name": "Skyscraper Squid",
+   "rarity": "Godly",
+   "tier": 7,
+   "income": 15625,
+   "sale": 78125,
+   "signature": "Block1.Cylinder.horns.two.-"
+  },
+  {
+   "id": "breeze_biscuit",
+   "name": "Breeze Biscuit",
+   "rarity": "Godly",
+   "tier": 7,
+   "income": 15625,
+   "sale": 78125,
+   "signature": "Cylinder1.Cylinder.horns.two.-"
+  },
+  {
+   "id": "astro_avocado",
+   "name": "Astro Avocado",
+   "rarity": "Secret",
+   "tier": 8,
+   "income": 78125,
+   "sale": 390625,
+   "signature": "Ball2.Cylinder.horns.two.-"
+  },
+  {
+   "id": "meteor_macaron",
+   "name": "Meteor Macaron",
+   "rarity": "Secret",
+   "tier": 8,
+   "income": 78125,
+   "sale": 390625,
+   "signature": "Block2.Cylinder.horns.two.-"
+  },
+  {
+   "id": "orbit_octopus",
+   "name": "Orbit Octopus",
+   "rarity": "Secret",
+   "tier": 8,
+   "income": 78125,
+   "sale": 390625,
+   "signature": "Cylinder2.Cylinder.horns.two.-"
+  },
+  {
+   "id": "comet_cheeseburger",
+   "name": "Comet Cheeseburger",
+   "rarity": "Secret",
+   "tier": 8,
+   "income": 78125,
+   "sale": 390625,
+   "signature": "Ball3.Cylinder.horns.two.-"
+  },
+  {
+   "id": "rocket_raccoon_roll",
+   "name": "Rocket Raccoon Roll",
+   "rarity": "Secret",
+   "tier": 8,
+   "income": 78125,
+   "sale": 390625,
+   "signature": "Block3.Cylinder.horns.two.-"
+  },
+  {
+   "id": "satellite_shrimp",
+   "name": "Satellite Shrimp",
+   "rarity": "Secret",
+   "tier": 8,
+   "income": 78125,
+   "sale": 390625,
+   "signature": "Cylinder3.Cylinder.horns.two.-"
+  },
+  {
+   "id": "lunar_lasagna",
+   "name": "Lunar Lasagna",
+   "rarity": "Secret",
+   "tier": 8,
+   "income": 78125,
+   "sale": 390625,
+   "signature": "Ball4.Cylinder.horns.two.-"
+  },
+  {
+   "id": "moonbase_mule",
+   "name": "Moonbase Mule",
+   "rarity": "Secret",
+   "tier": 8,
+   "income": 78125,
+   "sale": 390625,
+   "signature": "Block4.Cylinder.horns.two.-"
+  },
+  {
+   "id": "void_vending_machine",
+   "name": "Void Vending Machine",
+   "rarity": "Secret",
+   "tier": 8,
+   "income": 78125,
+   "sale": 390625,
+   "signature": "Cylinder4.Cylinder.horns.two.-"
+  },
+  {
+   "id": "halo_hotdog",
+   "name": "Halo Hotdog",
+   "rarity": "Divine",
+   "tier": 9,
+   "income": 390625,
+   "sale": 1953125,
+   "signature": "Ball1.Ball.ears.two.-"
+  },
+  {
+   "id": "seraph_sundae",
+   "name": "Seraph Sundae",
+   "rarity": "Divine",
+   "tier": 9,
+   "income": 390625,
+   "sale": 1953125,
+   "signature": "Block1.Ball.ears.two.-"
+  },
+  {
+   "id": "angel_anchovy",
+   "name": "Angel Anchovy",
+   "rarity": "Divine",
+   "tier": 9,
+   "income": 390625,
+   "sale": 1953125,
+   "signature": "Cylinder1.Ball.ears.two.-"
+  },
+  {
+   "id": "cherub_cheesecake",
+   "name": "Cherub Cheesecake",
+   "rarity": "Divine",
+   "tier": 9,
+   "income": 390625,
+   "sale": 1953125,
+   "signature": "Ball2.Ball.ears.two.-"
+  },
+  {
+   "id": "aura_antelope",
+   "name": "Aura Antelope",
+   "rarity": "Divine",
+   "tier": 9,
+   "income": 390625,
+   "sale": 1953125,
+   "signature": "Block2.Ball.ears.two.-"
+  },
+  {
+   "id": "heaven_hamburger",
+   "name": "Heaven Hamburger",
+   "rarity": "Divine",
+   "tier": 9,
+   "income": 390625,
+   "sale": 1953125,
+   "signature": "Cylinder2.Ball.ears.two.-"
+  },
+  {
+   "id": "blessed_blender",
+   "name": "Blessed Blender",
+   "rarity": "Divine",
+   "tier": 9,
+   "income": 390625,
+   "sale": 1953125,
+   "signature": "Ball3.Ball.ears.two.-"
+  },
+  {
+   "id": "sunbeam_sparrow",
+   "name": "Sunbeam Sparrow",
+   "rarity": "Divine",
+   "tier": 9,
+   "income": 390625,
+   "sale": 1953125,
+   "signature": "Block3.Ball.ears.two.-"
+  },
+  {
+   "id": "temple_tuna",
+   "name": "Temple Tuna",
+   "rarity": "Divine",
+   "tier": 9,
+   "income": 390625,
+   "sale": 1953125,
+   "signature": "Cylinder3.Ball.ears.two.-"
+  },
+  {
+   "id": "galactic_guacamole",
+   "name": "Galactic Guacamole",
+   "rarity": "Cosmic",
+   "tier": 10,
+   "income": 1953125,
+   "sale": 9765625,
+   "signature": "Ball4.Ball.ears.two.-"
+  },
+  {
+   "id": "nebula_nacho",
+   "name": "Nebula Nacho",
+   "rarity": "Cosmic",
+   "tier": 10,
+   "income": 1953125,
+   "sale": 9765625,
+   "signature": "Block4.Ball.ears.two.-"
+  },
+  {
+   "id": "quasar_quokka",
+   "name": "Quasar Quokka",
+   "rarity": "Cosmic",
+   "tier": 10,
+   "income": 1953125,
+   "sale": 9765625,
+   "signature": "Cylinder4.Ball.ears.two.-"
+  },
+  {
+   "id": "supernova_spaghetti",
+   "name": "Supernova Spaghetti",
+   "rarity": "Cosmic",
+   "tier": 10,
+   "income": 1953125,
+   "sale": 9765625,
+   "signature": "Ball1.Block.ears.two.-"
+  },
+  {
+   "id": "pulsar_pizza",
+   "name": "Pulsar Pizza",
+   "rarity": "Cosmic",
+   "tier": 10,
+   "income": 1953125,
+   "sale": 9765625,
+   "signature": "Block1.Block.ears.two.-"
+  },
+  {
+   "id": "eclipse_eel",
+   "name": "Eclipse Eel",
+   "rarity": "Cosmic",
+   "tier": 10,
+   "income": 1953125,
+   "sale": 9765625,
+   "signature": "Cylinder1.Block.ears.two.-"
+  },
+  {
+   "id": "starfall_stapler",
+   "name": "Starfall Stapler",
+   "rarity": "Cosmic",
+   "tier": 10,
+   "income": 1953125,
+   "sale": 9765625,
+   "signature": "Ball2.Block.ears.two.-"
+  },
+  {
+   "id": "cosmo_croissant",
+   "name": "Cosmo Croissant",
+   "rarity": "Cosmic",
+   "tier": 10,
+   "income": 1953125,
+   "sale": 9765625,
+   "signature": "Block2.Block.ears.two.-"
+  },
+  {
+   "id": "black_hole_burrito",
+   "name": "Black Hole Burrito",
+   "rarity": "Cosmic",
+   "tier": 10,
+   "income": 1953125,
+   "sale": 9765625,
+   "signature": "Cylinder2.Block.ears.two.-"
+  },
+  {
+   "id": "chrono_chowder",
+   "name": "Chrono Chowder",
+   "rarity": "Eternal",
+   "tier": 11,
+   "income": 9765625,
+   "sale": 48828125,
+   "signature": "Ball3.Block.ears.two.-"
+  },
+  {
+   "id": "epoch_eclair",
+   "name": "Epoch Eclair",
+   "rarity": "Eternal",
+   "tier": 11,
+   "income": 9765625,
+   "sale": 48828125,
+   "signature": "Block3.Block.ears.two.-"
+  },
+  {
+   "id": "forever_falafel",
+   "name": "Forever Falafel",
+   "rarity": "Eternal",
+   "tier": 11,
+   "income": 9765625,
+   "sale": 48828125,
+   "signature": "Cylinder3.Block.ears.two.-"
+  },
+  {
+   "id": "timeless_toastmaster",
+   "name": "Timeless Toastmaster",
+   "rarity": "Eternal",
+   "tier": 11,
+   "income": 9765625,
+   "sale": 48828125,
+   "signature": "Ball4.Block.ears.two.-"
+  },
+  {
+   "id": "hourglass_hippo",
+   "name": "Hourglass Hippo",
+   "rarity": "Eternal",
+   "tier": 11,
+   "income": 9765625,
+   "sale": 48828125,
+   "signature": "Block4.Block.ears.two.-"
+  },
+  {
+   "id": "perpetual_pancake",
+   "name": "Perpetual Pancake",
+   "rarity": "Eternal",
+   "tier": 11,
+   "income": 9765625,
+   "sale": 48828125,
+   "signature": "Cylinder4.Block.ears.two.-"
+  },
+  {
+   "id": "ageless_armadillo",
+   "name": "Ageless Armadillo",
+   "rarity": "Eternal",
+   "tier": 11,
+   "income": 9765625,
+   "sale": 48828125,
+   "signature": "Ball1.Cylinder.ears.two.-"
+  },
+  {
+   "id": "dimension_donut",
+   "name": "Dimension Donut",
+   "rarity": "Eternal",
+   "tier": 11,
+   "income": 9765625,
+   "sale": 48828125,
+   "signature": "Block1.Cylinder.ears.two.-"
+  },
+  {
+   "id": "glitch_gnocchi",
+   "name": "Glitch Gnocchi",
+   "rarity": "Eternal",
+   "tier": 11,
+   "income": 9765625,
+   "sale": 48828125,
+   "signature": "Cylinder1.Cylinder.ears.two.-"
+  },
+  {
+   "id": "the_infinite_pickle",
+   "name": "The Infinite Pickle",
+   "rarity": "Transcendent",
+   "tier": 12,
+   "income": 48828125,
+   "sale": 244140625,
+   "signature": "Ball2.Cylinder.ears.two.-"
+  },
+  {
+   "id": "omega_omelette",
+   "name": "Omega Omelette",
+   "rarity": "Transcendent",
+   "tier": 12,
+   "income": 48828125,
+   "sale": 244140625,
+   "signature": "Block2.Cylinder.ears.two.-"
+  },
+  {
+   "id": "paradox_pretzel",
+   "name": "Paradox Pretzel",
+   "rarity": "Transcendent",
+   "tier": 12,
+   "income": 48828125,
+   "sale": 244140625,
+   "signature": "Cylinder2.Cylinder.ears.two.-"
+  },
+  {
+   "id": "infinity_iguana",
+   "name": "Infinity Iguana",
+   "rarity": "Transcendent",
+   "tier": 12,
+   "income": 48828125,
+   "sale": 244140625,
+   "signature": "Ball3.Cylinder.ears.two.-"
+  },
+  {
+   "id": "singularity_soup",
+   "name": "Singularity Soup",
+   "rarity": "Transcendent",
+   "tier": 12,
+   "income": 48828125,
+   "sale": 244140625,
+   "signature": "Block3.Cylinder.ears.two.-"
+  },
+  {
+   "id": "eternity_espresso",
+   "name": "Eternity Espresso",
+   "rarity": "Transcendent",
+   "tier": 12,
+   "income": 48828125,
+   "sale": 244140625,
+   "signature": "Cylinder3.Cylinder.ears.two.-"
+  },
+  {
+   "id": "boundless_burrito",
+   "name": "Boundless Burrito",
+   "rarity": "Transcendent",
+   "tier": 12,
+   "income": 48828125,
+   "sale": 244140625,
+   "signature": "Ball4.Cylinder.ears.two.-"
+  },
+  {
+   "id": "apex_avocado_toast",
+   "name": "Apex Avocado Toast",
+   "rarity": "Transcendent",
+   "tier": 12,
+   "income": 48828125,
+   "sale": 244140625,
+   "signature": "Block4.Cylinder.ears.two.-"
+  },
+  {
+   "id": "final_form_fridge",
+   "name": "Final Form Fridge",
+   "rarity": "Transcendent",
+   "tier": 12,
+   "income": 48828125,
+   "sale": 244140625,
+   "signature": "Cylinder4.Cylinder.ears.two.-"
+  }
+ ]
+}

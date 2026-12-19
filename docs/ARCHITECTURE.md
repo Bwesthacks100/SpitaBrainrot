@@ -13,7 +13,7 @@ Principle: the server owns money, run outcomes, rewards, movement validation and
 | shared/LaunchMath | Launch | Pure distance / risk / rarity / arc math, used by server and client prediction |
 | server/Bootstrap.server | Foundation | Single server entry; guarded once; starts services |
 | server/DataService | Foundation | Versioned profiles, session lock, dev namespace, read-only after failed load |
-| server/WorldBuilder | Launch (World extends) | Graybox world generation |
+| server/WorldBuilder | Launch / World | Lobby, alley, 12 zone segments, plaza + spit fountain, 8 bases, shops, station markers, sky |
 | server/ShotLogic | Launch | Pure shot session rules (validation, tiers, cooldown) |
 | server/ShotService | Launch | Remote wiring, pad check, rate limit, impact computation |
 | client/Bootstrap.client | Foundation | Single client entry; wires controllers |
@@ -29,9 +29,19 @@ Principle: the server owns money, run outcomes, rewards, movement validation and
 | client/ChaseHud | Chase/Banking | Arrow, distance, gap, progress, proximity sound, shake, success/capture panels |
 | client/WallVisual | Chase | Draws every runner's wall from server state |
 | client/ClientState | Foundation | Display-only mirror of server values |
+| shared/EconomyMath | Economy | Pure money maths: income, slots, bulk upgrade plans, offline earnings, time to first upgrades |
+| server/EconomyLogic | Economy | Pure profile ops: place/swap/collect/sell/favorite/upgrade/accrue/offline claim, display snapshot |
+| server/EconomyService | Economy | Validated rate-limited `EconomyRequest`, prompts, walk-over, accrual loop, per-base display |
+| client/ShopClient | Economy | Minimal cash/offline/shop panel (+1/+5/+10/+25/MAX); full UI is the Interface task |
+| shared/WorldData | World | Roster (108 creatures + recipes), 12 zones, spit styles, compressed travel `localDistance`, base layout |
+| shared/CreatureModel | World | Builds a distinct original part model from a roster recipe |
 
 Rules for later tasks: new remotes go through `Remotes.NAMES`; new tuning goes in `Config`; every server remote handler rate-limits and validates types; add pure logic beside a node mirror when practical; run `npm test` before handoff.
 
 Shot flow: client `ChargeBegin` -> server checks pad + cooldown and starts its own clock -> client `ChargeRelease(claimedElapsed)` -> server compares claim to its clock, checks pad again, computes meter -> tier -> distance and impact, updates personal best, broadcasts `ShotResult`. Cancel or any rejection clears the session without a cooldown.
 
 Chase flow: `ChargeBegin` -> `ChaseService.canStart` (one live run per player) -> `RunLogic.begin` (new run ID). A validated release calls `ChaseService.onLaunch` (server rolls the creature from the landing-zone rarity; wall speed/start from the landing distance). Timeline on fixed deadlines: Flight -> Reveal (avatar moved to impact, frozen, carry attached) -> Countdown (3 s) -> Escape (server sets WalkSpeed, wall record starts). Each Heartbeat the server samples the runner, clamps impossible progress, interpolates the finish crossing time and compares it with the wall's (`TieEpsilon`, tie to runner). `RunLogic.settle` is the only code that appends to `profile.inventory`. Capture freezes the runner for `CaptureSeconds`, returns them to the pad and clears the shot cooldown. Death, reset (`CharacterRemoving`) and `PlayerRemoving` run `cleanup`. The wall is a per-run record, not a server Part; clients draw it from `RunState` and `RunSync`.
+
+Economy flow: `EconomyService.attach` (after the profile loads) converts time since `lastLogout` into pending offline earnings (once per logout) and pushes `EconomySync`. Every second the server accrues income onto occupied pads (`EconomyLogic.accrue`) and refreshes the base display. `EconomyRequest(action, a, b)` is rate limited and validated, then calls `EconomyLogic`; money only changes inside `EconomyLogic`. `PlaceCreature` (chase result panel) now assigns the first free pad and refreshes the base.
+
+Compressed travel: `ShotService` computes the logical landing distance, `WorldData.localDistance` maps it to a physical stretch of the alley, and `ChaseService.onLaunch` scales wall start, wall speed and the runner's WalkSpeed by physical/logical so races last the same seconds. Rarity, spare seconds and item distance stay logical. Profile v3 fields: placements, padCash, baseLevel, upgrades, offline.

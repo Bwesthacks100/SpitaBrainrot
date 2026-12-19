@@ -1,8 +1,8 @@
 # Current handoff
 
-Active file: 05-Economy.md (next; mission task #3). 03-Chase and 04-Banking implemented; Studio verified (T-008, T-009).
-Status: `npm test` 102/102. Studio (T-008..T-010): specs, solo loop, 2-player, disconnect, death/reset, controls, phone layouts, reveal burst, proximity sound/shake/arrow, dissolve, capture squash, Reduced Motion observed.
-Next action: leftovers are only physical-device checks (gamepad A on the placement button, sound audibility, console/tablet; T-010); then read docs/ARCHITECTURE.md (Chase flow) and build Economy on `profile.inventory` items (id, creature, rarity, distance, acquired, placed) and `Config.Income`. `PlaceCreature` only sets `item.placed`.
-Build/run: `npm run build:place` writes build/SpitABrainrot.rbxlx (no Rojo); open it as its own Studio instance. Do not touch the owner's place.
-Blockers: logical distance beyond AlleyLength (1200) has no floor (World task: compressed travel). Unpublished places have no DataStore (read-only session).
-Notes: keep tests/node/mirror.js in sync with ChaseMath/RunLogic. Wall = record, no server Part. Test MoveTo targets must pass z=12.
+Active file: 07-Interface.md (next; mission task #4). 05-Economy and 06-World implemented; `npm test` 134/134; Studio runtime checks P-020..P-025 pending (no Studio instance was connected).
+Next action: connect Studio (own instance from `npm run build:place`), run EconomySpec/ChaseSpec/LaunchSpec, then P-021..P-025 in state/TESTS.md. Then build the full interface on `EconomySync` snapshots (EconomyLogic.snapshot) and `EconomyRequest` actions; replace `src/client/ShopClient.luau` (minimal).
+Economy API: server `EconomyLogic` (pure) / `EconomyService`; shared `EconomyMath`; profile v3 (placements, padCash, baseLevel, upgrades, offline). Luck/mutation/assist/storage/offline upgrades are bought but their effects are applied by later tasks (see DECISIONS).
+World: `WorldData` (roster, zones, spit styles, `localDistance`), `CreatureModel`, `WorldBuilder` (plaza, 8 bases, shops, stations, zones). Roster/manifest: `npm run manifest` after editing Config.Creatures.
+Build/run: `npm run build:place` writes build/SpitABrainrot.rbxlx (no Rojo); do not touch the owner's place. Unpublished places have no DataStore (read-only session).
+Notes: keep tests/node/mirror.js in sync with EconomyMath/EconomyLogic/WorldData/ChaseMath/RunLogic. Test MoveTo targets must pass z=12.

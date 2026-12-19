@@ -173,7 +173,7 @@ function ChaseHud.placed(id: string, ok: boolean)
 	if id ~= itemId then
 		return
 	end
-	placeButton.Text = if ok then "Placed! (income starts with Economy)" else "Could not place"
+	placeButton.Text = if ok then "Placed on your base! It earns while you play" else "Could not place"
 	placeButton.BackgroundColor3 = if ok then Color3.fromRGB(70, 70, 90) else Color3.fromRGB(160, 70, 60)
 	placeButton.Active = not ok
 end

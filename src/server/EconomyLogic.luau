@@ -1,0 +1,348 @@
+--!strict
+-- Pure profile operations for the economy: placement, collecting, selling, upgrades, accrual and
+-- the once-only offline claim. Server authority; EconomyService wires it to remotes and the world.
+-- tests/node/mirror.js mirrors every function here.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local EconomyMath = require(Shared:WaitForChild("EconomyMath"))
+local Util = require(Shared:WaitForChild("Util"))
+local Types = require(Shared:WaitForChild("Types"))
+
+local EconomyLogic = {}
+
+export type Result = { ok: boolean, reason: string?, [string]: any }
+
+local function fail(reason: string): Result
+	return { ok = false, reason = reason }
+end
+
+local function findItem(profile: Types.Profile, id: any): (Types.InventoryItem?, number?)
+	if type(id) ~= "string" then
+		return nil, nil
+	end
+	for i, item in profile.inventory do
+		if item.id == id then
+			return item, i
+		end
+	end
+	return nil, nil
+end
+
+function EconomyLogic.slots(profile: Types.Profile): number
+	return EconomyMath.slotCount(profile.baseLevel)
+end
+
+-- Returns a pad index as an integer inside the base, or nil.
+local function padIndex(profile: Types.Profile, pad: any): number?
+	if not Util.isFiniteNumber(pad) or pad ~= math.floor(pad) then
+		return nil
+	end
+	if pad < 1 or pad > EconomyLogic.slots(profile) then
+		return nil
+	end
+	return pad
+end
+
+local function padOf(profile: Types.Profile, itemId: string): string?
+	for k, id in profile.placements do
+		if id == itemId then
+			return k
+		end
+	end
+	return nil
+end
+
+local function firstFree(profile: Types.Profile): number?
+	for i = 1, EconomyLogic.slots(profile) do
+		if profile.placements[tostring(i)] == nil then
+			return i
+		end
+	end
+	return nil
+end
+
+function EconomyLogic.itemAt(profile: Types.Profile, pad: number): Types.InventoryItem?
+	local id = profile.placements[tostring(pad)]
+	return id and (findItem(profile, id)) or nil
+end
+
+function EconomyLogic.padRate(profile: Types.Profile, pad: number): number
+	local item = EconomyLogic.itemAt(profile, pad)
+	if not item then
+		return 0
+	end
+	return EconomyMath.itemIncome(item.rarity, item.mutation) * EconomyMath.incomeMultiplier(profile.upgrades.Income or 0)
+end
+
+-- Base total with the Income upgrade applied: sum over occupied pads.
+function EconomyLogic.totalRate(profile: Types.Profile): number
+	local incomes = {}
+	for i = 1, EconomyLogic.slots(profile) do
+		table.insert(incomes, EconomyLogic.padRate(profile, i))
+	end
+	return EconomyMath.baseTotal(incomes)
+end
+
+-- Place an owned, unplaced item on `pad` (nil = first free pad).
+function EconomyLogic.place(profile: Types.Profile, itemId: any, pad: any): Result
+	local item = findItem(profile, itemId)
+	if not item then
+		return fail("unknown_item")
+	end
+	if padOf(profile, item.id) then
+		return fail("already_placed")
+	end
+	local target: number?
+	if pad == nil then
+		target = firstFree(profile)
+		if not target then
+			return fail("base_full")
+		end
+	else
+		target = padIndex(profile, pad)
+		if not target then
+			return fail("bad_pad")
+		end
+		if profile.placements[tostring(target)] ~= nil then
+			return fail("pad_taken")
+		end
+	end
+	profile.placements[tostring(target :: number)] = item.id
+	item.placed = true
+	return { ok = true, pad = target }
+end
+
+-- Moves a creature to an empty pad or swaps two occupied pads. Stored cash travels with the item.
+function EconomyLogic.swap(profile: Types.Profile, a: any, b: any): Result
+	local pa, pb = padIndex(profile, a), padIndex(profile, b)
+	if not pa or not pb then
+		return fail("bad_pad")
+	end
+	if pa == pb then
+		return fail("same_pad")
+	end
+	local ka, kb = tostring(pa), tostring(pb)
+	local ia, ib = profile.placements[ka], profile.placements[kb]
+	if ia == nil and ib == nil then
+		return fail("empty")
+	end
+	profile.placements[ka], profile.placements[kb] = ib, ia
+	local ca, cb = profile.padCash[ka], profile.padCash[kb]
+	profile.padCash[ka], profile.padCash[kb] = cb, ca
+	return { ok = true }
+end
+
+-- Takes a creature off its pad (its stored cash is banked first so nothing is lost).
+function EconomyLogic.unplace(profile: Types.Profile, pad: any): Result
+	local p = padIndex(profile, pad)
+	if not p then
+		return fail("bad_pad")
+	end
+	local k = tostring(p)
+	local id = profile.placements[k]
+	if not id then
+		return fail("empty")
+	end
+	local cash = profile.padCash[k] or 0
+	profile.money += cash
+	profile.padCash[k] = nil
+	profile.placements[k] = nil
+	local item = findItem(profile, id)
+	if item then
+		item.placed = false
+	end
+	return { ok = true, collected = cash }
+end
+
+function EconomyLogic.collect(profile: Types.Profile, pad: any): Result
+	local p = padIndex(profile, pad)
+	if not p then
+		return fail("bad_pad")
+	end
+	local k = tostring(p)
+	local cash = profile.padCash[k] or 0
+	if profile.placements[k] == nil or cash <= 0 then
+		return fail("nothing")
+	end
+	profile.money += cash
+	profile.padCash[k] = nil
+	return { ok = true, collected = cash }
+end
+
+function EconomyLogic.collectAll(profile: Types.Profile): Result
+	local total = 0
+	for i = 1, EconomyLogic.slots(profile) do
+		local r = EconomyLogic.collect(profile, i)
+		if r.ok then
+			total += r.collected :: number
+		end
+	end
+	if total <= 0 then
+		return fail("nothing")
+	end
+	return { ok = true, collected = total }
+end
+
+function EconomyLogic.favorite(profile: Types.Profile, itemId: any, on: any): Result
+	local item = findItem(profile, itemId)
+	if not item then
+		return fail("unknown_item")
+	end
+	if type(on) ~= "boolean" then
+		return fail("bad_value")
+	end
+	item.favorite = on
+	return { ok = true, favorite = on }
+end
+
+-- Sells one owned item. Favorites are protected. A placed item leaves its pad (its stored cash is
+-- banked) and the sale is atomic: the item is removed once, the price paid once.
+function EconomyLogic.sell(profile: Types.Profile, itemId: any): Result
+	local item, index = findItem(profile, itemId)
+	if not item or not index then
+		return fail("unknown_item")
+	end
+	if item.favorite then
+		return fail("favorite")
+	end
+	local price = EconomyMath.sellPrice(item.rarity, item.mutation)
+	local k = padOf(profile, item.id)
+	if k then
+		profile.money += profile.padCash[k] or 0
+		profile.padCash[k] = nil
+		profile.placements[k] = nil
+	end
+	table.remove(profile.inventory, index)
+	profile.money += price
+	return { ok = true, price = price }
+end
+
+-- Buys upgrade levels. Costs are validated against the server's own money.
+function EconomyLogic.buyUpgrade(profile: Types.Profile, kind: any, request: any): Result
+	if type(kind) ~= "string" or (Config.Upgrades :: any)[kind] == nil then
+		return fail("bad_kind")
+	end
+	local level = if kind == "Base" then profile.baseLevel - 1 else (profile.upgrades[kind] or 0)
+	local plan = EconomyMath.plan(kind, level, profile.money, request)
+	if not plan.ok then
+		return fail(plan.reason or "unaffordable")
+	end
+	profile.money -= plan.cost
+	if kind == "Base" then
+		profile.baseLevel = plan.newLevel + 1
+	end
+	profile.upgrades[kind] = plan.newLevel
+	if kind == "Power" then
+		profile.power = EconomyMath.powerFor(plan.newLevel)
+	elseif kind == "Speed" then
+		profile.speedLevel = Config.Balance.StartSpeedLevel + Config.Upgrades.Speed.Step * plan.newLevel
+	end
+	return { ok = true, count = plan.count, cost = plan.cost, level = plan.newLevel }
+end
+
+-- Passive accrual for `dt` server seconds. Occupied pads store income (capped); the starter floor
+-- tops the wallet up directly when the base total is below it so nobody is stuck at $0.
+function EconomyLogic.accrue(profile: Types.Profile, dt: number): number
+	if not Util.isFiniteNumber(dt) or dt <= 0 then
+		return 0
+	end
+	dt = math.min(dt, Config.Economy.MaxTickSeconds)
+	local total = 0
+	for i = 1, EconomyLogic.slots(profile) do
+		local rate = EconomyLogic.padRate(profile, i)
+		if rate > 0 then
+			local k = tostring(i)
+			local cap = rate * Config.Economy.PadStoreSeconds
+			profile.padCash[k] = math.min(cap, (profile.padCash[k] or 0) + rate * dt)
+			total += rate
+		end
+	end
+	local floor = Config.Economy.StarterIncome
+	if total < floor then
+		profile.money += (floor - total) * dt
+	end
+	return total
+end
+
+function EconomyLogic.offlineRate(profile: Types.Profile): number
+	return EconomyMath.offlineRate(profile.upgrades.Offline or 0)
+end
+
+-- Converts the time since `lastLogout` into pending offline earnings, exactly once per logout
+-- (the claim stamp `offline.accounted`). Server clock only; capped at OfflineCapHours of earnings.
+function EconomyLogic.accountOffline(profile: Types.Profile, now: number): Result
+	local off = profile.offline
+	local last = profile.lastLogout
+	if not Util.isFiniteNumber(last) or last <= 0 or off.accounted == last then
+		return fail("nothing")
+	end
+	local away = math.max(0, now - last)
+	local rate = EconomyLogic.totalRate(profile)
+	local cap = EconomyMath.offlineCapSeconds()
+	local gained = EconomyMath.offlineAmount(rate, away, EconomyLogic.offlineRate(profile), cap)
+	local ceiling = EconomyMath.offlineAmount(rate, cap, EconomyLogic.offlineRate(profile), cap)
+	off.pending = math.min(off.pending + gained, ceiling)
+	off.away = away
+	off.accounted = last
+	return { ok = true, pending = off.pending, away = away, capped = away > cap }
+end
+
+-- Claims the pending earnings once. Repeats find nothing.
+function EconomyLogic.claimOffline(profile: Types.Profile, now: number): Result
+	local off = profile.offline
+	if off.pending <= 0 then
+		return fail("nothing")
+	end
+	local amount = off.pending
+	local away = off.away
+	profile.money += amount
+	off.pending = 0
+	off.claimedAt = now
+	return { ok = true, amount = amount, away = away, cappedSeconds = math.min(away, EconomyMath.offlineCapSeconds()) }
+end
+
+-- Display snapshot: plain data only, sent to the owning client.
+function EconomyLogic.snapshot(profile: Types.Profile): { [string]: any }
+	local pads = {}
+	for i = 1, EconomyLogic.slots(profile) do
+		local item = EconomyLogic.itemAt(profile, i)
+		if item then
+			pads[tostring(i)] = {
+				id = item.id, creature = item.creature, rarity = item.rarity, mutation = item.mutation or "Normal",
+				favorite = item.favorite == true, income = EconomyLogic.padRate(profile, i), cash = profile.padCash[tostring(i)] or 0,
+			}
+		end
+	end
+	local upgrades = {}
+	for _, kind in EconomyMath.kinds() do
+		local level = if kind == "Base" then profile.baseLevel - 1 else (profile.upgrades[kind] or 0)
+		local atMax = level >= EconomyMath.maxLevel(kind)
+		upgrades[kind] = {
+			level = level, max = EconomyMath.maxLevel(kind), current = EconomyMath.effect(kind, level),
+			next = if atMax then nil else EconomyMath.effect(kind, level + 1),
+			cost = if atMax then nil else EconomyMath.upgradeCost(kind, level),
+		}
+	end
+	local rate = EconomyLogic.totalRate(profile)
+	local items = {}
+	for _, item in profile.inventory do
+		table.insert(items, {
+			id = item.id, creature = item.creature, rarity = item.rarity, mutation = item.mutation or "Normal",
+			favorite = item.favorite == true, placed = padOf(profile, item.id) ~= nil,
+			price = EconomyMath.sellPrice(item.rarity, item.mutation),
+		})
+	end
+	return {
+		money = profile.money, rate = rate, effectiveRate = EconomyMath.effectiveRate(rate), baseLevel = profile.baseLevel,
+		slots = EconomyLogic.slots(profile), pads = pads, upgrades = upgrades, items = items,
+		storage = { used = #profile.inventory, capacity = EconomyMath.storageCapacity(profile.upgrades.Storage or 0) },
+		offline = {
+			pending = profile.offline.pending, away = profile.offline.away,
+			estimate = EconomyMath.dailyEstimate(rate, EconomyLogic.offlineRate(profile)),
+		},
+	}
+end
+
+return EconomyLogic

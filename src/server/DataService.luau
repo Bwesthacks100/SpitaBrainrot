@@ -67,6 +67,11 @@ function DataService.defaultProfile(): Types.Profile
 		settings = { reducedCameraMotion = false },
 		lastLogout = 0,
 		inventory = {},
+		placements = {},
+		padCash = {},
+		baseLevel = 1,
+		upgrades = {},
+		offline = { accounted = 0, pending = 0, away = 0, claimedAt = 0 },
 	}
 end
 
@@ -76,6 +81,30 @@ local migrations: { [number]: (any) -> () } = {
 	[1] = function(raw)
 		if type(raw.inventory) ~= "table" then
 			raw.inventory = {}
+		end
+	end,
+	-- v2 -> v3: adds placements, base level, upgrades and the offline claim stamp. Items that were
+	-- already marked `placed` are given pads in inventory order so they keep earning; every other
+	-- existing field is kept as it is.
+	[2] = function(raw)
+		raw.placements = if type(raw.placements) == "table" then raw.placements else {}
+		raw.padCash = if type(raw.padCash) == "table" then raw.padCash else {}
+		raw.baseLevel = if Util.isFiniteNumber(raw.baseLevel) then raw.baseLevel else 1
+		raw.upgrades = if type(raw.upgrades) == "table" then raw.upgrades else {}
+		raw.offline = if type(raw.offline) == "table" then raw.offline else { accounted = 0, pending = 0, away = 0, claimedAt = 0 }
+		local slots = Config.Economy.Slots[1]
+		local n = 0
+		if type(raw.inventory) == "table" then
+			for _, item in raw.inventory do
+				if type(item) == "table" and item.placed == true then
+					if n < slots then
+						n += 1
+						raw.placements[tostring(n)] = item.id
+					else
+						item.placed = false -- no pad left: back to storage
+					end
+				end
+			end
 		end
 	end,
 }
@@ -107,6 +136,22 @@ function DataService.migrate(raw: any): Types.Profile?
 	end
 	if type(raw.inventory) ~= "table" then
 		raw.inventory = {}
+	end
+	for _, k in { "placements", "padCash", "upgrades" } do
+		if type(raw[k]) ~= "table" then
+			raw[k] = {}
+		end
+	end
+	if type(raw.offline) ~= "table" then
+		raw.offline = Util.deepCopy(base.offline)
+	end
+	for k, v in pairs(base.offline) do
+		if type(raw.offline[k]) ~= "number" then
+			raw.offline[k] = v
+		end
+	end
+	if not Util.isFiniteNumber(raw.baseLevel) then
+		raw.baseLevel = 1
 	end
 	return raw :: Types.Profile
 end

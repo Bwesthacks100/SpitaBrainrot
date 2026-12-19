@@ -18,6 +18,7 @@ local DataService = require(script.Parent:WaitForChild("DataService"))
 local WorldBuilder = require(script.Parent:WaitForChild("WorldBuilder"))
 local ChaseService = require(script.Parent:WaitForChild("ChaseService"))
 local ChaseMath = require(Shared:WaitForChild("ChaseMath"))
+local WorldData = require(Shared:WaitForChild("WorldData"))
 
 local ShotService = {}
 
@@ -47,11 +48,12 @@ local function stateFor(player: Player): ShotLogic.State
 	return s
 end
 
-function ShotService.start()
+function ShotService.start(onPlaced: ((Player) -> ())?)
 	ChaseService.start({
 		clearCooldown = function(player)
 			ShotLogic.clearCooldown(stateFor(player))
 		end,
+		onPlaced = onPlaced,
 	})
 	Players.PlayerRemoving:Connect(function(p)
 		states[p] = nil
@@ -105,15 +107,19 @@ function ShotService.start()
 		local distance = r.distance :: number
 		local pad = WorldBuilder.padSpec().position
 		local launchOrigin = Vector3.new(origin.X, pad.Y, origin.Z)
-		local impact = launchOrigin + WorldBuilder.Forward * distance
+		local logicalImpact = launchOrigin + WorldBuilder.Forward * distance
 		local newBest = distance > profile.bestDistance
 		if newBest then
 			profile.bestDistance = distance
 			DataService.markDirty(player)
 		end
 		-- Wall speed and rarity use the actual landing distance from home, not the nominal shot.
-		local landing = ChaseMath.alongAlley(impact, ChaseMath.home(), WorldBuilder.Forward)
-		local spare = LaunchMath.spareSeconds(landing, profile.speedLevel)
+		local logical = ChaseMath.alongAlley(logicalImpact, ChaseMath.home(), WorldBuilder.Forward)
+		-- Compressed travel: the avatar lands and runs on the physical alley (WorldData.localDistance);
+		-- rarity, wall speed and spare seconds stay on the logical distance.
+		local landing = WorldData.localDistance(logical)
+		local impact = logicalImpact + WorldBuilder.Forward * (landing - logical)
+		local spare = LaunchMath.spareSeconds(logical, profile.speedLevel)
 		local result: Types.ShotResult = {
 			userId = player.UserId,
 			ok = true,
@@ -126,9 +132,9 @@ function ShotService.start()
 			personalBest = profile.bestDistance,
 			newBest = newBest,
 			risk = LaunchMath.riskLabel(spare),
-			rarity = LaunchMath.rarityFor(landing),
+			rarity = LaunchMath.rarityFor(logical),
 		}
-		ChaseService.onLaunch(player, { landing = landing, impact = impact, origin = launchOrigin, flightTime = r.flightTime :: number }, profile)
+		ChaseService.onLaunch(player, { landing = landing, logical = logical, impact = impact, origin = launchOrigin, flightTime = r.flightTime :: number }, profile)
 		Remotes.get("ShotResult"):FireAllClients(result)
 	end)
 

@@ -18,6 +18,7 @@ local Types = require(Shared:WaitForChild("Types"))
 
 local RunLogic = require(script.Parent:WaitForChild("RunLogic"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
+local EconomyLogic = require(script.Parent:WaitForChild("EconomyLogic"))
 
 local ChaseService = {}
 
@@ -26,7 +27,8 @@ type Saved = { walkSpeed: number, jumpPower: number, jumpHeight: number }
 type Rec = {
 	player: Player,
 	logic: RunLogic.State,
-	landing: number,
+	landing: number, -- physical distance from the safe line (compressed past the early zones)
+	logical: number, -- logical distance: rarity, wall and runner speeds are balanced on this
 	impact: Vector3,
 	origin: Vector3,
 	item: Types.InventoryItem?, -- survives resolution so the result can still describe it
@@ -46,11 +48,13 @@ type Rec = {
 	recoverAt: number?, -- set after a capture: when to return the runner to the pad
 }
 
+export type Hooks = { clearCooldown: (Player) -> (), onPlaced: ((Player) -> ())? }
+
 local recs: { [Player]: Rec } = {}
 local placeLimiter = Util.newRateLimiter(Config.Chase.PlaceRateCount, Config.Chase.PlaceRateWindow)
 local claimLimiter = Util.newRateLimiter(Config.Chase.ClaimRateCount, Config.Chase.ClaimRateWindow)
 local rng = Random.new()
-local hooks: { clearCooldown: (Player) -> () } = { clearCooldown = function() end }
+local hooks: Hooks = { clearCooldown = function() end }
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -64,7 +68,7 @@ local function recFor(player: Player): Rec
 	local r = recs[player]
 	if not r then
 		r = {
-			player = player, logic = RunLogic.new(), landing = 0, impact = Vector3.zero, origin = Vector3.zero, item = nil,
+			player = player, logic = RunLogic.new(), landing = 0, logical = 0, impact = Vector3.zero, origin = Vector3.zero, item = nil,
 			walker = { x = 0, y = 0, z = 0, bucket = 0, t = 0 }, wallTime = 0, speedLevel = 0,
 			wallStart = 0, wallSpeed = 0, runnerSpeed = 0, escapeStart = 0, prevS = 0, prevT = 0,
 			lastSync = 0, saved = nil, carry = nil, conns = {}, recoverAt = nil,
@@ -240,8 +244,8 @@ local function resolveOutcome(rec: Rec, outcome: Types.RunOutcome, result: RunLo
 		state.rarity = result.awarded.rarity
 		state.income = (Config.Income :: any)[result.awarded.rarity]
 	elseif outcome == "captured" then
-		state.suggestion = ChaseMath.suggestion(rec.landing, if profile then profile.speedLevel else rec.speedLevel)
-		state.spare = LaunchMath.spareSeconds(rec.landing, rec.speedLevel)
+		state.suggestion = ChaseMath.suggestion(rec.logical, if profile then profile.speedLevel else rec.speedLevel)
+		state.spare = LaunchMath.spareSeconds(rec.logical, rec.speedLevel)
 	end
 	destroyCarry(rec)
 	toAll(state)
@@ -407,7 +411,8 @@ function ChaseService.onCancel(player: Player)
 end
 
 export type Shot = {
-	landing: number, -- actual landing distance from the safe line along the alley
+	landing: number, -- physical landing distance from the safe line along the alley
+	logical: number, -- logical landing distance (WorldData maps it to `landing`)
 	impact: Vector3,
 	origin: Vector3,
 	flightTime: number,
@@ -420,19 +425,24 @@ function ChaseService.onLaunch(player: Player, shot: Shot, profile: Types.Profil
 	if not rec or rec.logic.phase ~= "Charging" then
 		return nil
 	end
-	local rarity = LaunchMath.rarityFor(shot.landing)
+	local rarity = LaunchMath.rarityFor(shot.logical)
 	local item: Types.InventoryItem = {
 		id = HttpService:GenerateGUID(false),
 		creature = "", -- rolled on impact (Reveal)
 		rarity = rarity,
-		distance = shot.landing,
+		distance = shot.logical,
 		acquired = os.time(),
 	}
-	rec.landing, rec.impact, rec.origin, rec.speedLevel = shot.landing, shot.impact, shot.origin, profile.speedLevel
+	rec.landing, rec.logical, rec.impact, rec.origin, rec.speedLevel =
+		shot.landing, shot.logical, shot.impact, shot.origin, profile.speedLevel
 	rec.item = item
-	rec.wallSpeed = ChaseMath.wallSpeed(shot.landing)
-	rec.wallStart = ChaseMath.wallStart(shot.landing)
-	rec.runnerSpeed = LaunchMath.runnerSpeed(profile.speedLevel)
+	-- Compressed travel: the run is balanced in logical studs, played in physical studs. Wall start,
+	-- wall speed and the runner's WalkSpeed shrink by the same factor, so every time in seconds is
+	-- unchanged (scale is 1 while the shot lands inside the 1:1 zones).
+	local scale = if shot.logical > 0 then math.min(1, shot.landing / shot.logical) else 1
+	rec.wallSpeed = ChaseMath.wallSpeed(shot.logical) * scale
+	rec.wallStart = ChaseMath.wallStart(shot.logical) * scale
+	rec.runnerSpeed = LaunchMath.runnerSpeed(profile.speedLevel) * scale
 	rec.wallTime = ChaseMath.wallCrossTime(rec.wallStart, rec.wallSpeed, 0)
 	rec.saved, rec.recoverAt = nil, nil
 	RunLogic.launch(rec.logic, item, now(), shot.flightTime)
@@ -441,7 +451,7 @@ function ChaseService.onLaunch(player: Player, shot: Shot, profile: Types.Profil
 	return rarity
 end
 
-function ChaseService.start(h: { clearCooldown: (Player) -> () })
+function ChaseService.start(h: Hooks)
 	hooks = h
 	local function track(p: Player)
 		p.CharacterRemoving:Connect(function()
@@ -479,9 +489,13 @@ function ChaseService.start(h: { clearCooldown: (Player) -> () })
 			return
 		end
 		local profile = DataService.get(player)
-		local ok = profile ~= nil and RunLogic.place(profile, itemId)
+		-- Placement assigns the first free pad on the player's base (Economy owns the pads).
+		local ok = profile ~= nil and EconomyLogic.place(profile, itemId, nil).ok
 		if ok then
 			DataService.markDirty(player)
+			if hooks.onPlaced then
+				hooks.onPlaced(player)
+			end
 		end
 		Remotes.get("PlaceResult"):FireClient(player, itemId, ok)
 	end)

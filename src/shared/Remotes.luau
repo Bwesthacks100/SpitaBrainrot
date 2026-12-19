@@ -17,6 +17,10 @@ local NAMES = {
 	"PlaceCreature", -- client -> server (itemId: string); validated against the inventory
 	"PlaceResult", -- server -> client (itemId: string, ok: boolean)
 	"RunFinishClaim", -- client -> server (runId: number); the server re-samples, the claim proves nothing
+	"EconomyRequest", -- client -> server (action: string, a: any, b: any); every action is validated and rate-limited
+	"EconomyReply", -- server -> client (action: string, ok: boolean, reason: string?, data: table?)
+	"EconomySync", -- server -> client (snapshot table from EconomyLogic.snapshot); display only
+	"ShopOpen", -- server -> client (kind: string); a stand prompt was triggered near the player
 }
 
 local Remotes = {}

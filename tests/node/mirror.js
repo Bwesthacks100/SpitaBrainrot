@@ -22,7 +22,7 @@ function tier(name) {
 const ORDER = ['Weak', 'Good', 'Great', 'Perfect', 'SuperPerfect'];
 const C = {
   B: Object.fromEntries(
-    ['StartPower', 'BaseDistance', 'PowerReference', 'PowerExponent', 'WallBase', 'WallPerDistance',
+    ['StartPower', 'StartSpeedLevel', 'BaseDistance', 'PowerReference', 'PowerExponent', 'WallBase', 'WallPerDistance',
       'RunnerBase', 'RunnerPerLevel', 'LeadMin', 'LeadFraction'].map((k) => [k, num(k)])),
   tiers: Object.fromEntries(ORDER.map((n) => [n, tier(n)])),
   risk: { comfortable: num('ComfortableSpare'), close: num('CloseSpare'), dangerous: num('DangerousSpare') },
@@ -83,6 +83,7 @@ C.chase = Object.fromEntries(['CountdownSeconds', 'RevealSeconds', 'WallSpawnOff
 C.alleyWidth = num('AlleyWidth');
 C.safeLineZ = num('SafeLineZ');
 C.dataVersion = num('Version');
+C.alleyLength = num('AlleyLength');
 C.creatures = Object.fromEntries([...cfgSrc.matchAll(/^\s*(\w+) = \{ ((?:"[^"]+",? ?)+)\},$/gm)]
   .map((m) => [m[1], [...m[2].matchAll(/"([^"]+)"/g)].map((x) => x[1])]));
 C.income = Object.fromEntries([...cfgSrc.matchAll(/^\t(\w+) = (\d+),$/gm)]
@@ -208,6 +209,169 @@ function finishRun(s, profile, runId, tr, tw) {
 }
 const clearCooldown = (st) => { st.cooldownUntil = 0; };
 
+// ---- Economy config (parsed from Config.luau so it cannot drift) ----
+const block = (header) => { const i = cfgSrc.indexOf(header); const j = cfgSrc.indexOf('\n}\n', i); return cfgSrc.slice(i, j); };
+const nums = (txt) => txt.split(',').map((x) => Number(x.trim())).filter((x) => !Number.isNaN(x));
+C.econ = Object.fromEntries(['OfflineRate', 'OfflineCapHours', 'StarterIncome', 'PadStoreSeconds', 'MaxTickSeconds', 'StartStorage',
+  'ShopRange', 'StationRange', 'PadColumns', 'PadSpacing', 'RateLimitCount'].map((k) => [k, num(k)]));
+C.econ.slots = nums(cfgSrc.match(/Slots = \{ ([0-9, ]+) \}/)[1]);
+C.econ.bulk = nums(cfgSrc.match(/BulkSteps = \{ ([0-9, ]+) \}/)[1]);
+C.econ.sell = Object.fromEntries([...block('Config.Economy = {').matchAll(/^\t\t(\w+) = (\d+),$/gm)].map((m) => [m[1], Number(m[2])]));
+C.upgrades = Object.fromEntries([...block('Config.Upgrades = {').matchAll(/^\t(\w+) = \{ Base = ([0-9.]+), Growth = ([0-9.]+), MaxLevel = (\d+), Step = ([0-9.]+) \},$/gm)]
+  .map((m) => [m[1], { base: Number(m[2]), growth: Number(m[3]), max: Number(m[4]), step: Number(m[5]) }]));
+C.mutations = Object.fromEntries([...block('Config.Mutations = {').matchAll(/^\t(\w+) = (\d+),$/gm)].map((m) => [m[1], Number(m[2])]));
+C.zones = [...cfgSrc.matchAll(/\{ Name = "(\w+)", Theme = "([^"]+)", Local = (\d+) \},/g)].map((m) => ({ name: m[1], theme: m[2], local: Number(m[3]) }));
+C.world = Object.fromEntries(['PadColumns', 'PadSpacing', 'PlazaRadius', 'BaseRingRadius', 'BaseRingOffsetDegrees', 'SpawnSlots', 'MaxPlayers'].map((k) => [k, num(k)]));
+
+// ---- EconomyMath mirror (src/shared/EconomyMath.luau) ----
+const KINDS = ['Power', 'Speed', 'Luck', 'Offline', 'Storage', 'Base', 'Mutation', 'Assist', 'Income'];
+const mutationFactor = (m) => (typeof C.mutations[m || 'Normal'] === 'number' ? C.mutations[m || 'Normal'] : 1);
+const itemIncome = (rarity, m) => (typeof C.income[rarity] === 'number' ? C.income[rarity] * mutationFactor(m) : 0);
+const sellPrice = (rarity, m) => (typeof C.econ.sell[rarity] === 'number' ? C.econ.sell[rarity] * mutationFactor(m) : 0);
+const baseTotal = (incomes) => incomes.reduce((a, b) => a + b, 0);
+const slotCount = (lvl) => C.econ.slots[Math.floor(Math.min(Math.max(lvl, 1), C.econ.slots.length)) - 1];
+const incomeMultiplier = (l) => 1 + C.upgrades.Income.step * l;
+const offlineRateFor = (l) => Math.min(1, C.econ.OfflineRate + C.upgrades.Offline.step * l);
+const storageCapacity = (l) => C.econ.StartStorage + C.upgrades.Storage.step * l;
+const powerFor = (l) => C.B.StartPower + C.upgrades.Power.step * l;
+const upgradeCost = (kind, level) => (!C.upgrades[kind] || level < 0 ? Infinity : Math.floor(C.upgrades[kind].base * Math.pow(C.upgrades[kind].growth, level)));
+function planUpgrade(kind, level, money, request) {
+  const none = (reason) => ({ ok: false, reason, count: 0, cost: 0, newLevel: level });
+  const s = C.upgrades[kind];
+  if (!s) return none('bad_kind');
+  if (!Number.isFinite(money) || money < 0 || !Number.isFinite(level) || level < 0) return none('bad_state');
+  let want;
+  if (request === 'MAX') want = s.max;
+  else if (typeof request === 'number' && C.econ.bulk.includes(request)) want = request;
+  else return none('bad_count');
+  const room = s.max - level;
+  if (room <= 0) return none('max_level');
+  want = Math.min(want, room);
+  let count = 0, cost = 0;
+  while (count < want) { const c = upgradeCost(kind, level + count); if (cost + c > money) break; cost += c; count++; }
+  if (count === 0 || (request !== 'MAX' && count < want)) return none('unaffordable');
+  return { ok: true, count, cost, newLevel: level + count };
+}
+const offlineCapSeconds = () => C.econ.OfflineCapHours * 3600;
+const offlineAmount = (rate, away, offRate, cap) => (!Number.isFinite(rate) || !Number.isFinite(away) || rate <= 0 || away <= 0 ? 0 : rate * offRate * Math.min(away, cap));
+const effectiveRate = (r) => Math.max(r, C.econ.StarterIncome);
+const timeToFirstUpgrades = (rate) => ({ power: upgradeCost('Power', 0) / effectiveRate(rate), speed: upgradeCost('Speed', 0) / effectiveRate(rate) });
+const dailyEstimate = (rate, offRate) => ({ perDay: offlineAmount(rate, 86400, offRate, offlineCapSeconds()), capHours: C.econ.OfflineCapHours });
+
+// ---- EconomyLogic mirror (src/server/EconomyLogic.luau) ----
+const newProfile = () => ({ version: C.dataVersion, money: 0, power: C.B.StartPower, speedLevel: 0, bestDistance: 0, settings: { reducedCameraMotion: false },
+  lastLogout: 0, inventory: [], placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 } });
+const eFail = (reason) => ({ ok: false, reason });
+const eSlots = (p) => slotCount(p.baseLevel);
+const eFind = (p, id) => { if (typeof id !== 'string') return [null, null]; const i = p.inventory.findIndex((x) => x.id === id); return i < 0 ? [null, null] : [p.inventory[i], i]; };
+const ePad = (p, pad) => (typeof pad === 'number' && Number.isFinite(pad) && pad === Math.floor(pad) && pad >= 1 && pad <= eSlots(p) ? pad : null);
+const padOfItem = (p, id) => Object.keys(p.placements).find((k) => p.placements[k] === id) || null;
+const firstFree = (p) => { for (let i = 1; i <= eSlots(p); i++) if (p.placements[String(i)] === undefined) return i; return null; };
+const itemAt = (p, pad) => { const id = p.placements[String(pad)]; return id ? eFind(p, id)[0] : null; };
+const padRate = (p, pad) => { const it = itemAt(p, pad); return it ? itemIncome(it.rarity, it.mutation) * incomeMultiplier(p.upgrades.Income || 0) : 0; };
+const totalRate = (p) => { const a = []; for (let i = 1; i <= eSlots(p); i++) a.push(padRate(p, i)); return baseTotal(a); };
+function ePlace(p, itemId, pad) {
+  const [item] = eFind(p, itemId);
+  if (!item) return eFail('unknown_item');
+  if (padOfItem(p, item.id)) return eFail('already_placed');
+  let target;
+  if (pad === undefined || pad === null) { target = firstFree(p); if (!target) return eFail('base_full'); }
+  else { target = ePad(p, pad); if (!target) return eFail('bad_pad'); if (p.placements[String(target)] !== undefined) return eFail('pad_taken'); }
+  p.placements[String(target)] = item.id; item.placed = true;
+  return { ok: true, pad: target };
+}
+function eSwap(p, a, b) {
+  const pa = ePad(p, a), pb = ePad(p, b);
+  if (!pa || !pb) return eFail('bad_pad');
+  if (pa === pb) return eFail('same_pad');
+  const ka = String(pa), kb = String(pb);
+  const ia = p.placements[ka], ib = p.placements[kb];
+  if (ia === undefined && ib === undefined) return eFail('empty');
+  const set = (o, k, v) => { if (v === undefined) delete o[k]; else o[k] = v; };
+  set(p.placements, ka, ib); set(p.placements, kb, ia);
+  const ca = p.padCash[ka], cb = p.padCash[kb];
+  set(p.padCash, ka, cb); set(p.padCash, kb, ca);
+  return { ok: true };
+}
+function eUnplace(p, pad) {
+  const pd = ePad(p, pad);
+  if (!pd) return eFail('bad_pad');
+  const k = String(pd), id = p.placements[k];
+  if (!id) return eFail('empty');
+  const cash = p.padCash[k] || 0;
+  p.money += cash; delete p.padCash[k]; delete p.placements[k];
+  const [item] = eFind(p, id); if (item) item.placed = false;
+  return { ok: true, collected: cash };
+}
+function eCollect(p, pad) {
+  const pd = ePad(p, pad);
+  if (!pd) return eFail('bad_pad');
+  const k = String(pd), cash = p.padCash[k] || 0;
+  if (p.placements[k] === undefined || cash <= 0) return eFail('nothing');
+  p.money += cash; delete p.padCash[k];
+  return { ok: true, collected: cash };
+}
+function eCollectAll(p) {
+  let total = 0;
+  for (let i = 1; i <= eSlots(p); i++) { const r = eCollect(p, i); if (r.ok) total += r.collected; }
+  return total <= 0 ? eFail('nothing') : { ok: true, collected: total };
+}
+function eFavorite(p, id, on) {
+  const [item] = eFind(p, id);
+  if (!item) return eFail('unknown_item');
+  if (typeof on !== 'boolean') return eFail('bad_value');
+  item.favorite = on; return { ok: true, favorite: on };
+}
+function eSell(p, id) {
+  const [item, index] = eFind(p, id);
+  if (!item) return eFail('unknown_item');
+  if (item.favorite) return eFail('favorite');
+  const price = sellPrice(item.rarity, item.mutation);
+  const k = padOfItem(p, item.id);
+  if (k) { p.money += p.padCash[k] || 0; delete p.padCash[k]; delete p.placements[k]; }
+  p.inventory.splice(index, 1); p.money += price;
+  return { ok: true, price };
+}
+function eBuyUpgrade(p, kind, request) {
+  if (typeof kind !== 'string' || !C.upgrades[kind]) return eFail('bad_kind');
+  const level = kind === 'Base' ? p.baseLevel - 1 : (p.upgrades[kind] || 0);
+  const plan = planUpgrade(kind, level, p.money, request);
+  if (!plan.ok) return eFail(plan.reason || 'unaffordable');
+  p.money -= plan.cost;
+  if (kind === 'Base') p.baseLevel = plan.newLevel + 1;
+  p.upgrades[kind] = plan.newLevel;
+  if (kind === 'Power') p.power = powerFor(plan.newLevel);
+  else if (kind === 'Speed') p.speedLevel = C.B.StartSpeedLevel + C.upgrades.Speed.step * plan.newLevel;
+  return { ok: true, count: plan.count, cost: plan.cost, level: plan.newLevel };
+}
+function eAccrue(p, dt) {
+  if (!Number.isFinite(dt) || dt <= 0) return 0;
+  dt = Math.min(dt, C.econ.MaxTickSeconds);
+  let total = 0;
+  for (let i = 1; i <= eSlots(p); i++) {
+    const rate = padRate(p, i);
+    if (rate > 0) { const k = String(i); p.padCash[k] = Math.min(rate * C.econ.PadStoreSeconds, (p.padCash[k] || 0) + rate * dt); total += rate; }
+  }
+  if (total < C.econ.StarterIncome) p.money += (C.econ.StarterIncome - total) * dt;
+  return total;
+}
+const eOfflineRate = (p) => offlineRateFor(p.upgrades.Offline || 0);
+function eAccountOffline(p, now) {
+  const off = p.offline, last = p.lastLogout;
+  if (!Number.isFinite(last) || last <= 0 || off.accounted === last) return eFail('nothing');
+  const away = Math.max(0, now - last), rate = totalRate(p), cap = offlineCapSeconds();
+  const gained = offlineAmount(rate, away, eOfflineRate(p), cap), ceiling = offlineAmount(rate, cap, eOfflineRate(p), cap);
+  off.pending = Math.min(off.pending + gained, ceiling); off.away = away; off.accounted = last;
+  return { ok: true, pending: off.pending, away, capped: away > cap };
+}
+function eClaimOffline(p, now) {
+  const off = p.offline;
+  if (off.pending <= 0) return eFail('nothing');
+  const amount = off.pending, away = off.away;
+  p.money += amount; off.pending = 0; off.claimedAt = now;
+  return { ok: true, amount, away, cappedSeconds: Math.min(away, offlineCapSeconds()) };
+}
+
 // ---- DataService migration mirror ----
 function migrateProfile(raw) {
   if (raw === null || typeof raw !== 'object') return null;
@@ -215,17 +379,70 @@ function migrateProfile(raw) {
   if (typeof v !== 'number' || !Number.isFinite(v) || v > C.dataVersion) return null;
   for (let n = v; n < C.dataVersion; n++) {
     if (n === 1 && (raw.inventory === null || typeof raw.inventory !== 'object')) raw.inventory = [];
+    if (n === 2) {
+      raw.placements = raw.placements && typeof raw.placements === 'object' ? raw.placements : {};
+      raw.padCash = raw.padCash && typeof raw.padCash === 'object' ? raw.padCash : {};
+      raw.baseLevel = Number.isFinite(raw.baseLevel) ? raw.baseLevel : 1;
+      raw.upgrades = raw.upgrades && typeof raw.upgrades === 'object' ? raw.upgrades : {};
+      raw.offline = raw.offline && typeof raw.offline === 'object' ? raw.offline : { accounted: 0, pending: 0, away: 0, claimedAt: 0 };
+      let k = 0;
+      if (Array.isArray(raw.inventory)) for (const it of raw.inventory) {
+        if (it && it.placed === true) { if (k < C.econ.slots[0]) { k++; raw.placements[String(k)] = it.id; } else it.placed = false; }
+      }
+    }
     raw.version = n + 1;
   }
-  const base = { money: 0, power: C.B.StartPower, speedLevel: 0, bestDistance: 0, settings: { reducedCameraMotion: false }, lastLogout: 0, inventory: [] };
+  const base = newProfile(); delete base.version;
   for (const [k, val] of Object.entries(base)) if (raw[k] === undefined) raw[k] = JSON.parse(JSON.stringify(val));
   if (typeof raw.settings !== 'object' || raw.settings === null) raw.settings = { reducedCameraMotion: false };
   if (typeof raw.inventory !== 'object' || raw.inventory === null) raw.inventory = [];
+  for (const k of ['placements', 'padCash', 'upgrades']) if (typeof raw[k] !== 'object' || raw[k] === null) raw[k] = {};
+  if (typeof raw.offline !== 'object' || raw.offline === null) raw.offline = { accounted: 0, pending: 0, away: 0, claimedAt: 0 };
+  for (const [k, val] of Object.entries({ accounted: 0, pending: 0, away: 0, claimedAt: 0 })) if (typeof raw.offline[k] !== 'number') raw.offline[k] = val;
+  if (!Number.isFinite(raw.baseLevel)) raw.baseLevel = 1;
   return raw;
+}
+
+// ---- WorldData mirror (src/shared/WorldData.luau) ----
+const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+const BODY = ['Ball', 'Block', 'Cylinder'], HEAD = BODY, FEATURE = ['none', 'horns', 'ears', 'antenna', 'fins', 'crown'], LEGS = ['two', 'four', 'wheels'];
+const RADIX = [3, 4, 3, 6, 3, 2];
+function recipeFor(n, tier) {
+  let rest = n; const d = [];
+  for (const r of RADIX) { d.push(rest % r); rest = Math.floor(rest / r); }
+  return { body: BODY[d[0]], bodyScale: [1, 2, 3, 4][d[1]], head: HEAD[d[2]], feature: FEATURE[d[3]], legs: LEGS[d[4]], tail: d[5] === 1,
+    hue: (n * 0.61803398875) % 1, sat: 0.45 + 0.04 * tier, val: 0.95 - 0.015 * tier };
+}
+const signature = (r) => `${r.body}${r.bodyScale}.${r.head}.${r.feature}.${r.legs}.${r.tail ? 'T' : '-'}`;
+const roster = []; { let n = 0; C.rarity.forEach((rule, i) => { for (const name of C.creatures[rule.name]) {
+  const recipe = recipeFor(n, i + 1);
+  roster.push({ id: slug(name), name, rarity: rule.name, tier: i + 1, index: n + 1, income: C.income[rule.name], sale: C.econ.sell[rule.name], recipe, signature: signature(recipe) });
+  n++; } }); }
+const zones = []; { let lower = 0, localLo = 0; C.rarity.forEach((rule, i) => {
+  zones.push({ index: i + 1, rarity: rule.name, theme: C.zones[i].theme, wall: C.wallNames[rule.name], lower, upper: rule.bound, localLo, localHi: localLo + C.zones[i].local });
+  lower = rule.bound; localLo += C.zones[i].local; }); }
+const zoneFor = (d) => zones.find((z) => d <= z.upper) || zones[zones.length - 1];
+function localDistance(d) {
+  if (Number.isNaN(d) || d <= 0) return 0;
+  const z = zoneFor(d), span = z.localHi - z.localLo;
+  const frac = z.upper === Infinity ? 1 - 1 / (1 + (d - z.lower) / z.lower) : (d - z.lower) / (z.upper - z.lower);
+  return z.localLo + span * frac;
+}
+const padLocal = (index, slots) => { const cols = C.world.PadColumns, row = Math.floor((index - 1) / cols), col = (index - 1) % cols;
+  const rowsTotal = Math.ceil(slots / cols), sp = C.world.PadSpacing; return { x: (col - (cols - 1) / 2) * sp, z: (row - (rowsTotal - 1) / 2) * sp }; };
+const baseRows = (slots) => Math.ceil(slots / C.world.PadColumns);
+// Compression applied to a run (ChaseService.onLaunch): same times in seconds, fewer physical studs.
+function compressRun(logical, level) {
+  const landing = localDistance(logical), scale = logical > 0 ? Math.min(1, landing / logical) : 1;
+  return { landing, scale, wallSpeed: wallSpeed(logical) * scale, wallStart: wallStart(logical) * scale, runnerSpeed: runnerSpeed(level) * scale };
 }
 
 module.exports = {
   wallSpeedFor, wallStart, wallPos, wallCrossTime, gapOf, progress, crossingTime, decide, isCaught,
   suggestion, pickCreature, proximity, bankCap, applyPhaseEntry, acceptStep, stepEscapeMirror, newEscape, placeItem, canMove, isLive, newRun, beginRun, cancelRun, launchRun, advance, resolve,
-  settle, finishRun, clearCooldown, migrateProfile, C, ORDER, meterValue, tierForMeter, distance, wallSpeed, runnerSpeed, lead, spareSeconds,
+  settle, finishRun, clearCooldown, migrateProfile, C,
+  KINDS, mutationFactor, itemIncome, sellPrice, baseTotal, slotCount, incomeMultiplier, offlineRateFor, storageCapacity, powerFor, upgradeCost, planUpgrade,
+  offlineCapSeconds, offlineAmount, effectiveRate, timeToFirstUpgrades, dailyEstimate, newProfile, ePlace, eSwap, eUnplace, eCollect, eCollectAll,
+  eFavorite, eSell, eBuyUpgrade, eAccrue, eAccountOffline, eClaimOffline, totalRate, padRate, slug, recipeFor, signature, roster, zones, zoneFor,
+  localDistance, padLocal, baseRows, compressRun, ORDER, meterValue, tierForMeter, distance, wallSpeed, runnerSpeed, lead, spareSeconds,
   riskLabel, rarityFor, isOnPad, predict, newState, begin, cancel, release, flightTime };

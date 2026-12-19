@@ -23,6 +23,7 @@ local SpitAnimator = require(script.Parent:WaitForChild("SpitAnimator"))
 local FlightController = require(script.Parent:WaitForChild("FlightController"))
 local ChaseHud = require(script.Parent:WaitForChild("ChaseHud"))
 local ChaseClient = require(script.Parent:WaitForChild("ChaseClient"))
+local ShopClient = require(script.Parent:WaitForChild("ShopClient"))
 local LaunchMath = require(Shared:WaitForChild("LaunchMath"))
 local RunService = game:GetService("RunService")
 
@@ -35,6 +36,7 @@ ChargeMeter.build()
 ChargeMeter.refreshMotionButton()
 ChaseHud.build()
 ChaseClient.start()
+ShopClient.start()
 
 local function setReduced(on: boolean)
 	ClientState.reducedMotion = on

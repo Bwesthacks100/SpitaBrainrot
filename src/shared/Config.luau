@@ -85,6 +85,12 @@ Config.World = {
 	SafeLineZ = 12, -- the visible safe line (lobby side of the pad): the one finish line for runner and wall
 	SpawnSlots = 8,
 	MaxPlayers = 8,
+	PadColumns = 8, -- pads per row on a base; rows = ceil(slots / PadColumns) (configurable)
+	PadSpacing = 7,
+	PlazaCenter = Vector3.new(0, 0, 260), -- lobby plaza with the spit fountain; bases ring around it
+	PlazaRadius = 60,
+	BaseRingRadius = 175,
+	BaseRingOffsetDegrees = 22.5,
 	Forward = Vector3.new(0, 0, -1), -- alley direction away from home (server and client agree)
 }
 
@@ -116,19 +122,20 @@ Config.Chase = {
 }
 
 -- Fixed creature list per rarity; the server picks one at random on impact (collection.md).
+-- Nine per tier (108 total). WorldData derives the roster and the model recipes from these names.
 Config.Creatures = {
-	Common = { "Toasty Toado", "Banana Bandito", "Waffle Walrus" },
-	Uncommon = { "Espresso Gecko", "Burrito Burrito", "Microwave Moose" },
-	Rare = { "Turbo Turtello", "Croissant Commander", "Flamingo Fridge" },
-	Epic = { "Pancake Panther", "Blender Bison", "Taco Tortoise" },
-	Legendary = { "Sir Splattington", "Lasagna Lynx", "Jukebox Jaguar" },
-	Mythic = { "Frostbite Fridgeon", "Popsicle Pangolin", "Igloo Iguana" },
-	Godly = { "Nimbus Noodle", "Thunder Toaster", "Cumulus Cobra" },
-	Secret = { "Astro Avocado", "Meteor Macaron", "Orbit Octopus" },
-	Divine = { "Halo Hotdog", "Seraph Sundae", "Angel Anchovy" },
-	Cosmic = { "Galactic Guacamole", "Nebula Nacho", "Quasar Quokka" },
-	Eternal = { "Chrono Chowder", "Epoch Eclair", "Forever Falafel" },
-	Transcendent = { "The Infinite Pickle", "Omega Omelette", "Paradox Pretzel" },
+	Common = { "Toasty Toado", "Banana Bandito", "Waffle Walrus", "Pickle Pigeon", "Muffin Mole", "Cheddar Chinchilla", "Noodle Newt", "Biscuit Badger", "Radish Raccoon" },
+	Uncommon = { "Espresso Gecko", "Burrito Burrito", "Microwave Moose", "Pretzel Penguin", "Kettle Koala", "Sprinkle Sloth", "Dumpling Dingo", "Cocoa Cassowary", "Mango Mantis" },
+	Rare = { "Turbo Turtello", "Croissant Commander", "Flamingo Fridge", "Waffle Wombat", "Skateboard Salmon", "Ramen Rhino", "Blender Beagle", "Cupcake Cobra", "Hoverboard Hamster" },
+	Epic = { "Pancake Panther", "Blender Bison", "Taco Tortoise", "Toaster Tiger", "Sushi Stallion", "Pizza Pelican", "Doughnut Dolphin", "Fridge Ferret", "Lemon Locomotive" },
+	Legendary = { "Sir Splattington", "Lasagna Lynx", "Jukebox Jaguar", "Gelato Gorilla", "Pepper Pterodactyl", "Waffle Warthog", "Truffle Triceratops", "Oven Otter", "Samosa Stegosaurus" },
+	Mythic = { "Frostbite Fridgeon", "Popsicle Pangolin", "Igloo Iguana", "Snowcone Sealion", "Glacier Gazelle", "Sorbet Salamander", "Yeti Yogurt", "Icicle Ibis", "Frozen Forklift" },
+	Godly = { "Nimbus Noodle", "Thunder Toaster", "Cumulus Cobra", "Zeus Zebra", "Stormcloud Stroopwafel", "Rainbow Radiator", "Lightning Llama", "Skyscraper Squid", "Breeze Biscuit" },
+	Secret = { "Astro Avocado", "Meteor Macaron", "Orbit Octopus", "Comet Cheeseburger", "Rocket Raccoon Roll", "Satellite Shrimp", "Lunar Lasagna", "Moonbase Mule", "Void Vending Machine" },
+	Divine = { "Halo Hotdog", "Seraph Sundae", "Angel Anchovy", "Cherub Cheesecake", "Aura Antelope", "Heaven Hamburger", "Blessed Blender", "Sunbeam Sparrow", "Temple Tuna" },
+	Cosmic = { "Galactic Guacamole", "Nebula Nacho", "Quasar Quokka", "Supernova Spaghetti", "Pulsar Pizza", "Eclipse Eel", "Starfall Stapler", "Cosmo Croissant", "Black Hole Burrito" },
+	Eternal = { "Chrono Chowder", "Epoch Eclair", "Forever Falafel", "Timeless Toastmaster", "Hourglass Hippo", "Perpetual Pancake", "Ageless Armadillo", "Dimension Donut", "Glitch Gnocchi" },
+	Transcendent = { "The Infinite Pickle", "Omega Omelette", "Paradox Pretzel", "Infinity Iguana", "Singularity Soup", "Eternity Espresso", "Boundless Burrito", "Apex Avocado Toast", "Final Form Fridge" },
 }
 
 -- Income per second example per rarity (balance.md).
@@ -163,8 +170,86 @@ Config.RarityStyle = {
 	Transcendent = { Wall = "Dimensional Collapse", Color = Color3.fromRGB(255, 255, 255) },
 }
 
+-- Zone segments: logical distance bounds live in Config.Rarity; each zone also owns a local
+-- stretch of the physical alley (Local studs; the sum equals World.AlleyLength). The first three
+-- are 1:1 with logical distance; later zones are compressed (WorldData.localDistance).
+Config.Zones = {
+	{ Name = "Common", Theme = "Grassland", Local = 100 },
+	{ Name = "Uncommon", Theme = "Candy Valley", Local = 150 },
+	{ Name = "Rare", Theme = "Crystal Caves", Local = 250 },
+	{ Name = "Epic", Theme = "Lava Canyon", Local = 90 },
+	{ Name = "Legendary", Theme = "Golden Kingdom", Local = 80 },
+	{ Name = "Mythic", Theme = "Frozen Wasteland", Local = 80 },
+	{ Name = "Godly", Theme = "Cloud Kingdom", Local = 70 },
+	{ Name = "Secret", Theme = "Outer Space", Local = 70 },
+	{ Name = "Divine", Theme = "Celestial Realm", Local = 70 },
+	{ Name = "Cosmic", Theme = "Black Hole", Local = 70 },
+	{ Name = "Eternal", Theme = "Dimensional Rift", Local = 70 },
+	{ Name = "Transcendent", Theme = "Infinity Realm", Local = 100 },
+}
+
+-- Mutation income factors (collection.md).
+Config.Mutations = {
+	Normal = 1,
+	Golden = 2,
+	Diamond = 3,
+	Frozen = 4,
+	Toxic = 5,
+	Electric = 6,
+	Lava = 8,
+	Rainbow = 10,
+	Galaxy = 15,
+	Glitched = 25,
+	Celestial = 50,
+}
+
+Config.Economy = {
+	Slots = { 8, 12, 16, 24, 32, 48, 64 }, -- display slots per base level (level 1 = 8)
+	OfflineRate = 0.25, -- fraction of the rate earned while away (before the offline upgrade)
+	OfflineCapHours = 12,
+	StarterIncome = 2, -- $/s floor: a player with nothing placed can still afford the first upgrades
+	PadStoreSeconds = 600, -- a pad stores at most this many seconds of its income until collected
+	MaxTickSeconds = 10, -- longest span one accrual tick may credit
+	StartStorage = 20,
+	ShopRange = 30, -- studs from a stand to buy an upgrade
+	StationRange = 40, -- studs from a base station to use it
+	RateLimitCount = 12,
+	RateLimitWindow = 2,
+	BulkSteps = { 1, 5, 10, 25 }, -- "MAX" is the fifth option
+	Sell = {
+		Common = 5,
+		Uncommon = 25,
+		Rare = 125,
+		Epic = 625,
+		Legendary = 3125,
+		Mythic = 15625,
+		Godly = 78125,
+		Secret = 390625,
+		Divine = 1953125,
+		Cosmic = 9765625,
+		Eternal = 48828125,
+		Transcendent = 244140625,
+	},
+}
+
+-- Upgrade kinds: cost(level) = floor(Base * Growth ^ level); Step is the effect per level.
+-- Power: +Step spit power. Speed: +Step speed level. Luck/Mutation: +Step chance. Offline: +Step of
+-- the offline rate. Storage: +Step inventory slots. Base: base level (cost indexed by level - 1).
+-- Assist: +Step charge forgiveness. Income: +Step multiplier on the base total.
+Config.Upgrades = {
+	Power = { Base = 50, Growth = 1.35, MaxLevel = 200, Step = 2 },
+	Speed = { Base = 50, Growth = 1.35, MaxLevel = 100, Step = 1 },
+	Luck = { Base = 500, Growth = 1.6, MaxLevel = 50, Step = 0.02 },
+	Offline = { Base = 1000, Growth = 1.8, MaxLevel = 15, Step = 0.05 },
+	Storage = { Base = 300, Growth = 1.5, MaxLevel = 40, Step = 5 },
+	Base = { Base = 5000, Growth = 4, MaxLevel = 6, Step = 1 },
+	Mutation = { Base = 2000, Growth = 1.7, MaxLevel = 40, Step = 0.005 },
+	Assist = { Base = 800, Growth = 1.7, MaxLevel = 20, Step = 0.01 },
+	Income = { Base = 1500, Growth = 1.9, MaxLevel = 60, Step = 0.1 },
+}
+
 Config.Data = {
-	Version = 2,
+	Version = 3,
 	StoreName = "SpitBrainrotProfiles",
 	DevSuffix = "_Dev", -- Studio and unpublished places never touch production keys
 	KeyPrefix = "player_",
