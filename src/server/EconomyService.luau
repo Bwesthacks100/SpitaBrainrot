@@ -370,6 +370,7 @@ end
 
 function EconomyService.attach(player: Player, slot: number)
 	slotOf[player] = slot
+	player:SetAttribute("BaseSlot", slot) -- the client guide points at the player's own base
 	local profile = DataService.get(player)
 	if not profile then
 		return

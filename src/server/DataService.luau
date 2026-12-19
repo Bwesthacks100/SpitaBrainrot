@@ -13,6 +13,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Util = require(Shared:WaitForChild("Util"))
 local Types = require(Shared:WaitForChild("Types"))
+local SettingsLogic = require(Shared:WaitForChild("SettingsLogic"))
+local TutorialLogic = require(Shared:WaitForChild("TutorialLogic"))
 
 local DataService = {}
 
@@ -64,7 +66,8 @@ function DataService.defaultProfile(): Types.Profile
 		power = Config.Balance.StartPower,
 		speedLevel = Config.Balance.StartSpeedLevel,
 		bestDistance = 0,
-		settings = { reducedCameraMotion = false },
+		settings = SettingsLogic.defaults(),
+		tutorial = TutorialLogic.default(),
 		lastLogout = 0,
 		inventory = {},
 		placements = {},
@@ -125,6 +128,10 @@ function DataService.migrate(raw: any): Types.Profile?
 		end
 		raw.version = v + 1
 	end
+	-- A profile saved before the guide existed that already has progress never sees it.
+	if raw.tutorial == nil and ((type(raw.inventory) == "table" and #raw.inventory > 0) or (type(raw.bestDistance) == "number" and raw.bestDistance > 0)) then
+		raw.tutorial = TutorialLogic.forVeteran()
+	end
 	-- Fill any missing fields without discarding existing ones.
 	local base = DataService.defaultProfile()
 	for k, v in pairs(base) do
@@ -132,9 +139,8 @@ function DataService.migrate(raw: any): Types.Profile?
 			raw[k] = Util.deepCopy(v)
 		end
 	end
-	if type(raw.settings) ~= "table" then
-		raw.settings = Util.deepCopy(base.settings)
-	end
+	raw.settings = SettingsLogic.clean(raw.settings)
+	raw.tutorial = TutorialLogic.clean(raw.tutorial)
 	if type(raw.inventory) ~= "table" then
 		raw.inventory = {}
 	end

@@ -144,17 +144,6 @@ function ShotService.start(onPlaced: ((Player) -> ())?)
 		ChaseService.onLaunch(player, { landing = landing, logical = logical, impact = impact, origin = launchOrigin, flightTime = r.flightTime :: number }, profile)
 		Remotes.get("ShotResult"):FireAllClients(result)
 	end)
-
-	Remotes.get("SetSetting").OnServerEvent:Connect(function(player, key: any, value: any)
-		if not limiter:allow(player, os.clock()) then
-			return
-		end
-		local profile = DataService.get(player)
-		if profile and key == "reducedCameraMotion" and type(value) == "boolean" then
-			profile.settings.reducedCameraMotion = value
-			DataService.markDirty(player)
-		end
-	end)
 end
 
 return ShotService

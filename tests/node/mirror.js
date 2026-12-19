@@ -212,6 +212,7 @@ const clearCooldown = (st) => { st.cooldownUntil = 0; };
 // ---- Economy config (parsed from Config.luau so it cannot drift) ----
 const block = (header) => { const i = cfgSrc.indexOf(header); const j = cfgSrc.indexOf('\n}\n', i); return cfgSrc.slice(i, j); };
 const nums = (txt) => txt.split(',').map((x) => Number(x.trim())).filter((x) => !Number.isNaN(x));
+C.ui = require('./uimirror');
 C.econ = Object.fromEntries(['OfflineRate', 'OfflineCapHours', 'StarterIncome', 'PadStoreSeconds', 'MaxTickSeconds', 'StartStorage',
   'ShopRange', 'StationRange', 'PadColumns', 'PadSpacing', 'RateLimitCount', 'PowerCurve', 'SpeedCurve', 'LuckCap', 'BaseMutationChance', 'MutationCap', 'WalkRateCount', 'WalkRateWindow'].map((k) => [k, num(k)]));
 C.econ.slots = nums(cfgSrc.match(/Slots = \{ ([0-9, ]+) \}/)[1]);
@@ -260,7 +261,7 @@ const timeToFirstUpgrades = (rate) => ({ power: upgradeCost('Power', 0) / effect
 const dailyEstimate = (rate, offRate) => ({ perDay: offlineAmount(rate, 86400, offRate, offlineCapSeconds()), capHours: C.econ.OfflineCapHours });
 
 // ---- EconomyLogic mirror (src/server/EconomyLogic.luau) ----
-const newProfile = () => ({ version: C.dataVersion, money: 0, power: C.B.StartPower, speedLevel: 0, bestDistance: 0, settings: { reducedCameraMotion: false },
+const newProfile = () => ({ version: C.dataVersion, money: 0, power: C.B.StartPower, speedLevel: 0, bestDistance: 0, settings: require('./uimirror').settingsDefaults(), tutorial: require('./uimirror').tutorialDefault(),
   lastLogout: 0, inventory: [], placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic' });
 const eFail = (reason) => ({ ok: false, reason });
 const eSlots = (p) => slotCount(p.baseLevel);
@@ -446,9 +447,11 @@ function migrateProfile(raw) {
     }
     raw.version = n + 1;
   }
+  if (raw.tutorial === undefined && ((Array.isArray(raw.inventory) && raw.inventory.length > 0) || (typeof raw.bestDistance === 'number' && raw.bestDistance > 0))) raw.tutorial = require('./uimirror').veteran();
   const base = newProfile(); delete base.version;
   for (const [k, val] of Object.entries(base)) if (raw[k] === undefined) raw[k] = JSON.parse(JSON.stringify(val));
-  if (typeof raw.settings !== 'object' || raw.settings === null) raw.settings = { reducedCameraMotion: false };
+  raw.settings = require('./uimirror').settingsClean(raw.settings);
+  raw.tutorial = require('./uimirror').tutorialClean(raw.tutorial);
   if (typeof raw.inventory !== 'object' || raw.inventory === null) raw.inventory = [];
   for (const k of ['placements', 'padCash', 'upgrades']) if (typeof raw[k] !== 'object' || raw[k] === null) raw[k] = {};
   if (typeof raw.offline !== 'object' || raw.offline === null) raw.offline = { accounted: 0, pending: 0, away: 0, claimedAt: 0 };

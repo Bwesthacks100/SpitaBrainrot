@@ -154,7 +154,7 @@ local function startEscape(st: Types.RunState)
 		local home = ChaseMath.home()
 		local s = ChaseMath.alongAlley(root.Position, home, Config.World.Forward)
 		local look = cam.CFrame.LookVector
-		ChaseHud.update(s, wallNow(cur), cur.landing or 0, home - root.Position, Vector3.new(look.X, 0, look.Z), ClientState.reducedMotion, hum)
+		ChaseHud.update(s, wallNow(cur), cur.landing or 0, home - root.Position, Vector3.new(look.X, 0, look.Z), ClientState.reducedMotion or not ClientState.shake, hum)
 		-- Ask the server to re-check once home. The claim proves nothing; it only skips one frame.
 		if not claimed and s <= 0 then
 			claimed = true

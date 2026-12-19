@@ -1,11 +1,10 @@
 --!strict
--- Minimal economy interface (the full interface is the Interface task): cash and rate, the offline
--- summary with the daily estimate, the Power/Speed shop panel (+1/+5/+10/+25/MAX with the real price
+-- Economy screens inside the interface framework (UiKit canvas, Menus focus/close, Hud for cash and
+-- notices): the Power/Speed shop panel (+1/+5/+10/+25/MAX with the real price
 -- and affordability of each button) and a base management panel opened at the Storage station:
 -- stored creatures (place, favourite, sell), pads (take off, swap), every upgrade, spit styles.
 -- Display only: every action is a request the server validates.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -15,13 +14,12 @@ local EconomyText = require(Shared:WaitForChild("EconomyText"))
 local WorldData = require(Shared:WaitForChild("WorldData"))
 local CreatureModel = require(Shared:WaitForChild("CreatureModel"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
+local UiKit = require(script.Parent:WaitForChild("UiKit"))
+local Menus = require(script.Parent:WaitForChild("Menus"))
+local Hud = require(script.Parent:WaitForChild("Hud"))
 
 local ShopClient = {}
 
-local gui: ScreenGui
-local cash: TextLabel
-local offlineFrame: Frame
-local offlineText: TextLabel
 local shopFrame: Frame
 local shopTitle: TextLabel
 local shopStats: TextLabel
@@ -29,7 +27,6 @@ local feedback: TextLabel
 local manage: Frame
 local manageList: ScrollingFrame
 local manageFeedback: TextLabel
-local notice: TextLabel
 local shopButtons: { [string]: TextButton } = {}
 local snapshot: { [string]: any } = {}
 local openKind: string? = nil
@@ -55,62 +52,11 @@ local UPGRADE_NAMES: { [string]: string } = {
 }
 local BASE_KINDS = { "Base", "Income", "Offline", "Storage", "Luck", "Mutation", "Assist" }
 
-local function fmt(n: number): string
-	if n >= 1e12 then
-		return ("%.2e"):format(n)
-	end
-	local s = tostring(math.floor(n + 0.5))
-	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
-	return (out:gsub("^,", ""))
-end
+local fmt = UiKit.fmt
+local label = UiKit.label
+local button = UiKit.button
 
-local function label(parent: Instance, size: UDim2, pos: UDim2, textSize: number): TextLabel
-	local t = Instance.new("TextLabel")
-	t.BackgroundTransparency = 1
-	t.Size, t.Position = size, pos
-	t.Font = Enum.Font.FredokaOne
-	t.TextSize = textSize
-	t.TextWrapped = true
-	t.TextColor3 = Color3.new(1, 1, 1)
-	t.TextStrokeTransparency = 0
-	t.Parent = parent
-	return t
-end
-
-local function button(parent: Instance, text: string, size: UDim2, color: Color3, onClick: () -> ()): TextButton
-	local b = Instance.new("TextButton")
-	b.Text = text
-	b.Size = size
-	b.BackgroundColor3 = color
-	b.Font = Enum.Font.FredokaOne
-	b.TextSize = 16
-	b.TextColor3 = Color3.new(1, 1, 1)
-	b.TextWrapped = true
-	b.Parent = parent
-	local c = Instance.new("UICorner")
-	c.Parent = b
-	b.Activated:Connect(onClick)
-	return b
-end
-
-local function panel(name: string, size: UDim2, pos: UDim2, maxSize: Vector2): Frame
-	local f = Instance.new("Frame")
-	f.Name = name
-	f.Size, f.Position = size, pos
-	f.BackgroundColor3 = Color3.fromRGB(30, 28, 55)
-	f.BackgroundTransparency = 0.08
-	f.Visible = false
-	f.Parent = gui
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, 12)
-	c.Parent = f
-	local cap = Instance.new("UISizeConstraint")
-	cap.MaxSize = maxSize
-	cap.Parent = f
-	return f
-end
-
-local GOOD, BAD = Color3.fromRGB(70, 190, 100), Color3.fromRGB(110, 90, 100)
+local GOOD, BAD = UiKit.colors.good, UiKit.colors.bad
 
 local function request(action: string, a: any?, b: any?)
 	Remotes.get("EconomyRequest"):FireServer(action, a, b)
@@ -146,10 +92,8 @@ local function refreshShop()
 	local kind = openKind
 	local up = kind and snapshot.upgrades and snapshot.upgrades[kind]
 	if not (kind and up) then
-		shopFrame.Visible = false
 		return
 	end
-	shopFrame.Visible = true
 	shopTitle.Text = if kind == "Power" then "Spit Power Shop" else "Running Speed Shop"
 	if up.next then
 		shopStats.Text = ("Level %d / %d\nNow: %s  ->  Next: %s\nYou have $%s"):format(up.level, up.max, tostring(math.floor(up.current * 10) / 10), tostring(math.floor(up.next * 10) / 10), fmt(snapshot.money or 0))
@@ -188,7 +132,7 @@ local function row(height: number): Frame
 	order += 1
 	local f = Instance.new("Frame")
 	f.BackgroundColor3 = Color3.fromRGB(50, 46, 85)
-	f.Size = UDim2.new(1, -8, 0, height)
+	f.Size = UDim2.new(1, -8, 0, math.max(height, UiKit.touch() + 8))
 	f.LayoutOrder = order
 	f.Parent = manageList
 	local c = Instance.new("UICorner")
@@ -246,16 +190,16 @@ local function buildManage()
 			local t = label(r, UDim2.new(0.2, 0, 1, 0), UDim2.new(0.42, 0, 0, 0), 14)
 			t.Text = "On a pad"
 		else
-			button(r, "Place", UDim2.new(0.18, 0, 0, 34), GOOD, function()
+			button(r, "Place", UDim2.new(0.18, 0, 1, -8), GOOD, function()
 				request("place", it.id)
-			end).Position = UDim2.new(0.42, 0, 0, 5)
+			end).Position = UDim2.new(0.42, 0, 0, 4)
 		end
-		button(r, if it.favorite then "Fav *" else "Fav", UDim2.new(0.16, 0, 0, 34), if it.favorite then Color3.fromRGB(230, 170, 40) else BAD, function()
+		button(r, if it.favorite then "Fav *" else "Fav", UDim2.new(0.16, 0, 1, -8), if it.favorite then Color3.fromRGB(230, 170, 40) else BAD, function()
 			request("favorite", it.id, not it.favorite)
-		end).Position = UDim2.new(0.62, 0, 0, 5)
-		button(r, "Sell", UDim2.new(0.18, 0, 0, 34), Color3.fromRGB(200, 90, 70), function()
+		end).Position = UDim2.new(0.62, 0, 0, 4)
+		button(r, "Sell", UDim2.new(0.18, 0, 1, -8), Color3.fromRGB(200, 90, 70), function()
 			request("sell", it.id)
-		end).Position = UDim2.new(0.8, 0, 0, 5)
+		end).Position = UDim2.new(0.8, 0, 0, 4)
 	end
 	if not hasItems then
 		local t = label(manageList, UDim2.new(1, -8, 0, 24), UDim2.new(), 14)
@@ -273,23 +217,23 @@ local function buildManage()
 		t.Text = EconomyText.padLine(i, p)
 		live.pads[i] = t
 		if swapFrom and swapFrom ~= i then
-			button(r, "Move here", UDim2.new(0.3, 0, 0, 28), GOOD, function()
+			button(r, "Move here", UDim2.new(0.3, 0, 1, -8), GOOD, function()
 				request("swap", swapFrom, i)
 				swapFrom = nil
 			end).Position = UDim2.new(0.68, 0, 0, 4)
 		elseif swapFrom == i then
-			button(r, "Cancel", UDim2.new(0.3, 0, 0, 28), BAD, function()
+			button(r, "Cancel", UDim2.new(0.3, 0, 1, -8), BAD, function()
 				swapFrom = nil
 				builtKey = ""
 				ShopClient.render()
 			end).Position = UDim2.new(0.68, 0, 0, 4)
 		elseif p then
-			button(r, "Swap", UDim2.new(0.18, 0, 0, 28), Color3.fromRGB(90, 130, 220), function()
+			button(r, "Swap", UDim2.new(0.18, 0, 1, -8), Color3.fromRGB(90, 130, 220), function()
 				swapFrom = i
 				builtKey = ""
 				ShopClient.render()
 			end).Position = UDim2.new(0.52, 0, 0, 4)
-			button(r, "Take off", UDim2.new(0.26, 0, 0, 28), BAD, function()
+			button(r, "Take off", UDim2.new(0.26, 0, 1, -8), BAD, function()
 				request("unplace", i)
 			end).Position = UDim2.new(0.72, 0, 0, 4)
 		end
@@ -315,10 +259,10 @@ local function buildManage()
 		local stats = label(r, UDim2.new(0.55, 0, 1, 0), UDim2.new(0, 6, 0, 0), 13)
 		stats.TextXAlignment = Enum.TextXAlignment.Left
 		local price = label(r, UDim2.new(0.2, 0, 1, 0), UDim2.new(0.55, 0, 0, 0), 13)
-		local buy = button(r, "Buy", UDim2.new(0.22, 0, 0, 36), BAD, function()
+		local buy = button(r, "Buy", UDim2.new(0.22, 0, 1, -8), BAD, function()
 			request("upgrade", kind, bulk)
 		end)
-		buy.Position = UDim2.new(0.77, 0, 0, 6)
+		buy.Position = UDim2.new(0.77, 0, 0, 4)
 		upgradeRows[kind] = { price = price, buy = buy, stats = stats }
 	end
 
@@ -330,7 +274,7 @@ local function buildManage()
 			t.TextXAlignment = Enum.TextXAlignment.Left
 			t.Text = if s.unlocked then s.name else ("%s  (reach %s)"):format(s.name, s.zone)
 			local equipped = snapshot.spit.equipped == s.id
-			local b = button(r, if equipped then "Equipped" else if s.unlocked then "Equip" else "Locked", UDim2.new(0.3, 0, 0, 26), if equipped then Color3.fromRGB(230, 170, 40) else if s.unlocked then GOOD else BAD, function()
+			local b = button(r, if equipped then "Equipped" else if s.unlocked then "Equip" else "Locked", UDim2.new(0.3, 0, 1, -8), if equipped then Color3.fromRGB(230, 170, 40) else if s.unlocked then GOOD else BAD, function()
 				request("equipSpit", s.id)
 			end)
 			b.Position = UDim2.new(0.66, 0, 0, 4)
@@ -340,10 +284,8 @@ end
 
 local function refreshManage()
 	if not manageOpen then
-		manage.Visible = false
 		return
 	end
-	manage.Visible = true
 	local key = buildKey()
 	if key ~= builtKey then
 		local pos = manageList.CanvasPosition
@@ -376,30 +318,13 @@ local function refreshManage()
 	end
 end
 
-local noticeToken = 0
 function ShopClient.notice(text: string)
-	noticeToken += 1
-	local token = noticeToken
-	notice.Text = text
-	notice.Visible = true
-	task.delay(4, function()
-		if noticeToken == token then
-			notice.Visible = false
-		end
-	end)
+	Hud.notice(text)
 end
 
 local function refresh()
 	ClientState.assist = snapshot.assist or 0
-	cash.Text = ("$%s   +$%s/s"):format(fmt(snapshot.money or 0), fmt(snapshot.effectiveRate or 0))
-	local off = snapshot.offline
-	if off and off.pending and off.pending > 0 then
-		offlineFrame.Visible = true
-		offlineText.Text = ("Welcome back! You earned $%s while away (%.1f h).\nAway for a full day you would earn about $%s.\n%s\nWalk to your Offline Chest to claim."):format(
-			fmt(off.pending), (off.away or 0) / 3600, fmt(off.estimate and off.estimate.perDay or 0), off.estimate and off.estimate.explain or "")
-	else
-		offlineFrame.Visible = false
-	end
+	Hud.setSnapshot(snapshot)
 	refreshShop()
 	refreshManage()
 end
@@ -409,34 +334,18 @@ function ShopClient.render()
 end
 
 function ShopClient.build()
-	gui = Instance.new("ScreenGui")
-	gui.Name = "ShopHud"
-	gui.ResetOnSpawn = false
-	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-
-	cash = label(gui, UDim2.new(0, 260, 0, 34), UDim2.new(0, 12, 1, -190), 22)
-	cash.TextXAlignment = Enum.TextXAlignment.Left
-	cash.TextColor3 = Color3.fromRGB(130, 255, 150)
-
-	notice = label(gui, UDim2.new(0.8, 0, 0, 36), UDim2.new(0.1, 0, 0, 60), 20)
-	notice.TextColor3 = Color3.fromRGB(255, 130, 120)
-	notice.Visible = false
-	offlineFrame = panel("Offline", UDim2.new(0.6, 0, 0, 150), UDim2.new(0.2, 0, 0, 90), Vector2.new(460, 170))
-	offlineText = label(offlineFrame, UDim2.new(1, -20, 1, -10), UDim2.new(0, 10, 0, 5), 15)
-
-	shopFrame = panel("Shop", UDim2.new(0.8, 0, 0, 240), UDim2.new(0.1, 0, 0.28, 0), Vector2.new(460, 260))
-	shopTitle = label(shopFrame, UDim2.new(1, -50, 0, 30), UDim2.new(0, 10, 0, 5), 24)
-	shopStats = label(shopFrame, UDim2.new(1, -20, 0, 80), UDim2.new(0, 10, 0, 38), 17)
-	feedback = label(shopFrame, UDim2.new(1, -20, 0, 24), UDim2.new(0, 10, 0, 208), 15)
-	button(shopFrame, "X", UDim2.fromOffset(32, 32), BAD, function()
-		openKind = nil
-		refresh()
-	end).Position = UDim2.new(1, -38, 0, 4)
+	shopFrame, shopTitle = UiKit.panel("Shop", "Shop", function()
+		Menus.close()
+	end, 290)
+	shopStats = label(shopFrame, UDim2.new(1, -20, 0, 80), UDim2.new(0, 10, 0, 48), 17)
+	shopStats.TextXAlignment = Enum.TextXAlignment.Left
 	local rowF = Instance.new("Frame")
 	rowF.BackgroundTransparency = 1
 	rowF.Size = UDim2.new(1, -20, 0, 70)
-	rowF.Position = UDim2.new(0, 10, 0, 130)
+	rowF.Position = UDim2.new(0, 10, 0, 134)
 	rowF.Parent = shopFrame
+	UiKit.tall(rowF, 70, 10)
+	feedback = label(shopFrame, UDim2.new(1, -20, 0, 26), UDim2.new(0, 10, 1, -34), 15)
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
 	layout.SortOrder = Enum.SortOrder.LayoutOrder -- by default children sort by Name ("+1", "+10", "+25", "+5", "MAX")
@@ -453,29 +362,32 @@ function ShopClient.build()
 		b.TextSize = 14
 		shopButtons[tostring(step)] = b
 	end
+	Menus.register("shop", shopFrame, nil, function()
+		openKind = nil
+	end)
 
-	manage = panel("Manage", UDim2.new(0.92, 0, 0.8, 0), UDim2.new(0.04, 0, 0.08, 0), Vector2.new(560, 640))
-	manageList = Instance.new("ScrollingFrame")
-	manageList.Size = UDim2.new(1, -12, 1, -78)
-	manageList.Position = UDim2.new(0, 6, 0, 40)
-	manageList.BackgroundTransparency = 1
-	manageList.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	manageList.CanvasSize = UDim2.new()
-	manageList.ScrollBarThickness = 6
-	manageList.Parent = manage
-	local ml = Instance.new("UIListLayout")
-	ml.SortOrder = Enum.SortOrder.LayoutOrder
-	ml.Padding = UDim.new(0, 4)
-	ml.Parent = manageList
-	local title = label(manage, UDim2.new(1, -60, 0, 32), UDim2.new(0, 10, 0, 4), 22)
-	title.Text = "Your base"
-	title.TextXAlignment = Enum.TextXAlignment.Left
+	manage = UiKit.panel("Inventory", "Your base", function()
+		Menus.close()
+	end)
+	manageList = UiKit.scroller(manage, 52, 40)
 	manageFeedback = label(manage, UDim2.new(1, -20, 0, 30), UDim2.new(0, 10, 1, -34), 15)
-	button(manage, "X", UDim2.fromOffset(32, 32), BAD, function()
+	Menus.register("inventory", manage, function()
+		manageOpen = true
+		builtKey = ""
+		refresh()
+	end, function()
 		manageOpen = false
 		swapFrom = nil
-		refresh()
-	end).Position = UDim2.new(1, -38, 0, 4)
+	end)
+	Menus.registerButton({ id = "inventory", side = "left", label = "Items", icon = "🎒", order = 10, available = function()
+		return true
+	end })
+	UiKit.onLayout(function()
+		if manageOpen then
+			builtKey = ""
+			refresh()
+		end
+	end)
 end
 
 function ShopClient.start()
@@ -489,10 +401,9 @@ function ShopClient.start()
 			openKind = kind
 			feedback.Text = ""
 			refresh()
+			Menus.open("shop")
 		elseif kind == "Manage" then
-			manageOpen = true
-			builtKey = ""
-			refresh()
+			Menus.open("inventory")
 		end
 	end)
 	Remotes.get("EconomyReply").OnClientEvent:Connect(function(action: string, ok: boolean, reason: string?, data: any)

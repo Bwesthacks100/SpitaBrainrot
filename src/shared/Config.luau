@@ -258,6 +258,56 @@ Config.Upgrades = {
 	Income = { Base = 1500, Growth = 1.9, MaxLevel = 60, Step = 0.1 },
 }
 
+-- Interface (07). Layout is computed in "design pixels" (a 1280x720 canvas scaled to the viewport);
+-- shared/UiLayout is the one place that turns these into rectangles, tests/node/uimirror.js mirrors it.
+Config.Ui = {
+	DesignWidth = 1280,
+	DesignHeight = 720,
+	ScaleMin = 0.6,
+	ScaleMax = 1.25,
+	PhoneBoost = 1.15, -- phones are viewed close up: scale the canvas up a little
+	PhoneShortSide = 500, -- touch devices with a shorter side (px) than this are phones, the rest tablets
+	TouchMinPixels = 44, -- smallest button side after scaling (touch target)
+	MarginDesktop = 12,
+	MarginTouch = 16,
+	MarginConsole = 48, -- TV safe area
+	RailButton = 56, -- design px; grows on small screens so it stays >= TouchMinPixels after scaling
+	RailGap = 8,
+	StatsWidth = 300,
+	StatsHeight = 112,
+	StatsCompactHeight = 36, -- touch devices: a one-line strip at the top instead of a bottom-left panel
+	BannerHeight = 44,
+	BannerMaxWidth = 480,
+	BottomReserve = 150, -- kept free at the bottom: charge meter, hotbar, touch thumbstick and jump button
+	CenterReserve = 360, -- width kept free at the bottom centre for the charge meter and hotbar
+	ChatReserveTop = 190, -- kept free at the top-left of keyboard devices (chat window)
+	LeaderboardReserve = 300, -- kept free at the top-right of keyboard devices (player list)
+	PanelMaxWidth = 560,
+	PanelMaxHeight = 640,
+	NoticeSeconds = 4,
+}
+
+-- First-run guide (07): the steps are TutorialLogic.steps; arrows are drawn by client/TutorialClient.
+Config.Tutorial = {
+	ArrowBobHeight = 2.5,
+	ArrowSpacing = 9, -- studs between the chevrons that lead the way
+	ArrowCount = 6,
+	ArrowHeight = 0.4,
+	StepRateCount = 6,
+	StepRateWindow = 5,
+}
+
+-- Player settings (07): defaults and limits; SettingsLogic validates every write.
+Config.Settings = {
+	MusicDefault = 0.6,
+	EffectsDefault = 0.8,
+	GraphicsDefault = 3,
+	GraphicsMin = 1,
+	GraphicsMax = 3,
+	WriteRateCount = 12,
+	WriteRateWindow = 2,
+}
+
 Config.Data = {
 	Version = 3,
 	StoreName = "SpitBrainrotProfiles",

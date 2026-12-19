@@ -5,6 +5,7 @@ local SoundService = game:GetService("SoundService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WorldData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("WorldData"))
+local SettingsApply = require(script.Parent:WaitForChild("SettingsApply"))
 
 local CreatureAudio = {}
 
@@ -19,6 +20,7 @@ function CreatureAudio.play(creature: string?)
 	s.SoundId = id
 	s.Volume = volume
 	s.PlaybackSpeed = pitch
+	s.SoundGroup = SettingsApply.effectsGroup() -- the Effects volume setting
 	s.Parent = SoundService
 	s.Ended:Connect(function()
 		s:Destroy()

@@ -21,6 +21,8 @@ local NAMES = {
 	"EconomyReply", -- server -> client (action: string, ok: boolean, reason: string?, data: table?)
 	"EconomySync", -- server -> client (snapshot table from EconomyLogic.snapshot); display only
 	"ShopOpen", -- server -> client (kind: string); a stand prompt was triggered near the player
+	"UiRequest", -- client -> server (action: "sync" | "setting" | "tutorial", a: any, b: any); validated and rate-limited
+	"UiSync", -- server -> client ({ settings = Types.Settings, tutorial = Types.Tutorial }); display only
 }
 
 local Remotes = {}

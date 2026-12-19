@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local WorldData = require(Shared:WaitForChild("WorldData"))
+local ClientState = require(script.Parent:WaitForChild("ClientState"))
 
 local SpitStyle = {}
 
@@ -56,7 +57,7 @@ function SpitStyle.decorate(ball: Part, id: string?, reduced: boolean)
 	local e = Instance.new("ParticleEmitter")
 	e.Name = "Aura"
 	e.Color = if look.rainbow then RAINBOW else ColorSequence.new(style.color, style.accent)
-	e.Rate = if reduced then look.rate * 0.4 else look.rate
+	e.Rate = (if reduced then look.rate * 0.4 else look.rate) * (if ClientState.graphics <= 1 then 0.25 else 1) -- Graphics: Low
 	e.Size = NumberSequence.new(look.size, 0)
 	e.Speed = NumberRange.new(look.speed * 0.5, look.speed)
 	e.Lifetime = NumberRange.new(look.life * 0.6, look.life)

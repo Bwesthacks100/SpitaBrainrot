@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local SettingsApply = require(script.Parent:WaitForChild("SettingsApply"))
 local ChaseMath = require(Shared:WaitForChild("ChaseMath"))
 local Types = require(Shared:WaitForChild("Types"))
 local CreatureAudio = require(script.Parent:WaitForChild("CreatureAudio"))
@@ -160,6 +161,7 @@ function ChaseHud.build()
 	sound = Instance.new("Sound")
 	sound.Name = "WallProximity"
 	sound.SoundId = "rbxasset://sounds/electronicpingshort.wav" -- placeholder; art pass replaces it
+	sound.SoundGroup = SettingsApply.effectsGroup()
 	sound.Looped = true
 	sound.Volume = 0
 	sound.Parent = gui

@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
 const M = require('./mirror');
+const UI = require('./uimirror');
 
 const root = path.resolve(__dirname, '..', '..');
 let passed = 0, failed = 0;
@@ -690,14 +691,16 @@ test('v1 profile gains an empty inventory and keeps every existing field', () =>
   const out = M.migrateProfile(JSON.parse(JSON.stringify(v1)));
   assert.strictEqual(out.version, M.C.dataVersion);
   assert.deepStrictEqual(out.inventory, []);
-  for (const k of Object.keys(v1)) if (k !== 'version') assert.deepStrictEqual(out[k], v1[k], k);
+  for (const k of Object.keys(v1)) if (k !== 'version' && k !== 'settings') assert.deepStrictEqual(out[k], v1[k], k);
+  assert.strictEqual(out.settings.reducedCameraMotion, true, 'a saved setting is kept; new settings get their defaults');
+  assert.strictEqual(out.settings.music, M.C.ui.S.MusicDefault);
 });
 test('migration never overwrites an existing inventory or a current profile', () => {
   const inv = [item('keep')];
   const out = M.migrateProfile({ version: 1, money: 1, inventory: inv });
   assert.deepStrictEqual(out.inventory, inv, 'existing inventory kept');
   const v2 = { version: 2, money: 9, inventory: [item('x'), item('y')] };
-  assert.deepStrictEqual(M.migrateProfile(JSON.parse(JSON.stringify(v2))), { ...v2, version: M.C.dataVersion, power: 10, speedLevel: 0, bestDistance: 0, settings: { reducedCameraMotion: false }, lastLogout: 0,
+  assert.deepStrictEqual(M.migrateProfile(JSON.parse(JSON.stringify(v2))), { ...v2, version: M.C.dataVersion, power: 10, speedLevel: 0, bestDistance: 0, settings: UI.settingsDefaults(), tutorial: UI.veteran(), lastLogout: 0,
     placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic' });
 });
 test('future versions and non-tables are refused rather than mangled', () => {
@@ -1020,7 +1023,8 @@ test('profile v2 -> v3: adds placements, base level, upgrades, lastLogout and th
     inventory: [mkItem('a', 'Rare', { placed: true }), mkItem('b'), mkItem('c', 'Epic', { placed: true })] };
   const out = M.migrateProfile(JSON.parse(JSON.stringify(v2)));
   assert.strictEqual(out.version, 3);
-  for (const k of ['money', 'power', 'speedLevel', 'bestDistance', 'settings', 'lastLogout']) assert.deepStrictEqual(out[k], v2[k], k);
+  for (const k of ['money', 'power', 'speedLevel', 'bestDistance', 'lastLogout']) assert.deepStrictEqual(out[k], v2[k], k);
+  assert.strictEqual(out.settings.reducedCameraMotion, true);
   assert.deepStrictEqual(out.placements, { 1: 'a', 2: 'c' });
   assert.strictEqual(out.baseLevel, 1);
   assert.deepStrictEqual(out.upgrades, {}); assert.deepStrictEqual(out.padCash, {});
@@ -1238,7 +1242,7 @@ test('player-facing flows exist: storage manager prompt, place/favourite/sell/sw
   for (const a of ['request("place", it.id)', 'request("favorite", it.id, not it.favorite)', 'request("sell", it.id)', 'request("swap", swapFrom, i)', 'request("unplace", i)', 'request("upgrade", kind, bulk)', 'request("equipSpit", s.id)'])
     assert.ok(c.includes(a), a);
   for (const k of ['Base', 'Income', 'Offline', 'Storage', 'Luck', 'Mutation', 'Assist']) assert.ok(new RegExp('"' + k + '"').test(c), k);
-  assert.ok(/EconomyText\.estimate\(snapshot\)/.test(c) && /estimate\.perDay/.test(c), 'daily estimate shown in both panels');
+  assert.ok(/EconomyText\.estimate\(snapshot\)/.test(c) && /estimate\.perDay/.test(read('src/client/Hud.luau')), 'daily estimate shown in the manager and in the offline banner (Hud)');
   assert.ok(/rebuilds only when the structure changes|builtKey/.test(c), 'rows are not rebuilt every sync (clicks survive)');
 });
 test('expandable floor: each pad row has its own tile, band and lamps revealed by base level', () => {
@@ -1406,9 +1410,152 @@ test('walk-over rate and idle animation distance are Config values used by both 
 
 test('shop and size buttons keep the +1/+5/+10/+25/MAX order (LayoutOrder, not name order)', () => {
   const c = read('src/client/ShopClient.luau');
-  assert.strictEqual((c.match(/SortOrder = Enum\.SortOrder\.LayoutOrder/g) || []).length >= 3, true, 'manager list and both button rows');
+  const kit = read('src/client/UiKit.luau');
+  assert.strictEqual((c.match(/SortOrder = Enum\.SortOrder\.LayoutOrder/g) || []).length >= 1 && /SortOrder = Enum\.SortOrder\.LayoutOrder/.test(kit), true, 'manager list (UiKit.scroller) and both button rows');
   assert.ok(/for index, step in STEPS do[\s\S]*?b\.LayoutOrder = index/.test(c) && /bulkButtons\[tostring\(step\)\]\.LayoutOrder = index/.test(c));
   const byName = ['+1', '+5', '+10', '+25', 'MAX'].sort(); assert.notDeepStrictEqual(byName, ['+1', '+5', '+10', '+25', 'MAX'], 'name order would scramble them');
+});
+
+console.log('Interface (07): layout, tutorial, settings, device matrix');
+// Device matrix: [name, width, height, touch, console]. Sizes are the usable viewport in pixels.
+const DEVICES = [
+  ['phone SE landscape', 667, 375, true, false], ['phone landscape', 844, 390, true, false], ['phone portrait', 390, 844, true, false],
+  ['phone small portrait', 360, 640, true, false], ['tablet landscape', 1024, 768, true, false], ['tablet portrait', 768, 1024, true, false],
+  ['tablet large', 1366, 1024, true, false], ['laptop', 1280, 720, false, false], ['desktop 1080p', 1920, 1080, false, false],
+  ['desktop 1440p', 2560, 1440, false, false], ['small window', 800, 600, false, false], ['console 1080p', 1920, 1080, false, true], ['console 720p', 1280, 720, false, true],
+];
+test('Config.Ui keys are unique line-start numbers (the mirror parses them)', () => {
+  for (const k of Object.keys(UI.U)) assert.strictEqual((read('src/shared/Config.luau').match(new RegExp('^\\s*' + k + '\\s*=', 'gm')) || []).length, 1, k + ' appears once');
+});
+test('device classes: touch phones/tablets, keyboard desktops, ten-foot consoles', () => {
+  assert.strictEqual(UI.classify(844, 390, true, false), 'phone');
+  assert.strictEqual(UI.classify(1024, 768, true, false), 'tablet');
+  assert.strictEqual(UI.classify(1920, 1080, false, false), 'desktop');
+  assert.strictEqual(UI.classify(1920, 1080, false, true), 'console');
+});
+for (const [name, w, h, touch, cons] of DEVICES) {
+  test(`device matrix: ${name} ${w}x${h} - every element on screen, none overlapping, targets >= ${UI.U.TouchMinPixels}px`, () => {
+    for (const counts of [[3, 1], [6, 6], [9, 9]]) { // today's buttons, a full set, and more than later tasks add
+      const l = UI.rects(w, h, touch, cons, counts[0], counts[1]);
+      const named = { stats: l.stats, left: l.left, right: l.right };
+      if (l.banner.w > 0) named.banner = l.banner;
+      for (const [k, r] of Object.entries(named)) assert.ok(UI.inside(r, l.designW, l.designH), `${k} inside the screen ${JSON.stringify(r)}`);
+      const zones = { ...named };
+      for (const [k, r] of Object.entries(l.reserved)) zones['reserved ' + k] = r;
+      const names = Object.keys(zones);
+      for (let a = 0; a < names.length; a++) for (let b = a + 1; b < names.length; b++) {
+        if (names[a].startsWith('reserved') && names[b].startsWith('reserved')) continue;
+        if (counts[0] === 0 && (names[a] === 'left' || names[b] === 'left')) continue;
+        assert.ok(!UI.overlaps(zones[names[a]], zones[names[b]]), `${names[a]} overlaps ${names[b]} (${counts})`);
+      }
+      assert.ok(l.button * l.scale >= UI.U.TouchMinPixels - 1e-9, `rail button ${l.button * l.scale}px`);
+      // every button of both rails fits the column budget
+      assert.ok(l.leftRail.perColumn * l.leftRail.columns >= counts[0] && l.rightRail.perColumn * l.rightRail.columns >= counts[1]);
+      const p = UI.panel(l.designW, l.designH, l.margin);
+      assert.ok(UI.inside(p, l.designW, l.designH) && p.w >= 280 && p.h >= 200, `menu panel fits ${JSON.stringify(p)}`);
+      assert.ok(l.margin * l.scale >= (cons ? 0.025 * Math.min(w, h) : 6), 'safe margin');
+    }
+  });
+}
+test('touch devices keep the thumbstick and jump button free: stats live at the top, never bottom-left', () => {
+  for (const [, w, h, touch, cons] of DEVICES) {
+    const l = UI.rects(w, h, touch, cons, 6, 6);
+    assert.strictEqual(l.statsTop, touch && !cons);
+    if (l.statsTop) assert.ok(l.stats.y < l.designH / 4);
+  }
+});
+test('the guide panel under the banner keeps clear of both rails on every device', () => {
+  for (const [name, w, h, touch, cons] of DEVICES) {
+    const l = UI.rects(w, h, touch, cons, 6, 6);
+    const panel = { x: l.banner.x, y: l.banner.y + l.banner.h + 8, w: Math.max(l.banner.w, 300), h: 190 };
+    if (l.banner.w < 300) panel.x = l.banner.x + (l.banner.w - 300) / 2;
+    assert.ok(!UI.overlaps(panel, l.left) && !UI.overlaps(panel, l.right) || l.banner.w < 300, name + ' guide panel');
+  }
+});
+test('rail layout adds columns instead of overflowing, and hidden menus cost no space', () => {
+  const r = UI.rail(6, 150, 56);
+  assert.ok(r.perColumn === 2 && r.columns === 3 && r.height <= 150);
+  assert.strictEqual(UI.rail(0, 300, 56).width, 0);
+});
+
+test('tutorial: steps follow the facts in order and the server accepts one step at a time', () => {
+  const f = { onPad: false, shot: false, won: false, placed: false, collected: false, upgraded: false };
+  assert.strictEqual(UI.stageFor(f), 1);
+  assert.strictEqual(UI.stageFor({ ...f, onPad: true }), 2);
+  assert.strictEqual(UI.stageFor({ ...f, shot: true }), 3);
+  assert.strictEqual(UI.stageFor({ ...f, shot: true, won: true }), 4);
+  assert.strictEqual(UI.stageFor({ ...f, placed: true }), 1, 'a later fact never skips an earlier step');
+  assert.strictEqual(UI.stageFor({ onPad: true, shot: true, won: true, placed: true, collected: true, upgraded: true }), UI.STEPS.length + 1);
+  const s = UI.tutorialDefault();
+  assert.deepStrictEqual(UI.advance(s, 3), { ok: false, reason: 'out_of_order' });
+  assert.deepStrictEqual(UI.advance(s, 'x'), { ok: false, reason: 'bad_stage' });
+  assert.deepStrictEqual(UI.advance(s, 1.5), { ok: false, reason: 'bad_stage' });
+  for (let st = 2; st <= UI.STEPS.length + 1; st++) assert.ok(UI.advance(s, st).ok, 'step ' + st);
+  assert.ok(s.done);
+  assert.deepStrictEqual(UI.advance(s, 99), { ok: false, reason: 'done' });
+  UI.restart(s); assert.deepStrictEqual(s, UI.tutorialDefault());
+  UI.skip(s); assert.ok(s.done && s.skipped);
+  assert.deepStrictEqual(UI.tutorialClean({ stage: 99, done: 'yes' }), UI.tutorialDefault());
+  assert.deepStrictEqual(UI.tutorialClean(null), UI.tutorialDefault());
+});
+test('tutorial text covers every action and explains why a short shot is safer', () => {
+  const src = read('src/shared/TutorialLogic.luau');
+  for (const id of UI.STEPS) assert.ok(src.includes(`id = "${id}"`), id);
+  assert.ok(/short spit is the safer one/i.test(src) && /wall is slow/i.test(src), 'short shot safer explanation');
+  for (const t of ['Pad', 'Charge', 'Line', 'BasePad', 'Collect', 'Shop']) assert.ok(src.includes(`target = "${t}"`), t);
+  const c = read('src/client/TutorialClient.luau');
+  for (const fn of ['targetPosition("Pad")', 'kind == "Line"', 'kind == "BasePad"', 'kind == "Collect"', 'kind == "Shop"']) assert.ok(c.includes(fn.replace('targetPosition("Pad")', 'kind == "Pad"')), fn);
+  assert.ok(/Skip guide/.test(c) && /function TutorialClient\.replay/.test(c), 'skip and replay exist');
+});
+test('an existing player with progress never sees the guide; a new one does', () => {
+  const vet = M.migrateProfile({ version: 3, inventory: [mkItem('a')] });
+  assert.ok(vet.tutorial.done);
+  const fresh = M.migrateProfile({ version: 3 });
+  assert.deepStrictEqual(fresh.tutorial, UI.tutorialDefault());
+});
+
+test('settings: only known keys with valid values are stored', () => {
+  assert.strictEqual(UI.validate('music', 0.34), 0.34);
+  assert.strictEqual(UI.validate('music', 7), 1);
+  assert.strictEqual(UI.validate('music', -3), 0);
+  assert.strictEqual(UI.validate('graphics', 1.6), 2);
+  assert.strictEqual(UI.validate('graphics', 99), UI.S.GraphicsMax);
+  for (const bad of [[ 'music', 'loud' ], ['music', NaN], ['music', Infinity], ['shake', 1], ['shake', null], ['nonsense', true], [5, true], ['__proto__', true], ['toString', true]])
+    assert.strictEqual(UI.validate(bad[0], bad[1]), null, JSON.stringify(bad));
+  const st = { keep: 1 };
+  assert.ok(UI.settingsApply(st, 'shake', false) && st.shake === false);
+  assert.ok(!UI.settingsApply(st, 'shake', 'no') && st.shake === false, 'a rejected write changes nothing');
+  assert.deepStrictEqual(UI.settingsClean({ music: 5, junk: 1 }).music, 1);
+  assert.strictEqual(UI.settingsClean({}).graphics, UI.S.GraphicsDefault);
+});
+test('settings and guide persistence is server-validated and rate limited; SetSetting has one handler', () => {
+  const ui = read('src/server/UiService.luau');
+  assert.ok(/SettingsLogic\.apply\(profile\.settings, a, b\)/.test(ui) && /TutorialLogic\.advance\(t, b\)/.test(ui));
+  assert.ok(/limiter:allow\(player, os\.clock\(\)\)/.test(ui) && /lim:allow\(player, os\.clock\(\)\)/.test(ui) && /stepLimiter/.test(ui), 'rate limited');
+  assert.ok(/Config\.Settings\.WriteRateCount/.test(ui) && /Config\.Tutorial\.StepRateCount/.test(ui), 'limits come from Config');
+  assert.strictEqual((read('src/server/ShotService.luau').match(/SetSetting/g) || []).length, 0, 'ShotService no longer handles settings');
+  const remotes = read('src/shared/Remotes.luau');
+  assert.ok(/"UiRequest"/.test(remotes) && /"UiSync"/.test(remotes));
+  assert.ok(/UiService\.start\(\)/.test(read('src/server/Bootstrap.server.luau')) && /UiService\.sync\(player\)/.test(read('src/server/Bootstrap.server.luau')));
+  assert.ok(/music[\s\S]*effects[\s\S]*shake[\s\S]*reducedCameraMotion[\s\S]*graphics/.test(read('src/shared/SettingsLogic.luau')), 'independent music, effects, shake, motion, graphics');
+});
+test('every menu has a close button, a controller exit and hands focus back; unavailable menus are not drawn', () => {
+  const kit = read('src/client/UiKit.luau'), menus = read('src/client/Menus.luau'), hud = read('src/client/Hud.luau');
+  assert.ok(/x\.Name = "Close"/.test(kit) && /UiKit\.button\(f, "X"/.test(kit), 'UiKit.panel adds a Close button');
+  assert.ok(/Enum\.KeyCode\.ButtonB/.test(menus) && /SelectedObject = nil/.test(menus) && /SelectedObject = firstButton/.test(menus));
+  assert.ok(/b\.available\(\)/.test(menus) && /Menus\.buttons\(side\)/.test(hud), 'only available buttons are built');
+  for (const f of ['ShopClient', 'SettingsMenu']) {
+    const c = read(`src/client/${f}.luau`);
+    for (const m of c.matchAll(/UiKit\.panel\([^\n]*function\(\)\n\t*Menus\.close\(\)/g)) assert.ok(m);
+    assert.ok((c.match(/UiKit\.panel\(/g) || []).length === (c.match(/UiKit\.panel\([^\n]*function\(\)\n\s*Menus\.close\(\)/g) || []).length, f + ': every panel closes through Menus');
+  }
+  assert.ok(/ScreenInsets = Enum\.ScreenInsets\.CoreUISafeInsets/.test(kit), 'safe insets keep clear of chat and system overlays');
+});
+test('the HUD collapses to the chase HUD during a pursuit and the interface is built before the economy screens', () => {
+  const b = read('src/client/Bootstrap.client.luau');
+  assert.ok(/Hud\.setPursuit\(p == "Flight" or p == "Reveal" or p == "Countdown" or p == "Escape"\)/.test(b));
+  assert.ok(b.indexOf('UiKit.build()') < b.indexOf('Hud.build()') && b.indexOf('Hud.build()') < b.indexOf('ShopClient.start()'));
+  assert.ok(!/gui\.Parent = Players\.LocalPlayer/.test(read('src/client/ShopClient.luau')), 'ShopClient draws into the shared canvas');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

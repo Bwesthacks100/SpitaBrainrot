@@ -25,6 +25,11 @@ local ChaseHud = require(script.Parent:WaitForChild("ChaseHud"))
 local ChaseClient = require(script.Parent:WaitForChild("ChaseClient"))
 local ShopClient = require(script.Parent:WaitForChild("ShopClient"))
 local CreatureAnimator = require(script.Parent:WaitForChild("CreatureAnimator"))
+local UiKit = require(script.Parent:WaitForChild("UiKit"))
+local Hud = require(script.Parent:WaitForChild("Hud"))
+local SettingsApply = require(script.Parent:WaitForChild("SettingsApply"))
+local SettingsMenu = require(script.Parent:WaitForChild("SettingsMenu"))
+local TutorialClient = require(script.Parent:WaitForChild("TutorialClient"))
 local LaunchMath = require(Shared:WaitForChild("LaunchMath"))
 local RunService = game:GetService("RunService")
 
@@ -33,11 +38,16 @@ local chargeBegin = Remotes.get("ChargeBegin")
 local chargeRelease = Remotes.get("ChargeRelease")
 local chargeCancel = Remotes.get("ChargeCancel")
 
+UiKit.build()
+SettingsApply.apply({}) -- defaults until the server's saved settings arrive
 ChargeMeter.build()
 ChargeMeter.refreshMotionButton()
 ChaseHud.build()
 ChaseClient.start()
+Hud.build()
+SettingsMenu.build(TutorialClient.replay)
 ShopClient.start()
+TutorialClient.start()
 task.spawn(CreatureAnimator.start)
 
 local function setReduced(on: boolean)
@@ -118,4 +128,23 @@ Remotes.get("ProfileSync").OnClientEvent:Connect(function(best: number, settings
 	ChargeMeter.refreshMotionButton()
 end)
 
+-- Saved settings and first-run progress (UiService); the pursuit collapses the HUD to the chase HUD.
+Remotes.get("UiSync").OnClientEvent:Connect(function(s: any)
+	if type(s) ~= "table" then
+		return
+	end
+	if s.settings then
+		SettingsApply.apply(s.settings)
+		ChargeMeter.refreshMotionButton()
+		SettingsMenu.refresh()
+	end
+end)
+Remotes.get("RunState").OnClientEvent:Connect(function(st: any)
+	if st and st.userId == player.UserId then
+		local p = st.phase
+		Hud.setPursuit(p == "Flight" or p == "Reveal" or p == "Countdown" or p == "Escape")
+	end
+end)
+
+Remotes.get("UiRequest"):FireServer("sync")
 Remotes.get("ProfileSync"):FireServer() -- request the initial profile once handlers are connected

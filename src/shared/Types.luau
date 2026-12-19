@@ -9,7 +9,13 @@ export type RarityName = string
 
 export type Settings = {
 	reducedCameraMotion: boolean,
+	shake: boolean,
+	music: number, -- 0..1
+	effects: number, -- 0..1
+	graphics: number, -- 1..3
 }
+
+export type Tutorial = { stage: number, done: boolean, skipped: boolean }
 
 export type InventoryItem = {
 	id: string, -- unique instance id, assigned by the server when the creature is rolled
@@ -38,6 +44,7 @@ export type Profile = {
 	speedLevel: number,
 	bestDistance: number,
 	settings: Settings,
+	tutorial: Tutorial,
 	lastLogout: number,
 	inventory: { InventoryItem },
 	placements: { [string]: string }, -- pad index ("1".."64") -> item id
