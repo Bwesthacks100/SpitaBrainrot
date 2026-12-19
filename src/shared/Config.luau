@@ -383,6 +383,7 @@ Config.Ui = {
 	LeaderboardReserve = 300, -- kept free at the top-right of keyboard devices (player list)
 	IndexCellWidth = 140, -- Index cells are wide enough for the longest creature name at the readable minimum
 	IndexCellHeight = 150,
+	HeaderMinHeight = 52, -- menu header (title + close button); grows with the scaled close button
 	PanelMaxWidth = 560,
 	PanelMaxHeight = 640,
 	NoticeSeconds = 4,

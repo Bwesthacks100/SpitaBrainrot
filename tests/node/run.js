@@ -2062,5 +2062,25 @@ test('guide polling cadence is Config and never slower than the retry window', (
   const old = { poll: 0.5 }; assert.ok(old.poll > 0.1, 'model of the bug: a retry window of 0.1 s could not beat a hardcoded 0.5 s poll; now both come from Config');
 });
 
+console.log('Review fixes 5 (Finn): header never overlaps content');
+test('menu header: the scaled close button (4..4+touch) never overlaps the first controls or the title, on every device', () => {
+  for (const [name, w, h, touch, cons] of DEVICES) {
+    const l = UI.rects(w, h, touch, cons, 3, 1), t = l.button; // close button side, design px
+    const header = UI.headerHeight(l.scale);
+    const close = { x: UI.U.PanelMaxWidth - 8 - t, y: 4, w: t, h: t };
+    const content = { x: 6, y: header, w: UI.U.PanelMaxWidth - 12, h: 100 }; // scroller / first controls
+    assert.ok(!UI.overlaps(close, content), `${name}: close ${JSON.stringify(close)} vs content at ${header}`);
+    assert.ok(header >= 4 + t, `${name}: header ${header} covers the close button`);
+    const titleW = UI.U.PanelMaxWidth - (t + 28) + 12; // title spans x=12..panel-(t+16)
+    assert.ok(12 + (UI.U.PanelMaxWidth - (t + 28)) <= close.x, `${name}: title ends before the close button`);
+  }
+  // the failing case from the review: 390x844 phone at the minimum scale
+  const l = UI.rects(390, 844, true, false, 3, 1); assert.strictEqual(l.scale, UI.U.ScaleMin);
+  assert.ok(UI.headerHeight(l.scale) > 52, 'the old fixed 52 px header was too short for a 74 px close button');
+  const k = read('src/client/UiKit.luau');
+  assert.ok(/math\.max\(top, UiKit\.headerHeight\(\)\)/.test(k) && /x\.Size = UDim2\.fromOffset\(touch, touch\)/.test(k) && /UiLayout\.headerHeight\(l\.scale\)/.test(k));
+  assert.ok(/UiKit\.headerHeight\(\)/.test(read('src/client/ShopClient.luau')), 'the shop panel content starts below the header too');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

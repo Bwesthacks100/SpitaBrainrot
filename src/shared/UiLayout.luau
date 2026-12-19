@@ -77,6 +77,12 @@ function UiLayout.rail(count: number, avail: number, size: number): Rail
 	}
 end
 
+-- Height of a menu header in design pixels: the close button (a touch target) plus its margins, never
+-- below HeaderMinHeight. Content below the header starts here so nothing shares the close button's area.
+function UiLayout.headerHeight(scale: number): number
+	return math.max(U.HeaderMinHeight, UiLayout.button(scale) + 12)
+end
+
 -- A centred menu panel: at most the configured size, never closer than `margin` to an edge.
 function UiLayout.panel(designW: number, designH: number, margin: number): Rect
 	local w = math.min(U.PanelMaxWidth, designW - 2 * margin)

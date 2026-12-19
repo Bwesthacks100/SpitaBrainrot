@@ -196,3 +196,9 @@ Fixes: (1) ProgressionClient lists rebuild only when a structural key changes (a
 - ChargeMeter's motion button (outside UiKit) is now Config.Ui.TouchMinPixels high.
 - Guide cadence: `Config.Tutorial.AdvancePollSeconds` / `PadPollSeconds`, tested to be no slower than the retry window.
 - Unchanged: real touch/mouse/controller activation and real chat/system overlay checks remain pending for a human tester.
+
+## T-023 | 2026-12-19 | review round 5 (Finn) | Node v22; Studio working copy on the iphone_13 preset (closed afterwards, nothing saved)
+`npm test` -> 225 passed, 0 failed (1 new). Studio: ProgressionSpec, InterfaceSpec, EconomySpec, ChaseSpec, LaunchSpec 0 failures.
+- Defect: at scale 0.6 the close button is enlarged to 74 design px (y 4..78) but menu content began at a fixed y = 52, so the first controls (Settings Music "+") shared the close button's touch area. Fix: the header is sized from the scaled close button (`UiLayout.headerHeight` = max(52, button + 12)); `UiKit.panel` sizes the X and title from it, `UiKit.scroller` starts below it (re-laid out on every scale change), the shop panel's content positions follow it. Node regression: for all 13 device presets the close rectangle never intersects the content rectangle and the title ends before the X; includes the reported 390x844 case (old 52 px header < 74 px button).
+- Live (iphone_13, scale 0.6; caveat: the simulator reported Portrait but the viewport stayed landscape 749x388, the known harness gotcha, so the scale-driven geometry was tested rather than the exact 390 px width): in Settings, Items, Index, Rebirth, Fusion and Machine the Close button measured 44 screen px and no button or label rectangle overlapped it (0 overlaps in all six); screenshot shows Music row below the X.
+- Owner waiver (DECISIONS 2026-12-19) still covers real-input onboarding, every-button/close activation and chat/system overlays.

@@ -28,6 +28,7 @@ function rail(count, avail, size) {
   const rows = Math.min(count, perColumn);
   return { size, perColumn, columns, width: columns > 0 ? columns * size + (columns - 1) * gap : 0, height: rows > 0 ? rows * size + (rows - 1) * gap : 0 };
 }
+const headerHeight = (scale) => Math.max(U.HeaderMinHeight, buttonFor(scale) + 12);
 function panel(dw, dh, margin) {
   const w = Math.min(U.PanelMaxWidth, dw - 2 * margin), h = Math.min(U.PanelMaxHeight, dh - 2 * margin);
   return { x: (dw - w) / 2, y: (dh - h) / 2, w, h };
@@ -116,4 +117,4 @@ function settingsClean(raw) {
 }
 function settingsApply(settings, key, value) { const v = validate(key, value); if (v === null) return false; settings[key] = v; return true; }
 
-module.exports = { U, T, S, classify, scaleFor, marginFor, buttonFor, rail, panel, overlaps, inside, rects, STEPS, tutorialDefault, tutorialClean, stageFor, nextRequest, advance, skip, restart, veteran, KEYS, validate, settingsDefaults, settingsClean, settingsApply };
+module.exports = { headerHeight, U, T, S, classify, scaleFor, marginFor, buttonFor, rail, panel, overlaps, inside, rects, STEPS, tutorialDefault, tutorialClean, stageFor, nextRequest, advance, skip, restart, veteran, KEYS, validate, settingsDefaults, settingsClean, settingsApply };

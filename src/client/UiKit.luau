@@ -256,6 +256,7 @@ function UiKit.panel(name: string, title: string, onClose: () -> (), height: num
 	stroke.Parent = f
 	local t = UiKit.label(f, UDim2.new(1, -64, 0, 36), UDim2.new(0, 12, 0, 6), 24)
 	t.Text = title
+	t.TextTruncate = Enum.TextTruncate.AtEnd
 	t.TextXAlignment = Enum.TextXAlignment.Left
 	t.TextColor3 = UiKit.colors.title
 	local x = UiKit.button(f, "X", UDim2.fromOffset(44, 44), UiKit.colors.danger, onClose)
@@ -263,6 +264,9 @@ function UiKit.panel(name: string, title: string, onClose: () -> (), height: num
 	x.AnchorPoint = Vector2.new(1, 0)
 	x.Position = UDim2.new(1, -8, 0, 4)
 	local function fit(l: UiLayout.Layout)
+		local touch = UiLayout.button(l.scale) -- the close button is a real touch target: size the header around it
+		x.Size = UDim2.fromOffset(touch, touch)
+		t.Size = UDim2.new(1, -(touch + 28), 0, math.min(36, touch))
 		local r = UiLayout.panel(l.designW, l.designH, l.margin)
 		local h = if height then math.min(height, r.h) else r.h
 		f.Position = UDim2.fromOffset(r.x, r.y + (r.h - h) / 2)
@@ -272,10 +276,23 @@ function UiKit.panel(name: string, title: string, onClose: () -> (), height: num
 	return f, t
 end
 
+-- Design-pixel height of a menu header at the current scale (see UiLayout.headerHeight).
+function UiKit.headerHeight(): number
+	local l = UiKit.layout
+	return if l then UiLayout.headerHeight(l.scale) else Config.Ui.HeaderMinHeight
+end
+
+-- `top` is the least space above the list; it is raised to the scaled header so the first controls
+-- never overlap the close button.
 function UiKit.scroller(parent: Instance, top: number, bottom: number): ScrollingFrame
 	local s = Instance.new("ScrollingFrame")
-	s.Size = UDim2.new(1, -12, 1, -(top + bottom))
-	s.Position = UDim2.new(0, 6, 0, top)
+	local function place()
+		local inset = math.max(top, UiKit.headerHeight())
+		s.Size = UDim2.new(1, -12, 1, -(inset + bottom))
+		s.Position = UDim2.new(0, 6, 0, inset)
+	end
+	place()
+	UiKit.onLayout(place, s)
 	s.BackgroundTransparency = 1
 	s.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	s.CanvasSize = UDim2.new()

@@ -388,6 +388,11 @@ function ShopClient.build()
 	rowF.Position = UDim2.new(0, 10, 0, 134)
 	rowF.Parent = shopFrame
 	UiKit.tall(rowF, 70, 10)
+	UiKit.onLayout(function() -- content starts below the (scaled) close button
+		local h = UiKit.headerHeight()
+		shopStats.Position = UDim2.new(0, 10, 0, h)
+		rowF.Position = UDim2.new(0, 10, 0, h + 82)
+	end, rowF)
 	feedback = label(shopFrame, UDim2.new(1, -20, 0, 26), UDim2.new(0, 10, 1, -34), 15)
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
