@@ -45,7 +45,7 @@ const boardById = (id) => S.Boards.find((b) => b.id === id) || null;
 
 // ---- SocialLogic ----
 const findItem = (p, id) => { if (typeof id !== 'string') return [null, null]; const i = p.inventory.findIndex((x) => x.id === id); return i < 0 ? [null, null] : [p.inventory[i], i]; };
-const capacity = (p) => M.storageCapacity(p.upgrades.Storage || 0);
+const capacity = (p) => M.storageCapacity(p.upgrades.Storage || 0) + M.storeHook.storage(p);
 const hasRoomFor = (p, leaving, arriving) => arriving <= leaving || p.inventory.length - leaving + arriving <= capacity(p);
 function transact(p, fn) {
   const backup = clone(p);

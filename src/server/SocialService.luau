@@ -766,12 +766,15 @@ function SocialService.start(h: { busy: (Player) -> boolean, changed: (Player) -
 			SocialService.pushBoards()
 		end
 	end)
-	pcall(function()
-		MessagingService:SubscribeAsync(S.GlobalTopic, function(msg)
-			local d = msg.Data
-			if type(d) == "table" and d.job ~= game.JobId and type(d.text) == "string" then
-				announceLocal("global", "Worldwide: " .. d.text, d.data)
-			end
+	-- SubscribeAsync can block for a long time (or forever in an unpublished place): never on the bootstrap thread.
+	task.spawn(function()
+		pcall(function()
+			MessagingService:SubscribeAsync(S.GlobalTopic, function(msg)
+				local d = msg.Data
+				if type(d) == "table" and d.job ~= game.JobId and type(d.text) == "string" then
+					announceLocal("global", "Worldwide: " .. d.text, d.data)
+				end
+			end)
 		end)
 	end)
 end

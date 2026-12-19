@@ -42,6 +42,22 @@ return function(): number
 		end
 		return p
 	end
+	local function same(a: any, b: any): boolean
+		if type(a) == "table" and type(b) == "table" then
+			for k, v in a do
+				if not same(v, b[k]) then
+					return false
+				end
+			end
+			for k in b do
+				if a[k] == nil then
+					return false
+				end
+			end
+			return true
+		end
+		return a == b
+	end
 	local function copy(t: any): any
 		return HttpService:JSONDecode(HttpService:JSONEncode(t))
 	end
@@ -138,7 +154,7 @@ return function(): number
 	local bad = EventsLogic.chest(f, ctx(1e6, function()
 		error("boom")
 	end))
-	check("a failed grant restores the profile and can be retried", bad.reason == "failed" and HttpService:JSONEncode(copy(f)) == HttpService:JSONEncode(snapshot) and EventsLogic.chest(f, ctx(1e6)).ok)
+	check("a failed grant restores the profile and can be retried", bad.reason == "failed" and same(f, snapshot) and EventsLogic.chest(f, ctx(1e6)).ok)
 
 	-- missions
 	local mp = prof()

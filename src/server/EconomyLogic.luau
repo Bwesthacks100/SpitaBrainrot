@@ -12,6 +12,7 @@ local WorldData = require(Shared:WaitForChild("WorldData"))
 local Types = require(Shared:WaitForChild("Types"))
 local ProgressionMath = require(Shared:WaitForChild("ProgressionMath"))
 local BonusLogic = require(script.Parent:WaitForChild("BonusLogic"))
+local StoreLogic = require(script.Parent:WaitForChild("StoreLogic"))
 
 local EconomyLogic = {}
 
@@ -41,12 +42,16 @@ local function earned(profile: Types.Profile, amount: number)
 end
 
 -- Room for one more creature (Storage upgrade). Checked when a run starts.
+function EconomyLogic.capacity(profile: Types.Profile): number
+	return EconomyMath.storageCapacity(profile.upgrades.Storage or 0) + StoreLogic.storageBonus(profile)
+end
+
 function EconomyLogic.hasRoom(profile: Types.Profile): boolean
-	return EconomyMath.hasRoom(#profile.inventory, profile.upgrades.Storage or 0)
+	return #profile.inventory < EconomyLogic.capacity(profile)
 end
 
 function EconomyLogic.slots(profile: Types.Profile): number
-	return EconomyMath.slotCount(profile.baseLevel)
+	return math.min(Config.Economy.Slots[#Config.Economy.Slots], EconomyMath.slotCount(profile.baseLevel) + StoreLogic.slotBonus(profile))
 end
 
 -- Returns a pad index as an integer inside the base, or nil.
@@ -90,7 +95,7 @@ function EconomyLogic.padRate(profile: Types.Profile, pad: number): number
 	end
 	local pr = profile.progression -- permanent rebirth / prestige income
 	local permanent = if pr then ProgressionMath.incomeMultiplier(pr.rebirths, pr.prestige) else 1
-	return EconomyMath.itemIncome(item.rarity, item.mutation) * EconomyMath.incomeMultiplier(profile.upgrades.Income or 0) * permanent * BonusLogic.income()
+	return EconomyMath.itemIncome(item.rarity, item.mutation) * EconomyMath.incomeMultiplier(profile.upgrades.Income or 0) * permanent * BonusLogic.income() * StoreLogic.income(profile)
 end
 
 -- Base total with the Income upgrade applied: sum over occupied pads.
@@ -297,7 +302,7 @@ function EconomyLogic.accrue(profile: Types.Profile, dt: number): number
 end
 
 function EconomyLogic.offlineRate(profile: Types.Profile): number
-	return EconomyMath.offlineRate(profile.upgrades.Offline or 0)
+	return math.min(1, EconomyMath.offlineRate(profile.upgrades.Offline or 0) + StoreLogic.offlineBonus(profile))
 end
 
 -- Converts the time since `lastLogout` into pending offline earnings, exactly once per logout
@@ -411,7 +416,7 @@ function EconomyLogic.snapshot(profile: Types.Profile): { [string]: any }
 		money = profile.money, rate = rate, effectiveRate = EconomyMath.effectiveRate(rate), baseLevel = profile.baseLevel,
 		assist = EconomyMath.assistBonus(profile.upgrades.Assist or 0),
 		spit = { equipped = profile.spit, styles = styles }, slots = EconomyLogic.slots(profile), pads = pads, upgrades = upgrades, items = items,
-		storage = { used = #profile.inventory, capacity = EconomyMath.storageCapacity(profile.upgrades.Storage or 0) },
+		storage = { used = #profile.inventory, capacity = EconomyLogic.capacity(profile) },
 		offline = {
 			pending = profile.offline.pending, away = profile.offline.away,
 			estimate = EconomyMath.dailyEstimate(rate, EconomyLogic.offlineRate(profile)),

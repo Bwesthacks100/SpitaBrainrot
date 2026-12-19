@@ -16,6 +16,7 @@ local Util = require(Shared:WaitForChild("Util"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local EconomyLogic = require(script.Parent:WaitForChild("EconomyLogic"))
+local StoreLogic = require(script.Parent:WaitForChild("StoreLogic"))
 local WorldBuilder = require(script.Parent:WaitForChild("WorldBuilder"))
 
 local EconomyService = {}
@@ -426,6 +427,9 @@ function EconomyService.start(profileChanged: ((Player) -> ())?)
 				local profile = DataService.get(p)
 				if profile then
 					EconomyLogic.accrue(profile, dt)
+					if StoreLogic.autoCollect(profile) then
+						EconomyLogic.collectAll(profile) -- the Auto Collect pass: entitlement checked by the server
+					end
 					DataService.markDirty(p)
 					refreshBase(p)
 					sync(p)

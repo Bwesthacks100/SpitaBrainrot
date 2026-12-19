@@ -23,6 +23,8 @@ local ProgressionService = require(script.Parent:WaitForChild("ProgressionServic
 local ChaseService = require(script.Parent:WaitForChild("ChaseService"))
 local SocialService = require(script.Parent:WaitForChild("SocialService"))
 local EventsService = require(script.Parent:WaitForChild("EventsService"))
+local StoreService = require(script.Parent:WaitForChild("StoreService"))
+local StoreLogic = require(script.Parent:WaitForChild("StoreLogic"))
 
 print("[Spit] server bootstrap")
 
@@ -48,7 +50,7 @@ end
 local function sync(player: Player)
 	local profile = DataService.get(player)
 	if profile then
-		Remotes.get("ProfileSync"):FireClient(player, profile.bestDistance, profile.settings, profile.power, profile.speedLevel)
+		Remotes.get("ProfileSync"):FireClient(player, profile.bestDistance, profile.settings, profile.power * StoreLogic.power(profile), profile.speedLevel * StoreLogic.speed(profile))
 	end
 end
 
@@ -59,6 +61,7 @@ local function onJoin(player: Player)
 	ProgressionService.sync(player)
 	SocialService.onJoin(player)
 	EventsService.onJoin(player)
+	StoreService.onJoin(player)
 	for slot, owner in slots do
 		if owner == player then
 			EconomyService.attach(player, slot)
@@ -107,6 +110,13 @@ EventsService.start({
 		sync(player)
 	end,
 	announce = SocialService.announce,
+})
+
+StoreService.start({
+	changed = function(player)
+		EconomyService.refresh(player)
+		sync(player)
+	end,
 })
 
 -- A client that connects after the push above asks again.

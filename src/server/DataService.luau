@@ -18,6 +18,7 @@ local TutorialLogic = require(Shared:WaitForChild("TutorialLogic"))
 local WorldData = require(Shared:WaitForChild("WorldData"))
 local SocialMath = require(Shared:WaitForChild("SocialMath"))
 local EventsMath = require(Shared:WaitForChild("EventsMath"))
+local StoreLogic = require(script.Parent:WaitForChild("StoreLogic"))
 
 local DataService = {}
 
@@ -73,7 +74,7 @@ function DataService.defaultProfile(): Types.Profile
 	local social = SocialMath.defaults()
 	local events = EventsMath.defaults()
 	return {
-		events = events, cosmetics = {},
+		events = events, cosmetics = {}, store = StoreLogic.defaults(),
 		records = social.records, achievements = social.achievements, mailbox = social.mailbox, transfers = social.transfers, trades = social.trades, social = social.social,
 		version = Config.Data.Version,
 		money = 0,
@@ -166,6 +167,11 @@ migrations[5] = function(raw)
 	EventsMath.clean(raw)
 end
 
+-- v6 -> v7: entitlements (passes, timed boosts) and the receipt log.
+migrations[6] = function(raw)
+	StoreLogic.clean(raw)
+end
+
 function DataService.migrate(raw: any): Types.Profile?
 	if type(raw) ~= "table" then
 		return nil
@@ -194,6 +200,7 @@ function DataService.migrate(raw: any): Types.Profile?
 	end
 	SocialMath.clean(raw)
 	EventsMath.clean(raw)
+	StoreLogic.clean(raw)
 	raw.settings = SettingsLogic.clean(raw.settings)
 	raw.tutorial = TutorialLogic.clean(raw.tutorial)
 	local pr = raw.progression

@@ -34,6 +34,7 @@ local ProgressionClient = require(script.Parent:WaitForChild("ProgressionClient"
 local RebirthEffects = require(script.Parent:WaitForChild("RebirthEffects"))
 local SocialClient = require(script.Parent:WaitForChild("SocialClient"))
 local EventsClient = require(script.Parent:WaitForChild("EventsClient"))
+local StoreClient = require(script.Parent:WaitForChild("StoreClient"))
 local LaunchMath = require(Shared:WaitForChild("LaunchMath"))
 local RunService = game:GetService("RunService")
 
@@ -55,6 +56,7 @@ TutorialClient.start()
 ProgressionClient.start()
 SocialClient.start()
 EventsClient.start()
+StoreClient.start()
 RebirthEffects.start()
 Remotes.get("ShopOpen").OnClientEvent:Connect(function(kind: string)
 	if kind == "Tutorial" then

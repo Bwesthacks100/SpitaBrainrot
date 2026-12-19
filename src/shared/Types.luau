@@ -109,6 +109,7 @@ export type Profile = {
 	trades: { done: { [string]: number }, log: { { [string]: any } } }, -- applied txn ids (replay guard) and the display log
 	social: { tradeOptIn: boolean, visitsOpen: boolean },
 	events: any, -- EventsMath.defaults(): chest, login streak, playtime, missions, calendar, welcome-back, world-event claims
+	store: { owned: { [string]: boolean }, timed: { [string]: number }, receipts: { [string]: any } }, -- entitlements, timed boosts and the idempotency log of processed receipts
 	cosmetics: { [string]: boolean }, -- granted cosmetics (spit style ids)
 }
 

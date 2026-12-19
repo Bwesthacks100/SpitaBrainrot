@@ -17,6 +17,7 @@ local SocialMath = require(Shared:WaitForChild("SocialMath"))
 local Types = require(Shared:WaitForChild("Types"))
 local Util = require(Shared:WaitForChild("Util"))
 local ProgressionLogic = require(script.Parent:WaitForChild("ProgressionLogic"))
+local StoreLogic = require(script.Parent:WaitForChild("StoreLogic"))
 
 local S = Config.Social
 local SocialLogic = {}
@@ -42,7 +43,7 @@ end
 
 -- Room for `extra` more creatures after `leaving` have gone.
 function SocialLogic.capacity(profile: Types.Profile): number
-	return EconomyMath.storageCapacity(profile.upgrades.Storage or 0)
+	return EconomyMath.storageCapacity(profile.upgrades.Storage or 0) + StoreLogic.storageBonus(profile)
 end
 
 local function hasRoomFor(profile: Types.Profile, leaving: number, arriving: number): boolean

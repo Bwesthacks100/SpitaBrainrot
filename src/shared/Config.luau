@@ -611,8 +611,40 @@ Config.WorldEventLooks = {
 	doubleincome = { Tint = Color3.fromRGB(255, 240, 160), Particle = Color3.fromRGB(255, 230, 80), Rate = 24, Fall = 30 },
 }
 
+-- Store (11). EVERY product ships disabled with Id = nil: no invented IDs, no live spend. A product becomes
+-- purchasable only when ALL of these hold: RulesVerified = 1 (the owner checked it against the current
+-- platform rules, including indirect paid randomness and eligibility), Enabled = true and Id is a real
+-- Roblox id. Core progression stays free; nothing here is random, timed against the player or discounted.
+-- Kind "pass" = game pass (ownership is re-read from Roblox on the server); "product" = developer product (ProcessReceipt).
+-- Effects: vip (income + title), money / power / speed (multiplier Value), autocollect, storage (+Value slots), slots (+Value pads),
+-- offline (+Value of the offline rate), cosmetic (Value = spit style id), timedIncome / timedSpeed (Value x for Seconds), cash (Money).
+Config.Store = {
+	StoreRateCount = 6,
+	StoreRateWindow = 5,
+	PromptCooldownSeconds = 5,
+	RulesVerified = 0, -- 0 until the owner has verified the catalog against current platform rules
+	ReceiptKeep = 500, -- processed purchase ids remembered (idempotency log)
+	VipIncome = 0.1, -- extra income fraction for VIP
+	TimedBoostMaxSeconds = 86400, -- stacked timed boosts never run past this far ahead
+}
+
+Config.Products = {
+	{ Key = "vip", Name = "VIP", Kind = "pass", Enabled = false, Id = nil, Effect = "vip", Value = 0.1, Desc = "A VIP title and +10% income." },
+	{ Key = "double_money", Name = "Double Money", Kind = "pass", Enabled = false, Id = nil, Effect = "money", Value = 2, Desc = "Pads earn twice as much." },
+	{ Key = "double_power", Name = "Double Power", Kind = "pass", Enabled = false, Id = nil, Effect = "power", Value = 2, Desc = "Your spits travel with twice the power." },
+	{ Key = "double_speed", Name = "Double Speed", Kind = "pass", Enabled = false, Id = nil, Effect = "speed", Value = 2, Desc = "Your runner moves with twice the speed level." },
+	{ Key = "auto_collect", Name = "Auto Collect", Kind = "pass", Enabled = false, Id = nil, Effect = "autocollect", Value = 1, Desc = "Pad cash is collected for you." },
+	{ Key = "storage", Name = "Extra Storage", Kind = "pass", Enabled = false, Id = nil, Effect = "storage", Value = 25, Desc = "Room for 25 more creatures." },
+	{ Key = "base_slots", Name = "Extra Pads", Kind = "pass", Enabled = false, Id = nil, Effect = "slots", Value = 4, Desc = "Four more display pads in your base." },
+	{ Key = "galaxy_spit", Name = "Galaxy Spit", Kind = "pass", Enabled = false, Id = nil, Effect = "cosmetic", Value = "galaxy", Desc = "The Galaxy spit style." },
+	{ Key = "offline_boost", Name = "Offline Boost", Kind = "pass", Enabled = false, Id = nil, Effect = "offline", Value = 0.25, Desc = "Earn 25% more while you are away." },
+	{ Key = "income_hour", Name = "Income Hour", Kind = "product", Enabled = false, Id = nil, Effect = "timedIncome", Value = 2, Seconds = 3600, Desc = "Double income for one hour." },
+	{ Key = "speed_hour", Name = "Speed Hour", Kind = "product", Enabled = false, Id = nil, Effect = "timedSpeed", Value = 2, Seconds = 3600, Desc = "Double speed level for one hour." },
+	{ Key = "cash_pack", Name = "Cash Pack", Kind = "product", Enabled = false, Id = nil, Effect = "cash", Money = 25000, Desc = "A fixed $25,000. Always the same amount." },
+}
+
 Config.Data = {
-	Version = 6,
+	Version = 7,
 	StoreName = "SpitBrainrotProfiles",
 	DevSuffix = "_Dev", -- Studio and unpublished places never touch production keys
 	KeyPrefix = "player_",

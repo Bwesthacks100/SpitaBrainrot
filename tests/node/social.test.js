@@ -326,6 +326,10 @@ module.exports = function register({ test, assert, read }) {
     for (const r of ['SocialRequest', 'SocialReply', 'SocialSync', 'SocialAnnounce']) assert.ok(read('src/shared/Remotes.luau').includes('"' + r + '"'), r);
     assert.ok(/SocialService\.start\(/.test(read('src/server/Bootstrap.server.luau')) && /SocialService\.onJoin\(player\)/.test(read('src/server/Bootstrap.server.luau')));
   });
+  test('Luau SocialService.start never blocks the bootstrap thread (SubscribeAsync runs in task.spawn) and the other services start after it', () => {
+    const sv = read('src/server/SocialService.luau'); assert.ok(/task\.spawn\(function\(\)\s+pcall\(function\(\)\s+MessagingService:SubscribeAsync/.test(sv));
+    const b = read('src/server/Bootstrap.server.luau'); assert.ok(b.indexOf('SocialService.start(') < b.indexOf('EventsService.start(') && b.indexOf('EventsService.start(') < b.indexOf('StoreService.start('));
+  });
   test('Luau DataService: v5 migration fills the social fields and a peek never writes', () => {
     const d = read('src/server/DataService.luau');
     assert.ok(/migrations\[4\] = function\(raw\)\s+SocialMath\.clean\(raw\)/.test(d));

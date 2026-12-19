@@ -20,6 +20,7 @@ local ChaseService = require(script.Parent:WaitForChild("ChaseService"))
 local ChaseMath = require(Shared:WaitForChild("ChaseMath"))
 local EconomyMath = require(Shared:WaitForChild("EconomyMath"))
 local EconomyLogic = require(script.Parent:WaitForChild("EconomyLogic"))
+local StoreLogic = require(script.Parent:WaitForChild("StoreLogic"))
 local WorldData = require(Shared:WaitForChild("WorldData"))
 
 local ShotService = {}
@@ -105,7 +106,7 @@ function ShotService.start(onPlaced: ((Player) -> ())?)
 			return rejectTo(player, "no_profile")
 		end
 		local onPad, origin = padOk(player)
-		local r = ShotLogic.release(stateFor(player), os.clock(), claimed, onPad, profile.power, profile.speedLevel, EconomyMath.assistBonus(profile.upgrades.Assist or 0))
+		local r = ShotLogic.release(stateFor(player), os.clock(), claimed, onPad, profile.power * StoreLogic.power(profile), profile.speedLevel * StoreLogic.speed(profile), EconomyMath.assistBonus(profile.upgrades.Assist or 0))
 		if not r.ok or not origin then
 			ChaseService.onCancel(player)
 			return rejectTo(player, r.reason or "no_character")
@@ -125,7 +126,7 @@ function ShotService.start(onPlaced: ((Player) -> ())?)
 		-- rarity, wall speed and spare seconds stay on the logical distance.
 		local landing = WorldData.localDistance(logical)
 		local impact = logicalImpact + WorldBuilder.Forward * (landing - logical)
-		local spare = LaunchMath.spareSeconds(logical, profile.speedLevel)
+		local spare = LaunchMath.spareSeconds(logical, profile.speedLevel * StoreLogic.speed(profile))
 		local result: Types.ShotResult = {
 			userId = player.UserId,
 			ok = true,

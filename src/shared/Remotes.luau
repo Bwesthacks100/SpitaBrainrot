@@ -32,6 +32,9 @@ local NAMES = {
 	"EventsRequest", -- client -> server (action: string, a: any); chest, login, playtime, mission, calendar, returning, sync
 	"EventsReply", -- server -> client (action: string, ok: boolean, reason: string?, data: table?)
 	"EventsSync", -- server -> client (EventsService snapshot); display only
+	"StoreRequest", -- client -> server (action: "sync" | "prompt", key: string); a prompt only opens for an available product, nothing is granted by a client
+	"StoreReply", -- server -> client (action: string, ok: boolean, reason: string?)
+	"StoreSync", -- server -> client (StoreLogic.snapshot); display only
 	"UiSync", -- server -> client ({ settings = Types.Settings, tutorial = Types.Tutorial }); display only
 }
 

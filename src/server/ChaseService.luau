@@ -22,6 +22,7 @@ local WorldData = require(Shared:WaitForChild("WorldData"))
 local CreatureModel = require(Shared:WaitForChild("CreatureModel"))
 local EconomyMath = require(Shared:WaitForChild("EconomyMath"))
 local EconomyLogic = require(script.Parent:WaitForChild("EconomyLogic"))
+local StoreLogic = require(script.Parent:WaitForChild("StoreLogic"))
 local ProgressionLogic = require(script.Parent:WaitForChild("ProgressionLogic"))
 
 local ChaseService = {}
@@ -296,7 +297,7 @@ local function resolveOutcome(rec: Rec, outcome: Types.RunOutcome, result: RunLo
 		state.rarity = result.awarded.rarity
 		state.income = EconomyMath.itemIncome(result.awarded.rarity, result.awarded.mutation)
 	elseif outcome == "captured" then
-		state.suggestion = ChaseMath.suggestion(rec.logical, if profile then profile.speedLevel else rec.speedLevel)
+		state.suggestion = ChaseMath.suggestion(rec.logical, if profile then profile.speedLevel * StoreLogic.speed(profile) else rec.speedLevel)
 		state.spare = LaunchMath.spareSeconds(rec.logical, rec.speedLevel)
 	end
 	destroyCarry(rec)
@@ -493,7 +494,7 @@ function ChaseService.onLaunch(player: Player, shot: Shot, profile: Types.Profil
 		acquired = os.time(),
 	}
 	rec.landing, rec.logical, rec.impact, rec.origin, rec.speedLevel =
-		shot.landing, shot.logical, shot.impact, shot.origin, profile.speedLevel
+		shot.landing, shot.logical, shot.impact, shot.origin, profile.speedLevel * StoreLogic.speed(profile)
 	rec.item = item
 	rec.zoneRarity, rec.luckLevel, rec.mutationLevel = rarity, (profile.upgrades.Luck or 0) + ProgressionLogic.luckLevels(profile) + bonusLuckLevels(player), (profile.upgrades.Mutation or 0) + bonusLevels(player, { "EventMutation" }, Config.Upgrades.Mutation.Step)
 	-- Compressed travel: the run is balanced in logical studs, played in physical studs. Wall start,
@@ -502,7 +503,7 @@ function ChaseService.onLaunch(player: Player, shot: Shot, profile: Types.Profil
 	local scale = if shot.logical > 0 then math.min(1, shot.landing / shot.logical) else 1
 	rec.wallSpeed = ChaseMath.wallSpeed(shot.logical) * scale
 	rec.wallStart = ChaseMath.wallStart(shot.logical) * scale
-	rec.runnerSpeed = LaunchMath.runnerSpeed(profile.speedLevel) * scale
+	rec.runnerSpeed = LaunchMath.runnerSpeed(profile.speedLevel * StoreLogic.speed(profile)) * scale
 	rec.wallTime = ChaseMath.wallCrossTime(rec.wallStart, rec.wallSpeed, 0)
 	rec.saved, rec.recoverAt = nil, nil
 	RunLogic.launch(rec.logic, item, now(), shot.flightTime)
