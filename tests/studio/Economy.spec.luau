@@ -49,7 +49,7 @@ return function(): number
 	q.money = 1234567
 	local before = q.money
 	local r = EconomyLogic.buyUpgrade(q, "Power", "MAX")
-	check("MAX never overspends", r.ok and q.money >= 0 and q.money == before - (r.cost :: number) and q.power == EconomyMath.powerFor(r.level :: number))
+	check("MAX never overspends", r.ok and q.money >= 0 and q.money == before - (r.cost :: number) and math.abs(q.power - EconomyMath.powerFor(r.level :: number)) < 1e-6)
 	check("bad bulk request refused", not EconomyLogic.buyUpgrade(q, "Speed", 7).ok and not EconomyLogic.buyUpgrade(q, "Nope", 1).ok)
 	local z = profile()
 	local secs = 0
@@ -72,6 +72,27 @@ return function(): number
 	check("sell pays once", EconomyLogic.sell(s, "a").ok and s.money == m0 + Config.Economy.Sell.Rare and not EconomyLogic.sell(s, "a").ok)
 	local m2: any = DataService.migrate({ version = 2, money = 9, inventory = { { id = "x", creature = "a", rarity = "Common", distance = 1, acquired = 0, placed = true } } })
 	check("v2 -> v3 keeps fields and gives placed items pads", m2 ~= nil and m2.version == 3 and m2.money == 9 and m2.placements["1"] == "x" and m2.baseLevel == 1)
+
+	local mig: any = DataService.migrate({ version = 2, money = 1e6, power = 14, speedLevel = 2, inventory = {} })
+	EconomyLogic.buyUpgrade(mig, "Power", 1)
+	EconomyLogic.buyUpgrade(mig, "Speed", 1)
+	check("migrated stats are never lowered by a purchase", mig.power > 14 and mig.speedLevel > 2)
+	local sold = profile()
+	table.insert(sold.inventory, item("o", "Rare"))
+	EconomyLogic.place(sold, "o", nil)
+	sold.lastLogout = 1000
+	EconomyLogic.accountOffline(sold, 1000 + 12 * 3600)
+	local earned = sold.offline.pending
+	EconomyLogic.sell(sold, "o")
+	sold.lastLogout = 900000
+	EconomyLogic.accountOffline(sold, 900000 + 3600)
+	check("unclaimed offline earnings survive an empty base", earned > 0 and sold.offline.pending == earned)
+	local late = profile()
+	late.money = 1e12
+	EconomyLogic.buyUpgrade(late, "Power", "MAX")
+	EconomyLogic.buyUpgrade(late, "Speed", "MAX")
+	check("max Power reaches Transcendent distances", late.power > 4000 and late.speedLevel > 2000)
+	check("snapshot lists spit styles", #EconomyLogic.snapshot(late).spit.styles == 12)
 
 	-- World
 	check("roster >= 100", #WorldData.roster >= 100)

@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local EconomyMath = require(Shared:WaitForChild("EconomyMath"))
 local Util = require(Shared:WaitForChild("Util"))
+local WorldData = require(Shared:WaitForChild("WorldData"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local EconomyLogic = {}
@@ -234,10 +235,12 @@ function EconomyLogic.buyUpgrade(profile: Types.Profile, kind: any, request: any
 		profile.baseLevel = plan.newLevel + 1
 	end
 	profile.upgrades[kind] = plan.newLevel
+	-- Stats move by the difference between levels, so a profile that already had a higher power or
+	-- speed level (migrated from v2) keeps its baseline instead of dropping to the formula value.
 	if kind == "Power" then
-		profile.power = EconomyMath.powerFor(plan.newLevel)
+		profile.power += EconomyMath.powerFor(plan.newLevel) - EconomyMath.powerFor(level)
 	elseif kind == "Speed" then
-		profile.speedLevel = Config.Balance.StartSpeedLevel + Config.Upgrades.Speed.Step * plan.newLevel
+		profile.speedLevel += EconomyMath.speedFor(plan.newLevel) - EconomyMath.speedFor(level)
 	end
 	return { ok = true, count = plan.count, cost = plan.cost, level = plan.newLevel }
 end
@@ -283,7 +286,9 @@ function EconomyLogic.accountOffline(profile: Types.Profile, now: number): Resul
 	local cap = EconomyMath.offlineCapSeconds()
 	local gained = EconomyMath.offlineAmount(rate, away, EconomyLogic.offlineRate(profile), cap)
 	local ceiling = EconomyMath.offlineAmount(rate, cap, EconomyLogic.offlineRate(profile), cap)
-	off.pending = math.min(off.pending + gained, ceiling)
+	-- The ceiling limits new earnings only: money already earned is never taken back (e.g. after the
+	-- creature that earned it was sold).
+	off.pending = math.max(off.pending, math.min(off.pending + gained, ceiling))
 	off.away = away
 	off.accounted = last
 	return { ok = true, pending = off.pending, away = away, capped = away > cap }
@@ -301,6 +306,31 @@ function EconomyLogic.claimOffline(profile: Types.Profile, now: number): Result
 	off.pending = 0
 	off.claimedAt = now
 	return { ok = true, amount = amount, away = away, cappedSeconds = math.min(away, EconomyMath.offlineCapSeconds()) }
+end
+
+-- Spit style i unlocks when the best shot has reached zone i (style 1 is always owned).
+function EconomyLogic.spitUnlocked(profile: Types.Profile, index: number): boolean
+	if index <= 1 then
+		return true
+	end
+	local zone = WorldData.zones[index - 1]
+	return zone ~= nil and profile.bestDistance > zone.upper
+end
+
+function EconomyLogic.equipSpit(profile: Types.Profile, id: any): Result
+	if type(id) ~= "string" then
+		return fail("bad_value")
+	end
+	for i, style in WorldData.spitStyles do
+		if style.id == id then
+			if not EconomyLogic.spitUnlocked(profile, i) then
+				return fail("locked")
+			end
+			profile.spit = id
+			return { ok = true, spit = id }
+		end
+	end
+	return fail("bad_value")
 end
 
 -- Display snapshot: plain data only, sent to the owning client.
@@ -326,6 +356,10 @@ function EconomyLogic.snapshot(profile: Types.Profile): { [string]: any }
 		}
 	end
 	local rate = EconomyLogic.totalRate(profile)
+	local styles = {}
+	for i, style in WorldData.spitStyles do
+		table.insert(styles, { id = style.id, name = style.name, unlocked = EconomyLogic.spitUnlocked(profile, i), zone = WorldData.zones[i - 1] and WorldData.zones[i - 1].theme or "" })
+	end
 	local items = {}
 	for _, item in profile.inventory do
 		table.insert(items, {
@@ -336,7 +370,7 @@ function EconomyLogic.snapshot(profile: Types.Profile): { [string]: any }
 	end
 	return {
 		money = profile.money, rate = rate, effectiveRate = EconomyMath.effectiveRate(rate), baseLevel = profile.baseLevel,
-		slots = EconomyLogic.slots(profile), pads = pads, upgrades = upgrades, items = items,
+		spit = { equipped = profile.spit, styles = styles }, slots = EconomyLogic.slots(profile), pads = pads, upgrades = upgrades, items = items,
 		storage = { used = #profile.inventory, capacity = EconomyMath.storageCapacity(profile.upgrades.Storage or 0) },
 		offline = {
 			pending = profile.offline.pending, away = profile.offline.away,

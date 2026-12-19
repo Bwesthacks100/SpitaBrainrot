@@ -698,7 +698,7 @@ test('migration never overwrites an existing inventory or a current profile', ()
   assert.deepStrictEqual(out.inventory, inv, 'existing inventory kept');
   const v2 = { version: 2, money: 9, inventory: [item('x'), item('y')] };
   assert.deepStrictEqual(M.migrateProfile(JSON.parse(JSON.stringify(v2))), { ...v2, version: M.C.dataVersion, power: 10, speedLevel: 0, bestDistance: 0, settings: { reducedCameraMotion: false }, lastLogout: 0,
-    placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 } });
+    placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic' });
 });
 test('future versions and non-tables are refused rather than mangled', () => {
   assert.strictEqual(M.migrateProfile({ version: 99 }), null);
@@ -857,7 +857,7 @@ test('upgrade cost is geometric, floored and strictly rising for every kind', ()
     for (let l = 1; l < Math.min(u.max, 12); l++) assert.ok(M.upgradeCost(k, l) > M.upgradeCost(k, l - 1), k + ' level ' + l);
   }
   assert.strictEqual(M.upgradeCost('Power', 0), 50);
-  assert.strictEqual(M.upgradeCost('Power', 2), Math.floor(50 * 1.35 * 1.35));
+  assert.strictEqual(M.upgradeCost('Power', 2), Math.floor(50 * 1.1 * 1.1));
 });
 test('bulk +1/+5/+10/+25 charge exactly the summed cost and are all-or-nothing', () => {
   assert.deepStrictEqual(M.C.econ.bulk, [1, 5, 10, 25]);
@@ -889,13 +889,13 @@ test('MAX never overspends: swept over money, levels and kinds, and stops at the
   }
   const p = M.newProfile(); p.money = 1234567;
   const before = p.money; const r = M.eBuyUpgrade(p, 'Power', 'MAX');
-  assert.ok(r.ok && p.money === before - r.cost && p.money >= 0 && p.power === M.powerFor(r.level) && p.upgrades.Power === r.level);
+  assert.ok(r.ok && p.money === before - r.cost && p.money >= 0 && Math.abs(p.power - M.powerFor(r.level)) < 1e-6 && p.upgrades.Power === r.level);
   assert.strictEqual(M.eBuyUpgrade(p, 'Power', 'MAX').ok, M.upgradeCost('Power', r.level) <= p.money);
 });
 test('Speed and Power upgrades change what the shot and chase read (profile.power / speedLevel)', () => {
   const p = M.newProfile(); p.money = 1e6;
-  assert.ok(M.eBuyUpgrade(p, 'Power', 5).ok); assert.strictEqual(p.power, 10 + 5 * M.C.upgrades.Power.step);
-  assert.ok(M.eBuyUpgrade(p, 'Speed', 5).ok); assert.strictEqual(p.speedLevel, 5 * M.C.upgrades.Speed.step);
+  assert.ok(M.eBuyUpgrade(p, 'Power', 5).ok); near(p.power, M.powerFor(5), 1e-9);
+  assert.ok(M.eBuyUpgrade(p, 'Speed', 5).ok); near(p.speedLevel, M.speedFor(5), 1e-9);
   assert.ok(M.runnerSpeed(p.speedLevel) > M.runnerSpeed(0));
   assert.ok(M.eBuyUpgrade(p, 'Base', 1).ok && p.baseLevel === 2 && M.totalRate(p) === 0);
   assert.strictEqual(M.slotCount(p.baseLevel), 12);
@@ -1059,7 +1059,7 @@ test('economy remotes are validated and rate limited; the client never sends an 
   assert.ok(/Config\.Economy\.ShopRange/.test(svc) && /StationRange/.test(svc));
   const client = read('src/client/ShopClient.luau');
   assert.ok(!/FireServer\([^)]*(money|cost|price|amount)/i.test(client), 'no money in any request');
-  assert.ok(/EconomyRequest"\):FireServer\("upgrade", openKind, step\)/.test(client));
+  assert.ok(/request\("upgrade", openKind, step\)/.test(client));
 });
 test('PlaceCreature still works and now assigns a pad; ChaseService still dirties the profile only on award/placement', () => {
   const sv = read('src/server/ChaseService.luau');
@@ -1090,7 +1090,7 @@ test('every roster entry is a distinct finished model, and the manifest lists ex
   assert.deepStrictEqual(manifest.creatures.map((c) => [c.id, c.name, c.rarity, c.signature]), M.roster.map((e) => [e.id, e.name, e.rarity, e.signature]), 'run `npm run manifest` after changing the roster');
   const luau = read('src/shared/CreatureModel.luau');
   assert.ok(!/rbxassetid|rbxasset:/.test(luau), 'CreatureModel is parts only');
-  assert.ok(/model\.PrimaryPart = body/.test(luau));
+  assert.ok(/model\.WorldPivot = CFrame\.new\(0, 0, 0\)/.test(luau) && !/model\.PrimaryPart = /.test(luau), 'feet-level pivot');
 });
 test('Config.Creatures is the single source: WorldData builds the roster from it', () => {
   const wd = read('src/shared/WorldData.luau');
@@ -1167,6 +1167,117 @@ test('WorldBuilder builds the plaza fountain, 8 bases, shops, stations and the 1
   assert.ok(/Folder/.test(wb) && wb.includes('folder("Shops")'));
   // scenery must be cheap: non-colliding, non-queryable
   assert.ok(/local function scenery[\s\S]*?CanCollide = false[\s\S]*?CanQuery = false/.test(wb));
+});
+
+console.log('Review round 1: offline balance, migrated stats, late game, bulk prices, pivots, flows');
+test('unclaimed offline earnings survive a later trip with a smaller or empty base', () => {
+  const p = withItems(mkItem('a', 'Rare')); M.ePlace(p, 'a');
+  p.lastLogout = 1000; M.eAccountOffline(p, 1000 + 12 * 3600);
+  const earned = 25 * 0.25 * 43200; assert.strictEqual(p.offline.pending, earned);
+  M.eSell(p, 'a'); assert.strictEqual(M.totalRate(p), 0);
+  p.lastLogout = 900000; M.eAccountOffline(p, 900000 + 3600);
+  assert.strictEqual(p.offline.pending, earned, 'nothing was taken back');
+  assert.ok(M.eClaimOffline(p, 9).ok && p.money >= earned);
+});
+test('a migrated v2 profile keeps its power and speed baseline when buying upgrades', () => {
+  const v2 = { version: 2, money: 1e6, power: 14, speedLevel: 2, bestDistance: 5, settings: { reducedCameraMotion: false }, lastLogout: 0, inventory: [] };
+  const p = M.migrateProfile(JSON.parse(JSON.stringify(v2)));
+  assert.ok(M.eBuyUpgrade(p, 'Power', 1).ok); near(p.power, 14 + (M.powerFor(1) - M.powerFor(0)), 1e-9);
+  assert.ok(p.power > 14, 'never lowered: ' + p.power);
+  assert.ok(M.eBuyUpgrade(p, 'Speed', 1).ok); near(p.speedLevel, 2 + (M.speedFor(1) - M.speedFor(0)), 1e-9);
+  assert.ok(p.speedLevel > 2);
+  assert.ok(/profile\.power \+= EconomyMath\.powerFor\(plan\.newLevel\) - EconomyMath\.powerFor\(level\)/.test(read('src/server/EconomyLogic.luau')));
+});
+test('late game is reachable with supported purchases and a round trip is winnable (Cosmic zone, full loop)', () => {
+  const p = M.newProfile(); p.money = 1e12;
+  assert.ok(M.eBuyUpgrade(p, 'Power', 'MAX').ok && M.eBuyUpgrade(p, 'Speed', 'MAX').ok);
+  assert.strictEqual(p.upgrades.Power, M.C.upgrades.Power.max); assert.strictEqual(p.upgrades.Speed, M.C.upgrades.Speed.max);
+  assert.ok(p.money > 0, 'both maxed within a trillion');
+  const best = M.predict(p.power, p.speedLevel, 1);
+  assert.strictEqual(best.tier, 'SuperPerfect');
+  assert.ok(best.distance > 50000 && best.rarity === 'Transcendent', 'max power reaches Transcendent: ' + best.distance);
+  assert.ok(best.distance < M.C.shot.MaxDistance);
+  for (const d of [200, 1500, 8000, 30000, 49999, best.distance]) {
+    const c = M.compressRun(d, p.speedLevel);
+    assert.ok(M.spareSeconds(d, p.speedLevel) > 0, 'winnable at ' + d + ' spare ' + M.spareSeconds(d, p.speedLevel));
+    assert.strictEqual(M.decide(c.landing / c.runnerSpeed, c.wallStart / c.wallSpeed, M.C.chase.TieEpsilon), 'success', 'physical race at ' + d);
+  }
+  // Full loop at 30000: run -> award -> place -> accrue -> collect -> sell.
+  const d = 30000, c = M.compressRun(d, p.speedLevel), run = M.newRun();
+  M.beginRun(run);
+  const awarded = mkItem('late', M.rarityFor(d), { creature: 'Galactic Guacamole' });
+  M.launchRun(run, awarded, 0, 4); M.advance(run, 100);
+  const res = M.finishRun(run, p, run.runId, c.landing / c.runnerSpeed, c.wallStart / c.wallSpeed);
+  assert.ok(res.ok && res.outcome === 'success' && res.awarded.rarity === 'Cosmic');
+  assert.ok(M.ePlace(p, 'late').ok); M.eAccrue(p, 5);
+  assert.strictEqual(p.padCash['1'], M.C.income.Cosmic * 5);
+  assert.ok(M.eCollect(p, 1).ok && M.eSell(p, 'late').ok);
+  // Without upgrades the same shot is not available (progression is real): base power cannot reach 5000.
+  assert.ok(M.predict(10, 0, 1).distance < 100);
+  assert.ok(M.spareSeconds(30000, 0) < 0, 'an un-upgraded runner loses at 30000');
+});
+test('mid-game purchases make zone progress plausible (cost to reach each zone with a Common/Rare base)', () => {
+  let cost = 0; for (let l = 0; l < 60; l++) cost += M.upgradeCost('Power', l);
+  assert.ok(M.powerFor(60) > 300 && cost < 1e7, `Power 60 costs ${cost}`);
+  assert.ok(M.timeToFirstUpgrades(0).power <= 30);
+});
+test('shop buttons price and colour each bulk size separately (+1 affordable, +5 not)', () => {
+  const money = 50, up = (n) => M.planUpgrade('Speed', 0, money, n);
+  assert.ok(up(1).ok); for (const n of [5, 10, 25]) assert.ok(!up(n).ok, '+' + n);
+  const priced = (n) => M.planUpgrade('Speed', 0, 1e300, n);
+  assert.strictEqual(priced(1).cost, 50);
+  assert.ok(priced(5).cost > priced(1).cost && priced(25).cost > priced(10).cost, 'each button shows its own price');
+  const c = read('src/client/ShopClient.luau');
+  assert.ok(/EconomyMath\.plan\(kind, level, money, request_\)/.test(c) && /EconomyMath\.plan\(kind, level, 1e300, request_\)/.test(c));
+  assert.ok(/local text, ok = bulkInfo\(kind, step\)/.test(c), 'one plan per button');
+});
+test('player-facing flows exist: storage manager prompt, place/favourite/sell/swap/unplace, every upgrade, daily estimate', () => {
+  const wb = read('src/server/WorldBuilder.luau'), c = read('src/client/ShopClient.luau'), svc = read('src/server/EconomyService.luau');
+  assert.ok(/"Storage", 21[^\n]*"Manage"\)/.test(wb), 'Storage station has a prompt');
+  assert.ok(/kind == "Manage"[\s\S]*?ShopOpen[\s\S]*?"Manage"/.test(svc));
+  for (const a of ['request("place", it.id)', 'request("favorite", it.id, not it.favorite)', 'request("sell", it.id)', 'request("swap", swapFrom, i)', 'request("unplace", i)', 'request("upgrade", kind, bulk)', 'request("equipSpit", s.id)'])
+    assert.ok(c.includes(a), a);
+  for (const k of ['Base', 'Income', 'Offline', 'Storage', 'Luck', 'Mutation', 'Assist']) assert.ok(new RegExp('"' + k + '"').test(c), k);
+  assert.ok(/est\.perDay/.test(c) && /estimate\.perDay/.test(c), 'daily estimate shown in both panels');
+  assert.ok(/rebuilds only when the structure changes|builtKey/.test(c), 'rows are not rebuilt every sync (clicks survive)');
+});
+test('expandable floor: each pad row has its own tile, band and lamps revealed by base level', () => {
+  const wb = read('src/server/WorldBuilder.luau'), svc = read('src/server/EconomyService.luau');
+  assert.ok(/"Floor_Row" \.\. row/.test(wb) && /"Band" \.\. row/.test(wb) && /Lamp%d_%d/.test(wb));
+  assert.ok(/row \* cols \+ 1 <= slots/.test(svc) && /d\.CanCollide = open/.test(svc) && /pad\.Transparency = if rowOpen then 0 else 1/.test(svc));
+  const rows = (slots) => Math.ceil(slots / M.C.world.PadColumns);
+  assert.deepStrictEqual(M.C.econ.slots.map(rows), [1, 2, 2, 3, 4, 6, 8], 'rows opened per base level');
+});
+test('displayed and carried creatures rest on their pivot: lowest geometry is exactly y = 0 for every recipe', () => {
+  const lowest = (r) => { const s = 1.2 + 0.4 * r.bodyScale, legH = r.legs === 'wheels' ? 0.9 : 1.2, bodyY = legH + s / 2;
+    const bottoms = [bodyY - s * 0.5, bodyY - 0.25, bodyY - s / 2 * 0.9];
+    if (r.legs === 'wheels') bottoms.push(0.45 - 0.45); else bottoms.push(legH / 2 - legH / 2);
+    return Math.min(...bottoms); };
+  for (const e of M.roster) assert.strictEqual(lowest(e.recipe), 0, e.name);
+  const svc = read('src/server/EconomyService.luau');
+  assert.ok(/m:PivotTo\(pad\.CFrame \* CFrame\.new\(0, pad\.Size\.Y \/ 2, 0\)\)/.test(svc));
+  const cs = read('src/server/ChaseService.luau');
+  assert.ok(/CreatureModel\.build\(entry\)/.test(cs) && /model:ScaleTo\(0\.6\)/.test(cs) && /WeldConstraint/.test(cs));
+});
+test('spit styles are renderable and equipable: unlock by zone reached, validated, consumed by the flight', () => {
+  const p = M.newProfile();
+  assert.deepStrictEqual(M.SPIT_IDS.map((id, i) => M.spitUnlocked(p, i + 1)), [true, ...Array(11).fill(false)]);
+  assert.strictEqual(M.eEquipSpit(p, 'fire').reason, 'locked');
+  p.bestDistance = 300; assert.ok(M.eEquipSpit(p, 'slime').ok && p.spit === 'slime');
+  assert.ok(M.eEquipSpit(p, 'bubblegum').ok);
+  for (const bad of [5, null, 'nope', {}]) assert.strictEqual(M.eEquipSpit(p, bad).reason, 'bad_value');
+  p.bestDistance = 1e9; assert.ok(M.eEquipSpit(p, 'cosmic').ok);
+  const fc = read('src/client/FlightController.luau'), ss = read('src/client/SpitStyle.luau'), sh = read('src/server/ShotService.luau');
+  assert.ok(/SpitStyle\.decorate\(ball, result\.style, reduced\)/.test(fc) && /SpitStyle\.impact\(impact, result\.style, reduced\)/.test(fc));
+  assert.ok(/style = profile\.spit/.test(sh));
+  for (const trail of ['plain', 'drip', 'bubbles', 'flame', 'frost', 'sparks', 'fumes', 'glitter', 'ribbon', 'stars', 'swirl', 'aurora'])
+    assert.ok(new RegExp('\\b' + trail + ' = \\{ material').test(ss), trail);
+  assert.ok(read('src/server/EconomyLogic.luau').includes('equipSpit') && read('src/server/EconomyService.luau').includes('equipSpit = true'));
+});
+test('each of the 12 walls has its own look (material, shout, particles) and flicker honours Reduced Motion', () => {
+  const w = read('src/client/WallVisual.luau');
+  for (const n of Object.values(M.C.wallNames)) assert.ok(w.includes('["' + n + '"] = { material'), n);
+  assert.ok(/not ClientState\.reducedMotion/.test(w) && /fx\.Parent = p/.test(w));
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -37,6 +37,15 @@ export type Entry = {
 	icon: string,
 }
 
+export type SpitStyle = {
+	id: string,
+	name: string,
+	color: Color3,
+	accent: Color3,
+	trail: string, -- aura/trail kind (client SpitStyle.LOOKS)
+	impact: string, -- impact effect name
+}
+
 export type Zone = {
 	index: number,
 	rarity: string,
@@ -176,7 +185,7 @@ function WorldData.segmentFor(logical: number): (Zone, number)
 	return z, WorldData.localDistance(logical) - z.localLo
 end
 
-WorldData.spitStyles = {
+WorldData.spitStyles = ({
 	{ id = "basic", name = "Basic", color = Color3.fromRGB(230, 240, 255), accent = Color3.fromRGB(180, 200, 230), trail = "plain", impact = "ring" },
 	{ id = "slime", name = "Slime", color = Color3.fromRGB(120, 220, 90), accent = Color3.fromRGB(70, 170, 60), trail = "drip", impact = "splat" },
 	{ id = "bubblegum", name = "Bubblegum", color = Color3.fromRGB(255, 140, 200), accent = Color3.fromRGB(255, 200, 230), trail = "bubbles", impact = "pop" },
@@ -189,7 +198,7 @@ WorldData.spitStyles = {
 	{ id = "galaxy", name = "Galaxy", color = Color3.fromRGB(120, 90, 220), accent = Color3.fromRGB(255, 160, 255), trail = "stars", impact = "nova" },
 	{ id = "blackhole", name = "Black Hole", color = Color3.fromRGB(25, 15, 45), accent = Color3.fromRGB(190, 120, 255), trail = "swirl", impact = "implode" },
 	{ id = "cosmic", name = "Cosmic", color = Color3.fromRGB(255, 255, 255), accent = Color3.fromRGB(255, 120, 255), trail = "aurora", impact = "supernova" },
-}
+} :: { SpitStyle })
 
 -- Base layout: pad position in a base's local frame (x across, z toward the entrance). Rows are
 -- derived from the slot count and Config.World.PadColumns, so extra rows need no code change.

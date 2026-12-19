@@ -18,6 +18,8 @@ local Types = require(Shared:WaitForChild("Types"))
 
 local RunLogic = require(script.Parent:WaitForChild("RunLogic"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
+local WorldData = require(Shared:WaitForChild("WorldData"))
+local CreatureModel = require(Shared:WaitForChild("CreatureModel"))
 local EconomyLogic = require(script.Parent:WaitForChild("EconomyLogic"))
 
 local ChaseService = {}
@@ -166,11 +168,30 @@ local function makeCarry(rec: Rec)
 	local style = (Config.RarityStyle :: any)[pending.rarity]
 	local p = Instance.new("Part")
 	p.Name = "CarriedCreature"
-	p.Size = Vector3.new(3, 3, 3)
+	-- The carried creature is its real part model, welded above the head; the Part is only the holder
+	-- for the name tag and the weld (falls back to a glowing cube when the roster has no entry).
+	local entry = WorldData.entry(pending.creature)
+	p.Size = if entry then Vector3.new(1, 1, 1) else Vector3.new(3, 3, 3)
 	p.Color = style.Color
 	p.Material = Enum.Material.Neon
+	p.Transparency = if entry then 1 else 0
 	p.Massless, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
 	p.CFrame = head.CFrame * CFrame.new(0, 3.2, 0)
+	if entry then
+		local model = CreatureModel.build(entry)
+		model:ScaleTo(0.6)
+		model:PivotTo(head.CFrame * CFrame.new(0, head.Size.Y / 2 + 0.2, 0))
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored = false
+				d.Massless = true
+				local wc = Instance.new("WeldConstraint")
+				wc.Part0, wc.Part1 = head, d
+				wc.Parent = d
+			end
+		end
+		model.Parent = p
+	end
 	local w = Instance.new("WeldConstraint")
 	w.Part0, w.Part1 = head, p
 	w.Parent = p

@@ -14,6 +14,7 @@ local Types = require(Shared:WaitForChild("Types"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local ChargeMeter = require(script.Parent:WaitForChild("ChargeMeter"))
+local SpitStyle = require(script.Parent:WaitForChild("SpitStyle"))
 
 local FlightController = {}
 
@@ -102,6 +103,7 @@ function FlightController.play(result: Types.ShotResult)
 		myFlight = currentOwnFlight
 	end
 	local ball = makeBall(Color3.fromRGB(110, 235, 110), reduced)
+	SpitStyle.decorate(ball, result.style, reduced) -- the shooter's equipped cosmetic
 
 	local startedAt = os.clock()
 	local lastPos = origin
@@ -117,6 +119,7 @@ function FlightController.play(result: Types.ShotResult)
 		conn:Disconnect()
 		ball:Destroy()
 		splash(impact, tier.Color)
+		SpitStyle.impact(impact, result.style, reduced)
 		if mine then
 			ChargeMeter.showCounter(("%d studs!  %s"):format(math.floor(distance + 0.5), tier.Label))
 			if result.newBest then

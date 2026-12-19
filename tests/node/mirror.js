@@ -213,7 +213,7 @@ const clearCooldown = (st) => { st.cooldownUntil = 0; };
 const block = (header) => { const i = cfgSrc.indexOf(header); const j = cfgSrc.indexOf('\n}\n', i); return cfgSrc.slice(i, j); };
 const nums = (txt) => txt.split(',').map((x) => Number(x.trim())).filter((x) => !Number.isNaN(x));
 C.econ = Object.fromEntries(['OfflineRate', 'OfflineCapHours', 'StarterIncome', 'PadStoreSeconds', 'MaxTickSeconds', 'StartStorage',
-  'ShopRange', 'StationRange', 'PadColumns', 'PadSpacing', 'RateLimitCount'].map((k) => [k, num(k)]));
+  'ShopRange', 'StationRange', 'PadColumns', 'PadSpacing', 'RateLimitCount', 'PowerCurve', 'SpeedCurve'].map((k) => [k, num(k)]));
 C.econ.slots = nums(cfgSrc.match(/Slots = \{ ([0-9, ]+) \}/)[1]);
 C.econ.bulk = nums(cfgSrc.match(/BulkSteps = \{ ([0-9, ]+) \}/)[1]);
 C.econ.sell = Object.fromEntries([...block('Config.Economy = {').matchAll(/^\t\t(\w+) = (\d+),$/gm)].map((m) => [m[1], Number(m[2])]));
@@ -233,7 +233,8 @@ const slotCount = (lvl) => C.econ.slots[Math.floor(Math.min(Math.max(lvl, 1), C.
 const incomeMultiplier = (l) => 1 + C.upgrades.Income.step * l;
 const offlineRateFor = (l) => Math.min(1, C.econ.OfflineRate + C.upgrades.Offline.step * l);
 const storageCapacity = (l) => C.econ.StartStorage + C.upgrades.Storage.step * l;
-const powerFor = (l) => C.B.StartPower + C.upgrades.Power.step * l;
+const powerFor = (l) => C.B.StartPower + C.upgrades.Power.step * l + C.econ.PowerCurve * l * l;
+const speedFor = (l) => C.B.StartSpeedLevel + C.upgrades.Speed.step * l + C.econ.SpeedCurve * l * l;
 const upgradeCost = (kind, level) => (!C.upgrades[kind] || level < 0 ? Infinity : Math.floor(C.upgrades[kind].base * Math.pow(C.upgrades[kind].growth, level)));
 function planUpgrade(kind, level, money, request) {
   const none = (reason) => ({ ok: false, reason, count: 0, cost: 0, newLevel: level });
@@ -260,7 +261,7 @@ const dailyEstimate = (rate, offRate) => ({ perDay: offlineAmount(rate, 86400, o
 
 // ---- EconomyLogic mirror (src/server/EconomyLogic.luau) ----
 const newProfile = () => ({ version: C.dataVersion, money: 0, power: C.B.StartPower, speedLevel: 0, bestDistance: 0, settings: { reducedCameraMotion: false },
-  lastLogout: 0, inventory: [], placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 } });
+  lastLogout: 0, inventory: [], placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic' });
 const eFail = (reason) => ({ ok: false, reason });
 const eSlots = (p) => slotCount(p.baseLevel);
 const eFind = (p, id) => { if (typeof id !== 'string') return [null, null]; const i = p.inventory.findIndex((x) => x.id === id); return i < 0 ? [null, null] : [p.inventory[i], i]; };
@@ -340,8 +341,8 @@ function eBuyUpgrade(p, kind, request) {
   p.money -= plan.cost;
   if (kind === 'Base') p.baseLevel = plan.newLevel + 1;
   p.upgrades[kind] = plan.newLevel;
-  if (kind === 'Power') p.power = powerFor(plan.newLevel);
-  else if (kind === 'Speed') p.speedLevel = C.B.StartSpeedLevel + C.upgrades.Speed.step * plan.newLevel;
+  if (kind === 'Power') p.power += powerFor(plan.newLevel) - powerFor(level);
+  else if (kind === 'Speed') p.speedLevel += speedFor(plan.newLevel) - speedFor(level);
   return { ok: true, count: plan.count, cost: plan.cost, level: plan.newLevel };
 }
 function eAccrue(p, dt) {
@@ -361,7 +362,7 @@ function eAccountOffline(p, now) {
   if (!Number.isFinite(last) || last <= 0 || off.accounted === last) return eFail('nothing');
   const away = Math.max(0, now - last), rate = totalRate(p), cap = offlineCapSeconds();
   const gained = offlineAmount(rate, away, eOfflineRate(p), cap), ceiling = offlineAmount(rate, cap, eOfflineRate(p), cap);
-  off.pending = Math.min(off.pending + gained, ceiling); off.away = away; off.accounted = last;
+  off.pending = Math.max(off.pending, Math.min(off.pending + gained, ceiling)); off.away = away; off.accounted = last;
   return { ok: true, pending: off.pending, away, capped: away > cap };
 }
 function eClaimOffline(p, now) {
@@ -371,6 +372,17 @@ function eClaimOffline(p, now) {
   p.money += amount; off.pending = 0; off.claimedAt = now;
   return { ok: true, amount, away, cappedSeconds: Math.min(away, offlineCapSeconds()) };
 }
+
+const spitUnlocked = (p, i) => i <= 1 || p.bestDistance > zonesRaw()[i - 2].upper;
+const zonesRaw = () => zones;
+function eEquipSpit(p, id) {
+  if (typeof id !== 'string') return eFail('bad_value');
+  const i = SPIT_IDS.indexOf(id);
+  if (i < 0) return eFail('bad_value');
+  if (!spitUnlocked(p, i + 1)) return eFail('locked');
+  p.spit = id; return { ok: true, spit: id };
+}
+const SPIT_IDS = [...fs.readFileSync(path.join(root, 'src/shared/WorldData.luau'), 'utf8').matchAll(/\{ id = "(\w+)", name = "[^"]+", color/g)].map((m) => m[1]);
 
 // ---- DataService migration mirror ----
 function migrateProfile(raw) {
@@ -441,7 +453,7 @@ module.exports = {
   wallSpeedFor, wallStart, wallPos, wallCrossTime, gapOf, progress, crossingTime, decide, isCaught,
   suggestion, pickCreature, proximity, bankCap, applyPhaseEntry, acceptStep, stepEscapeMirror, newEscape, placeItem, canMove, isLive, newRun, beginRun, cancelRun, launchRun, advance, resolve,
   settle, finishRun, clearCooldown, migrateProfile, C,
-  KINDS, mutationFactor, itemIncome, sellPrice, baseTotal, slotCount, incomeMultiplier, offlineRateFor, storageCapacity, powerFor, upgradeCost, planUpgrade,
+  KINDS, speedFor, spitUnlocked, eEquipSpit, SPIT_IDS, mutationFactor, itemIncome, sellPrice, baseTotal, slotCount, incomeMultiplier, offlineRateFor, storageCapacity, powerFor, upgradeCost, planUpgrade,
   offlineCapSeconds, offlineAmount, effectiveRate, timeToFirstUpgrades, dailyEstimate, newProfile, ePlace, eSwap, eUnplace, eCollect, eCollectAll,
   eFavorite, eSell, eBuyUpgrade, eAccrue, eAccountOffline, eClaimOffline, totalRate, padRate, slug, recipeFor, signature, roster, zones, zoneFor,
   localDistance, padLocal, baseRows, compressRun, ORDER, meterValue, tierForMeter, distance, wallSpeed, runnerSpeed, lead, spareSeconds,

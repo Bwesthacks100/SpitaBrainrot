@@ -28,7 +28,7 @@ local onProfileChanged: ((Player) -> ())? = nil
 
 local ACTIONS = {
 	place = true, swap = true, unplace = true, collect = true, collectAll = true, sell = true,
-	sellSpare = true, favorite = true, upgrade = true, claimOffline = true,
+	sellSpare = true, favorite = true, upgrade = true, claimOffline = true, equipSpit = true,
 }
 
 local function rootOf(player: Player): BasePart?
@@ -125,6 +125,8 @@ local function refreshBase(player: Player)
 		local pad = WorldBuilder.padPart(slot, i)
 		if pad then
 			local unlocked = i <= slots
+			local rowOpen = math.floor((i - 1) / Config.World.PadColumns) * Config.World.PadColumns + 1 <= slots
+			pad.Transparency = if rowOpen then 0 else 1
 			pad.Color = if unlocked then Color3.fromRGB(235, 235, 245) else Color3.fromRGB(60, 60, 75)
 			local item = if unlocked then EconomyLogic.itemAt(profile, i) else nil
 			local want = item and item.id
@@ -139,7 +141,7 @@ local function refreshBase(player: Player)
 					if entry then
 						local m = CreatureModel.build(entry)
 						m.Name = "Creature_" .. i
-						m:PivotTo(pad.CFrame * CFrame.new(0, 0.25, 0))
+						m:PivotTo(pad.CFrame * CFrame.new(0, pad.Size.Y / 2, 0)) -- the pivot is at the feet
 						m.Parent = display
 					end
 				end
@@ -150,7 +152,19 @@ local function refreshBase(player: Player)
 					item.creature, (item.mutation and item.mutation ~= "Normal") and (item.mutation .. " ") or "",
 					item.rarity, fmt(EconomyLogic.padRate(profile, i)), fmt(cash)))
 			else
-				padLabel(pad, if unlocked then "" else "Locked")
+				padLabel(pad, if unlocked or not rowOpen then "" else "Locked")
+			end
+		end
+	end
+	-- Expandable floor: a row's tile, colour band and lamps appear once the base level unlocks it.
+	local cols = Config.World.PadColumns
+	for _, d in model:GetChildren() do
+		local row = d:GetAttribute("Row")
+		if row and d:IsA("BasePart") then
+			local open = row * cols + 1 <= slots
+			d.Transparency = if open then 0 else 1
+			if d.Name:sub(1, 5) == "Floor" then
+				d.CanCollide = open
 			end
 		end
 	end
@@ -257,6 +271,8 @@ local function handle(player: Player, action: any, a: any, b: any)
 		r = if count > 0 then { ok = true, price = total, count = count } else { ok = false, reason = "nothing" }
 	elseif action == "favorite" then
 		r = EconomyLogic.favorite(profile, a, b)
+	elseif action == "equipSpit" then
+		r = EconomyLogic.equipSpit(profile, a)
 	elseif action == "upgrade" then
 		if type(a) ~= "string" or (Config.Upgrades :: any)[a] == nil then
 			return reply(player, action, false, "bad_kind")
@@ -305,6 +321,8 @@ local function onPrompt(player: Player, pr: ProximityPrompt)
 		handle(player, "collectAll", nil, nil)
 	elseif kind == "Chest" then
 		handle(player, "claimOffline", nil, nil)
+	elseif kind == "Manage" then
+		Remotes.get("ShopOpen"):FireClient(player, "Manage")
 	end
 end
 

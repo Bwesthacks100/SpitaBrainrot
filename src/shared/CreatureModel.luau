@@ -34,7 +34,7 @@ local function mk(model: Model, name: string, shape: string, size: Vector3, offs
 	return p
 end
 
--- `Model` is centred on its body; Y = 0 is the underside of the legs.
+-- Y = 0 is the underside of the legs/wheels, which is also the model pivot.
 function CreatureModel.build(entry: WorldData.Entry): Model
 	local r = entry.recipe
 	local model = Instance.new("Model")
@@ -97,7 +97,9 @@ function CreatureModel.build(entry: WorldData.Entry): Model
 	if r.tail then
 		mk(model, "Tail", "Ball", Vector3.new(0.5, 0.5, 1.1), Vector3.new(0, bodyY, s * 0.75), accent, Enum.Material.SmoothPlastic)
 	end
-	model.PrimaryPart = body
+	-- Parts are built around the origin with the feet at y = 0; the pivot stays there (no PrimaryPart),
+	-- so PivotTo(CFrame) rests the lowest geometry exactly on that CFrame.
+	model.WorldPivot = CFrame.new(0, 0, 0)
 	return model
 end
 

@@ -45,6 +45,7 @@ export type Profile = {
 	baseLevel: number, -- 1..#Config.Economy.Slots
 	upgrades: Upgrades, -- purchased levels per kind (Power, Speed, ...)
 	offline: Offline,
+	spit: string, -- equipped spit cosmetic (WorldData.spitStyles id)
 }
 
 export type ShotRejection =
@@ -65,6 +66,7 @@ export type ShotResult = {
 	newBest: boolean?,
 	risk: RiskLabel?,
 	rarity: RarityName?,
+	style: string?, -- the shooter's equipped spit style id (cosmetic only)
 }
 
 export type RunPhase = "Idle" | "Charging" | "Flight" | "Reveal" | "Countdown" | "Escape" | "Resolved"

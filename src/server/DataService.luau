@@ -72,6 +72,7 @@ function DataService.defaultProfile(): Types.Profile
 		baseLevel = 1,
 		upgrades = {},
 		offline = { accounted = 0, pending = 0, away = 0, claimedAt = 0 },
+		spit = "basic",
 	}
 end
 

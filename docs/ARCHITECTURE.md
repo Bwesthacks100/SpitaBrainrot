@@ -32,7 +32,8 @@ Principle: the server owns money, run outcomes, rewards, movement validation and
 | shared/EconomyMath | Economy | Pure money maths: income, slots, bulk upgrade plans, offline earnings, time to first upgrades |
 | server/EconomyLogic | Economy | Pure profile ops: place/swap/collect/sell/favorite/upgrade/accrue/offline claim, display snapshot |
 | server/EconomyService | Economy | Validated rate-limited `EconomyRequest`, prompts, walk-over, accrual loop, per-base display |
-| client/ShopClient | Economy | Minimal cash/offline/shop panel (+1/+5/+10/+25/MAX); full UI is the Interface task |
+| client/ShopClient | Economy | Minimal interface: cash, offline summary + daily estimate, Power/Speed shop with per-button prices, base manager (place/favourite/sell/swap/unplace, all upgrades, spit styles); full UI is the Interface task |
+| client/SpitStyle | World | Renders the equipped spit cosmetic (ball, aura, trail, impact ring) from WorldData.spitStyles |
 | shared/WorldData | World | Roster (108 creatures + recipes), 12 zones, spit styles, compressed travel `localDistance`, base layout |
 | shared/CreatureModel | World | Builds a distinct original part model from a roster recipe |
 

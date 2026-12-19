@@ -414,10 +414,28 @@ function WorldBuilder.buildBase(bases: Folder, slot: number)
 	local z1 = WorldData.padLocal(maxSlots, maxSlots).Z + 6
 	-- Decorated floor: a base slab plus one coloured band per pad row; the colour steps with the
 	-- base level that unlocks the row, so expansion reads on the floor.
-	cpart(model, "Floor", Vector3.new(width, 2, z1 - z0), at(0, 0, (z0 + z1) / 2), Color3.fromRGB(200, 200, 215))
+	-- The entrance apron is always there; every pad row has its own floor tile and colour band, which
+	-- EconomyService reveals as the base level unlocks the row (expandable decorated floor).
+	local rowZ = function(row: number): number
+		return WorldData.padLocal(row * cols + 1, maxSlots).Z
+	end
+	local apronEnd = rowZ(0) - Config.World.PadSpacing / 2
+	cpart(model, "Floor", Vector3.new(width, 2, apronEnd - z0), at(0, 0, (z0 + apronEnd) / 2), Color3.fromRGB(200, 200, 215))
 	for row = 0, rows - 1 do
-		local band = cpart(model, "Band" .. row, Vector3.new(width - 4, 0.15, Config.World.PadSpacing - 0.5), at(0, 1.05, WorldData.padLocal(row * cols + 1, maxSlots).Z), Color3.fromHSV((WorldBuilder.padLevel(row * cols + 1) - 1) / 8, 0.25, 0.95))
+		local last = row == rows - 1
+		local depth = Config.World.PadSpacing + (if last then z1 - (rowZ(row) + Config.World.PadSpacing / 2) else 0)
+		local tile = cpart(model, "Floor_Row" .. row, Vector3.new(width, 2, depth), at(0, 0, rowZ(row) - Config.World.PadSpacing / 2 + depth / 2), Color3.fromRGB(200, 200, 215))
+		tile:SetAttribute("Row", row)
+		tile:SetAttribute("Level", WorldBuilder.padLevel(row * cols + 1))
+		local band = cpart(model, "Band" .. row, Vector3.new(width - 4, 0.15, Config.World.PadSpacing - 0.5), at(0, 1.05, rowZ(row)), Color3.fromHSV((WorldBuilder.padLevel(row * cols + 1) - 1) / 8, 0.35, 0.95))
 		band.CanCollide = false
+		band:SetAttribute("Row", row)
+		band:SetAttribute("Level", WorldBuilder.padLevel(row * cols + 1))
+		-- Decoration on the band that appears with the row: a lamp at each end.
+		for _, sx in { -1, 1 } do
+			local lamp = scenery(cpart(model, ("Lamp%d_%d"):format(row, sx), Vector3.new(0.8, 3, 0.8), at(sx * (width / 2 - 1), 3, rowZ(row)), Color3.fromHSV((WorldBuilder.padLevel(row * cols + 1) - 1) / 8, 0.6, 1), Enum.Material.Neon))
+			lamp:SetAttribute("Row", row)
+		end
 	end
 	-- Path from the plaza ring to the base entrance.
 	local entranceZ = WorldData.padLocal(1, maxSlots).Z - 20
@@ -454,7 +472,7 @@ function WorldBuilder.buildBase(bases: Folder, slot: number)
 	station("CollectAll", -7, Color3.fromRGB(90, 220, 120), "COLLECT ALL", "Collect all", "CollectAll")
 	local chest = station("Chest", 7, Color3.fromRGB(255, 205, 60), "OFFLINE CHEST", "Open", "Chest")
 	chest.Material = Enum.Material.Neon
-	station("Storage", 21, Color3.fromRGB(120, 160, 255), "STORAGE", "Look", nil)
+	station("Storage", 21, Color3.fromRGB(120, 160, 255), "STORAGE & UPGRADES", "Manage creatures", "Manage")
 	-- Avatar sign on posts at the entrance edge, facing the plaza.
 	local signZ = WorldData.padLocal(1, maxSlots).Z - 15
 	for _, sx in { -1, 1 } do

@@ -70,7 +70,11 @@ function EconomyMath.storageCapacity(level: number): number
 end
 
 function EconomyMath.powerFor(level: number): number
-	return Config.Balance.StartPower + Config.Upgrades.Power.Step * level
+	return Config.Balance.StartPower + Config.Upgrades.Power.Step * level + Config.Economy.PowerCurve * level * level
+end
+
+function EconomyMath.speedFor(level: number): number
+	return Config.Balance.StartSpeedLevel + Config.Upgrades.Speed.Step * level + Config.Economy.SpeedCurve * level * level
 end
 
 function EconomyMath.effect(kind: string, level: number): number
@@ -81,7 +85,7 @@ function EconomyMath.effect(kind: string, level: number): number
 	if kind == "Power" then
 		return EconomyMath.powerFor(level)
 	elseif kind == "Speed" then
-		return Config.Balance.StartSpeedLevel + s.Step * level
+		return EconomyMath.speedFor(level)
 	elseif kind == "Offline" then
 		return EconomyMath.offlineRate(level)
 	elseif kind == "Storage" then
