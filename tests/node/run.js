@@ -1262,7 +1262,7 @@ test('displayed and carried creatures rest on their pivot: lowest geometry is ex
   const svc = read('src/server/EconomyService.luau');
   assert.ok(/m:PivotTo\(pad\.CFrame \* CFrame\.new\(0, pad\.Size\.Y \/ 2, 0\)\)/.test(svc));
   const cs = read('src/server/ChaseService.luau');
-  assert.ok(/CreatureModel\.build\(entry\)/.test(cs) && /model:ScaleTo\(/.test(cs) && /WeldConstraint/.test(cs));
+  assert.ok(/CreatureModel\.build\(entry, pending\.mutation\)/.test(cs) && /model:ScaleTo\(/.test(cs) && /WeldConstraint/.test(cs));
 });
 test('spit styles are renderable and equipable: unlock by zone reached, validated, consumed by the flight', () => {
   const p = M.newProfile();
@@ -1357,7 +1357,7 @@ test('every catalog asset field resolves to an implementation, and the manifest 
   assert.strictEqual(idleUsed.size, M.IDLES.length); assert.strictEqual(carryUsed.size, 3); assert.strictEqual(soundUsed.size, 5);
   assert.ok(/function CreatureModel\.icon/.test(cm) && /ViewportFrame/.test(cm) && /SetAttribute\("Idle", entry\.idle\)/.test(cm));
   assert.ok(/WorldData\.soundSpec\(entry\)/.test(audio) && /CreatureAudio\.play\(state\.creature\)/.test(read('src/client/ChaseHud.luau')));
-  assert.ok(/CreatureModel\.icon\(entry\)/.test(read('src/client/ShopClient.luau')) && /CreatureAnimator\.start/.test(read('src/client/Bootstrap.client.luau')));
+  assert.ok(/CreatureModel\.icon\(entry, /.test(read('src/client/ShopClient.luau')) && /CreatureAnimator\.start/.test(read('src/client/Bootstrap.client.luau')));
   assert.ok(/WorldData\.carryScales :: any\)\[entry\.carry\]/.test(read('src/server/ChaseService.luau')));
   const unique = (arr) => new Set(arr).size; assert.ok(unique(M.roster.map((e) => e.icon)) === M.roster.length, 'icons unique');
 });
@@ -1846,6 +1846,83 @@ test('Luau ProgressionMath constants match the mirror (configurable, nothing har
   for (const k of ['RebirthMoneyBase', 'RebirthMoneyGrowth', 'IncomePerRebirth', 'PrestigeIncomePerLevel', 'ShardsBase', 'MachineFailChance', 'MachineCostFactor']) assert.ok(m.includes('P.' + k), k);
   for (const k of ['FuseCount', 'LuckLevelsPerRebirth', 'PrestigeRebirths', 'PrestigeShardBonus', 'RebirthMaxCount']) assert.ok(l.includes('P.' + k), k);
   assert.ok(!/\b1\.25\b|\b0\.25\b/.test(m + l), 'no literal rates');
+});
+
+console.log('Review fixes (Ada): focus, stale data, guide drain, listeners, text, tuning, mutation looks');
+test('guide drains every satisfied stage one acknowledgement at a time, also on replay and after a lost request', () => {
+  const sim = (facts, dropFirst) => {
+    const s = UI.tutorialDefault(); let pending = 0, sentAt = -99, now = 0, dropped = !dropFirst, sent = 0;
+    for (let tick = 0; tick < 200 && !s.done; tick++) {
+      now += 0.5;
+      const want = UI.nextRequest(s, facts, pending, sentAt, now, 2);
+      if (want) { pending = want; sentAt = now; sent++; if (!dropped) { dropped = true; continue; } UI.advance(s, want); if (s.stage >= pending) pending = 0; }
+    }
+    return { s, sent };
+  };
+  const all = { onPad: true, shot: true, won: true, placed: true, collected: true, upgraded: true };
+  assert.ok(sim(all, false).s.done, 'replay with everything already satisfied finishes');
+  assert.strictEqual(sim(all, false).sent, UI.STEPS.length, 'one request per stage');
+  assert.ok(sim(all, true).s.done, 'a dropped / throttled first request is repeated');
+  const partial = { onPad: true, shot: true, won: true, placed: true, collected: true, upgraded: false };
+  const r = sim(partial, false); assert.ok(!r.s.done && r.s.stage === 6, 'stops at the first unsatisfied stage');
+  assert.strictEqual(UI.nextRequest(UI.tutorialDefault(), { ...all }, 2, 10, 10.5, 2), null, 'waits for the answer');
+  assert.strictEqual(UI.nextRequest(UI.tutorialDefault(), { ...all }, 2, 10, 13, 2), 2, 'then asks again');
+  assert.ok(/sendAdvance\(\) -- drain/.test(read('src/client/TutorialClient.luau')) && /if bought then/.test(read('src/client/TutorialClient.luau')));
+});
+test('rebirth goals are evaluated live from cash and owned creatures (earn / catch / sell flip them without a sync)', () => {
+  const g0 = M.goalState(0, 0, ['Common']);
+  assert.ok(!g0.moneyMet && !g0.rarityMet && !g0.met);
+  const earned = M.goalState(0, PR.RebirthMoneyBase, ['Common']);
+  assert.ok(earned.moneyMet && !earned.rarityMet);
+  const caught = M.goalState(0, PR.RebirthMoneyBase, ['Common', 'Epic']);
+  assert.ok(caught.met, 'catching the goal rarity completes it');
+  const sold = M.goalState(0, PR.RebirthMoneyBase, ['Common']);
+  assert.ok(!sold.met && !sold.rarityMet, 'selling the qualifying creature takes it away again');
+  const p = rich(); assert.deepStrictEqual(M.goals(p), M.goalState(p.progression.rebirths, p.money, p.inventory.map((i) => i.rarity)));
+  const c = read('src/client/ProgressionClient.luau');
+  assert.ok(/ProgressionMath\.goalState\(snap\.rebirths or 0, snap\.money or 0, rarities\)/.test(c) && /request\("sync"\)/.test(c), 'client uses the shared rule and syncs on item changes and on open');
+  assert.ok(/if key ~= lastItems then/.test(c), 'a gained or sold creature triggers a progression sync (index refresh)');
+});
+test('catch -> Index: a banked creature is discovered server-side and the client resyncs when the item list changes', () => {
+  const p = M.newProfile(); const s = M.newRun(); M.beginRun(s); M.launchRun(s, { id: 'n1', creature: 'Muffin Mole', rarity: 'Common', distance: 5, acquired: 1 }, 0, 1); M.advance(s, 10);
+  assert.strictEqual(M.indexSummary(p).found, 0);
+  M.settle(s, p, s.runId, 'success');
+  assert.strictEqual(M.indexSummary(p).found, 1);
+});
+test('rebuilding lists keeps the focused button: stable names, structural keys, focus restored, no rebuild on value ticks', () => {
+  const c = read('src/client/ProgressionClient.luau');
+  assert.ok(/local function rebuild\(list: ScrollingFrame, build: \(\) -> \(\)\)/.test(c) && /GuiService\.SelectedObject = b/.test(c));
+  for (const n of ['rebirth_open', 'rebirth_confirm', 'rebirth_cancel', 'fuse_confirm', 'fuse_cancel', 'prestige_confirm']) assert.ok(c.includes(n), n);
+  assert.ok(/if builtKeys\.rebirth == key then[\s\S]{0,200}liveMoney\.Text = moneyLine\(g\)[\s\S]{0,120}return/.test(c), 'a cash tick updates one label only');
+  assert.ok(/pendingFocus = kind \.\. "_confirm"/.test(c) && /pendingFocus = "fuse_confirm"/.test(c), 'a preview moves focus to Confirm');
+  for (const fn of ['buildRebirth', 'buildMachine', 'buildFusion']) assert.ok(new RegExp(`local function ${fn}[\\s\\S]*?rebuild\\(list`).test(c), fn);
+});
+test('layout listeners are tied to their rows and pruned, so rebuilding cannot pile them up', () => {
+  const k = read('src/client/UiKit.luau');
+  assert.ok(/UiKit\.onLayout\(fit, obj\)/.test(k) && /pruneListeners\(\)/.test(k) && /function UiKit\.listenerCount/.test(k));
+  assert.ok(/not o:IsDescendantOf\(game\)/.test(k));
+});
+test('compact phone stats use a real font size (>= TextMinPixels once scaled) instead of text scaled into a fraction of the strip', () => {
+  const h = read('src/client/Hud.luau');
+  assert.ok(/statsMain\.Size = if l and l\.statsTop then UDim2\.new\(1, -16, 1, 0\)/.test(h) && /statsMain\.TextScaled = not \(l and l\.statsTop\)/.test(h));
+  assert.ok(/Config\.Ui\.TextMinPixels \/ l\.scale/.test(h));
+  for (const [, w, hh, touch, cons] of DEVICES) { const l = UI.rects(w, hh, touch, cons, 6, 6); if (l.statsTop) { const px = Math.max(22, Math.ceil(UI.U.TextMinPixels / l.scale)); assert.ok(px * l.scale >= UI.U.TextMinPixels - 1e-9 && px <= l.stats.h, `font ${px} fits the ${l.stats.h} strip`); } }
+  assert.ok(!/TextScaled = true/.test(read('src/client/Hud.luau').split('bannerText = ')[1].slice(0, 200)), 'banner text is not shrink-to-fit either');
+});
+test('effect looks and mutation looks live in Config; every mutation has a distinct look applied to models', () => {
+  const cfg = read('src/shared/Config.luau'), re = read('src/client/RebirthEffects.luau');
+  assert.ok(!/rate = \d|speed = \d|NumberRange\.new\(0\.8, 1\.4\)|2\.6, 0/.test(re), 'no tuning literals in RebirthEffects');
+  for (const e of M.C.effects) assert.ok(new RegExp(`${e.id} = \\{ Color = .*Rate = \\d+`).test(cfg), e.id + ' look');
+  const looks = [...cfg.matchAll(/^\t(\w+) = \{ Color = Color3\.fromRGB\((\d+), (\d+), (\d+)\), Mix = [0-9.]+, Material = Enum\.Material\.(\w+), Rate = \d+ \},$/gm)].filter((m) => M.C.mutations[m[1]] && m[1] !== 'Normal');
+  assert.strictEqual(looks.length, Object.keys(M.C.mutations).length - 1, 'a look for every mutation but Normal');
+  assert.strictEqual(new Set(looks.map((m) => m.slice(2).join(','))).size, looks.length, 'colour+material pairs are all distinct');
+  const cm = read('src/shared/CreatureModel.luau');
+  assert.ok(/function CreatureModel\.applyMutation/.test(cm) && /CreatureModel\.applyMutation\(model, mutation\)/.test(cm) && /CreatureModel\.build\(entry, mutation\)/.test(cm));
+  assert.ok(/item\.mutation or "Normal"\)/.test(read('src/server/EconomyService.luau')), 'pad models are rebuilt when the mutation changes');
+});
+test('fusion shows a reveal of the new creature', () => {
+  const c = read('src/client/ProgressionClient.luau');
+  assert.ok(/local function revealFusion/.test(c) && /revealFusion\(data\.output\)/.test(c) && /ClientState\.reducedMotion/.test(c.slice(c.indexOf('local function revealFusion'))));
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

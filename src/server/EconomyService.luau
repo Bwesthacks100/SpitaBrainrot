@@ -129,7 +129,7 @@ local function refreshBase(player: Player)
 			pad.Transparency = if rowOpen then 0 else 1
 			pad.Color = if unlocked then Color3.fromRGB(235, 235, 245) else Color3.fromRGB(60, 60, 75)
 			local item = if unlocked then EconomyLogic.itemAt(profile, i) else nil
-			local want = item and item.id
+			local want = item and (item.id .. "|" .. (item.mutation or "Normal")) -- a new mutation rebuilds the model
 			if mine[i] ~= want then
 				local old = (display :: Folder):FindFirstChild("Creature_" .. i)
 				if old then
@@ -139,7 +139,7 @@ local function refreshBase(player: Player)
 				if item then
 					local entry = WorldData.entry(item.creature)
 					if entry then
-						local m = CreatureModel.build(entry)
+						local m = CreatureModel.build(entry, if item then item.mutation else nil)
 						m.Name = "Creature_" .. i
 						m:PivotTo(pad.CFrame * CFrame.new(0, pad.Size.Y / 2, 0)) -- the pivot is at the feet
 						m.Parent = display

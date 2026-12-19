@@ -10,6 +10,7 @@ local Config = require(RS.Shared.Config)
 local EconomyMath = require(RS.Shared.EconomyMath)
 local ProgressionMath = require(RS.Shared.ProgressionMath)
 local WorldData = require(RS.Shared.WorldData)
+local CreatureModel = require(RS.Shared.CreatureModel)
 local DataService = require(SSS.Server.DataService)
 local EconomyLogic = require(SSS.Server.EconomyLogic)
 local ProgressionLogic = require(SSS.Server.ProgressionLogic)
@@ -132,6 +133,28 @@ return function(): number
 	local pp = ProgressionLogic.prestige(pr, "p1", ctx())
 	check("prestige resets rebirths and shards, keeps best and grants the exclusive", pp.ok and pr.progression.rebirths == 0 and pr.progression.prestige == 1 and pr.progression.shards == Config.Progression.PrestigeShardBonus and pr.progression.bestRebirths == Config.Progression.PrestigeRebirths and pr.progression.claimed.ascended_avocado == true)
 	check("title and perk rules", ProgressionLogic.setTitle(pr, "Ascendant").ok and ProgressionLogic.setTitle(pr, "Nope").reason == "locked" and ProgressionLogic.buyPerk(pr, "x").reason == "bad_perk")
+
+	-- goals use one rule for server and client
+	local gs = ProgressionMath.goalState(0, Config.Progression.RebirthMoneyBase, { "Common" })
+	local gs2 = ProgressionMath.goalState(0, Config.Progression.RebirthMoneyBase, { "Common", Config.Progression.RebirthRarityGoals[1] })
+	check("goal state flips on catch and on sale", gs.moneyMet and not gs.rarityMet and not gs.met and gs2.met)
+
+	-- every mutation has its own look on the model
+	local seen: { [string]: boolean } = {}
+	local distinct = true
+	for _, name in ProgressionMath.ladder() do
+		if name ~= "Normal" then
+			local m = CreatureModel.build(WorldData.roster[1], name)
+			local body = m:FindFirstChild("Body") :: BasePart
+			local key = tostring(body.Color) .. tostring(body.Material)
+			if seen[key] or m:GetAttribute("Mutation") ~= name then
+				distinct = false
+			end
+			seen[key] = true
+		end
+	end
+	local normal = CreatureModel.build(WorldData.roster[1], nil)
+	check("each mutation looks different from Normal and from each other", distinct and normal:GetAttribute("Mutation") == nil)
 
 	-- exclusive catalogue
 	check("exclusive creatures resolve through WorldData but are not in the roster", WorldData.entry("Phoenix Pancake") ~= nil and #WorldData.roster == 108 and #WorldData.exclusive == #Config.Exclusive)

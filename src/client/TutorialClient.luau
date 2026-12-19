@@ -30,7 +30,6 @@ local chargeHint: TextLabel
 local folder: Folder? = nil
 local chevrons: { Model } = {}
 local marker: Model? = nil
-local sentUpTo = 0
 
 local COLOR = Color3.fromRGB(120, 255, 220)
 
@@ -234,17 +233,14 @@ local function refresh()
 	ensureArrows()
 end
 
+local pendingStage, sentAt = 0, 0
+
+-- Asks for the next stage the observed facts justify (one at a time; repeated if unanswered).
 local function sendAdvance()
-	local want = TutorialLogic.stageFor(facts)
-	local t = tutorial()
-	if t.done or want <= t.stage then
-		return
-	end
-	-- One step per request: the server refuses anything but the next step.
-	local nextStage = t.stage + 1
-	if nextStage > sentUpTo then
-		sentUpTo = nextStage
-		Remotes.get("UiRequest"):FireServer("tutorial", "advance", nextStage)
+	local want = TutorialLogic.nextRequest(tutorial(), facts, pendingStage, sentAt, os.clock(), Config.Tutorial.StepRetrySeconds)
+	if want then
+		pendingStage, sentAt = want, os.clock()
+		Remotes.get("UiRequest"):FireServer("tutorial", "advance", want)
 	end
 end
 
@@ -265,7 +261,6 @@ local function seed()
 	facts.placed = s > 4
 	facts.collected = s > 5
 	facts.upgraded = s > 6
-	sentUpTo = s
 end
 
 local synced = false
@@ -281,7 +276,10 @@ function TutorialClient.onSync(t: { stage: number, done: boolean, skipped: boole
 		end
 		seed()
 	end
-	sentUpTo = math.max(sentUpTo, t.stage)
+	if t.stage >= pendingStage then
+		pendingStage = 0
+	end
+	sendAdvance() -- drain every stage the facts already satisfy (replay with a base, cash and upgrades)
 	refresh()
 end
 
@@ -310,8 +308,8 @@ function TutorialClient.onSnapshot(s: { [string]: any })
 		setFact("collected") -- stored cash moved to the wallet (walk-over, Collect All or one pad)
 	end
 	lastPadCash = cash
-	if facts.collected and bought then
-		setFact("upgraded")
+	if bought then
+		setFact("upgraded") -- stageFor keeps the order; a purchase made before a replay still counts
 	end
 	refresh()
 end
@@ -374,12 +372,16 @@ end
 
 function TutorialClient.start()
 	TutorialClient.build()
-	local lastCheck = 0
+	local lastCheck, lastAdvance = 0, 0
 	RunService.RenderStepped:Connect(function()
 		if not active() then
 			return
 		end
 		local r = root()
+		if os.clock() - lastAdvance > 0.5 then
+			lastAdvance = os.clock()
+			sendAdvance() -- also covers a request that was throttled or lost
+		end
 		if r and not facts.onPad and os.clock() - lastCheck > 0.2 then
 			lastCheck = os.clock()
 			local d = Vector3.new(r.Position.X - Config.World.PadPosition.X, 0, r.Position.Z - Config.World.PadPosition.Z).Magnitude

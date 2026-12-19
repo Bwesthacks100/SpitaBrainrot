@@ -59,6 +59,22 @@ return function(): number
 	check("UiService.apply stores valid and rejects invalid", a and p.settings.music == 0.3 and not b and rb == "bad_setting")
 	check("UiService tutorial actions", UiService.apply(p, "tutorial", "skip", nil) and p.tutorial.done and UiService.apply(p, "tutorial", "restart", nil) and not p.tutorial.done and not UiService.apply(p, "tutorial", "advance", 9) and not UiService.apply(p, "nope", nil, nil))
 
+	-- replay with everything already satisfied is drained one acknowledgement at a time
+	local all = { onPad = true, shot = true, won = true, placed = true, collected = true, upgraded = true }
+	local st = TutorialLogic.default()
+	local pending, sentAt, now, sent = 0, -99, 0, 0
+	for _ = 1, 100 do
+		now += 0.5
+		local want = TutorialLogic.nextRequest(st, all, pending, sentAt, now, Config.Tutorial.StepRetrySeconds)
+		if want then
+			pending, sentAt, sent = want, now, sent + 1
+			if TutorialLogic.advance(st, want) then
+				pending = 0
+			end
+		end
+	end
+	check("guide replay drains to done", st.done and sent == #TutorialLogic.steps)
+
 	local old: any = DataService.migrate({ version = 3, money = 5, inventory = { { id = "a", creature = "x", rarity = "Common", distance = 1, acquired = 0 } }, settings = { reducedCameraMotion = true } })
 	check("migrate keeps settings, fills defaults, veteran skips guide", old ~= nil and old.settings.reducedCameraMotion == true and old.settings.music == Config.Settings.MusicDefault and old.tutorial.done)
 	local fresh: any = DataService.migrate({ version = 3 })

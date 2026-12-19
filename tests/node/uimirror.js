@@ -85,6 +85,12 @@ function advance(s, stage) {
   if (stage > STEPS.length) s.done = true;
   return { ok: true };
 }
+function nextRequest(s, f, pending, sentAt, now, retry) {
+  if (s.done || stageFor(f) <= s.stage) return null;
+  const nextStage = s.stage + 1;
+  if (pending === nextStage && now - sentAt < retry) return null;
+  return nextStage;
+}
 const skip = (s) => { s.done = true; s.skipped = true; };
 const restart = (s) => { s.stage = 1; s.done = false; s.skipped = false; };
 const veteran = () => ({ stage: STEPS.length + 1, done: true, skipped: false });
@@ -110,4 +116,4 @@ function settingsClean(raw) {
 }
 function settingsApply(settings, key, value) { const v = validate(key, value); if (v === null) return false; settings[key] = v; return true; }
 
-module.exports = { U, T, S, classify, scaleFor, marginFor, buttonFor, rail, panel, overlaps, inside, rects, STEPS, tutorialDefault, tutorialClean, stageFor, advance, skip, restart, veteran, KEYS, validate, settingsDefaults, settingsClean, settingsApply };
+module.exports = { U, T, S, classify, scaleFor, marginFor, buttonFor, rail, panel, overlaps, inside, rects, STEPS, tutorialDefault, tutorialClean, stageFor, nextRequest, advance, skip, restart, veteran, KEYS, validate, settingsDefaults, settingsClean, settingsApply };

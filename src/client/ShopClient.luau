@@ -179,7 +179,7 @@ local function buildManage()
 		local r = row(44)
 		local entry = WorldData.entry(it.creature)
 		if entry then
-			local icon = CreatureModel.icon(entry) -- the catalog icon: a viewport of the model
+			local icon = CreatureModel.icon(entry, if it.mutation ~= "Normal" then it.mutation else nil) -- the catalog icon: a viewport of the model
 			icon.Position = UDim2.fromOffset(4, 2)
 			icon.Parent = r
 		end

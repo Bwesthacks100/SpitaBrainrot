@@ -36,7 +36,7 @@ UiKit.rightCount = 0
 local scaleObject: UIScale? = nil
 local minSizes: { UISizeConstraint } = {}
 local texts: { { label: TextLabel, base: number } } = {}
-local listeners: { (UiLayout.Layout) -> () } = {}
+local listeners: { { fn: (UiLayout.Layout) -> (), owner: Instance? } } = {}
 local lastInputGamepad = false
 
 -- Console = ten-foot interface, or a gamepad is the active input and there is no touch screen.
@@ -60,11 +60,28 @@ function UiKit.tall(obj: GuiObject, base: number, extra: number)
 		obj.Size = UDim2.new(obj.Size.X.Scale, obj.Size.X.Offset, 0, math.max(base, UiKit.touch() + extra))
 	end
 	fit()
-	UiKit.onLayout(fit)
+	UiKit.onLayout(fit, obj)
 end
 
-function UiKit.onLayout(fn: (UiLayout.Layout) -> ())
-	table.insert(listeners, fn)
+-- Drops listeners whose owning object was destroyed (rebuilt rows), so they cannot pile up.
+local function pruneListeners()
+	for i = #listeners, 1, -1 do
+		local o = listeners[i].owner
+		if o and not o:IsDescendantOf(game) then
+			table.remove(listeners, i)
+		end
+	end
+end
+
+function UiKit.listenerCount(): number
+	pruneListeners()
+	return #listeners
+end
+
+-- `owner` ties the listener's life to a GuiObject: when it is destroyed the listener goes too.
+function UiKit.onLayout(fn: (UiLayout.Layout) -> (), owner: Instance?)
+	pruneListeners()
+	table.insert(listeners, { fn = fn, owner = owner })
 	if UiKit.layout then
 		fn(UiKit.layout)
 	end
@@ -104,8 +121,9 @@ function UiKit.relayout()
 			table.remove(minSizes, i)
 		end
 	end
-	for _, fn in listeners do
-		fn(l)
+	pruneListeners()
+	for _, entry in table.clone(listeners) do
+		entry.fn(l)
 	end
 end
 
@@ -232,7 +250,7 @@ function UiKit.panel(name: string, title: string, onClose: () -> (), height: num
 		f.Position = UDim2.fromOffset(r.x, r.y + (r.h - h) / 2)
 		f.Size = UDim2.fromOffset(r.w, h)
 	end
-	UiKit.onLayout(fit)
+	UiKit.onLayout(fit, f)
 	return f, t
 end
 

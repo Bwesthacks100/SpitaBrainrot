@@ -111,21 +111,12 @@ end
 
 -- ---- rebirth ----
 
-local function ownsRarity(profile: Types.Profile, need: string): boolean
-	local want = ProgressionMath.rarityIndex(need)
-	for _, item in profile.inventory do
-		if ProgressionMath.rarityIndex(item.rarity) >= want then
-			return true
-		end
-	end
-	return false
-end
-
 function ProgressionLogic.goals(profile: Types.Profile): { money: number, rarity: string, moneyMet: boolean, rarityMet: boolean, met: boolean }
-	local done = profile.progression.rebirths
-	local money, rarity = ProgressionMath.rebirthMoney(done), ProgressionMath.rebirthRarity(done)
-	local mm, rm = profile.money >= money, ownsRarity(profile, rarity)
-	return { money = money, rarity = rarity, moneyMet = mm, rarityMet = rm, met = mm and rm and done < P.RebirthMaxCount }
+	local rarities = {}
+	for _, item in profile.inventory do
+		table.insert(rarities, item.rarity)
+	end
+	return ProgressionMath.goalState(profile.progression.rebirths, profile.money, rarities)
 end
 
 local function clearTable(t: any)

@@ -307,6 +307,32 @@ Config.RebirthEffects = {
 	{ Id = "Galaxy", Rebirths = 6, Prestige = 0 },
 	{ Id = "Halo", Rebirths = 0, Prestige = 1 },
 }
+-- Particle look of each rebirth effect (client/RebirthEffects); Id matches Config.RebirthEffects.
+Config.RebirthEffectLooks = {
+	Sparks = { Color = Color3.fromRGB(255, 240, 120), Rate = 6, Speed = 4, LifeMin = 0.8, LifeMax = 1.4, Size = 0.5 },
+	Flames = { Color = Color3.fromRGB(255, 120, 40), Rate = 14, Speed = 6, LifeMin = 0.8, LifeMax = 1.4, Size = 0.6 },
+	Galaxy = { Color = Color3.fromRGB(170, 110, 255), Rate = 16, Speed = 5, LifeMin = 0.8, LifeMax = 1.4, Size = 0.5 },
+	Halo = { Color = Color3.fromRGB(255, 250, 220), Rate = 10, Speed = 3, LifeMin = 1, LifeMax = 1.6, Size = 0.5 },
+}
+Config.RebirthEffectTuning = {
+	ReducedMotionRate = 0.4, -- fraction of the emission rate with reduced motion
+	TitleHeight = 2.6, -- studs above the head
+	TitleDistance = 60, -- studs the title tag stays visible
+}
+-- A mutation's look (collection.md: each mutation looks distinct): the creature's colours blend toward
+-- Color by Mix, its parts take Material, and Rate > 0 adds a particle shimmer. Normal has no entry.
+Config.MutationLooks = {
+	Golden = { Color = Color3.fromRGB(255, 200, 40), Mix = 0.75, Material = Enum.Material.Metal, Rate = 0 },
+	Diamond = { Color = Color3.fromRGB(140, 230, 255), Mix = 0.7, Material = Enum.Material.Glass, Rate = 3 },
+	Frozen = { Color = Color3.fromRGB(190, 235, 255), Mix = 0.7, Material = Enum.Material.Ice, Rate = 2 },
+	Toxic = { Color = Color3.fromRGB(120, 255, 60), Mix = 0.65, Material = Enum.Material.Slate, Rate = 4 },
+	Electric = { Color = Color3.fromRGB(255, 245, 90), Mix = 0.6, Material = Enum.Material.Neon, Rate = 5 },
+	Lava = { Color = Color3.fromRGB(255, 90, 20), Mix = 0.75, Material = Enum.Material.CrackedLava, Rate = 6 },
+	Rainbow = { Color = Color3.fromRGB(255, 120, 200), Mix = 0.6, Material = Enum.Material.Neon, Rate = 6 },
+	Galaxy = { Color = Color3.fromRGB(110, 60, 200), Mix = 0.8, Material = Enum.Material.Foil, Rate = 8 },
+	Glitched = { Color = Color3.fromRGB(0, 255, 200), Mix = 0.8, Material = Enum.Material.ForceField, Rate = 10 },
+	Celestial = { Color = Color3.fromRGB(255, 250, 230), Mix = 0.85, Material = Enum.Material.Neon, Rate = 12 },
+}
 -- Exclusive creatures: granted once, never rolled from a zone (WorldData.exclusive, not the roster).
 Config.Exclusive = {
 	{ Name = "Rebirth Rooster", Rarity = "Legendary", Rebirths = 1, Prestige = 0 },
@@ -334,7 +360,7 @@ Config.Ui = {
 	StatsWidth = 300,
 	StatsHeight = 112,
 	StatsCompactHeight = 36, -- touch devices: a one-line strip at the top instead of a bottom-left panel
-	BannerHeight = 44,
+	BannerHeight = 56,
 	BannerMaxWidth = 480,
 	BottomReserve = 150, -- kept free at the bottom: charge meter, hotbar, touch thumbstick and jump button
 	CenterReserve = 360, -- width kept free at the bottom centre for the charge meter and hotbar
@@ -353,6 +379,7 @@ Config.Tutorial = {
 	ArrowHeight = 0.4,
 	StepRateCount = 6,
 	StepRateWindow = 5,
+	StepRetrySeconds = 2, -- a stage request without an answer is repeated after this long
 }
 
 -- Player settings (07): defaults and limits; SettingsLogic validates every write.

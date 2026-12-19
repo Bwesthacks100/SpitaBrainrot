@@ -67,6 +67,21 @@ function TutorialLogic.advance(s: State, stage: any): (boolean, string?)
 	return true, nil
 end
 
+-- Which stage the client should ask the server for now (or nil). The server accepts one step at a
+-- time, so after each acknowledgement the next satisfied stage is requested until the saved stage
+-- catches the observed facts. A request that got no answer (dropped or throttled) is repeated after
+-- `retry` seconds. `pending` / `sentAt` describe the last request.
+function TutorialLogic.nextRequest(s: State, f: Facts, pending: number, sentAt: number, now: number, retry: number): number?
+	if s.done or TutorialLogic.stageFor(f) <= s.stage then
+		return nil
+	end
+	local nextStage = s.stage + 1
+	if pending == nextStage and now - sentAt < retry then
+		return nil
+	end
+	return nextStage
+end
+
 function TutorialLogic.skip(s: State)
 	s.done, s.skipped = true, true
 end

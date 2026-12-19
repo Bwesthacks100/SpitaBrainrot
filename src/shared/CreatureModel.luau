@@ -5,6 +5,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
 local WorldData = require(Shared:WaitForChild("WorldData"))
 
 local CreatureModel = {}
@@ -34,8 +35,44 @@ local function mk(model: Model, name: string, shape: string, size: Vector3, offs
 	return p
 end
 
+local RAINBOW = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 80, 80)), ColorSequenceKeypoint.new(0.33, Color3.fromRGB(255, 240, 80)),
+	ColorSequenceKeypoint.new(0.66, Color3.fromRGB(80, 200, 255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(220, 100, 255)),
+})
+
+-- Gives a built model its mutation's look (Config.MutationLooks). Normal (or unknown) changes nothing.
+function CreatureModel.applyMutation(model: Model, mutation: string?)
+	local look = if mutation then (Config.MutationLooks :: any)[mutation] else nil
+	if not look then
+		return
+	end
+	model:SetAttribute("Mutation", mutation)
+	local body: BasePart? = nil
+	for _, d in model:GetChildren() do
+		if d:IsA("BasePart") and d.Name ~= "Eye" and d.Name ~= "Wheel" then
+			d.Color = d.Color:Lerp(look.Color, look.Mix)
+			d.Material = look.Material
+			if d.Name == "Body" then
+				body = d
+			end
+		end
+	end
+	if body and look.Rate > 0 then
+		local e = Instance.new("ParticleEmitter")
+		e.Name = "MutationShimmer"
+		e.Color = if mutation == "Rainbow" then RAINBOW else ColorSequence.new(look.Color)
+		e.Rate = look.Rate
+		e.Lifetime = NumberRange.new(0.6, 1.2)
+		e.Speed = NumberRange.new(1, 3)
+		e.Size = NumberSequence.new(0.35, 0)
+		e.LightEmission = 1
+		e.SpreadAngle = Vector2.new(180, 180)
+		e.Parent = body
+	end
+end
+
 -- Y = 0 is the underside of the legs/wheels, which is also the model pivot.
-function CreatureModel.build(entry: WorldData.Entry): Model
+function CreatureModel.build(entry: WorldData.Entry, mutation: string?): Model
 	local r = entry.recipe
 	local model = Instance.new("Model")
 	model.Name = entry.name
@@ -101,16 +138,17 @@ function CreatureModel.build(entry: WorldData.Entry): Model
 	-- Parts are built around the origin with the feet at y = 0; the pivot stays there (no PrimaryPart),
 	-- so PivotTo(CFrame) rests the lowest geometry exactly on that CFrame.
 	model.WorldPivot = CFrame.new(0, 0, 0)
+	CreatureModel.applyMutation(model, mutation)
 	return model
 end
 
 -- Icon: a ViewportFrame showing the model (the catalog `icon` field resolves to this).
-function CreatureModel.icon(entry: WorldData.Entry): ViewportFrame
+function CreatureModel.icon(entry: WorldData.Entry, mutation: string?): ViewportFrame
 	local vp = Instance.new("ViewportFrame")
 	vp.Name = "Icon_" .. entry.id
 	vp.BackgroundTransparency = 1
 	vp.Size = UDim2.fromOffset(40, 40)
-	local model = CreatureModel.build(entry)
+	local model = CreatureModel.build(entry, mutation)
 	model.Parent = vp
 	local _, size = model:GetBoundingBox()
 	local cam = Instance.new("Camera")

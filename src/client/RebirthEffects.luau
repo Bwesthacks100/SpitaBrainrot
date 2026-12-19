@@ -8,12 +8,9 @@ local ClientState = require(script.Parent:WaitForChild("ClientState"))
 
 local RebirthEffects = {}
 
-local LOOKS: { [string]: { color: Color3, rate: number, speed: number } } = {
-	Sparks = { color = Color3.fromRGB(255, 240, 120), rate = 6, speed = 4 },
-	Flames = { color = Color3.fromRGB(255, 120, 40), rate = 14, speed = 6 },
-	Galaxy = { color = Color3.fromRGB(170, 110, 255), rate = 16, speed = 5 },
-	Halo = { color = Color3.fromRGB(255, 250, 220), rate = 10, speed = 3 },
-}
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"))
+local LOOKS: any = Config.RebirthEffectLooks
+local TUNING = Config.RebirthEffectTuning
 
 local function apply(player: Player)
 	local char = player.Character
@@ -31,11 +28,11 @@ local function apply(player: Player)
 	if look and ClientState.graphics >= 2 then
 		local e = Instance.new("ParticleEmitter")
 		e.Name = "RebirthEffect"
-		e.Color = ColorSequence.new(look.color)
-		e.Rate = look.rate * (if ClientState.reducedMotion then 0.4 else 1)
-		e.Speed = NumberRange.new(look.speed * 0.5, look.speed)
-		e.Lifetime = NumberRange.new(0.8, 1.4)
-		e.Size = NumberSequence.new(0.5, 0)
+		e.Color = ColorSequence.new(look.Color)
+		e.Rate = look.Rate * (if ClientState.reducedMotion then TUNING.ReducedMotionRate else 1)
+		e.Speed = NumberRange.new(look.Speed * 0.5, look.Speed)
+		e.Lifetime = NumberRange.new(look.LifeMin, look.LifeMax)
+		e.Size = NumberSequence.new(look.Size, 0)
 		e.SpreadAngle = Vector2.new(180, 180)
 		e.LightEmission = 1
 		e.Parent = root
@@ -47,8 +44,8 @@ local function apply(player: Player)
 			local g = Instance.new("BillboardGui")
 			g.Name = "TitleTag"
 			g.Size = UDim2.fromOffset(160, 24)
-			g.StudsOffset = Vector3.new(0, 2.6, 0)
-			g.MaxDistance = 60
+			g.StudsOffset = Vector3.new(0, TUNING.TitleHeight, 0)
+			g.MaxDistance = TUNING.TitleDistance
 			g.AlwaysOnTop = false
 			g.Parent = head
 			local t = Instance.new("TextLabel")

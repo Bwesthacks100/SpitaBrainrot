@@ -4,7 +4,9 @@
 -- Fusion (preview, confirm, reveal). Display and requests only; ProgressionService validates.
 -- Index and Rebirth have rail buttons; the machine and fusion open from their plaza stations.
 
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -51,6 +53,27 @@ local function clear(list: ScrollingFrame)
 	end
 end
 
+-- Rebuilds a list while keeping the controller's focused button (by name), the scroll position and,
+-- when a step just changed what is on screen, moving focus to `pendingFocus` (e.g. Confirm).
+local pendingFocus: string? = nil
+local function rebuild(list: ScrollingFrame, build: () -> ())
+	local sel = GuiService.SelectedObject
+	local keep = if sel and sel:IsDescendantOf(list) then sel.Name else nil
+	local pos = list.CanvasPosition
+	build()
+	list.CanvasPosition = pos
+	local want = pendingFocus or keep
+	pendingFocus = nil
+	if want then
+		local b = list:FindFirstChild(want, true)
+		if b and b:IsA("GuiButton") then
+			GuiService.SelectedObject = b
+		elseif keep and GuiService.SelectedObject == nil then
+			GuiService.SelectedObject = list:FindFirstChildWhichIsA("GuiButton", true)
+		end
+	end
+end
+
 local order = 0
 local function nextOrder(): number
 	order += 1
@@ -82,7 +105,7 @@ local function row(parent: Instance, height: number): Frame
 end
 
 -- A row with a label on the left and one button on the right.
-local function action(parent: Instance, text: string, buttonText: string, color: Color3, onClick: () -> ()): (Frame, TextButton)
+local function action(parent: Instance, text: string, buttonText: string, color: Color3, onClick: () -> (), name: string?): (Frame, TextButton)
 	local r = row(parent, 44)
 	local t = UiKit.label(r, UDim2.new(0.62, 0, 1, 0), UDim2.fromOffset(8, 0), 15)
 	t.TextXAlignment = Enum.TextXAlignment.Left
@@ -90,6 +113,9 @@ local function action(parent: Instance, text: string, buttonText: string, color:
 	local b = UiKit.button(r, buttonText, UDim2.new(0.34, 0, 1, -8), color, onClick)
 	b.AnchorPoint = Vector2.new(1, 0.5)
 	b.Position = UDim2.new(1, -6, 0.5, 0)
+	if name then
+		b.Name = name -- stable names let focus survive a rebuild
+	end
 	return r, b
 end
 
@@ -116,6 +142,7 @@ local function makePanel(id: string, title: string, onOpen: (() -> ())?): Frame
 	Menus.register(id, f, function()
 		builtKeys[id] = ""
 		fb.Text = ""
+		request("sync") -- the index and goals reflect what happened since the last sync (catches, sales)
 		if onOpen then
 			onOpen()
 		end
@@ -226,81 +253,118 @@ local function preview(kind: string, data: any)
 	return table.concat(parts, "\n")
 end
 
+local liveMoney: TextLabel? = nil
+
+-- The goals from the live economy snapshot (cash and owned creatures) so they never go stale.
+local function liveGoals(): any
+	local rarities = {}
+	for _, it in items do
+		table.insert(rarities, it.rarity)
+	end
+	return ProgressionMath.goalState(snap.rebirths or 0, snap.money or 0, rarities)
+end
+
+local function moneyLine(g: any): string
+	return ("%s  Have $%s / need $%s"):format(if g.moneyMet then "[OK]" else "[  ]", fmt(snap.money or 0), fmt(g.money))
+end
+
 local function buildRebirth()
 	local list = lists.rebirth
 	local s = snap
 	if not s.goals then
 		return
 	end
-	clear(list)
-	order = 0
-	local g = s.goals
-	line(list, ("%s   Rebirths %d   Prestige %d   Shards %d"):format(s.title or "", s.rebirths or 0, s.prestige or 0, s.shards or 0), 18, C.title)
-	line(list, ("Permanent income x%.2f   Permanent Luck +%d levels%s"):format(s.income or 1, s.luckLevels or 0, if s.effect then "   Effect: " .. s.effect else ""), 15)
-	line(list, "Goals for your next rebirth:", 17, C.title)
-	line(list, ("%s  Have $%s / need $%s"):format(if g.moneyMet then "[OK]" else "[  ]", fmt(snap.money or 0), fmt(g.money)), 15, if g.moneyMet then C.money else nil)
-	line(list, ("%s  Own a %s creature or better"):format(if g.rarityMet then "[OK]" else "[  ]", g.rarity), 15, if g.rarityMet then C.money else nil)
-	if confirm.rebirth.txn and snap.rebirthPreview then
-		line(list, "CONFIRM REBIRTH?", 20, Color3.fromRGB(255, 130, 120))
-		line(list, preview("rebirth", snap.rebirthPreview), 14)
-		local r = row(list, 48)
-		local yes = UiKit.button(r, "Confirm rebirth", UDim2.new(0.48, 0, 1, -8), C.danger, function()
-			request("rebirthConfirm", confirm.rebirth.txn)
-		end)
-		yes.Position = UDim2.fromOffset(4, 4)
-		local no = UiKit.button(r, "Cancel", UDim2.new(0.48, 0, 1, -8), C.bad, function()
-			request("rebirthCancel")
-			confirm.rebirth.txn, snap.rebirthPreview = nil, nil
-			ProgressionClient.render()
-		end)
-		no.AnchorPoint = Vector2.new(1, 0)
-		no.Position = UDim2.new(1, -4, 0, 4)
-	else
-		local _, b = action(list, if g.met then "Ready! You will see exactly what changes before anything happens." else "Meet both goals to rebirth.", "Rebirth...", if g.met then C.good else C.bad, function()
-			request("rebirthPreview")
-		end)
-		b.Name = "RebirthButton"
+	local g = liveGoals()
+	local perkKey = {}
+	for _, id in ProgressionMath.perkIds() do
+		local p = s.perks and s.perks[id]
+		table.insert(perkKey, id .. (p and p.level or 0) .. tostring(p and (s.shards or 0) >= (p.cost or math.huge)))
 	end
-	if s.prestigeOn and (s.rebirths or 0) >= (s.prestigeNeed or 99) then
-		line(list, "Advanced prestige", 17, C.title)
-		if confirm.prestige.txn and snap.prestigePreview then
-			line(list, preview("prestige", snap.prestigePreview), 14)
+	local key = table.concat({ tostring(g.moneyMet), tostring(g.rarityMet), tostring(g.met), g.rarity, tostring(g.money), tostring(confirm.rebirth.txn), tostring(confirm.prestige.txn),
+		tostring(s.rebirths), tostring(s.prestige), tostring(s.shards), tostring(s.title), tostring(#(s.titles or {})), tostring(s.effect), table.concat(perkKey, ",") }, "|")
+	if builtKeys.rebirth == key then
+		if liveMoney then
+			liveMoney.Text = moneyLine(g) -- only the number changes between ticks: no rebuild, no lost focus
+		end
+		return
+	end
+	builtKeys.rebirth = key
+	rebuild(list, function()
+		clear(list)
+		order = 0
+		line(list, ("%s   Rebirths %d   Prestige %d   Shards %d"):format(s.title or "", s.rebirths or 0, s.prestige or 0, s.shards or 0), 18, C.title)
+		line(list, ("Permanent income x%.2f   Permanent Luck +%d levels%s"):format(s.income or 1, s.luckLevels or 0, if s.effect then "   Effect: " .. s.effect else ""), 15)
+		line(list, "Goals for your next rebirth:", 17, C.title)
+		liveMoney = line(list, moneyLine(g), 15, if g.moneyMet then C.money else nil)
+		line(list, ("%s  Own a %s creature or better"):format(if g.rarityMet then "[OK]" else "[  ]", g.rarity), 15, if g.rarityMet then C.money else nil)
+		if confirm.rebirth.txn and snap.rebirthPreview then
+			line(list, "CONFIRM REBIRTH?", 20, Color3.fromRGB(255, 130, 120))
+			line(list, preview("rebirth", snap.rebirthPreview), 14)
 			local r = row(list, 48)
-			UiKit.button(r, "Confirm prestige", UDim2.new(0.48, 0, 1, -8), C.danger, function()
-				request("prestigeConfirm", confirm.prestige.txn)
-			end).Position = UDim2.fromOffset(4, 4)
+			local yes = UiKit.button(r, "Confirm rebirth", UDim2.new(0.48, 0, 1, -8), C.danger, function()
+				request("rebirthConfirm", confirm.rebirth.txn)
+			end)
+			yes.Name = "rebirth_confirm"
+			yes.Position = UDim2.fromOffset(4, 4)
 			local no = UiKit.button(r, "Cancel", UDim2.new(0.48, 0, 1, -8), C.bad, function()
-				request("prestigeCancel")
-				confirm.prestige.txn, snap.prestigePreview = nil, nil
+				request("rebirthCancel")
+				confirm.rebirth.txn, snap.rebirthPreview = nil, nil
+				pendingFocus = "rebirth_open"
 				ProgressionClient.render()
 			end)
+			no.Name = "rebirth_cancel"
 			no.AnchorPoint = Vector2.new(1, 0)
 			no.Position = UDim2.new(1, -4, 0, 4)
 		else
-			action(list, "Ascend: reset your rebirths for a permanent income level.", "Prestige...", C.warn, function()
-				request("prestigePreview")
-			end)
+			action(list, if g.met then "Ready! You will see exactly what changes before anything happens." else "Meet both goals to rebirth.", "Rebirth...", if g.met then C.good else C.bad, function()
+				request("rebirthPreview")
+			end, "rebirth_open")
 		end
-	elseif s.prestigeOn then
-		line(list, ("Advanced prestige unlocks at %d rebirths (you have %d)."):format(s.prestigeNeed or 0, s.rebirths or 0), 14)
-	end
-	line(list, "Rebirth shop (shards)", 17, C.title)
-	for _, id in ProgressionMath.perkIds() do
-		local p = s.perks and s.perks[id]
-		if p then
-			local name = if id == "StartCash" then "Start Cash" else "Lucky Charm"
-			local text = if id == "StartCash" then ("%s Lv %d/%d: start each rebirth with $%s"):format(name, p.level, p.max, fmt(p.effect)) else ("%s Lv %d/%d: +%d Luck levels"):format(name, p.level, p.max, p.effect)
-			action(list, text, if p.cost then ("%d shards"):format(p.cost) else "MAX", if p.cost and (s.shards or 0) >= p.cost then C.good else C.bad, function()
-				request("perk", id)
-			end)
+		if s.prestigeOn and (s.rebirths or 0) >= (s.prestigeNeed or 99) then
+			line(list, "Advanced prestige", 17, C.title)
+			if confirm.prestige.txn and snap.prestigePreview then
+				line(list, preview("prestige", snap.prestigePreview), 14)
+				local r = row(list, 48)
+				local yes = UiKit.button(r, "Confirm prestige", UDim2.new(0.48, 0, 1, -8), C.danger, function()
+					request("prestigeConfirm", confirm.prestige.txn)
+				end)
+				yes.Name = "prestige_confirm"
+				yes.Position = UDim2.fromOffset(4, 4)
+				local no = UiKit.button(r, "Cancel", UDim2.new(0.48, 0, 1, -8), C.bad, function()
+					request("prestigeCancel")
+					confirm.prestige.txn, snap.prestigePreview = nil, nil
+					pendingFocus = "prestige_open"
+					ProgressionClient.render()
+				end)
+				no.Name = "prestige_cancel"
+				no.AnchorPoint = Vector2.new(1, 0)
+				no.Position = UDim2.new(1, -4, 0, 4)
+			else
+				action(list, "Ascend: reset your rebirths for a permanent income level.", "Prestige...", C.warn, function()
+					request("prestigePreview")
+				end, "prestige_open")
+			end
+		elseif s.prestigeOn then
+			line(list, ("Advanced prestige unlocks at %d rebirths (you have %d)."):format(s.prestigeNeed or 0, s.rebirths or 0), 14)
 		end
-	end
-	line(list, "Titles", 17, C.title)
-	for _, name in s.titles or {} do
-		action(list, name, if name == s.title then "Equipped" else "Equip", if name == s.title then C.warn else C.info, function()
-			request("title", name)
-		end)
-	end
+		line(list, "Rebirth shop (shards)", 17, C.title)
+		for _, id in ProgressionMath.perkIds() do
+			local p = s.perks and s.perks[id]
+			if p then
+				local name = if id == "StartCash" then "Start Cash" else "Lucky Charm"
+				local text = if id == "StartCash" then ("%s Lv %d/%d: start each rebirth with $%s"):format(name, p.level, p.max, fmt(p.effect)) else ("%s Lv %d/%d: +%d Luck levels"):format(name, p.level, p.max, p.effect)
+				action(list, text, if p.cost then ("%d shards"):format(p.cost) else "MAX", if p.cost and (s.shards or 0) >= p.cost then C.good else C.bad, function()
+					request("perk", id)
+				end, "perk_" .. id)
+			end
+		end
+		line(list, "Titles", 17, C.title)
+		for _, name in s.titles or {} do
+			action(list, name, if name == s.title then "Equipped" else "Equip", if name == s.title then C.warn else C.info, function()
+				request("title", name)
+			end, "title_" .. name)
+		end
+	end)
 end
 
 -- ---- Mutation machine ----
@@ -314,13 +378,14 @@ local function buildMachine()
 	local list = lists.machine
 	local key = {}
 	for _, it in items do
-		table.insert(key, it.id .. it.mutation)
+		table.insert(key, it.id .. it.mutation .. tostring((snap.money or 0) >= ProgressionMath.machineCost(it.price / (Config.Mutations :: any)[it.mutation])))
 	end
 	local k = table.concat(key, ",")
 	if builtKeys.machine == k then
 		return
 	end
 	builtKeys.machine = k
+	rebuild(list, function()
 	clear(list)
 	order = 0
 	line(list, "Pay to re-roll a creature's mutation. A better mutation replaces the old one; a worse result never does. Odds:", 14)
@@ -336,8 +401,9 @@ local function buildMachine()
 		local cost = ProgressionMath.machineCost(it.price / (Config.Mutations :: any)[it.mutation])
 		action(list, ("%s - $%s"):format(itemName(it), fmt(cost)), "Use", if (snap.money or 0) >= cost then C.good else C.bad, function()
 			request("machine", it.id)
-		end)
+		end, "machine_" .. it.id)
 	end
+	end)
 end
 
 local function showMachineResult(d: any)
@@ -392,6 +458,7 @@ local function buildFusion()
 		return
 	end
 	builtKeys.fusion = k
+	rebuild(list, function()
 	clear(list)
 	order = 0
 	local need = Config.Progression.FuseCount
@@ -400,15 +467,19 @@ local function buildFusion()
 		local p = snap.fusePreview
 		line(list, ("CONFIRM: %d x %s%s -> 1 x %s %s. The three are consumed."):format(need, if p.from ~= "Normal" then p.from .. " " else "", p.creature, p.to, p.creature), 17, Color3.fromRGB(255, 130, 120))
 		local r = row(list, 48)
-		UiKit.button(r, "Confirm fusion", UDim2.new(0.48, 0, 1, -8), C.danger, function()
+		local yes = UiKit.button(r, "Confirm fusion", UDim2.new(0.48, 0, 1, -8), C.danger, function()
 			request("fuseConfirm", confirm.fuse.txn)
-		end).Position = UDim2.fromOffset(4, 4)
+		end)
+		yes.Name = "fuse_confirm"
+		yes.Position = UDim2.fromOffset(4, 4)
 		local no = UiKit.button(r, "Cancel", UDim2.new(0.48, 0, 1, -8), C.bad, function()
 			request("fuseCancel")
 			confirm.fuse.txn, confirm.fuse.ids, snap.fusePreview = nil, nil, nil
 			builtKeys.fusion = ""
+			pendingFocus = nil
 			ProgressionClient.render()
 		end)
+		no.Name = "fuse_cancel"
 		no.AnchorPoint = Vector2.new(1, 0)
 		no.Position = UDim2.new(1, -4, 0, 4)
 		return
@@ -428,12 +499,55 @@ local function buildFusion()
 					confirm.fuse.ids = ids
 					request("fusePreview", ids)
 				end
-			end)
+			end, "fuse_" .. gk)
 		end
 	end
 	if not any then
 		line(list, ("No set of %d identical creatures yet. Duplicates come from spitting again."):format(need), 15)
 	end
+	end)
+end
+
+-- Fusion reveal: the new creature pops out of the fusion panel (a static card with reduced motion).
+local function revealFusion(output: any)
+	local f = frames.fusion
+	local entry = f and WorldData.entry(output.creature)
+	if not entry then
+		return
+	end
+	local card = Instance.new("Frame")
+	card.Name = "FusionReveal"
+	card.AnchorPoint = Vector2.new(0.5, 0.5)
+	card.Position = UDim2.fromScale(0.5, 0.45)
+	card.Size = UDim2.fromOffset(0, 0)
+	card.BackgroundColor3 = C.row
+	card.ZIndex = 30
+	card.Parent = f
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 16)
+	corner.Parent = card
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = C.title
+	stroke.Thickness = 3
+	stroke.Parent = card
+	local icon = CreatureModel.icon(entry, output.mutation)
+	icon.Size = UDim2.new(1, -16, 0.68, 0)
+	icon.Position = UDim2.fromOffset(8, 8)
+	icon.ZIndex = 31
+	icon.Parent = card
+	local t = UiKit.label(card, UDim2.new(1, -12, 0.26, 0), UDim2.new(0, 6, 0.72, 0), 18)
+	t.Text = ("NEW: %s %s!"):format(output.mutation or "", output.creature)
+	t.ZIndex = 32
+	t.TextColor3 = C.title
+	local full = UDim2.fromOffset(220, 240)
+	if ClientState.reducedMotion then
+		card.Size = full
+	else
+		TweenService:Create(card, TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = full }):Play()
+	end
+	task.delay(3, function()
+		card:Destroy()
+	end)
 end
 
 -- ---- wiring ----
@@ -456,6 +570,7 @@ local function handleReply(act: string, ok: boolean, reason: string?, data: any)
 		if ok then
 			confirm[kind].txn = data.txn
 			snap[kind .. "Preview"] = data
+			pendingFocus = kind .. "_confirm" -- the preview just replaced the button that was focused
 		else
 			say("rebirth", reasonText(reason), false)
 		end
@@ -473,6 +588,7 @@ local function handleReply(act: string, ok: boolean, reason: string?, data: any)
 		if ok then
 			confirm.fuse.txn = data.txn
 			snap.fusePreview = data
+			pendingFocus = "fuse_confirm"
 		else
 			say("fusion", reasonText(reason), false)
 		end
@@ -480,6 +596,7 @@ local function handleReply(act: string, ok: boolean, reason: string?, data: any)
 		confirm.fuse.txn, confirm.fuse.ids, snap.fusePreview = nil, nil, nil
 		if ok then
 			say("fusion", ("Fused! You got a %s %s."):format(data.to, data.output.creature), true)
+			revealFusion(data.output)
 			Hud.notice(("Fusion: %s %s"):format(data.to, data.output.creature))
 		else
 			say("fusion", reasonText(reason), false)
@@ -493,7 +610,7 @@ local function handleReply(act: string, ok: boolean, reason: string?, data: any)
 	elseif act == "perk" or act == "title" then
 		say("rebirth", if ok then "Done" else reasonText(reason), ok)
 	end
-	builtKeys.machine, builtKeys.fusion, builtKeys.index = "", "", builtKeys.index
+	builtKeys.machine, builtKeys.fusion, builtKeys.rebirth = "", "", ""
 	ProgressionClient.render()
 end
 
@@ -516,9 +633,23 @@ function ProgressionClient.start()
 		ProgressionClient.render()
 	end)
 	Remotes.get("ProgressionReply").OnClientEvent:Connect(handleReply)
+	local lastItems = ""
 	Remotes.get("EconomySync").OnClientEvent:Connect(function(e: any)
 		items = e.items or {}
 		snap.money = e.money
+		-- A creature gained or sold changes the index and the rebirth goals: refresh them from the server.
+		local ids = {}
+		for _, it in items do
+			table.insert(ids, it.id)
+		end
+		local key = table.concat(ids, ",")
+		if key ~= lastItems then
+			local first = lastItems == ""
+			lastItems = key
+			if not first or #ids > 0 then
+				request("sync")
+			end
+		end
 		ProgressionClient.render()
 	end)
 	Remotes.get("ShopOpen").OnClientEvent:Connect(function(kind: string)

@@ -186,7 +186,7 @@ local function makeCarry(rec: Rec)
 	p.Massless, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
 	p.CFrame = head.CFrame * CFrame.new(0, 3.2, 0)
 	if entry then
-		local model = CreatureModel.build(entry)
+		local model = CreatureModel.build(entry, pending.mutation)
 		model:ScaleTo((WorldData.carryScales :: any)[entry.carry] or 0.6) -- the catalog carry size
 		model:PivotTo(head.CFrame * CFrame.new(0, head.Size.Y / 2 + 0.2, 0))
 		for _, d in model:GetDescendants() do

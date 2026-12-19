@@ -109,7 +109,11 @@ local function refreshStats()
 	local l = UiKit.layout
 	local money, rate = snapshot.money or 0, snapshot.effectiveRate or 0
 	local luck = snapshot.upgrades and snapshot.upgrades.Luck and snapshot.upgrades.Luck.current or 0
+	statsMain.TextScaled = not (l and l.statsTop)
+	statsMain.Size = if l and l.statsTop then UDim2.new(1, -16, 1, 0) else UDim2.new(1, -16, 0.4, 0)
+	statsMain.Position = if l and l.statsTop then UDim2.fromOffset(8, 0) else UDim2.fromOffset(8, 4)
 	if l and l.statsTop then
+		statsMain.TextSize = math.max(22, math.ceil(Config.Ui.TextMinPixels / l.scale)) -- a real font size, not scaled to fit
 		statsMain.Text = ("$%s (+$%s/s)  Pow %s  Spd %s"):format(fmt(money), fmt(rate), fmt(ClientState.power), fmt(ClientState.speedLevel))
 		statsSub.Text = ""
 	else
@@ -122,7 +126,7 @@ local function refreshBanner()
 	local text: string? = noticeText
 	local off = snapshot.offline
 	if not text and off and off.pending and off.pending > 0 then
-		text = ("Welcome back! You earned $%s while away (%.1f h). A full day away is about $%s.\nWalk to your Offline Chest to claim it."):format(
+		text = ("Welcome back! +$%s earned (%.1f h away)\nClaim at your Offline Chest. A full day is about $%s."):format(
 			fmt(off.pending), (off.away or 0) / 3600, fmt(off.estimate and off.estimate.perDay or 0))
 	end
 	if not text and ClientState.bestDistance > 0 then
@@ -130,6 +134,8 @@ local function refreshBanner()
 	end
 	bannerFrame.Visible = text ~= nil and not collapsed
 	bannerText.Text = text or ""
+	local l = UiKit.layout
+	bannerText.TextSize = math.max(15, if l then math.ceil(Config.Ui.TextMinPixels / l.scale) else 15)
 end
 
 function Hud.refresh()
@@ -205,7 +211,7 @@ function Hud.build()
 	c2.CornerRadius = UDim.new(0, 12)
 	c2.Parent = bannerFrame
 	bannerText = UiKit.label(bannerFrame, UDim2.new(1, -12, 1, -4), UDim2.fromOffset(6, 2), 16)
-	bannerText.TextScaled = true
+	bannerText.TextXAlignment = Enum.TextXAlignment.Center
 
 	for _, side in { "left", "right" } do
 		local f = Instance.new("Frame")

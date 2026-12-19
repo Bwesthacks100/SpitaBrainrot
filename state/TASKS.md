@@ -8,8 +8,8 @@ Use pending, active, blocked, implemented awaiting verification, or passed. Link
 - 04-Banking.md | implemented, Studio partly verified | T-003, T-008 (win/capture/retry/placement/disconnect verified); same outstanding items (GUI click/gamepad-A of the placement button)
 - 05-Economy.md | implemented awaiting verification | T-011..T-014 (node + Studio: specs 0 failures, world, economy loop, late-game run, 2-client independence); pending: persistence rejoin, GUI click/touch/gamepad, chase visuals/sound
 - 06-World.md | implemented awaiting verification | T-011..T-014 (Studio verified: build, landings on every zone, late-game round trip, multiplayer); pending: chase visuals, spit styles, sound
-- 07-Interface.md | implemented, Studio partly verified | T-017 (node device matrix, specs, live HUD/menus/guide step 1, device screenshots); pending: click/touch/controller activation, guide steps 2-6 on a real run, real chat/system overlays, physical devices
-- 08-Progression.md | implemented, Studio partly verified | T-018 (node + ProgressionSpec + live preview/cancel/confirm/replay, fusion, machine; retained-income simulation); pending: click/touch/controller activation, prestige in a live session, published-place rejoin, sound
+- 07-Interface.md | implemented, Studio partly verified | T-017/T-019 (node device matrix, specs, live HUD/menus/guide step 1, device screenshots); pending: click/touch/controller activation, real chat/system overlays, physical devices, menu/fusion/mutation audio
+- 08-Progression.md | implemented, Studio partly verified | T-018/T-019 (node + ProgressionSpec + live preview/cancel/confirm/replay, fusion, machine; retained-income simulation); pending: click/touch/controller activation, prestige in a live session, published-place rejoin, sound
 - 09-Social.md | pending
 - 10-Events.md | pending
 - 11-Store.md | pending

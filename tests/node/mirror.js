@@ -566,11 +566,12 @@ function indexSummary(p) {
 }
 const progIncomeMultiplier = (p) => (p.progression ? permanentMultiplier(p.progression.rebirths, p.progression.prestige) : 1);
 const luckLevels = (p) => (p.progression ? PR.LuckLevelsPerRebirth * p.progression.rebirths + perkEffect('Lucky', p.progression.perks.Lucky || 0) : 0);
-function goals(p) {
-  const done = p.progression.rebirths, money = rebirthMoney(done), rarity = rebirthRarity(done);
-  const mm = p.money >= money, rm = p.inventory.some((i) => rarityIndex(i.rarity) >= rarityIndex(rarity));
-  return { money, rarity, moneyMet: mm, rarityMet: rm, met: mm && rm && done < PR.RebirthMaxCount };
+function goalState(done, money, rarities) {
+  const need = rebirthMoney(done), rarity = rebirthRarity(done);
+  const mm = money >= need, rm = rarities.some((r) => rarityIndex(r) >= rarityIndex(rarity));
+  return { money: need, rarity, moneyMet: mm, rarityMet: rm, met: mm && rm && done < PR.RebirthMaxCount };
 }
+const goals = (p) => goalState(p.progression.rebirths, p.money, p.inventory.map((i) => i.rarity));
 const clone = (o) => JSON.parse(JSON.stringify(o));
 function transact(p, fn) {
   const backup = clone({ money: p.money, power: p.power, speedLevel: p.speedLevel, pending: p.offline.pending, padCash: p.padCash, upgrades: p.upgrades, progression: p.progression, inventory: p.inventory, discovered: p.discovered });
@@ -707,7 +708,7 @@ function fuse(p, ids, txn, ctx) {
 
 module.exports = {
   exclusive, entryOf, rarityIndex, rebirthMoney, rebirthRarity, permanentMultiplier, shardsFor, perkCost, perkEffect, titlesFor, effectFor, exclusivesFor, LADDER, nextMutation, machineCostFor, machineOdds, machineRoll,
-  discover, indexSummary, progIncomeMultiplier, luckLevels, goals, rebirthPreview, rebirth, prestigePreview, prestige, buyPerk, setTitle, machineCostOf, machine, fusePlan, fuse, defaultProgression, transact,
+  goalState, discover, indexSummary, progIncomeMultiplier, luckLevels, goals, rebirthPreview, rebirth, prestigePreview, prestige, buyPerk, setTitle, machineCostOf, machine, fusePlan, fuse, defaultProgression, transact,
   wallSpeedFor, wallStart, wallPos, wallCrossTime, gapOf, progress, crossingTime, decide, isCaught,
   suggestion, pickCreature, proximity, bankCap, applyPhaseEntry, acceptStep, stepEscapeMirror, newEscape, placeItem, canMove, isLive, newRun, beginRun, cancelRun, launchRun, advance, resolve,
   settle, finishRun, clearCooldown, migrateProfile, C,

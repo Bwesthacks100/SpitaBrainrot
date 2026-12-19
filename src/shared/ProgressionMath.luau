@@ -30,6 +30,21 @@ function ProgressionMath.rebirthRarity(done: number): string
 	return list[math.min(done + 1, #list)]
 end
 
+-- The goals for the next rebirth from plain numbers, so the server (profile) and the client (live
+-- snapshot) evaluate exactly the same rule: enough cash and a creature of the goal rarity or better.
+function ProgressionMath.goalState(done: number, money: number, rarities: { string }): { money: number, rarity: string, moneyMet: boolean, rarityMet: boolean, met: boolean }
+	local need, rarity = ProgressionMath.rebirthMoney(done), ProgressionMath.rebirthRarity(done)
+	local want = ProgressionMath.rarityIndex(rarity)
+	local mm, rm = money >= need, false
+	for _, r in rarities do
+		if ProgressionMath.rarityIndex(r) >= want then
+			rm = true
+			break
+		end
+	end
+	return { money = need, rarity = rarity, moneyMet = mm, rarityMet = rm, met = mm and rm and done < P.RebirthMaxCount }
+end
+
 -- Permanent income multiplier from rebirths and prestige.
 function ProgressionMath.incomeMultiplier(rebirths: number, prestige: number): number
 	return (1 + P.IncomePerRebirth * rebirths) * (1 + P.PrestigeIncomePerLevel * prestige)
