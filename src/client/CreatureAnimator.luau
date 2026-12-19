@@ -1,13 +1,15 @@
 --!strict
 -- Idle animations for the creatures displayed on bases (the catalog `idle` key). Purely local:
 -- each client moves the models it can see; the server never changes them after placement.
--- Kinds: bob, sway, hop, spin, pulse, wobble. Models farther than MaxDistance are left alone.
+-- Kinds: bob, sway, hop, spin, pulse, wobble. Models farther than Config.World.IdleAnimateDistance are left alone.
 
 local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 
 local CreatureAnimator = {}
 
-local MaxDistance = 140
 type Entry = { model: Model, base: CFrame, kind: string, phase: number }
 local tracked: { [Model]: Entry } = {}
 
@@ -52,7 +54,7 @@ function CreatureAnimator.start()
 		end
 		local t = os.clock()
 		for _, e in tracked do
-			if (e.base.Position - cam.CFrame.Position).Magnitude <= MaxDistance then
+			if (e.base.Position - cam.CFrame.Position).Magnitude <= Config.World.IdleAnimateDistance then
 				e.model:PivotTo(e.base * CreatureAnimator.pose(e.kind, t + e.phase))
 			end
 		end

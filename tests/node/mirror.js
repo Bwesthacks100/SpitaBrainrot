@@ -213,7 +213,7 @@ const clearCooldown = (st) => { st.cooldownUntil = 0; };
 const block = (header) => { const i = cfgSrc.indexOf(header); const j = cfgSrc.indexOf('\n}\n', i); return cfgSrc.slice(i, j); };
 const nums = (txt) => txt.split(',').map((x) => Number(x.trim())).filter((x) => !Number.isNaN(x));
 C.econ = Object.fromEntries(['OfflineRate', 'OfflineCapHours', 'StarterIncome', 'PadStoreSeconds', 'MaxTickSeconds', 'StartStorage',
-  'ShopRange', 'StationRange', 'PadColumns', 'PadSpacing', 'RateLimitCount', 'PowerCurve', 'SpeedCurve', 'LuckCap', 'BaseMutationChance', 'MutationCap'].map((k) => [k, num(k)]));
+  'ShopRange', 'StationRange', 'PadColumns', 'PadSpacing', 'RateLimitCount', 'PowerCurve', 'SpeedCurve', 'LuckCap', 'BaseMutationChance', 'MutationCap', 'WalkRateCount', 'WalkRateWindow'].map((k) => [k, num(k)]));
 C.econ.slots = nums(cfgSrc.match(/Slots = \{ ([0-9, ]+) \}/)[1]);
 C.econ.bulk = nums(cfgSrc.match(/BulkSteps = \{ ([0-9, ]+) \}/)[1]);
 C.econ.sell = Object.fromEntries([...block('Config.Economy = {').matchAll(/^\t\t(\w+) = (\d+),$/gm)].map((m) => [m[1], Number(m[2])]));
@@ -221,7 +221,7 @@ C.upgrades = Object.fromEntries([...block('Config.Upgrades = {').matchAll(/^\t(\
   .map((m) => [m[1], { base: Number(m[2]), growth: Number(m[3]), max: Number(m[4]), step: Number(m[5]) }]));
 C.mutations = Object.fromEntries([...block('Config.Mutations = {').matchAll(/^\t(\w+) = (\d+),$/gm)].map((m) => [m[1], Number(m[2])]));
 C.zones = [...cfgSrc.matchAll(/\{ Name = "(\w+)", Theme = "([^"]+)", Local = (\d+) \},/g)].map((m) => ({ name: m[1], theme: m[2], local: Number(m[3]) }));
-C.world = Object.fromEntries(['PadColumns', 'PadSpacing', 'PlazaRadius', 'BaseRingRadius', 'BaseRingOffsetDegrees', 'SpawnSlots', 'MaxPlayers'].map((k) => [k, num(k)]));
+C.world = Object.fromEntries(['PadColumns', 'PadSpacing', 'IdleAnimateDistance', 'PlazaRadius', 'BaseRingRadius', 'BaseRingOffsetDegrees', 'SpawnSlots', 'MaxPlayers'].map((k) => [k, num(k)]));
 
 // ---- EconomyMath mirror (src/shared/EconomyMath.luau) ----
 const KINDS = ['Power', 'Speed', 'Luck', 'Offline', 'Storage', 'Base', 'Mutation', 'Assist', 'Income'];
@@ -410,6 +410,22 @@ function eEquipSpit(p, id) {
 }
 const SPIT_IDS = [...fs.readFileSync(path.join(root, 'src/shared/WorldData.luau'), 'utf8').matchAll(/\{ id = "(\w+)", name = "[^"]+", color/g)].map((m) => m[1]);
 
+// Mirror of the fields of EconomyLogic.snapshot that the base manager shows, and of EconomyText.
+function eSnapshotLite(p) {
+  const pads = {};
+  for (let i = 1; i <= eSlots(p); i++) { const it = itemAt(p, i); if (it) pads[String(i)] = { creature: it.creature, income: padRate(p, i) }; }
+  const rate = totalRate(p);
+  return { money: p.money, rate, slots: eSlots(p), pads, storage: { used: p.inventory.length, capacity: storageCapacity(p.upgrades.Storage || 0) },
+    offline: { estimate: { perDay: offlineAmount(rate, 86400, eOfflineRate(p), offlineCapSeconds()), explain: `You earn ${Math.floor(eOfflineRate(p) * 100 + 0.5)}% of your rate while away, for at most ${C.econ.OfflineCapHours} hours per trip.` } } };
+}
+const fmtN = (n) => (n >= 1e12 ? n.toExponential(2) : String(Math.floor(n + 0.5)).replace(/\B(?=(\d{3})+(?!\d))/g, ','));
+const textOf = {
+  header: (s) => `Cash $${fmtN(s.money || 0)}  |  Base $${fmtN(s.rate || 0)}/s`,
+  storage: (s) => `Stored creatures  (${s.storage.used} / ${s.storage.capacity})`,
+  estimate: (s) => `Away for a day you would earn about $${fmtN(s.offline.estimate.perDay)}.\n${s.offline.estimate.explain}`,
+  padLine: (i, pad) => (pad ? `${i}. ${pad.creature}  $${fmtN(pad.income)}/s` : `${i}. (empty)`),
+};
+
 // ---- DataService migration mirror ----
 function migrateProfile(raw) {
   if (raw === null || typeof raw !== 'object') return null;
@@ -482,7 +498,7 @@ module.exports = {
   suggestion, pickCreature, proximity, bankCap, applyPhaseEntry, acceptStep, stepEscapeMirror, newEscape, placeItem, canMove, isLive, newRun, beginRun, cancelRun, launchRun, advance, resolve,
   settle, finishRun, clearCooldown, migrateProfile, C,
   luckChance, mutationChance, assistBonus, hasRoom, MUTATIONS, pickMutation, nextRarity, rollOutcome, upgradeView, IDLES, CARRY_KEYS, SOUND_KEYS,
-  KINDS, speedFor, spitUnlocked, eEquipSpit, SPIT_IDS, mutationFactor, itemIncome, sellPrice, baseTotal, slotCount, incomeMultiplier, offlineRateFor, storageCapacity, powerFor, upgradeCost, planUpgrade,
+  eSnapshotLite, textOf, KINDS, speedFor, spitUnlocked, eEquipSpit, SPIT_IDS, mutationFactor, itemIncome, sellPrice, baseTotal, slotCount, incomeMultiplier, offlineRateFor, storageCapacity, powerFor, upgradeCost, planUpgrade,
   offlineCapSeconds, offlineAmount, effectiveRate, timeToFirstUpgrades, dailyEstimate, newProfile, ePlace, eSwap, eUnplace, eCollect, eCollectAll,
   eFavorite, eSell, eBuyUpgrade, eAccrue, eAccountOffline, eClaimOffline, totalRate, padRate, slug, recipeFor, signature, roster, zones, zoneFor,
   localDistance, padLocal, baseRows, compressRun, ORDER, meterValue, tierForMeter, distance, wallSpeed, runnerSpeed, lead, spareSeconds,

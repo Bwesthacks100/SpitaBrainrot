@@ -36,6 +36,7 @@ Principle: the server owns money, run outcomes, rewards, movement validation and
 | client/CreatureAnimator | World | Local idle animation of displayed creatures (catalog `idle` key) |
 | client/CreatureAudio | World | Plays the catalog `sound` at the reveal |
 | client/SpitStyle | World | Renders the equipped spit cosmetic (ball, aura, trail, impact ring) from WorldData.spitStyles |
+| shared/EconomyText | Economy | Pure label text for the base manager (header, storage, estimate, pad lines), refreshed from each snapshot |
 | shared/WorldData | World | Roster (108 creatures + recipes), 12 zones, spit styles, compressed travel `localDistance`, base layout |
 | shared/CreatureModel | World | Builds a distinct original part model from a roster recipe |
 

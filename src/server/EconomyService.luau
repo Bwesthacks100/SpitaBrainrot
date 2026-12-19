@@ -22,7 +22,7 @@ local EconomyService = {}
 
 local slotOf: { [Player]: number } = {}
 local limiter = Util.newRateLimiter(Config.Economy.RateLimitCount, Config.Economy.RateLimitWindow)
-local walkLimiter = Util.newRateLimiter(4, 1)
+local walkLimiter = Util.newRateLimiter(Config.Economy.WalkRateCount, Config.Economy.WalkRateWindow)
 local shown: { [Player]: { [number]: string } } = {} -- pad index -> item id currently displayed
 local onProfileChanged: ((Player) -> ())? = nil
 

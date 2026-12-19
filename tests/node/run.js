@@ -1238,7 +1238,7 @@ test('player-facing flows exist: storage manager prompt, place/favourite/sell/sw
   for (const a of ['request("place", it.id)', 'request("favorite", it.id, not it.favorite)', 'request("sell", it.id)', 'request("swap", swapFrom, i)', 'request("unplace", i)', 'request("upgrade", kind, bulk)', 'request("equipSpit", s.id)'])
     assert.ok(c.includes(a), a);
   for (const k of ['Base', 'Income', 'Offline', 'Storage', 'Luck', 'Mutation', 'Assist']) assert.ok(new RegExp('"' + k + '"').test(c), k);
-  assert.ok(/est\.perDay/.test(c) && /estimate\.perDay/.test(c), 'daily estimate shown in both panels');
+  assert.ok(/EconomyText\.estimate\(snapshot\)/.test(c) && /estimate\.perDay/.test(c), 'daily estimate shown in both panels');
   assert.ok(/rebuilds only when the structure changes|builtKey/.test(c), 'rows are not rebuilt every sync (clicks survive)');
 });
 test('expandable floor: each pad row has its own tile, band and lamps revealed by base level', () => {
@@ -1367,6 +1367,41 @@ test('the shop snapshot shows the real baseline: migrated power 14 / speed 2 rea
   const src = read('src/server/EconomyLogic.luau');
   assert.ok(/current = profile\.power/.test(src) && /profile\.power \+ EconomyMath\.powerFor\(level \+ 1\) - EconomyMath\.powerFor\(level\)/.test(src));
   const fresh = M.newProfile(); near(M.upgradeView(fresh, 'Power').current, 10, 1e-12);
+});
+
+console.log('Review round 3: live manager labels, tuning in Config');
+test('manager labels follow purchases while the panel is open: Storage, Income and Offline', () => {
+  const p = withItems(mkItem('a', 'Rare')); M.ePlace(p, 'a'); p.money = 1e7;
+  const before = M.eSnapshotLite(p);
+  assert.ok(M.eBuyUpgrade(p, 'Storage', 1).ok);
+  const s1 = M.eSnapshotLite(p);
+  assert.notStrictEqual(M.textOf.storage(s1), M.textOf.storage(before)); assert.ok(M.textOf.storage(s1).includes('/ 25)'), M.textOf.storage(s1));
+  assert.ok(M.eBuyUpgrade(p, 'Income', 5).ok);
+  const s2 = M.eSnapshotLite(p);
+  assert.notStrictEqual(M.textOf.padLine(1, s2.pads['1']), M.textOf.padLine(1, s1.pads['1']));
+  assert.ok(M.textOf.padLine(1, s2.pads['1']).includes('$37/s') || M.textOf.padLine(1, s2.pads['1']).includes('$38/s'));
+  assert.notStrictEqual(M.textOf.header(s2), M.textOf.header(s1), 'base total in the header');
+  assert.notStrictEqual(M.textOf.estimate(s2), M.textOf.estimate(s1), 'daily estimate follows the Income upgrade');
+  assert.ok(M.eBuyUpgrade(p, 'Offline', 1).ok);
+  const s3 = M.eSnapshotLite(p);
+  assert.notStrictEqual(M.textOf.estimate(s3), M.textOf.estimate(s2), 'and the Offline rate');
+  assert.ok(M.textOf.estimate(s3).includes('30%'));
+});
+test('ShopClient refreshes those labels from every snapshot without rebuilding the rows', () => {
+  const c = read('src/client/ShopClient.luau'), t = read('src/shared/EconomyText.luau');
+  for (const fn of ['header', 'storage', 'estimate', 'padLine']) assert.ok(new RegExp('function EconomyText\\.' + fn).test(t), fn);
+  const refresh = c.slice(c.indexOf('local function refreshManage'), c.indexOf('local function refresh()'));
+  assert.ok(/if key ~= builtKey then/.test(refresh), 'rows still rebuild only on a structure change');
+  for (const need of ['live.header.Text = EconomyText.header(snapshot)', 'live.storage.Text = EconomyText.storage(snapshot)', 'live.estimate.Text = EconomyText.estimate(snapshot)', 'EconomyText.padLine(i, snapshot.pads'])
+    assert.ok(refresh.includes(need), need);
+  assert.ok(refresh.indexOf('live.header.Text') > refresh.indexOf('buildManage()'), 'labels refresh after any rebuild too');
+  assert.ok(!/buildKey[\s\S]{0,400}snapshot\.money/.test(c.slice(c.indexOf('local function buildKey'), c.indexOf('local order'))), 'the structure key stays money-free so clicks survive');
+});
+test('walk-over rate and idle animation distance are Config values used by both modules', () => {
+  assert.ok(M.C.econ.WalkRateCount > 0 && M.C.econ.WalkRateWindow > 0 && M.C.world.IdleAnimateDistance > 0);
+  const svc = read('src/server/EconomyService.luau'), an = read('src/client/CreatureAnimator.luau');
+  assert.ok(/Util\.newRateLimiter\(Config\.Economy\.WalkRateCount, Config\.Economy\.WalkRateWindow\)/.test(svc) && !/newRateLimiter\(4, 1\)/.test(svc));
+  assert.ok(/<= Config\.World\.IdleAnimateDistance/.test(an) && !/MaxDistance = 140/.test(an));
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

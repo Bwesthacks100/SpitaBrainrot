@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local EconomyMath = require(Shared:WaitForChild("EconomyMath"))
+local EconomyText = require(Shared:WaitForChild("EconomyText"))
 local WorldData = require(Shared:WaitForChild("WorldData"))
 local CreatureModel = require(Shared:WaitForChild("CreatureModel"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
@@ -38,6 +39,8 @@ local swapFrom: number? = nil
 local builtKey = ""
 local upgradeRows: { [string]: { price: TextLabel, buy: TextButton, stats: TextLabel } } = {}
 local bulkButtons: { [string]: TextButton } = {}
+-- Labels that follow every snapshot while the manager stays open (rows are not rebuilt for them).
+local live: { header: TextLabel?, storage: TextLabel?, estimate: TextLabel?, pads: { [number]: TextLabel } } = { pads = {} }
 
 local STEPS: { any } = { 1, 5, 10, 25, "MAX" }
 local REASONS: { [string]: string } = {
@@ -193,13 +196,14 @@ local function row(height: number): Frame
 	return f
 end
 
-local function header(text: string)
+local function header(text: string): TextLabel
 	order += 1
 	local t = label(manageList, UDim2.new(1, -8, 0, 28), UDim2.new(), 20)
 	t.Text = text
 	t.TextXAlignment = Enum.TextXAlignment.Left
 	t.TextColor3 = Color3.fromRGB(255, 220, 90)
 	t.LayoutOrder = order
+	return t
 end
 
 local function buildManage()
@@ -210,18 +214,21 @@ local function buildManage()
 	end
 	table.clear(upgradeRows)
 	table.clear(bulkButtons)
+	table.clear(live.pads)
+	live.header, live.storage, live.estimate = nil, nil, nil
 	order = 0
 	local est = snapshot.offline and snapshot.offline.estimate
-	header(("Cash $%s  |  Base $%s/s"):format(fmt(snapshot.money or 0), fmt(snapshot.rate or 0)))
+	live.header = header(EconomyText.header(snapshot))
 	if est then
 		local t = label(manageList, UDim2.new(1, -8, 0, 54), UDim2.new(), 14)
 		order += 1
 		t.LayoutOrder = order
-		t.Text = ("Away for a day you would earn about $%s.\n%s"):format(fmt(est.perDay), est.explain)
+		t.Text = EconomyText.estimate(snapshot)
 		t.TextXAlignment = Enum.TextXAlignment.Left
+		live.estimate = t
 	end
 
-	header(("Stored creatures  (%d / %d)"):format(snapshot.storage and snapshot.storage.used or 0, snapshot.storage and snapshot.storage.capacity or 0))
+	live.storage = header(EconomyText.storage(snapshot))
 	local hasItems = false
 	for _, it in snapshot.items or {} do
 		hasItems = true
@@ -263,7 +270,8 @@ local function buildManage()
 		local r = row(36)
 		local t = label(r, UDim2.new(0.5, 0, 1, 0), UDim2.new(0, 6, 0, 0), 14)
 		t.TextXAlignment = Enum.TextXAlignment.Left
-		t.Text = if p then ("%d. %s  $%s/s"):format(i, p.creature, fmt(p.income)) else ("%d. (empty)"):format(i)
+		t.Text = EconomyText.padLine(i, p)
+		live.pads[i] = t
 		if swapFrom and swapFrom ~= i then
 			button(r, "Move here", UDim2.new(0.3, 0, 0, 28), GOOD, function()
 				request("swap", swapFrom, i)
@@ -340,6 +348,20 @@ local function refreshManage()
 		builtKey = key
 		buildManage()
 		manageList.CanvasPosition = pos
+	end
+	-- Follow the snapshot: capacity, income and the daily estimate change with purchases while the
+	-- panel is open, and the key above ignores them on purpose (it only tracks structure).
+	if live.header then
+		live.header.Text = EconomyText.header(snapshot)
+	end
+	if live.storage then
+		live.storage.Text = EconomyText.storage(snapshot)
+	end
+	if live.estimate then
+		live.estimate.Text = EconomyText.estimate(snapshot)
+	end
+	for i, t in live.pads do
+		t.Text = EconomyText.padLine(i, snapshot.pads and snapshot.pads[tostring(i)])
 	end
 	for kind, r in upgradeRows do
 		local up = snapshot.upgrades and snapshot.upgrades[kind]
