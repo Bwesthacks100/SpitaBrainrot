@@ -77,6 +77,74 @@ function EconomyMath.speedFor(level: number): number
 	return Config.Balance.StartSpeedLevel + Config.Upgrades.Speed.Step * level + Config.Economy.SpeedCurve * level * level
 end
 
+-- ---- Effects with gameplay consumers ----
+
+-- Chance that a find is bumped one rarity tier (consumed when the creature is rolled).
+function EconomyMath.luckChance(level: number): number
+	return math.min(Config.Economy.LuckCap, Config.Upgrades.Luck.Step * level)
+end
+
+function EconomyMath.mutationChance(level: number): number
+	return math.min(Config.Economy.MutationCap, Config.Economy.BaseMutationChance + Config.Upgrades.Mutation.Step * level)
+end
+
+-- Added to the charge meter (clamped to 1) before the tier is chosen; the server and the client
+-- meter apply the same bonus.
+function EconomyMath.assistBonus(level: number): number
+	return Config.Upgrades.Assist.Step * level
+end
+
+-- Inventory capacity is enforced when a run starts (ShotService) and shown by the manager.
+function EconomyMath.hasRoom(owned: number, storageLevel: number): boolean
+	return owned < EconomyMath.storageCapacity(storageLevel)
+end
+
+local MUTATIONS = { "Golden", "Diamond", "Frozen", "Toxic", "Electric", "Lava", "Rainbow", "Galaxy", "Glitched", "Celestial" }
+EconomyMath.mutationNames = MUTATIONS
+
+-- Weighted by 1 / income factor: the bigger the factor, the rarer the mutation.
+function EconomyMath.pickMutation(roll: number): string
+	local total = 0
+	for _, name in MUTATIONS do
+		total += 1 / EconomyMath.mutationFactor(name)
+	end
+	local x = Util.clamp(roll, 0, 0.999999) * total
+	for _, name in MUTATIONS do
+		x -= 1 / EconomyMath.mutationFactor(name)
+		if x < 0 then
+			return name
+		end
+	end
+	return MUTATIONS[#MUTATIONS]
+end
+
+function EconomyMath.nextRarity(rarity: string): string?
+	for i, r in Config.Rarity do
+		if r.Name == rarity then
+			local n = Config.Rarity[i + 1]
+			return n and n.Name or nil
+		end
+	end
+	return nil
+end
+
+export type Outcome = { rarity: string, mutation: string?, jackpot: boolean }
+
+-- The creature roll at Reveal: Luck may lift the rarity one tier, the Mutation chance may mutate
+-- it. r1..r2 are independent rolls in [0, 1); r3 picks which mutation.
+function EconomyMath.rollOutcome(zoneRarity: string, luckLevel: number, mutationLevel: number, r1: number, r2: number, r3: number): Outcome
+	local rarity, jackpot = zoneRarity, false
+	local up = EconomyMath.nextRarity(zoneRarity)
+	if up and r1 < EconomyMath.luckChance(luckLevel) then
+		rarity, jackpot = up, true
+	end
+	local mutation: string? = nil
+	if r2 < EconomyMath.mutationChance(mutationLevel) then
+		mutation = EconomyMath.pickMutation(r3)
+	end
+	return { rarity = rarity, mutation = mutation, jackpot = jackpot }
+end
+
 function EconomyMath.effect(kind: string, level: number): number
 	local s = spec(kind)
 	if not s then
@@ -95,7 +163,12 @@ function EconomyMath.effect(kind: string, level: number): number
 	elseif kind == "Base" then
 		return EconomyMath.slotCount(level + 1)
 	end
-	return s.Step * level -- Luck, Mutation, Assist: additive chance
+	if kind == "Luck" then
+		return EconomyMath.luckChance(level)
+	elseif kind == "Mutation" then
+		return EconomyMath.mutationChance(level)
+	end
+	return EconomyMath.assistBonus(level)
 end
 
 -- Geometric price of the purchase that takes `level` -> `level + 1`.

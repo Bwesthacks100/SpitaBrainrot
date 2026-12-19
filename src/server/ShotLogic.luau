@@ -64,7 +64,8 @@ function ShotLogic.release(
 	claimedElapsed: any,
 	onPad: boolean,
 	power: number,
-	speedLevel: number
+	speedLevel: number,
+	assist: number?
 ): Release
 	local session = state.session
 	if not session then
@@ -86,7 +87,7 @@ function ShotLogic.release(
 	if not onPad then
 		return { ok = false, reason = "out_of_pad" }
 	end
-	local prediction = LaunchMath.predict(power, speedLevel, LaunchMath.meterValue(elapsed))
+	local prediction = LaunchMath.predict(power, speedLevel, math.min(1, LaunchMath.meterValue(elapsed) + (assist or 0)))
 	local flight = LaunchMath.flightTime(prediction.distance)
 	state.cooldownUntil = now + flight + Config.Shot.CooldownSeconds
 	return {

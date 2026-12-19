@@ -31,10 +31,10 @@ export type Entry = {
 	sale: number,
 	recipe: Recipe,
 	signature: string, -- unique per distinct model
-	idle: string, -- animation names (catalog fields; the art pass fills in assets)
-	carry: string,
-	sound: string,
-	icon: string,
+	idle: string, -- key of WorldData.idles; client CreatureAnimator implements every key procedurally
+	carry: string, -- key of WorldData.carryScales (size of the carried model)
+	sound: string, -- key of WorldData.sounds; client CreatureAudio plays it at the reveal
+	icon: string, -- "viewport:<id>"; CreatureModel.icon renders it from the model
 }
 
 export type SpitStyle = {
@@ -98,6 +98,27 @@ function WorldData.signature(r: Recipe): string
 	return ("%s%d.%s.%s.%s.%s"):format(r.body, r.bodyScale, r.head, r.feature, r.legs, if r.tail then "T" else "-")
 end
 
+-- Catalog behaviours. Every key below has a procedural implementation (no uploaded assets):
+-- idles -> client/CreatureAnimator, carryScales -> ChaseService.makeCarry, sounds -> client/CreatureAudio
+-- (built-in rbxasset sounds), icons -> CreatureModel.icon (a ViewportFrame of the model).
+WorldData.idles = { "bob", "sway", "hop", "spin", "pulse", "wobble" }
+WorldData.carryKeys = { "small", "normal", "big" }
+WorldData.carryScales = { small = 0.45, normal = 0.6, big = 0.8 }
+WorldData.soundKeys = { "ping", "snap", "splash", "jump", "thud" }
+WorldData.sounds = {
+	ping = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.5 },
+	snap = { id = "rbxasset://sounds/snap.mp3", volume = 0.6 },
+	splash = { id = "rbxasset://sounds/impact_water.mp3", volume = 0.6 },
+	jump = { id = "rbxasset://sounds/action_jump.mp3", volume = 0.6 },
+	thud = { id = "rbxasset://sounds/uuhhh.mp3", volume = 0.5 },
+}
+
+-- Sound to play for an entry: the keyed built-in sound pitched up with the tier.
+function WorldData.soundSpec(e: { sound: string, tier: number }): (string, number, number)
+	local s = (WorldData.sounds :: any)[e.sound]
+	return s.id, s.volume, 0.8 + 0.05 * e.tier
+end
+
 local roster: { Entry } = {}
 local byId: { [string]: Entry } = {}
 do
@@ -116,10 +137,10 @@ do
 				sale = (Config.Economy.Sell :: any)[rule.Name],
 				recipe = recipe,
 				signature = WorldData.signature(recipe),
-				idle = "idle_" .. recipe.body:lower(),
-				carry = "carry_" .. recipe.legs,
-				sound = "squeak_" .. tier,
-				icon = "icon_" .. slug(name),
+				idle = WorldData.idles[n % #WorldData.idles + 1],
+				carry = WorldData.carryKeys[n % #WorldData.carryKeys + 1],
+				sound = WorldData.soundKeys[(tier - 1) % #WorldData.soundKeys + 1],
+				icon = "viewport:" .. slug(name),
 			}
 			table.insert(roster, e)
 			byId[e.id] = e

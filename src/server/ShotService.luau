@@ -18,6 +18,8 @@ local DataService = require(script.Parent:WaitForChild("DataService"))
 local WorldBuilder = require(script.Parent:WaitForChild("WorldBuilder"))
 local ChaseService = require(script.Parent:WaitForChild("ChaseService"))
 local ChaseMath = require(Shared:WaitForChild("ChaseMath"))
+local EconomyMath = require(Shared:WaitForChild("EconomyMath"))
+local EconomyLogic = require(script.Parent:WaitForChild("EconomyLogic"))
 local WorldData = require(Shared:WaitForChild("WorldData"))
 
 local ShotService = {}
@@ -64,8 +66,12 @@ function ShotService.start(onPlaced: ((Player) -> ())?)
 		if not limiter:allow(player, os.clock()) then
 			return rejectTo(player, "rate_limited")
 		end
-		if not DataService.get(player) then
+		local profileNow = DataService.get(player)
+		if not profileNow then
 			return rejectTo(player, "no_profile")
+		end
+		if not EconomyLogic.hasRoom(profileNow) then
+			return rejectTo(player, "storage_full") -- sell or favourite-manage creatures, or buy Storage
 		end
 		if not ChaseService.canStart(player) then
 			return rejectTo(player, "run_active") -- one run at a time per player
@@ -99,7 +105,7 @@ function ShotService.start(onPlaced: ((Player) -> ())?)
 			return rejectTo(player, "no_profile")
 		end
 		local onPad, origin = padOk(player)
-		local r = ShotLogic.release(stateFor(player), os.clock(), claimed, onPad, profile.power, profile.speedLevel)
+		local r = ShotLogic.release(stateFor(player), os.clock(), claimed, onPad, profile.power, profile.speedLevel, EconomyMath.assistBonus(profile.upgrades.Assist or 0))
 		if not r.ok or not origin then
 			ChaseService.onCancel(player)
 			return rejectTo(player, r.reason or "no_character")

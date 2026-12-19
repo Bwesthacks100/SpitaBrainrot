@@ -1257,7 +1257,7 @@ test('displayed and carried creatures rest on their pivot: lowest geometry is ex
   const svc = read('src/server/EconomyService.luau');
   assert.ok(/m:PivotTo\(pad\.CFrame \* CFrame\.new\(0, pad\.Size\.Y \/ 2, 0\)\)/.test(svc));
   const cs = read('src/server/ChaseService.luau');
-  assert.ok(/CreatureModel\.build\(entry\)/.test(cs) && /model:ScaleTo\(0\.6\)/.test(cs) && /WeldConstraint/.test(cs));
+  assert.ok(/CreatureModel\.build\(entry\)/.test(cs) && /model:ScaleTo\(/.test(cs) && /WeldConstraint/.test(cs));
 });
 test('spit styles are renderable and equipable: unlock by zone reached, validated, consumed by the flight', () => {
   const p = M.newProfile();
@@ -1278,6 +1278,95 @@ test('each of the 12 walls has its own look (material, shout, particles) and fli
   const w = read('src/client/WallVisual.luau');
   for (const n of Object.values(M.C.wallNames)) assert.ok(w.includes('["' + n + '"] = { material'), n);
   assert.ok(/not ClientState\.reducedMotion/.test(w) && /fx\.Parent = p/.test(w));
+});
+
+console.log('Review round 2: upgrade effects, catalog assets, snapshot baseline');
+test('Luck lifts a find one rarity with the configured chance, never above the top, never at level 0', () => {
+  assert.strictEqual(M.luckChance(0), 0);
+  near(M.luckChance(5), 5 * M.C.upgrades.Luck.step, 1e-12); assert.strictEqual(M.luckChance(1e6), M.C.econ.LuckCap);
+  assert.strictEqual(M.rollOutcome('Rare', 0, 0, 0, 0.99, 0).rarity, 'Rare', 'no luck, no bump');
+  const lucky = M.rollOutcome('Rare', 10, 0, 0.0, 0.99, 0); assert.ok(lucky.jackpot && lucky.rarity === 'Epic');
+  assert.strictEqual(M.rollOutcome('Rare', 10, 0, M.luckChance(10) + 1e-9, 0.99, 0).rarity, 'Rare', 'roll at/above the chance keeps the zone rarity');
+  assert.strictEqual(M.rollOutcome('Transcendent', 25, 0, 0, 0.99, 0).rarity, 'Transcendent', 'nothing above the top tier');
+  for (const lvl of [0, 5, 25]) { let up = 0; const n = 10000; for (let i = 0; i < n; i++) if (M.rollOutcome('Common', lvl, 0, (i + 0.5) / n, 0.99, 0).jackpot) up++; near(up / n, M.luckChance(lvl), 0.001, 'luck ' + lvl); }
+  assert.ok(M.C.upgrades.Luck.step * M.C.upgrades.Luck.max <= M.C.econ.LuckCap + 1e-9, 'max level does not exceed the cap');
+});
+test('Mutation chance mutates creatures, rarer mutations are rarer, income uses the mutation factor', () => {
+  near(M.mutationChance(0), M.C.econ.BaseMutationChance, 1e-12);
+  assert.ok(M.mutationChance(10) > M.mutationChance(0) && M.mutationChance(1e6) === M.C.econ.MutationCap);
+  assert.deepStrictEqual([...M.MUTATIONS].sort(), Object.keys(M.C.mutations).filter((k) => k !== 'Normal').sort(), 'every configured mutation can be rolled');
+  const counts = {}; const n = 200000;
+  for (let i = 0; i < n; i++) { const m = M.pickMutation((i + 0.5) / n); counts[m] = (counts[m] || 0) + 1; }
+  assert.strictEqual(Object.keys(counts).length, 10);
+  assert.ok(counts.Golden > counts.Lava && counts.Lava > counts.Celestial, JSON.stringify(counts));
+  assert.strictEqual(M.rollOutcome('Common', 0, 0, 0.99, 0.5, 0).mutation, null);
+  const m = M.rollOutcome('Common', 0, 0, 0.99, 0.001, 0.0); assert.strictEqual(m.mutation, 'Golden');
+  const p = withItems(mkItem('mut', 'Rare', { mutation: m.mutation })); M.ePlace(p, 'mut');
+  assert.strictEqual(M.totalRate(p), 25 * M.C.mutations.Golden);
+  const sv = read('src/server/ChaseService.luau');
+  assert.ok(/EconomyMath\.rollOutcome\(rec\.zoneRarity, rec\.luckLevel, rec\.mutationLevel/.test(sv) && /item\.mutation = outcome\.mutation/.test(sv));
+  assert.ok(/profile\.upgrades\.Luck or 0, profile\.upgrades\.Mutation or 0/.test(sv));
+  assert.ok(/income = rarity and EconomyMath\.itemIncome\(rarity, pending and pending\.mutation\)/.test(sv), 'HUD income includes the mutation');
+  assert.ok(/wallName = style and style\.Wall|style\.Wall/.test(sv) && /rec\.zoneRarity\]/.test(sv), 'the wall stays the landing zone wall');
+});
+test('Charge assist raises the tier of the same hold, is capped at a full meter and is applied by server and client alike', () => {
+  const meterAt = 0.5; const t = (a) => M.tierForMeter(Math.min(1, meterAt + a));
+  assert.strictEqual(t(0), 'Weak'); assert.notStrictEqual(t(M.assistBonus(20)), 'Weak');
+  const mk = () => { const st = M.newState(); M.begin(st, 0, true); return st; };
+  const plain = M.release(mk(), 0.5, 0.5, true, 10, 0);
+  const assisted = M.release(mk(), 0.5, 0.5, true, 10, 0, M.assistBonus(20));
+  assert.ok(M.C.tiers[assisted.tier].multiplier >= M.C.tiers[plain.tier].multiplier && assisted.distance > plain.distance, `${plain.tier} -> ${assisted.tier}`);
+  const full = M.release(mk(), 1.0, 1.0, true, 10, 0, 5); assert.strictEqual(full.tier, 'SuperPerfect');
+  assert.strictEqual(M.assistBonus(0), 0);
+  assert.ok(M.assistBonus(M.C.upgrades.Assist.max) <= 0.15, 'forgiveness stays modest');
+  assert.ok(/math\.min\(1, LaunchMath\.meterValue\(elapsed\) \+ \(assist or 0\)\)/.test(read('src/server/ShotLogic.luau')));
+  assert.ok(/EconomyMath\.assistBonus\(profile\.upgrades\.Assist or 0\)/.test(read('src/server/ShotService.luau')));
+  assert.ok(/m \+ ClientState\.assist/.test(read('src/client/ChargeMeter.luau')) && /m \+ ClientState\.assist/.test(read('src/client/Bootstrap.client.luau')));
+  assert.ok(/ClientState\.assist = snapshot\.assist or 0/.test(read('src/client/ShopClient.luau')) && /assist = EconomyMath\.assistBonus/.test(read('src/server/EconomyLogic.luau')));
+});
+test('Storage is enforced: a full inventory refuses the next run until a creature is sold or Storage is bought', () => {
+  const p = M.newProfile(); p.money = 1e6;
+  for (let i = 0; i < M.C.econ.StartStorage; i++) p.inventory.push(mkItem('s' + i));
+  assert.strictEqual(M.hasRoom(p.inventory.length, p.upgrades.Storage || 0), false);
+  assert.ok(M.eSell(p, 's0').ok); assert.ok(M.hasRoom(p.inventory.length, 0), 'selling frees a slot');
+  p.inventory.push(mkItem('extra')); assert.strictEqual(M.hasRoom(p.inventory.length, 0), false);
+  assert.ok(M.eBuyUpgrade(p, 'Storage', 1).ok); assert.ok(M.hasRoom(p.inventory.length, p.upgrades.Storage), 'Storage +1 gives usable room');
+  const sv = read('src/server/ShotService.luau');
+  const begin = sv.slice(sv.indexOf('Remotes.get("ChargeBegin")'), sv.indexOf('Remotes.get("ChargeCancel")'));
+  assert.ok(/EconomyLogic\.hasRoom\(profileNow\)[\s\S]*?"storage_full"[\s\S]*?ChaseService\.canStart/.test(begin), 'checked before a run can start');
+  assert.ok(/storage_full/.test(read('src/shared/Types.luau')) && /ShopClient\.notice\(/.test(read('src/client/Bootstrap.client.luau')));
+});
+test('every catalog asset field resolves to an implementation, and the manifest records it', () => {
+  const wd = read('src/shared/WorldData.luau'), anim = read('src/client/CreatureAnimator.luau'), cm = read('src/shared/CreatureModel.luau'), audio = read('src/client/CreatureAudio.luau');
+  for (const k of M.IDLES) assert.ok(new RegExp('kind == "' + k + '"').test(anim), 'animator implements ' + k);
+  for (const k of M.CARRY_KEYS) assert.ok(new RegExp('\\b' + k + ' = 0\\.\\d+').test(wd), 'carry scale ' + k);
+  const sounds = Object.fromEntries([...wd.matchAll(/^\t(\w+) = \{ id = "(rbxasset:\/\/sounds\/[\w.]+)", volume = ([0-9.]+) \},$/gm)].map((m) => [m[1], m[2]]));
+  for (const k of M.SOUND_KEYS) assert.ok(sounds[k], 'sound ' + k);
+  const manifest = JSON.parse(read('assets/manifest.json'));
+  assert.strictEqual(manifest.creatures.length, M.roster.length);
+  const idleUsed = new Set(), soundUsed = new Set(), carryUsed = new Set();
+  for (const c of manifest.creatures) {
+    assert.ok(M.IDLES.includes(c.idle) && M.CARRY_KEYS.includes(c.carry) && sounds[c.sound] && c.icon === 'viewport:' + c.id, c.name);
+    idleUsed.add(c.idle); soundUsed.add(c.sound); carryUsed.add(c.carry);
+  }
+  assert.strictEqual(idleUsed.size, M.IDLES.length); assert.strictEqual(carryUsed.size, 3); assert.strictEqual(soundUsed.size, 5);
+  assert.ok(/function CreatureModel\.icon/.test(cm) && /ViewportFrame/.test(cm) && /SetAttribute\("Idle", entry\.idle\)/.test(cm));
+  assert.ok(/WorldData\.soundSpec\(entry\)/.test(audio) && /CreatureAudio\.play\(state\.creature\)/.test(read('src/client/ChaseHud.luau')));
+  assert.ok(/CreatureModel\.icon\(entry\)/.test(read('src/client/ShopClient.luau')) && /CreatureAnimator\.start/.test(read('src/client/Bootstrap.client.luau')));
+  assert.ok(/WorldData\.carryScales :: any\)\[entry\.carry\]/.test(read('src/server/ChaseService.luau')));
+  const unique = (arr) => new Set(arr).size; assert.ok(unique(M.roster.map((e) => e.icon)) === M.roster.length, 'icons unique');
+});
+test('the shop snapshot shows the real baseline: migrated power 14 / speed 2 reads 14 -> 16.1 and 2 -> 3.1 like the purchase', () => {
+  const p = M.migrateProfile({ version: 2, money: 1e6, power: 14, speedLevel: 2, inventory: [] });
+  const pv = M.upgradeView(p, 'Power'), sv = M.upgradeView(p, 'Speed');
+  near(pv.current, 14, 1e-9); near(pv.next, 14 + M.powerFor(1) - M.powerFor(0), 1e-9);
+  near(sv.current, 2, 1e-9); near(sv.next, 2 + M.speedFor(1) - M.speedFor(0), 1e-9);
+  M.eBuyUpgrade(p, 'Power', 1); M.eBuyUpgrade(p, 'Speed', 1);
+  near(p.power, pv.next, 1e-9, 'power after the purchase equals the advertised next value'); near(p.speedLevel, sv.next, 1e-9);
+  const again = M.upgradeView(p, 'Power'); near(again.current, p.power, 1e-9);
+  const src = read('src/server/EconomyLogic.luau');
+  assert.ok(/current = profile\.power/.test(src) && /profile\.power \+ EconomyMath\.powerFor\(level \+ 1\) - EconomyMath\.powerFor\(level\)/.test(src));
+  const fresh = M.newProfile(); near(M.upgradeView(fresh, 'Power').current, 10, 1e-12);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -10,7 +10,11 @@
    "tier": 1,
    "income": 1,
    "sale": 5,
-   "signature": "Ball1.Ball.none.two.-"
+   "signature": "Ball1.Ball.none.two.-",
+   "idle": "bob",
+   "carry": "small",
+   "sound": "ping",
+   "icon": "viewport:toasty_toado"
   },
   {
    "id": "banana_bandito",
@@ -19,7 +23,11 @@
    "tier": 1,
    "income": 1,
    "sale": 5,
-   "signature": "Block1.Ball.none.two.-"
+   "signature": "Block1.Ball.none.two.-",
+   "idle": "sway",
+   "carry": "normal",
+   "sound": "ping",
+   "icon": "viewport:banana_bandito"
   },
   {
    "id": "waffle_walrus",
@@ -28,7 +36,11 @@
    "tier": 1,
    "income": 1,
    "sale": 5,
-   "signature": "Cylinder1.Ball.none.two.-"
+   "signature": "Cylinder1.Ball.none.two.-",
+   "idle": "hop",
+   "carry": "big",
+   "sound": "ping",
+   "icon": "viewport:waffle_walrus"
   },
   {
    "id": "pickle_pigeon",
@@ -37,7 +49,11 @@
    "tier": 1,
    "income": 1,
    "sale": 5,
-   "signature": "Ball2.Ball.none.two.-"
+   "signature": "Ball2.Ball.none.two.-",
+   "idle": "spin",
+   "carry": "small",
+   "sound": "ping",
+   "icon": "viewport:pickle_pigeon"
   },
   {
    "id": "muffin_mole",
@@ -46,7 +62,11 @@
    "tier": 1,
    "income": 1,
    "sale": 5,
-   "signature": "Block2.Ball.none.two.-"
+   "signature": "Block2.Ball.none.two.-",
+   "idle": "pulse",
+   "carry": "normal",
+   "sound": "ping",
+   "icon": "viewport:muffin_mole"
   },
   {
    "id": "cheddar_chinchilla",
@@ -55,7 +75,11 @@
    "tier": 1,
    "income": 1,
    "sale": 5,
-   "signature": "Cylinder2.Ball.none.two.-"
+   "signature": "Cylinder2.Ball.none.two.-",
+   "idle": "wobble",
+   "carry": "big",
+   "sound": "ping",
+   "icon": "viewport:cheddar_chinchilla"
   },
   {
    "id": "noodle_newt",
@@ -64,7 +88,11 @@
    "tier": 1,
    "income": 1,
    "sale": 5,
-   "signature": "Ball3.Ball.none.two.-"
+   "signature": "Ball3.Ball.none.two.-",
+   "idle": "bob",
+   "carry": "small",
+   "sound": "ping",
+   "icon": "viewport:noodle_newt"
   },
   {
    "id": "biscuit_badger",
@@ -73,7 +101,11 @@
    "tier": 1,
    "income": 1,
    "sale": 5,
-   "signature": "Block3.Ball.none.two.-"
+   "signature": "Block3.Ball.none.two.-",
+   "idle": "sway",
+   "carry": "normal",
+   "sound": "ping",
+   "icon": "viewport:biscuit_badger"
   },
   {
    "id": "radish_raccoon",
@@ -82,7 +114,11 @@
    "tier": 1,
    "income": 1,
    "sale": 5,
-   "signature": "Cylinder3.Ball.none.two.-"
+   "signature": "Cylinder3.Ball.none.two.-",
+   "idle": "hop",
+   "carry": "big",
+   "sound": "ping",
+   "icon": "viewport:radish_raccoon"
   },
   {
    "id": "espresso_gecko",
@@ -91,7 +127,11 @@
    "tier": 2,
    "income": 5,
    "sale": 25,
-   "signature": "Ball4.Ball.none.two.-"
+   "signature": "Ball4.Ball.none.two.-",
+   "idle": "spin",
+   "carry": "small",
+   "sound": "snap",
+   "icon": "viewport:espresso_gecko"
   },
   {
    "id": "burrito_burrito",
@@ -100,7 +140,11 @@
    "tier": 2,
    "income": 5,
    "sale": 25,
-   "signature": "Block4.Ball.none.two.-"
+   "signature": "Block4.Ball.none.two.-",
+   "idle": "pulse",
+   "carry": "normal",
+   "sound": "snap",
+   "icon": "viewport:burrito_burrito"
   },
   {
    "id": "microwave_moose",
@@ -109,7 +153,11 @@
    "tier": 2,
    "income": 5,
    "sale": 25,
-   "signature": "Cylinder4.Ball.none.two.-"
+   "signature": "Cylinder4.Ball.none.two.-",
+   "idle": "wobble",
+   "carry": "big",
+   "sound": "snap",
+   "icon": "viewport:microwave_moose"
   },
   {
    "id": "pretzel_penguin",
@@ -118,7 +166,11 @@
    "tier": 2,
    "income": 5,
    "sale": 25,
-   "signature": "Ball1.Block.none.two.-"
+   "signature": "Ball1.Block.none.two.-",
+   "idle": "bob",
+   "carry": "small",
+   "sound": "snap",
+   "icon": "viewport:pretzel_penguin"
   },
   {
    "id": "kettle_koala",
@@ -127,7 +179,11 @@
    "tier": 2,
    "income": 5,
    "sale": 25,
-   "signature": "Block1.Block.none.two.-"
+   "signature": "Block1.Block.none.two.-",
+   "idle": "sway",
+   "carry": "normal",
+   "sound": "snap",
+   "icon": "viewport:kettle_koala"
   },
   {
    "id": "sprinkle_sloth",
@@ -136,7 +192,11 @@
    "tier": 2,
    "income": 5,
    "sale": 25,
-   "signature": "Cylinder1.Block.none.two.-"
+   "signature": "Cylinder1.Block.none.two.-",
+   "idle": "hop",
+   "carry": "big",
+   "sound": "snap",
+   "icon": "viewport:sprinkle_sloth"
   },
   {
    "id": "dumpling_dingo",
@@ -145,7 +205,11 @@
    "tier": 2,
    "income": 5,
    "sale": 25,
-   "signature": "Ball2.Block.none.two.-"
+   "signature": "Ball2.Block.none.two.-",
+   "idle": "spin",
+   "carry": "small",
+   "sound": "snap",
+   "icon": "viewport:dumpling_dingo"
   },
   {
    "id": "cocoa_cassowary",
@@ -154,7 +218,11 @@
    "tier": 2,
    "income": 5,
    "sale": 25,
-   "signature": "Block2.Block.none.two.-"
+   "signature": "Block2.Block.none.two.-",
+   "idle": "pulse",
+   "carry": "normal",
+   "sound": "snap",
+   "icon": "viewport:cocoa_cassowary"
   },
   {
    "id": "mango_mantis",
@@ -163,7 +231,11 @@
    "tier": 2,
    "income": 5,
    "sale": 25,
-   "signature": "Cylinder2.Block.none.two.-"
+   "signature": "Cylinder2.Block.none.two.-",
+   "idle": "wobble",
+   "carry": "big",
+   "sound": "snap",
+   "icon": "viewport:mango_mantis"
   },
   {
    "id": "turbo_turtello",
@@ -172,7 +244,11 @@
    "tier": 3,
    "income": 25,
    "sale": 125,
-   "signature": "Ball3.Block.none.two.-"
+   "signature": "Ball3.Block.none.two.-",
+   "idle": "bob",
+   "carry": "small",
+   "sound": "splash",
+   "icon": "viewport:turbo_turtello"
   },
   {
    "id": "croissant_commander",
@@ -181,7 +257,11 @@
    "tier": 3,
    "income": 25,
    "sale": 125,
-   "signature": "Block3.Block.none.two.-"
+   "signature": "Block3.Block.none.two.-",
+   "idle": "sway",
+   "carry": "normal",
+   "sound": "splash",
+   "icon": "viewport:croissant_commander"
   },
   {
    "id": "flamingo_fridge",
@@ -190,7 +270,11 @@
    "tier": 3,
    "income": 25,
    "sale": 125,
-   "signature": "Cylinder3.Block.none.two.-"
+   "signature": "Cylinder3.Block.none.two.-",
+   "idle": "hop",
+   "carry": "big",
+   "sound": "splash",
+   "icon": "viewport:flamingo_fridge"
   },
   {
    "id": "waffle_wombat",
@@ -199,7 +283,11 @@
    "tier": 3,
    "income": 25,
    "sale": 125,
-   "signature": "Ball4.Block.none.two.-"
+   "signature": "Ball4.Block.none.two.-",
+   "idle": "spin",
+   "carry": "small",
+   "sound": "splash",
+   "icon": "viewport:waffle_wombat"
   },
   {
    "id": "skateboard_salmon",
@@ -208,7 +296,11 @@
    "tier": 3,
    "income": 25,
    "sale": 125,
-   "signature": "Block4.Block.none.two.-"
+   "signature": "Block4.Block.none.two.-",
+   "idle": "pulse",
+   "carry": "normal",
+   "sound": "splash",
+   "icon": "viewport:skateboard_salmon"
   },
   {
    "id": "ramen_rhino",
@@ -217,7 +309,11 @@
    "tier": 3,
    "income": 25,
    "sale": 125,
-   "signature": "Cylinder4.Block.none.two.-"
+   "signature": "Cylinder4.Block.none.two.-",
+   "idle": "wobble",
+   "carry": "big",
+   "sound": "splash",
+   "icon": "viewport:ramen_rhino"
   },
   {
    "id": "blender_beagle",
@@ -226,7 +322,11 @@
    "tier": 3,
    "income": 25,
    "sale": 125,
-   "signature": "Ball1.Cylinder.none.two.-"
+   "signature": "Ball1.Cylinder.none.two.-",
+   "idle": "bob",
+   "carry": "small",
+   "sound": "splash",
+   "icon": "viewport:blender_beagle"
   },
   {
    "id": "cupcake_cobra",
@@ -235,7 +335,11 @@
    "tier": 3,
    "income": 25,
    "sale": 125,
-   "signature": "Block1.Cylinder.none.two.-"
+   "signature": "Block1.Cylinder.none.two.-",
+   "idle": "sway",
+   "carry": "normal",
+   "sound": "splash",
+   "icon": "viewport:cupcake_cobra"
   },
   {
    "id": "hoverboard_hamster",
@@ -244,7 +348,11 @@
    "tier": 3,
    "income": 25,
    "sale": 125,
-   "signature": "Cylinder1.Cylinder.none.two.-"
+   "signature": "Cylinder1.Cylinder.none.two.-",
+   "idle": "hop",
+   "carry": "big",
+   "sound": "splash",
+   "icon": "viewport:hoverboard_hamster"
   },
   {
    "id": "pancake_panther",
@@ -253,7 +361,11 @@
    "tier": 4,
    "income": 125,
    "sale": 625,
-   "signature": "Ball2.Cylinder.none.two.-"
+   "signature": "Ball2.Cylinder.none.two.-",
+   "idle": "spin",
+   "carry": "small",
+   "sound": "jump",
+   "icon": "viewport:pancake_panther"
   },
   {
    "id": "blender_bison",
@@ -262,7 +374,11 @@
    "tier": 4,
    "income": 125,
    "sale": 625,
-   "signature": "Block2.Cylinder.none.two.-"
+   "signature": "Block2.Cylinder.none.two.-",
+   "idle": "pulse",
+   "carry": "normal",
+   "sound": "jump",
+   "icon": "viewport:blender_bison"
   },
   {
    "id": "taco_tortoise",
@@ -271,7 +387,11 @@
    "tier": 4,
    "income": 125,
    "sale": 625,
-   "signature": "Cylinder2.Cylinder.none.two.-"
+   "signature": "Cylinder2.Cylinder.none.two.-",
+   "idle": "wobble",
+   "carry": "big",
+   "sound": "jump",
+   "icon": "viewport:taco_tortoise"
   },
   {
    "id": "toaster_tiger",
@@ -280,7 +400,11 @@
    "tier": 4,
    "income": 125,
    "sale": 625,
-   "signature": "Ball3.Cylinder.none.two.-"
+   "signature": "Ball3.Cylinder.none.two.-",
+   "idle": "bob",
+   "carry": "small",
+   "sound": "jump",
+   "icon": "viewport:toaster_tiger"
   },
   {
    "id": "sushi_stallion",
@@ -289,7 +413,11 @@
    "tier": 4,
    "income": 125,
    "sale": 625,
-   "signature": "Block3.Cylinder.none.two.-"
+   "signature": "Block3.Cylinder.none.two.-",
+   "idle": "sway",
+   "carry": "normal",
+   "sound": "jump",
+   "icon": "viewport:sushi_stallion"
   },
   {
    "id": "pizza_pelican",
@@ -298,7 +426,11 @@
    "tier": 4,
    "income": 125,
    "sale": 625,
-   "signature": "Cylinder3.Cylinder.none.two.-"
+   "signature": "Cylinder3.Cylinder.none.two.-",
+   "idle": "hop",
+   "carry": "big",
+   "sound": "jump",
+   "icon": "viewport:pizza_pelican"
   },
   {
    "id": "doughnut_dolphin",
@@ -307,7 +439,11 @@
    "tier": 4,
    "income": 125,
    "sale": 625,
-   "signature": "Ball4.Cylinder.none.two.-"
+   "signature": "Ball4.Cylinder.none.two.-",
+   "idle": "spin",
+   "carry": "small",
+   "sound": "jump",
+   "icon": "viewport:doughnut_dolphin"
   },
   {
    "id": "fridge_ferret",
@@ -316,7 +452,11 @@
    "tier": 4,
    "income": 125,
    "sale": 625,
-   "signature": "Block4.Cylinder.none.two.-"
+   "signature": "Block4.Cylinder.none.two.-",
+   "idle": "pulse",
+   "carry": "normal",
+   "sound": "jump",
+   "icon": "viewport:fridge_ferret"
   },
   {
    "id": "lemon_locomotive",
@@ -325,7 +465,11 @@
    "tier": 4,
    "income": 125,
    "sale": 625,
-   "signature": "Cylinder4.Cylinder.none.two.-"
+   "signature": "Cylinder4.Cylinder.none.two.-",
+   "idle": "wobble",
+   "carry": "big",
+   "sound": "jump",
+   "icon": "viewport:lemon_locomotive"
   },
   {
    "id": "sir_splattington",
@@ -334,7 +478,11 @@
    "tier": 5,
    "income": 625,
    "sale": 3125,
-   "signature": "Ball1.Ball.horns.two.-"
+   "signature": "Ball1.Ball.horns.two.-",
+   "idle": "bob",
+   "carry": "small",
+   "sound": "thud",
+   "icon": "viewport:sir_splattington"
   },
   {
    "id": "lasagna_lynx",
@@ -343,7 +491,11 @@
    "tier": 5,
    "income": 625,
    "sale": 3125,
-   "signature": "Block1.Ball.horns.two.-"
+   "signature": "Block1.Ball.horns.two.-",
+   "idle": "sway",
+   "carry": "normal",
+   "sound": "thud",
+   "icon": "viewport:lasagna_lynx"
   },
   {
    "id": "jukebox_jaguar",
@@ -352,7 +504,11 @@
    "tier": 5,
    "income": 625,
    "sale": 3125,
-   "signature": "Cylinder1.Ball.horns.two.-"
+   "signature": "Cylinder1.Ball.horns.two.-",
+   "idle": "hop",
+   "carry": "big",
+   "sound": "thud",
+   "icon": "viewport:jukebox_jaguar"
   },
   {
    "id": "gelato_gorilla",
@@ -361,7 +517,11 @@
    "tier": 5,
    "income": 625,
    "sale": 3125,
-   "signature": "Ball2.Ball.horns.two.-"
+   "signature": "Ball2.Ball.horns.two.-",
+   "idle": "spin",
+   "carry": "small",
+   "sound": "thud",
+   "icon": "viewport:gelato_gorilla"
   },
   {
    "id": "pepper_pterodactyl",
@@ -370,7 +530,11 @@
    "tier": 5,
    "income": 625,
    "sale": 3125,
-   "signature": "Block2.Ball.horns.two.-"
+   "signature": "Block2.Ball.horns.two.-",
+   "idle": "pulse",
+   "carry": "normal",
+   "sound": "thud",
+   "icon": "viewport:pepper_pterodactyl"
   },
   {
    "id": "waffle_warthog",
@@ -379,7 +543,11 @@
    "tier": 5,
    "income": 625,
    "sale": 3125,
-   "signature": "Cylinder2.Ball.horns.two.-"
+   "signature": "Cylinder2.Ball.horns.two.-",
+   "idle": "wobble",
+   "carry": "big",
+   "sound": "thud",
+   "icon": "viewport:waffle_warthog"
   },
   {
    "id": "truffle_triceratops",
@@ -388,7 +556,11 @@
    "tier": 5,
    "income": 625,
    "sale": 3125,
-   "signature": "Ball3.Ball.horns.two.-"
+   "signature": "Ball3.Ball.horns.two.-",
+   "idle": "bob",
+   "carry": "small",
+   "sound": "thud",
+   "icon": "viewport:truffle_triceratops"
   },
   {
    "id": "oven_otter",
@@ -397,7 +569,11 @@
    "tier": 5,
    "income": 625,
    "sale": 3125,
-   "signature": "Block3.Ball.horns.two.-"
+   "signature": "Block3.Ball.horns.two.-",
+   "idle": "sway",
+   "carry": "normal",
+   "sound": "thud",
+   "icon": "viewport:oven_otter"
   },
   {
    "id": "samosa_stegosaurus",
@@ -406,7 +582,11 @@
    "tier": 5,
    "income": 625,
    "sale": 3125,
-   "signature": "Cylinder3.Ball.horns.two.-"
+   "signature": "Cylinder3.Ball.horns.two.-",
+   "idle": "hop",
+   "carry": "big",
+   "sound": "thud",
+   "icon": "viewport:samosa_stegosaurus"
   },
   {
    "id": "frostbite_fridgeon",
@@ -415,7 +595,11 @@
    "tier": 6,
    "income": 3125,
    "sale": 15625,
-   "signature": "Ball4.Ball.horns.two.-"
+   "signature": "Ball4.Ball.horns.two.-",
+   "idle": "spin",
+   "carry": "small",
+   "sound": "ping",
+   "icon": "viewport:frostbite_fridgeon"
   },
   {
    "id": "popsicle_pangolin",
@@ -424,7 +608,11 @@
    "tier": 6,
    "income": 3125,
    "sale": 15625,
-   "signature": "Block4.Ball.horns.two.-"
+   "signature": "Block4.Ball.horns.two.-",
+   "idle": "pulse",
+   "carry": "normal",
+   "sound": "ping",
+   "icon": "viewport:popsicle_pangolin"
   },
   {
    "id": "igloo_iguana",
@@ -433,7 +621,11 @@
    "tier": 6,
    "income": 3125,
    "sale": 15625,
-   "signature": "Cylinder4.Ball.horns.two.-"
+   "signature": "Cylinder4.Ball.horns.two.-",
+   "idle": "wobble",
+   "carry": "big",
+   "sound": "ping",
+   "icon": "viewport:igloo_iguana"
   },
   {
    "id": "snowcone_sealion",
@@ -442,7 +634,11 @@
    "tier": 6,
    "income": 3125,
    "sale": 15625,
-   "signature": "Ball1.Block.horns.two.-"
+   "signature": "Ball1.Block.horns.two.-",
+   "idle": "bob",
+   "carry": "small",
+   "sound": "ping",
+   "icon": "viewport:snowcone_sealion"
   },
   {
    "id": "glacier_gazelle",
@@ -451,7 +647,11 @@
    "tier": 6,
    "income": 3125,
    "sale": 15625,
-   "signature": "Block1.Block.horns.two.-"
+   "signature": "Block1.Block.horns.two.-",
+   "idle": "sway",
+   "carry": "normal",
+   "sound": "ping",
+   "icon": "viewport:glacier_gazelle"
   },
   {
    "id": "sorbet_salamander",
@@ -460,7 +660,11 @@
    "tier": 6,
    "income": 3125,
    "sale": 15625,
-   "signature": "Cylinder1.Block.horns.two.-"
+   "signature": "Cylinder1.Block.horns.two.-",
+   "idle": "hop",
+   "carry": "big",
+   "sound": "ping",
+   "icon": "viewport:sorbet_salamander"
   },
   {
    "id": "yeti_yogurt",
@@ -469,7 +673,11 @@
    "tier": 6,
    "income": 3125,
    "sale": 15625,
-   "signature": "Ball2.Block.horns.two.-"
+   "signature": "Ball2.Block.horns.two.-",
+   "idle": "spin",
+   "carry": "small",
+   "sound": "ping",
+   "icon": "viewport:yeti_yogurt"
   },
   {
    "id": "icicle_ibis",
@@ -478,7 +686,11 @@
    "tier": 6,
    "income": 3125,
    "sale": 15625,
-   "signature": "Block2.Block.horns.two.-"
+   "signature": "Block2.Block.horns.two.-",
+   "idle": "pulse",
+   "carry": "normal",
+   "sound": "ping",
+   "icon": "viewport:icicle_ibis"
   },
   {
    "id": "frozen_forklift",
@@ -487,7 +699,11 @@
    "tier": 6,
    "income": 3125,
    "sale": 15625,
-   "signature": "Cylinder2.Block.horns.two.-"
+   "signature": "Cylinder2.Block.horns.two.-",
+   "idle": "wobble",
+   "carry": "big",
+   "sound": "ping",
+   "icon": "viewport:frozen_forklift"
   },
   {
    "id": "nimbus_noodle",
@@ -496,7 +712,11 @@
    "tier": 7,
    "income": 15625,
    "sale": 78125,
-   "signature": "Ball3.Block.horns.two.-"
+   "signature": "Ball3.Block.horns.two.-",
+   "idle": "bob",
+   "carry": "small",
+   "sound": "snap",
+   "icon": "viewport:nimbus_noodle"
   },
   {
    "id": "thunder_toaster",
@@ -505,7 +725,11 @@
    "tier": 7,
    "income": 15625,
    "sale": 78125,
-   "signature": "Block3.Block.horns.two.-"
+   "signature": "Block3.Block.horns.two.-",
+   "idle": "sway",
+   "carry": "normal",
+   "sound": "snap",
+   "icon": "viewport:thunder_toaster"
   },
   {
    "id": "cumulus_cobra",
@@ -514,7 +738,11 @@
    "tier": 7,
    "income": 15625,
    "sale": 78125,
-   "signature": "Cylinder3.Block.horns.two.-"
+   "signature": "Cylinder3.Block.horns.two.-",
+   "idle": "hop",
+   "carry": "big",
+   "sound": "snap",
+   "icon": "viewport:cumulus_cobra"
   },
   {
    "id": "zeus_zebra",
@@ -523,7 +751,11 @@
    "tier": 7,
    "income": 15625,
    "sale": 78125,
-   "signature": "Ball4.Block.horns.two.-"
+   "signature": "Ball4.Block.horns.two.-",
+   "idle": "spin",
+   "carry": "small",
+   "sound": "snap",
+   "icon": "viewport:zeus_zebra"
   },
   {
    "id": "stormcloud_stroopwafel",
@@ -532,7 +764,11 @@
    "tier": 7,
    "income": 15625,
    "sale": 78125,
-   "signature": "Block4.Block.horns.two.-"
+   "signature": "Block4.Block.horns.two.-",
+   "idle": "pulse",
+   "carry": "normal",
+   "sound": "snap",
+   "icon": "viewport:stormcloud_stroopwafel"
   },
   {
    "id": "rainbow_radiator",
@@ -541,7 +777,11 @@
    "tier": 7,
    "income": 15625,
    "sale": 78125,
-   "signature": "Cylinder4.Block.horns.two.-"
+   "signature": "Cylinder4.Block.horns.two.-",
+   "idle": "wobble",
+   "carry": "big",
+   "sound": "snap",
+   "icon": "viewport:rainbow_radiator"
   },
   {
    "id": "lightning_llama",
@@ -550,7 +790,11 @@
    "tier": 7,
    "income": 15625,
    "sale": 78125,
-   "signature": "Ball1.Cylinder.horns.two.-"
+   "signature": "Ball1.Cylinder.horns.two.-",
+   "idle": "bob",
+   "carry": "small",
+   "sound": "snap",
+   "icon": "viewport:lightning_llama"
   },
   {
    "id": "skyscraper_squid",
@@ -559,7 +803,11 @@
    "tier": 7,
    "income": 15625,
    "sale": 78125,
-   "signature": "Block1.Cylinder.horns.two.-"
+   "signature": "Block1.Cylinder.horns.two.-",
+   "idle": "sway",
+   "carry": "normal",
+   "sound": "snap",
+   "icon": "viewport:skyscraper_squid"
   },
   {
    "id": "breeze_biscuit",
@@ -568,7 +816,11 @@
    "tier": 7,
    "income": 15625,
    "sale": 78125,
-   "signature": "Cylinder1.Cylinder.horns.two.-"
+   "signature": "Cylinder1.Cylinder.horns.two.-",
+   "idle": "hop",
+   "carry": "big",
+   "sound": "snap",
+   "icon": "viewport:breeze_biscuit"
   },
   {
    "id": "astro_avocado",
@@ -577,7 +829,11 @@
    "tier": 8,
    "income": 78125,
    "sale": 390625,
-   "signature": "Ball2.Cylinder.horns.two.-"
+   "signature": "Ball2.Cylinder.horns.two.-",
+   "idle": "spin",
+   "carry": "small",
+   "sound": "splash",
+   "icon": "viewport:astro_avocado"
   },
   {
    "id": "meteor_macaron",
@@ -586,7 +842,11 @@
    "tier": 8,
    "income": 78125,
    "sale": 390625,
-   "signature": "Block2.Cylinder.horns.two.-"
+   "signature": "Block2.Cylinder.horns.two.-",
+   "idle": "pulse",
+   "carry": "normal",
+   "sound": "splash",
+   "icon": "viewport:meteor_macaron"
   },
   {
    "id": "orbit_octopus",
@@ -595,7 +855,11 @@
    "tier": 8,
    "income": 78125,
    "sale": 390625,
-   "signature": "Cylinder2.Cylinder.horns.two.-"
+   "signature": "Cylinder2.Cylinder.horns.two.-",
+   "idle": "wobble",
+   "carry": "big",
+   "sound": "splash",
+   "icon": "viewport:orbit_octopus"
   },
   {
    "id": "comet_cheeseburger",
@@ -604,7 +868,11 @@
    "tier": 8,
    "income": 78125,
    "sale": 390625,
-   "signature": "Ball3.Cylinder.horns.two.-"
+   "signature": "Ball3.Cylinder.horns.two.-",
+   "idle": "bob",
+   "carry": "small",
+   "sound": "splash",
+   "icon": "viewport:comet_cheeseburger"
   },
   {
    "id": "rocket_raccoon_roll",
@@ -613,7 +881,11 @@
    "tier": 8,
    "income": 78125,
    "sale": 390625,
-   "signature": "Block3.Cylinder.horns.two.-"
+   "signature": "Block3.Cylinder.horns.two.-",
+   "idle": "sway",
+   "carry": "normal",
+   "sound": "splash",
+   "icon": "viewport:rocket_raccoon_roll"
   },
   {
    "id": "satellite_shrimp",
@@ -622,7 +894,11 @@
    "tier": 8,
    "income": 78125,
    "sale": 390625,
-   "signature": "Cylinder3.Cylinder.horns.two.-"
+   "signature": "Cylinder3.Cylinder.horns.two.-",
+   "idle": "hop",
+   "carry": "big",
+   "sound": "splash",
+   "icon": "viewport:satellite_shrimp"
   },
   {
    "id": "lunar_lasagna",
@@ -631,7 +907,11 @@
    "tier": 8,
    "income": 78125,
    "sale": 390625,
-   "signature": "Ball4.Cylinder.horns.two.-"
+   "signature": "Ball4.Cylinder.horns.two.-",
+   "idle": "spin",
+   "carry": "small",
+   "sound": "splash",
+   "icon": "viewport:lunar_lasagna"
   },
   {
    "id": "moonbase_mule",
@@ -640,7 +920,11 @@
    "tier": 8,
    "income": 78125,
    "sale": 390625,
-   "signature": "Block4.Cylinder.horns.two.-"
+   "signature": "Block4.Cylinder.horns.two.-",
+   "idle": "pulse",
+   "carry": "normal",
+   "sound": "splash",
+   "icon": "viewport:moonbase_mule"
   },
   {
    "id": "void_vending_machine",
@@ -649,7 +933,11 @@
    "tier": 8,
    "income": 78125,
    "sale": 390625,
-   "signature": "Cylinder4.Cylinder.horns.two.-"
+   "signature": "Cylinder4.Cylinder.horns.two.-",
+   "idle": "wobble",
+   "carry": "big",
+   "sound": "splash",
+   "icon": "viewport:void_vending_machine"
   },
   {
    "id": "halo_hotdog",
@@ -658,7 +946,11 @@
    "tier": 9,
    "income": 390625,
    "sale": 1953125,
-   "signature": "Ball1.Ball.ears.two.-"
+   "signature": "Ball1.Ball.ears.two.-",
+   "idle": "bob",
+   "carry": "small",
+   "sound": "jump",
+   "icon": "viewport:halo_hotdog"
   },
   {
    "id": "seraph_sundae",
@@ -667,7 +959,11 @@
    "tier": 9,
    "income": 390625,
    "sale": 1953125,
-   "signature": "Block1.Ball.ears.two.-"
+   "signature": "Block1.Ball.ears.two.-",
+   "idle": "sway",
+   "carry": "normal",
+   "sound": "jump",
+   "icon": "viewport:seraph_sundae"
   },
   {
    "id": "angel_anchovy",
@@ -676,7 +972,11 @@
    "tier": 9,
    "income": 390625,
    "sale": 1953125,
-   "signature": "Cylinder1.Ball.ears.two.-"
+   "signature": "Cylinder1.Ball.ears.two.-",
+   "idle": "hop",
+   "carry": "big",
+   "sound": "jump",
+   "icon": "viewport:angel_anchovy"
   },
   {
    "id": "cherub_cheesecake",
@@ -685,7 +985,11 @@
    "tier": 9,
    "income": 390625,
    "sale": 1953125,
-   "signature": "Ball2.Ball.ears.two.-"
+   "signature": "Ball2.Ball.ears.two.-",
+   "idle": "spin",
+   "carry": "small",
+   "sound": "jump",
+   "icon": "viewport:cherub_cheesecake"
   },
   {
    "id": "aura_antelope",
@@ -694,7 +998,11 @@
    "tier": 9,
    "income": 390625,
    "sale": 1953125,
-   "signature": "Block2.Ball.ears.two.-"
+   "signature": "Block2.Ball.ears.two.-",
+   "idle": "pulse",
+   "carry": "normal",
+   "sound": "jump",
+   "icon": "viewport:aura_antelope"
   },
   {
    "id": "heaven_hamburger",
@@ -703,7 +1011,11 @@
    "tier": 9,
    "income": 390625,
    "sale": 1953125,
-   "signature": "Cylinder2.Ball.ears.two.-"
+   "signature": "Cylinder2.Ball.ears.two.-",
+   "idle": "wobble",
+   "carry": "big",
+   "sound": "jump",
+   "icon": "viewport:heaven_hamburger"
   },
   {
    "id": "blessed_blender",
@@ -712,7 +1024,11 @@
    "tier": 9,
    "income": 390625,
    "sale": 1953125,
-   "signature": "Ball3.Ball.ears.two.-"
+   "signature": "Ball3.Ball.ears.two.-",
+   "idle": "bob",
+   "carry": "small",
+   "sound": "jump",
+   "icon": "viewport:blessed_blender"
   },
   {
    "id": "sunbeam_sparrow",
@@ -721,7 +1037,11 @@
    "tier": 9,
    "income": 390625,
    "sale": 1953125,
-   "signature": "Block3.Ball.ears.two.-"
+   "signature": "Block3.Ball.ears.two.-",
+   "idle": "sway",
+   "carry": "normal",
+   "sound": "jump",
+   "icon": "viewport:sunbeam_sparrow"
   },
   {
    "id": "temple_tuna",
@@ -730,7 +1050,11 @@
    "tier": 9,
    "income": 390625,
    "sale": 1953125,
-   "signature": "Cylinder3.Ball.ears.two.-"
+   "signature": "Cylinder3.Ball.ears.two.-",
+   "idle": "hop",
+   "carry": "big",
+   "sound": "jump",
+   "icon": "viewport:temple_tuna"
   },
   {
    "id": "galactic_guacamole",
@@ -739,7 +1063,11 @@
    "tier": 10,
    "income": 1953125,
    "sale": 9765625,
-   "signature": "Ball4.Ball.ears.two.-"
+   "signature": "Ball4.Ball.ears.two.-",
+   "idle": "spin",
+   "carry": "small",
+   "sound": "thud",
+   "icon": "viewport:galactic_guacamole"
   },
   {
    "id": "nebula_nacho",
@@ -748,7 +1076,11 @@
    "tier": 10,
    "income": 1953125,
    "sale": 9765625,
-   "signature": "Block4.Ball.ears.two.-"
+   "signature": "Block4.Ball.ears.two.-",
+   "idle": "pulse",
+   "carry": "normal",
+   "sound": "thud",
+   "icon": "viewport:nebula_nacho"
   },
   {
    "id": "quasar_quokka",
@@ -757,7 +1089,11 @@
    "tier": 10,
    "income": 1953125,
    "sale": 9765625,
-   "signature": "Cylinder4.Ball.ears.two.-"
+   "signature": "Cylinder4.Ball.ears.two.-",
+   "idle": "wobble",
+   "carry": "big",
+   "sound": "thud",
+   "icon": "viewport:quasar_quokka"
   },
   {
    "id": "supernova_spaghetti",
@@ -766,7 +1102,11 @@
    "tier": 10,
    "income": 1953125,
    "sale": 9765625,
-   "signature": "Ball1.Block.ears.two.-"
+   "signature": "Ball1.Block.ears.two.-",
+   "idle": "bob",
+   "carry": "small",
+   "sound": "thud",
+   "icon": "viewport:supernova_spaghetti"
   },
   {
    "id": "pulsar_pizza",
@@ -775,7 +1115,11 @@
    "tier": 10,
    "income": 1953125,
    "sale": 9765625,
-   "signature": "Block1.Block.ears.two.-"
+   "signature": "Block1.Block.ears.two.-",
+   "idle": "sway",
+   "carry": "normal",
+   "sound": "thud",
+   "icon": "viewport:pulsar_pizza"
   },
   {
    "id": "eclipse_eel",
@@ -784,7 +1128,11 @@
    "tier": 10,
    "income": 1953125,
    "sale": 9765625,
-   "signature": "Cylinder1.Block.ears.two.-"
+   "signature": "Cylinder1.Block.ears.two.-",
+   "idle": "hop",
+   "carry": "big",
+   "sound": "thud",
+   "icon": "viewport:eclipse_eel"
   },
   {
    "id": "starfall_stapler",
@@ -793,7 +1141,11 @@
    "tier": 10,
    "income": 1953125,
    "sale": 9765625,
-   "signature": "Ball2.Block.ears.two.-"
+   "signature": "Ball2.Block.ears.two.-",
+   "idle": "spin",
+   "carry": "small",
+   "sound": "thud",
+   "icon": "viewport:starfall_stapler"
   },
   {
    "id": "cosmo_croissant",
@@ -802,7 +1154,11 @@
    "tier": 10,
    "income": 1953125,
    "sale": 9765625,
-   "signature": "Block2.Block.ears.two.-"
+   "signature": "Block2.Block.ears.two.-",
+   "idle": "pulse",
+   "carry": "normal",
+   "sound": "thud",
+   "icon": "viewport:cosmo_croissant"
   },
   {
    "id": "black_hole_burrito",
@@ -811,7 +1167,11 @@
    "tier": 10,
    "income": 1953125,
    "sale": 9765625,
-   "signature": "Cylinder2.Block.ears.two.-"
+   "signature": "Cylinder2.Block.ears.two.-",
+   "idle": "wobble",
+   "carry": "big",
+   "sound": "thud",
+   "icon": "viewport:black_hole_burrito"
   },
   {
    "id": "chrono_chowder",
@@ -820,7 +1180,11 @@
    "tier": 11,
    "income": 9765625,
    "sale": 48828125,
-   "signature": "Ball3.Block.ears.two.-"
+   "signature": "Ball3.Block.ears.two.-",
+   "idle": "bob",
+   "carry": "small",
+   "sound": "ping",
+   "icon": "viewport:chrono_chowder"
   },
   {
    "id": "epoch_eclair",
@@ -829,7 +1193,11 @@
    "tier": 11,
    "income": 9765625,
    "sale": 48828125,
-   "signature": "Block3.Block.ears.two.-"
+   "signature": "Block3.Block.ears.two.-",
+   "idle": "sway",
+   "carry": "normal",
+   "sound": "ping",
+   "icon": "viewport:epoch_eclair"
   },
   {
    "id": "forever_falafel",
@@ -838,7 +1206,11 @@
    "tier": 11,
    "income": 9765625,
    "sale": 48828125,
-   "signature": "Cylinder3.Block.ears.two.-"
+   "signature": "Cylinder3.Block.ears.two.-",
+   "idle": "hop",
+   "carry": "big",
+   "sound": "ping",
+   "icon": "viewport:forever_falafel"
   },
   {
    "id": "timeless_toastmaster",
@@ -847,7 +1219,11 @@
    "tier": 11,
    "income": 9765625,
    "sale": 48828125,
-   "signature": "Ball4.Block.ears.two.-"
+   "signature": "Ball4.Block.ears.two.-",
+   "idle": "spin",
+   "carry": "small",
+   "sound": "ping",
+   "icon": "viewport:timeless_toastmaster"
   },
   {
    "id": "hourglass_hippo",
@@ -856,7 +1232,11 @@
    "tier": 11,
    "income": 9765625,
    "sale": 48828125,
-   "signature": "Block4.Block.ears.two.-"
+   "signature": "Block4.Block.ears.two.-",
+   "idle": "pulse",
+   "carry": "normal",
+   "sound": "ping",
+   "icon": "viewport:hourglass_hippo"
   },
   {
    "id": "perpetual_pancake",
@@ -865,7 +1245,11 @@
    "tier": 11,
    "income": 9765625,
    "sale": 48828125,
-   "signature": "Cylinder4.Block.ears.two.-"
+   "signature": "Cylinder4.Block.ears.two.-",
+   "idle": "wobble",
+   "carry": "big",
+   "sound": "ping",
+   "icon": "viewport:perpetual_pancake"
   },
   {
    "id": "ageless_armadillo",
@@ -874,7 +1258,11 @@
    "tier": 11,
    "income": 9765625,
    "sale": 48828125,
-   "signature": "Ball1.Cylinder.ears.two.-"
+   "signature": "Ball1.Cylinder.ears.two.-",
+   "idle": "bob",
+   "carry": "small",
+   "sound": "ping",
+   "icon": "viewport:ageless_armadillo"
   },
   {
    "id": "dimension_donut",
@@ -883,7 +1271,11 @@
    "tier": 11,
    "income": 9765625,
    "sale": 48828125,
-   "signature": "Block1.Cylinder.ears.two.-"
+   "signature": "Block1.Cylinder.ears.two.-",
+   "idle": "sway",
+   "carry": "normal",
+   "sound": "ping",
+   "icon": "viewport:dimension_donut"
   },
   {
    "id": "glitch_gnocchi",
@@ -892,7 +1284,11 @@
    "tier": 11,
    "income": 9765625,
    "sale": 48828125,
-   "signature": "Cylinder1.Cylinder.ears.two.-"
+   "signature": "Cylinder1.Cylinder.ears.two.-",
+   "idle": "hop",
+   "carry": "big",
+   "sound": "ping",
+   "icon": "viewport:glitch_gnocchi"
   },
   {
    "id": "the_infinite_pickle",
@@ -901,7 +1297,11 @@
    "tier": 12,
    "income": 48828125,
    "sale": 244140625,
-   "signature": "Ball2.Cylinder.ears.two.-"
+   "signature": "Ball2.Cylinder.ears.two.-",
+   "idle": "spin",
+   "carry": "small",
+   "sound": "snap",
+   "icon": "viewport:the_infinite_pickle"
   },
   {
    "id": "omega_omelette",
@@ -910,7 +1310,11 @@
    "tier": 12,
    "income": 48828125,
    "sale": 244140625,
-   "signature": "Block2.Cylinder.ears.two.-"
+   "signature": "Block2.Cylinder.ears.two.-",
+   "idle": "pulse",
+   "carry": "normal",
+   "sound": "snap",
+   "icon": "viewport:omega_omelette"
   },
   {
    "id": "paradox_pretzel",
@@ -919,7 +1323,11 @@
    "tier": 12,
    "income": 48828125,
    "sale": 244140625,
-   "signature": "Cylinder2.Cylinder.ears.two.-"
+   "signature": "Cylinder2.Cylinder.ears.two.-",
+   "idle": "wobble",
+   "carry": "big",
+   "sound": "snap",
+   "icon": "viewport:paradox_pretzel"
   },
   {
    "id": "infinity_iguana",
@@ -928,7 +1336,11 @@
    "tier": 12,
    "income": 48828125,
    "sale": 244140625,
-   "signature": "Ball3.Cylinder.ears.two.-"
+   "signature": "Ball3.Cylinder.ears.two.-",
+   "idle": "bob",
+   "carry": "small",
+   "sound": "snap",
+   "icon": "viewport:infinity_iguana"
   },
   {
    "id": "singularity_soup",
@@ -937,7 +1349,11 @@
    "tier": 12,
    "income": 48828125,
    "sale": 244140625,
-   "signature": "Block3.Cylinder.ears.two.-"
+   "signature": "Block3.Cylinder.ears.two.-",
+   "idle": "sway",
+   "carry": "normal",
+   "sound": "snap",
+   "icon": "viewport:singularity_soup"
   },
   {
    "id": "eternity_espresso",
@@ -946,7 +1362,11 @@
    "tier": 12,
    "income": 48828125,
    "sale": 244140625,
-   "signature": "Cylinder3.Cylinder.ears.two.-"
+   "signature": "Cylinder3.Cylinder.ears.two.-",
+   "idle": "hop",
+   "carry": "big",
+   "sound": "snap",
+   "icon": "viewport:eternity_espresso"
   },
   {
    "id": "boundless_burrito",
@@ -955,7 +1375,11 @@
    "tier": 12,
    "income": 48828125,
    "sale": 244140625,
-   "signature": "Ball4.Cylinder.ears.two.-"
+   "signature": "Ball4.Cylinder.ears.two.-",
+   "idle": "spin",
+   "carry": "small",
+   "sound": "snap",
+   "icon": "viewport:boundless_burrito"
   },
   {
    "id": "apex_avocado_toast",
@@ -964,7 +1388,11 @@
    "tier": 12,
    "income": 48828125,
    "sale": 244140625,
-   "signature": "Block4.Cylinder.ears.two.-"
+   "signature": "Block4.Cylinder.ears.two.-",
+   "idle": "pulse",
+   "carry": "normal",
+   "sound": "snap",
+   "icon": "viewport:apex_avocado_toast"
   },
   {
    "id": "final_form_fridge",
@@ -973,7 +1401,11 @@
    "tier": 12,
    "income": 48828125,
    "sale": 244140625,
-   "signature": "Cylinder4.Cylinder.ears.two.-"
+   "signature": "Cylinder4.Cylinder.ears.two.-",
+   "idle": "wobble",
+   "carry": "big",
+   "sound": "snap",
+   "icon": "viewport:final_form_fridge"
   }
  ]
 }

@@ -7,7 +7,7 @@ Use pending, active, blocked, implemented awaiting verification, or passed. Link
 - 03-Chase.md | implemented, Studio partly verified | T-003, T-008, T-009, T-010 (P-010..P-014 observed in Studio; remaining: GUI click/gamepad-A activation, sound audibility, physical gamepad/console/tablet)
 - 04-Banking.md | implemented, Studio partly verified | T-003, T-008 (win/capture/retry/placement/disconnect verified); same outstanding items (GUI click/gamepad-A of the placement button)
 - 05-Economy.md | implemented awaiting verification | T-011 passed (node); P-020..P-023 pending (Studio: no instance was connected)
-- 06-World.md | implemented awaiting verification | T-011 passed (node); P-021..P-026 pending (Studio)
+- 06-World.md | implemented awaiting verification | T-011 passed (node); P-021..P-027 pending (Studio)
 - 07-Interface.md | pending
 - 08-Progression.md | pending
 - 09-Social.md | pending

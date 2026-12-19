@@ -94,6 +94,32 @@ return function(): number
 	check("max Power reaches Transcendent distances", late.power > 4000 and late.speedLevel > 2000)
 	check("snapshot lists spit styles", #EconomyLogic.snapshot(late).spit.styles == 12)
 
+	check("luck bumps a rarity one tier", EconomyMath.rollOutcome("Rare", 10, 0, 0, 0.99, 0).rarity == "Epic" and EconomyMath.rollOutcome("Rare", 0, 0, 0, 0.99, 0).rarity == "Rare")
+	check("top tier cannot be bumped", EconomyMath.rollOutcome("Transcendent", 25, 0, 0, 0.99, 0).rarity == "Transcendent")
+	check("mutation rolls", EconomyMath.rollOutcome("Common", 0, 0, 0.99, 0.001, 0).mutation == "Golden" and EconomyMath.rollOutcome("Common", 0, 0, 0.99, 0.5, 0).mutation == nil)
+	check("assist bonus", EconomyMath.assistBonus(0) == 0 and EconomyMath.assistBonus(20) > 0)
+	local full = profile()
+	for i = 1, Config.Economy.StartStorage do
+		table.insert(full.inventory, item("f" .. i))
+	end
+	check("storage enforced then bought", not EconomyLogic.hasRoom(full) and (function()
+		full.money = 1e6
+		EconomyLogic.buyUpgrade(full, "Storage", 1)
+		return EconomyLogic.hasRoom(full)
+	end)())
+	local view: any = EconomyLogic.snapshot(mig).upgrades
+	check("snapshot shows the migrated baseline", math.abs(view.Power.current - mig.power) < 1e-9 and view.Power.next ~= nil)
+	local resolved = true
+	for _, e in WorldData.roster do
+		local id, vol, pitch = WorldData.soundSpec(e)
+		if not (table.find(WorldData.idles, e.idle) and WorldData.carryScales[e.carry] and id ~= "" and vol > 0 and pitch > 0 and e.icon == "viewport:" .. e.id) then
+			resolved = false
+		end
+	end
+	check("catalog fields resolve", resolved)
+	local iconOk, icon = pcall(CreatureModel.icon, WorldData.roster[1])
+	check("icon builds", iconOk and (icon :: ViewportFrame):FindFirstChildOfClass("Camera") ~= nil)
+
 	-- World
 	check("roster >= 100", #WorldData.roster >= 100)
 	local sigs: { [string]: boolean } = {}

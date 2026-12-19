@@ -87,7 +87,7 @@ end
 
 local function build(state: Types.RunState): Part
 	local C = Config.Chase
-	local style = (Config.RarityStyle :: any)[state.rarity or "Common"]
+	local style = (Config.RarityStyle :: any)[state.wallRarity or state.rarity or "Common"]
 	local p = Instance.new("Part")
 	p.Name = "Wall_" .. state.userId
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false

@@ -20,6 +20,7 @@ local RunLogic = require(script.Parent:WaitForChild("RunLogic"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local WorldData = require(Shared:WaitForChild("WorldData"))
 local CreatureModel = require(Shared:WaitForChild("CreatureModel"))
+local EconomyMath = require(Shared:WaitForChild("EconomyMath"))
 local EconomyLogic = require(script.Parent:WaitForChild("EconomyLogic"))
 
 local ChaseService = {}
@@ -30,6 +31,9 @@ type Rec = {
 	player: Player,
 	logic: RunLogic.State,
 	landing: number, -- physical distance from the safe line (compressed past the early zones)
+	zoneRarity: string, -- rarity of the landing zone: the wall belongs to it, Luck may lift the find above it
+	luckLevel: number,
+	mutationLevel: number,
 	logical: number, -- logical distance: rarity, wall and runner speeds are balanced on this
 	impact: Vector3,
 	origin: Vector3,
@@ -70,7 +74,7 @@ local function recFor(player: Player): Rec
 	local r = recs[player]
 	if not r then
 		r = {
-			player = player, logic = RunLogic.new(), landing = 0, logical = 0, impact = Vector3.zero, origin = Vector3.zero, item = nil,
+			player = player, logic = RunLogic.new(), landing = 0, logical = 0, zoneRarity = "Common", luckLevel = 0, mutationLevel = 0, impact = Vector3.zero, origin = Vector3.zero, item = nil,
 			walker = { x = 0, y = 0, z = 0, bucket = 0, t = 0 }, wallTime = 0, speedLevel = 0,
 			wallStart = 0, wallSpeed = 0, runnerSpeed = 0, escapeStart = 0, prevS = 0, prevT = 0,
 			lastSync = 0, saved = nil, carry = nil, conns = {}, recoverAt = nil,
@@ -90,14 +94,17 @@ end
 local function describe(rec: Rec, phase: Types.RunPhase): Types.RunState
 	local pending = rec.item
 	local rarity = pending and pending.rarity
-	local style = rarity and (Config.RarityStyle :: any)[rarity]
+	local style = (Config.RarityStyle :: any)[rec.zoneRarity]
 	return {
 		userId = rec.player.UserId,
 		runId = rec.logic.runId,
 		phase = phase,
 		creature = pending and pending.creature,
 		rarity = rarity,
-		income = rarity and (Config.Income :: any)[rarity],
+		mutation = pending and pending.mutation,
+		jackpot = pending ~= nil and rarity ~= rec.zoneRarity,
+		wallRarity = rec.zoneRarity,
+		income = rarity and EconomyMath.itemIncome(rarity, pending and pending.mutation),
 		wallName = style and style.Wall,
 		landing = rec.landing,
 		impact = rec.impact,
@@ -179,7 +186,7 @@ local function makeCarry(rec: Rec)
 	p.CFrame = head.CFrame * CFrame.new(0, 3.2, 0)
 	if entry then
 		local model = CreatureModel.build(entry)
-		model:ScaleTo(0.6)
+		model:ScaleTo((WorldData.carryScales :: any)[entry.carry] or 0.6) -- the catalog carry size
 		model:PivotTo(head.CFrame * CFrame.new(0, head.Size.Y / 2 + 0.2, 0))
 		for _, d in model:GetDescendants() do
 			if d:IsA("BasePart") then
@@ -263,7 +270,7 @@ local function resolveOutcome(rec: Rec, outcome: Types.RunOutcome, result: RunLo
 		state.itemId = result.awarded.id
 		state.creature = result.awarded.creature
 		state.rarity = result.awarded.rarity
-		state.income = (Config.Income :: any)[result.awarded.rarity]
+		state.income = EconomyMath.itemIncome(result.awarded.rarity, result.awarded.mutation)
 	elseif outcome == "captured" then
 		state.suggestion = ChaseMath.suggestion(rec.logical, if profile then profile.speedLevel else rec.speedLevel)
 		state.spare = LaunchMath.spareSeconds(rec.logical, rec.speedLevel)
@@ -333,6 +340,10 @@ local function enterPhase(rec: Rec, phase: Types.RunPhase)
 		-- The creature is rolled on impact from the landing-zone rarity (server only).
 		local item = rec.item
 		if item then
+			-- Luck and the Mutation chance (profile upgrades read at launch) act here, on the server.
+			local outcome = EconomyMath.rollOutcome(rec.zoneRarity, rec.luckLevel, rec.mutationLevel, rng:NextNumber(), rng:NextNumber(), rng:NextNumber())
+			item.rarity = outcome.rarity
+			item.mutation = outcome.mutation
 			item.creature = ChaseMath.pickCreature(item.rarity, rng:NextNumber())
 		end
 		makeCarry(rec)
@@ -457,6 +468,7 @@ function ChaseService.onLaunch(player: Player, shot: Shot, profile: Types.Profil
 	rec.landing, rec.logical, rec.impact, rec.origin, rec.speedLevel =
 		shot.landing, shot.logical, shot.impact, shot.origin, profile.speedLevel
 	rec.item = item
+	rec.zoneRarity, rec.luckLevel, rec.mutationLevel = rarity, profile.upgrades.Luck or 0, profile.upgrades.Mutation or 0
 	-- Compressed travel: the run is balanced in logical studs, played in physical studs. Wall start,
 	-- wall speed and the runner's WalkSpeed shrink by the same factor, so every time in seconds is
 	-- unchanged (scale is 1 while the shot lands inside the 1:1 zones).

@@ -11,6 +11,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local EconomyMath = require(Shared:WaitForChild("EconomyMath"))
+local WorldData = require(Shared:WaitForChild("WorldData"))
+local CreatureModel = require(Shared:WaitForChild("CreatureModel"))
+local ClientState = require(script.Parent:WaitForChild("ClientState"))
 
 local ShopClient = {}
 
@@ -25,6 +28,7 @@ local feedback: TextLabel
 local manage: Frame
 local manageList: ScrollingFrame
 local manageFeedback: TextLabel
+local notice: TextLabel
 local shopButtons: { [string]: TextButton } = {}
 local snapshot: { [string]: any } = {}
 local openKind: string? = nil
@@ -40,7 +44,7 @@ local REASONS: { [string]: string } = {
 	unaffordable = "Not enough cash", max_level = "Already maxed", too_far = "Walk closer to the station",
 	bad_count = "Pick a size", nothing = "Nothing to do", no_profile = "Still loading", favorite = "Unfavourite it first",
 	base_full = "Base is full - buy Base Capacity", pad_taken = "That pad is taken", locked = "Spit further to unlock",
-	already_placed = "Already placed", not_your_base = "That is not your base",
+	already_placed = "Already placed", not_your_base = "That is not your base", storage_full = "Storage full",
 }
 local UPGRADE_NAMES: { [string]: string } = {
 	Luck = "Luck", Offline = "Offline Rate", Storage = "Storage", Base = "Base Capacity", Mutation = "Mutation Chance",
@@ -222,7 +226,13 @@ local function buildManage()
 	for _, it in snapshot.items or {} do
 		hasItems = true
 		local r = row(44)
-		local name = label(r, UDim2.new(0.42, 0, 1, 0), UDim2.new(0, 6, 0, 0), 14)
+		local entry = WorldData.entry(it.creature)
+		if entry then
+			local icon = CreatureModel.icon(entry) -- the catalog icon: a viewport of the model
+			icon.Position = UDim2.fromOffset(4, 2)
+			icon.Parent = r
+		end
+		local name = label(r, UDim2.new(0.38, -44, 1, 0), UDim2.new(0, 48, 0, 0), 13)
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		name.Text = ("%s\n%s%s  sells $%s"):format(it.creature, if it.mutation ~= "Normal" then it.mutation .. " " else "", it.rarity, fmt(it.price))
 		if it.placed then
@@ -342,7 +352,21 @@ local function refreshManage()
 	end
 end
 
+local noticeToken = 0
+function ShopClient.notice(text: string)
+	noticeToken += 1
+	local token = noticeToken
+	notice.Text = text
+	notice.Visible = true
+	task.delay(4, function()
+		if noticeToken == token then
+			notice.Visible = false
+		end
+	end)
+end
+
 local function refresh()
+	ClientState.assist = snapshot.assist or 0
 	cash.Text = ("$%s   +$%s/s"):format(fmt(snapshot.money or 0), fmt(snapshot.effectiveRate or 0))
 	local off = snapshot.offline
 	if off and off.pending and off.pending > 0 then
@@ -370,6 +394,9 @@ function ShopClient.build()
 	cash.TextXAlignment = Enum.TextXAlignment.Left
 	cash.TextColor3 = Color3.fromRGB(130, 255, 150)
 
+	notice = label(gui, UDim2.new(0.8, 0, 0, 36), UDim2.new(0.1, 0, 0, 60), 20)
+	notice.TextColor3 = Color3.fromRGB(255, 130, 120)
+	notice.Visible = false
 	offlineFrame = panel("Offline", UDim2.new(0.6, 0, 0, 150), UDim2.new(0.2, 0, 0, 90), Vector2.new(460, 170))
 	offlineText = label(offlineFrame, UDim2.new(1, -20, 1, -10), UDim2.new(0, 10, 0, 5), 15)
 

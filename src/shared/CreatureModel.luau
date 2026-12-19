@@ -41,6 +41,7 @@ function CreatureModel.build(entry: WorldData.Entry): Model
 	model.Name = entry.name
 	model:SetAttribute("CreatureId", entry.id)
 	model:SetAttribute("Rarity", entry.rarity)
+	model:SetAttribute("Idle", entry.idle) -- client CreatureAnimator animates models that carry this
 
 	local color = Color3.fromHSV(r.hue, math.min(r.sat, 1), math.min(r.val, 1))
 	local accent = Color3.fromHSV((r.hue + 0.5) % 1, 0.6, 0.95)
@@ -101,6 +102,25 @@ function CreatureModel.build(entry: WorldData.Entry): Model
 	-- so PivotTo(CFrame) rests the lowest geometry exactly on that CFrame.
 	model.WorldPivot = CFrame.new(0, 0, 0)
 	return model
+end
+
+-- Icon: a ViewportFrame showing the model (the catalog `icon` field resolves to this).
+function CreatureModel.icon(entry: WorldData.Entry): ViewportFrame
+	local vp = Instance.new("ViewportFrame")
+	vp.Name = "Icon_" .. entry.id
+	vp.BackgroundTransparency = 1
+	vp.Size = UDim2.fromOffset(40, 40)
+	local model = CreatureModel.build(entry)
+	model.Parent = vp
+	local _, size = model:GetBoundingBox()
+	local cam = Instance.new("Camera")
+	local h = size.Y / 2
+	local dist = math.max(size.X, size.Y, size.Z) * 1.4 + 2
+	cam.CFrame = CFrame.lookAt(Vector3.new(dist * 0.6, h + dist * 0.25, -dist), Vector3.new(0, h, 0))
+	cam.Parent = vp
+	vp.CurrentCamera = cam
+	vp.Ambient = Color3.fromRGB(200, 200, 200)
+	return vp
 end
 
 -- Cheap check used by tests and the build step: the number of parts and the recipe signature.

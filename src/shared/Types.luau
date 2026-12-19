@@ -50,7 +50,7 @@ export type Profile = {
 
 export type ShotRejection =
 	"rate_limited" | "out_of_pad" | "no_character" | "busy" | "cooldown" | "not_charging"
-	| "bad_timestamp" | "too_short" | "timeout" | "no_profile" | "run_active"
+	| "bad_timestamp" | "too_short" | "timeout" | "no_profile" | "run_active" | "storage_full"
 
 export type ShotResult = {
 	userId: number,
@@ -80,6 +80,9 @@ export type RunState = {
 	phase: RunPhase,
 	creature: string?,
 	rarity: RarityName?,
+	mutation: string?,
+	jackpot: boolean?, -- Luck lifted the find one rarity
+	wallRarity: RarityName?, -- the zone rarity the wall belongs to
 	income: number?,
 	wallName: string?,
 	landing: number?,

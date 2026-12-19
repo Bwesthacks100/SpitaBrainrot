@@ -107,7 +107,7 @@ end
 -- Called each frame while holding. Returns the meter value for display only.
 function ChargeMeter.update(elapsed: number): number
 	local m = LaunchMath.meterValue(elapsed)
-	local p = LaunchMath.predict(ClientState.power, ClientState.speedLevel, m)
+	local p = LaunchMath.predict(ClientState.power, ClientState.speedLevel, math.min(1, m + ClientState.assist))
 	local tier = Config.Tiers[p.tier]
 	fill.Size = UDim2.fromScale(m, 1)
 	fill.BackgroundColor3 = tier.Color

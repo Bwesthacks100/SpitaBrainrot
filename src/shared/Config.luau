@@ -211,6 +211,9 @@ Config.Economy = {
 	PadStoreSeconds = 600, -- a pad stores at most this many seconds of its income until collected
 	MaxTickSeconds = 10, -- longest span one accrual tick may credit
 	StartStorage = 20,
+	LuckCap = 0.5, -- most a Luck upgrade can lift the chance of a one-tier rarity jackpot
+	BaseMutationChance = 0.02, -- chance a creature is born mutated (before the Mutation upgrade)
+	MutationCap = 0.5,
 	PowerCurve = 0.1, -- quadratic part of the Power effect; max Power 4410 shoots past 50,000 logical studs
 	SpeedCurve = 0.1, -- quadratic part of the Speed effect; max speed level 2400 outruns the late-game walls
 	ShopRange = 30, -- studs from a stand to buy an upgrade
@@ -238,16 +241,17 @@ Config.Economy = {
 -- Power: +Step spit power plus PowerCurve * level^2 (so max level reaches Transcendent distances).
 -- Speed: +Step speed level plus SpeedCurve * level^2 (runner 20 + 2 * speed level studs/s). Luck/Mutation: +Step chance. Offline: +Step of
 -- the offline rate. Storage: +Step inventory slots. Base: base level (cost indexed by level - 1).
--- Assist: +Step charge forgiveness. Income: +Step multiplier on the base total.
+-- Luck: +Step chance that a find is one rarity higher. Mutation: +Step chance of a mutated creature.
+-- Assist: +Step added to the charge meter before the tier is chosen (charge forgiveness). Income: +Step multiplier on the base total.
 Config.Upgrades = {
 	Power = { Base = 50, Growth = 1.1, MaxLevel = 200, Step = 2 },
 	Speed = { Base = 50, Growth = 1.12, MaxLevel = 150, Step = 1 },
-	Luck = { Base = 500, Growth = 1.6, MaxLevel = 50, Step = 0.02 },
+	Luck = { Base = 500, Growth = 1.6, MaxLevel = 25, Step = 0.02 },
 	Offline = { Base = 1000, Growth = 1.8, MaxLevel = 15, Step = 0.05 },
 	Storage = { Base = 300, Growth = 1.5, MaxLevel = 40, Step = 5 },
 	Base = { Base = 5000, Growth = 4, MaxLevel = 6, Step = 1 },
 	Mutation = { Base = 2000, Growth = 1.7, MaxLevel = 40, Step = 0.005 },
-	Assist = { Base = 800, Growth = 1.7, MaxLevel = 20, Step = 0.01 },
+	Assist = { Base = 800, Growth = 1.7, MaxLevel = 20, Step = 0.005 },
 	Income = { Base = 1500, Growth = 1.9, MaxLevel = 60, Step = 0.1 },
 }
 

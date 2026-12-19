@@ -62,7 +62,7 @@ function begin(st, now, onPad) {
   return { ok: true };
 }
 function cancel(st) { const had = !!st.session; st.session = null; return had; }
-function release(st, now, claimed, onPad, power, level) {
+function release(st, now, claimed, onPad, power, level, assist) {
   if (!st.session) return { ok: false, reason: 'not_charging' };
   const elapsed = now - st.session.startedAt;
   st.session = null;
@@ -70,7 +70,7 @@ function release(st, now, claimed, onPad, power, level) {
   if (elapsed > C.shot.MaxChargeSeconds) return { ok: false, reason: 'timeout' };
   if (elapsed < C.shot.MinHoldSeconds) return { ok: false, reason: 'too_short' };
   if (!onPad) return { ok: false, reason: 'out_of_pad' };
-  const p = predict(power, level, meterValue(elapsed));
+  const p = predict(power, level, Math.min(1, meterValue(elapsed) + (assist || 0)));
   const ft = flightTime(p.distance);
   st.cooldownUntil = now + ft + C.shot.CooldownSeconds;
   return { ok: true, tier: p.tier, distance: p.distance, flightTime: ft };
@@ -213,7 +213,7 @@ const clearCooldown = (st) => { st.cooldownUntil = 0; };
 const block = (header) => { const i = cfgSrc.indexOf(header); const j = cfgSrc.indexOf('\n}\n', i); return cfgSrc.slice(i, j); };
 const nums = (txt) => txt.split(',').map((x) => Number(x.trim())).filter((x) => !Number.isNaN(x));
 C.econ = Object.fromEntries(['OfflineRate', 'OfflineCapHours', 'StarterIncome', 'PadStoreSeconds', 'MaxTickSeconds', 'StartStorage',
-  'ShopRange', 'StationRange', 'PadColumns', 'PadSpacing', 'RateLimitCount', 'PowerCurve', 'SpeedCurve'].map((k) => [k, num(k)]));
+  'ShopRange', 'StationRange', 'PadColumns', 'PadSpacing', 'RateLimitCount', 'PowerCurve', 'SpeedCurve', 'LuckCap', 'BaseMutationChance', 'MutationCap'].map((k) => [k, num(k)]));
 C.econ.slots = nums(cfgSrc.match(/Slots = \{ ([0-9, ]+) \}/)[1]);
 C.econ.bulk = nums(cfgSrc.match(/BulkSteps = \{ ([0-9, ]+) \}/)[1]);
 C.econ.sell = Object.fromEntries([...block('Config.Economy = {').matchAll(/^\t\t(\w+) = (\d+),$/gm)].map((m) => [m[1], Number(m[2])]));
@@ -373,6 +373,32 @@ function eClaimOffline(p, now) {
   return { ok: true, amount, away, cappedSeconds: Math.min(away, offlineCapSeconds()) };
 }
 
+// ---- Effects with consumers (EconomyMath luck / mutation / assist / storage) ----
+const luckChance = (l) => Math.min(C.econ.LuckCap, C.upgrades.Luck.step * l);
+const mutationChance = (l) => Math.min(C.econ.MutationCap, C.econ.BaseMutationChance + C.upgrades.Mutation.step * l);
+const assistBonus = (l) => C.upgrades.Assist.step * l;
+const hasRoom = (owned, storageLevel) => owned < storageCapacity(storageLevel);
+const MUTATIONS = ['Golden', 'Diamond', 'Frozen', 'Toxic', 'Electric', 'Lava', 'Rainbow', 'Galaxy', 'Glitched', 'Celestial'];
+function pickMutation(roll) {
+  const total = MUTATIONS.reduce((a, n) => a + 1 / mutationFactor(n), 0);
+  let x = Math.min(Math.max(roll, 0), 0.999999) * total;
+  for (const n of MUTATIONS) { x -= 1 / mutationFactor(n); if (x < 0) return n; }
+  return MUTATIONS[MUTATIONS.length - 1];
+}
+const nextRarity = (r) => { const i = C.rarity.findIndex((x) => x.name === r); return i >= 0 && C.rarity[i + 1] ? C.rarity[i + 1].name : null; };
+function rollOutcome(zone, luckLevel, mutLevel, r1, r2, r3) {
+  let rarity = zone, jackpot = false;
+  const up = nextRarity(zone);
+  if (up && r1 < luckChance(luckLevel)) { rarity = up; jackpot = true; }
+  return { rarity, mutation: r2 < mutationChance(mutLevel) ? pickMutation(r3) : null, jackpot };
+}
+// Mirror of the Power/Speed rows of EconomyLogic.snapshot: the real stat plus the level delta.
+function upgradeView(p, kind) {
+  const level = kind === 'Base' ? p.baseLevel - 1 : (p.upgrades[kind] || 0), atMax = level >= C.upgrades[kind].max;
+  if (kind === 'Power') return { current: p.power, next: atMax ? null : p.power + powerFor(level + 1) - powerFor(level) };
+  if (kind === 'Speed') return { current: p.speedLevel, next: atMax ? null : p.speedLevel + speedFor(level + 1) - speedFor(level) };
+  return { current: null, next: null };
+}
 const spitUnlocked = (p, i) => i <= 1 || p.bestDistance > zonesRaw()[i - 2].upper;
 const zonesRaw = () => zones;
 function eEquipSpit(p, id) {
@@ -426,9 +452,11 @@ function recipeFor(n, tier) {
     hue: (n * 0.61803398875) % 1, sat: 0.45 + 0.04 * tier, val: 0.95 - 0.015 * tier };
 }
 const signature = (r) => `${r.body}${r.bodyScale}.${r.head}.${r.feature}.${r.legs}.${r.tail ? 'T' : '-'}`;
+const IDLES = ['bob', 'sway', 'hop', 'spin', 'pulse', 'wobble'], CARRY_KEYS = ['small', 'normal', 'big'], SOUND_KEYS = ['ping', 'snap', 'splash', 'jump', 'thud'];
 const roster = []; { let n = 0; C.rarity.forEach((rule, i) => { for (const name of C.creatures[rule.name]) {
   const recipe = recipeFor(n, i + 1);
-  roster.push({ id: slug(name), name, rarity: rule.name, tier: i + 1, index: n + 1, income: C.income[rule.name], sale: C.econ.sell[rule.name], recipe, signature: signature(recipe) });
+  roster.push({ id: slug(name), name, rarity: rule.name, tier: i + 1, index: n + 1, income: C.income[rule.name], sale: C.econ.sell[rule.name], recipe, signature: signature(recipe),
+    idle: IDLES[n % IDLES.length], carry: CARRY_KEYS[n % CARRY_KEYS.length], sound: SOUND_KEYS[i % SOUND_KEYS.length], icon: 'viewport:' + slug(name) });
   n++; } }); }
 const zones = []; { let lower = 0, localLo = 0; C.rarity.forEach((rule, i) => {
   zones.push({ index: i + 1, rarity: rule.name, theme: C.zones[i].theme, wall: C.wallNames[rule.name], lower, upper: rule.bound, localLo, localHi: localLo + C.zones[i].local });
@@ -453,6 +481,7 @@ module.exports = {
   wallSpeedFor, wallStart, wallPos, wallCrossTime, gapOf, progress, crossingTime, decide, isCaught,
   suggestion, pickCreature, proximity, bankCap, applyPhaseEntry, acceptStep, stepEscapeMirror, newEscape, placeItem, canMove, isLive, newRun, beginRun, cancelRun, launchRun, advance, resolve,
   settle, finishRun, clearCooldown, migrateProfile, C,
+  luckChance, mutationChance, assistBonus, hasRoom, MUTATIONS, pickMutation, nextRarity, rollOutcome, upgradeView, IDLES, CARRY_KEYS, SOUND_KEYS,
   KINDS, speedFor, spitUnlocked, eEquipSpit, SPIT_IDS, mutationFactor, itemIncome, sellPrice, baseTotal, slotCount, incomeMultiplier, offlineRateFor, storageCapacity, powerFor, upgradeCost, planUpgrade,
   offlineCapSeconds, offlineAmount, effectiveRate, timeToFirstUpgrades, dailyEstimate, newProfile, ePlace, eSwap, eUnplace, eCollect, eCollectAll,
   eFavorite, eSell, eBuyUpgrade, eAccrue, eAccountOffline, eClaimOffline, totalRate, padRate, slug, recipeFor, signature, roster, zones, zoneFor,

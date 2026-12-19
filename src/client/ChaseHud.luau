@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local ChaseMath = require(Shared:WaitForChild("ChaseMath"))
 local Types = require(Shared:WaitForChild("Types"))
+local CreatureAudio = require(script.Parent:WaitForChild("CreatureAudio"))
 
 local ChaseHud = {}
 
@@ -198,7 +199,9 @@ end
 
 function ChaseHud.reveal(state: Types.RunState, reduced: boolean)
 	local style = (Config.RarityStyle :: any)[state.rarity or "Common"]
-	flash(banner, (state.rarity or "") .. "!", style.Color, Config.Chase.RevealSeconds)
+	local prefix = if state.mutation then state.mutation .. " " else ""
+	flash(banner, (if state.jackpot then "LUCKY! " else "") .. prefix .. (state.rarity or "") .. "!", style.Color, Config.Chase.RevealSeconds)
+	CreatureAudio.play(state.creature)
 	flash(sub, state.creature or "", Color3.new(1, 1, 1), Config.Chase.RevealSeconds)
 	if not reduced then
 		banner.Size = UDim2.new(0.2, 0, 0, 12)
@@ -273,7 +276,7 @@ end
 function ChaseHud.success(state: Types.RunState, reduced: boolean)
 	local style = (Config.RarityStyle :: any)[state.rarity or "Common"]
 	openPanel("SAFE! " .. (state.creature or ""), Color3.fromRGB(120, 255, 140))
-	panelRarity.Text, panelRarity.TextColor3 = state.rarity or "", style.Color
+	panelRarity.Text, panelRarity.TextColor3 = (if state.mutation then state.mutation .. " " else "") .. (state.rarity or ""), style.Color
 	panelIncome.Text = ("Income: $%s / sec"):format(formatNumber(state.income or 0))
 	panelTip.Visible = false
 	itemId = state.itemId

@@ -31,6 +31,11 @@ local function findItem(profile: Types.Profile, id: any): (Types.InventoryItem?,
 	return nil, nil
 end
 
+-- Room for one more creature (Storage upgrade). Checked when a run starts.
+function EconomyLogic.hasRoom(profile: Types.Profile): boolean
+	return EconomyMath.hasRoom(#profile.inventory, profile.upgrades.Storage or 0)
+end
+
 function EconomyLogic.slots(profile: Types.Profile): number
 	return EconomyMath.slotCount(profile.baseLevel)
 end
@@ -349,9 +354,16 @@ function EconomyLogic.snapshot(profile: Types.Profile): { [string]: any }
 	for _, kind in EconomyMath.kinds() do
 		local level = if kind == "Base" then profile.baseLevel - 1 else (profile.upgrades[kind] or 0)
 		local atMax = level >= EconomyMath.maxLevel(kind)
+		local current, nextValue = EconomyMath.effect(kind, level), if atMax then nil else EconomyMath.effect(kind, level + 1)
+		if kind == "Power" then -- the real stat (a migrated profile may be above the formula) plus the level delta
+			current = profile.power
+			nextValue = if atMax then nil else profile.power + EconomyMath.powerFor(level + 1) - EconomyMath.powerFor(level)
+		elseif kind == "Speed" then
+			current = profile.speedLevel
+			nextValue = if atMax then nil else profile.speedLevel + EconomyMath.speedFor(level + 1) - EconomyMath.speedFor(level)
+		end
 		upgrades[kind] = {
-			level = level, max = EconomyMath.maxLevel(kind), current = EconomyMath.effect(kind, level),
-			next = if atMax then nil else EconomyMath.effect(kind, level + 1),
+			level = level, max = EconomyMath.maxLevel(kind), current = current, next = nextValue,
 			cost = if atMax then nil else EconomyMath.upgradeCost(kind, level),
 		}
 	end
@@ -370,6 +382,7 @@ function EconomyLogic.snapshot(profile: Types.Profile): { [string]: any }
 	end
 	return {
 		money = profile.money, rate = rate, effectiveRate = EconomyMath.effectiveRate(rate), baseLevel = profile.baseLevel,
+		assist = EconomyMath.assistBonus(profile.upgrades.Assist or 0),
 		spit = { equipped = profile.spit, styles = styles }, slots = EconomyLogic.slots(profile), pads = pads, upgrades = upgrades, items = items,
 		storage = { used = #profile.inventory, capacity = EconomyMath.storageCapacity(profile.upgrades.Storage or 0) },
 		offline = {

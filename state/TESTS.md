@@ -112,3 +112,8 @@ Command: `npm test` -> 144 passed, 0 failed (10 new). New regressions: offline p
 Limits: still JS mirrors and source checks; no Luau run, no Studio.
 - P-026 (pending, Studio): Storage station prompt opens the manager and its buttons work with mouse/touch; rows reveal as Base levels are bought (floor tile, band, lamps, pads); displayed and carried creatures rest on the pad / above the head for several recipes (wheels, four legs, crown); spit styles visible in flight for at least basic, fire, rainbow, black hole; each wall look; late-game shot at max Power lands on floor and is winnable at max Speed.
 
+## T-013 | 2026-12-18 | review round 2 (Rex) fixes | Node v22.22.1
+Command: `npm test` -> 150 passed, 0 failed. New: Luck (exact chance sweep, cap, top tier), Mutation (weights, every mutation reachable, income factor, wall unchanged), Charge assist (same hold gives a higher tier, clamp, server and client both apply it), Storage enforcement (refuse, sell frees, upgrade adds room, rejection before canStart), catalog fields resolve for all 108 creatures and are in assets/manifest.json, snapshot baseline for a migrated profile equals the purchase result.
+Limits: JS mirrors and source checks; no Luau, no Studio.
+- P-027 (pending, Studio): Luck/Mutation/Assist observed in a real run (force high levels via the server), "LUCKY!" banner and mutation text, storage_full notice at 20 creatures, creature idle animation and reveal sound, viewport icons in the manager, EconomySpec still 0 failures.
+

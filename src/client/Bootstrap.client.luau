@@ -24,6 +24,7 @@ local FlightController = require(script.Parent:WaitForChild("FlightController"))
 local ChaseHud = require(script.Parent:WaitForChild("ChaseHud"))
 local ChaseClient = require(script.Parent:WaitForChild("ChaseClient"))
 local ShopClient = require(script.Parent:WaitForChild("ShopClient"))
+local CreatureAnimator = require(script.Parent:WaitForChild("CreatureAnimator"))
 local LaunchMath = require(Shared:WaitForChild("LaunchMath"))
 local RunService = game:GetService("RunService")
 
@@ -37,6 +38,7 @@ ChargeMeter.refreshMotionButton()
 ChaseHud.build()
 ChaseClient.start()
 ShopClient.start()
+task.spawn(CreatureAnimator.start)
 
 local function setReduced(on: boolean)
 	ClientState.reducedMotion = on
@@ -93,7 +95,7 @@ InputController.start({
 RunService.RenderStepped:Connect(function()
 	if InputController.isHolding() then
 		local m = ChargeMeter.update(InputController.elapsed())
-		SpitAnimator.setCharge(m, Config.Tiers[LaunchMath.tierForMeter(m)].Color)
+		SpitAnimator.setCharge(m, Config.Tiers[LaunchMath.tierForMeter(math.min(1, m + ClientState.assist))].Color)
 	end
 end)
 
@@ -103,6 +105,9 @@ Remotes.get("ShotRejected").OnClientEvent:Connect(function(reason: string)
 	InputController.reset()
 	SpitAnimator.cancel()
 	ChargeMeter.show(false)
+	if reason == "storage_full" then
+		ShopClient.notice("Storage full! Sell a creature or buy Storage at your base.")
+	end
 	print("[Spit] shot rejected: " .. tostring(reason))
 end)
 Remotes.get("ProfileSync").OnClientEvent:Connect(function(best: number, settings: any, power: number, level: number)
