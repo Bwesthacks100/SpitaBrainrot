@@ -378,11 +378,11 @@ function TutorialClient.start()
 			return
 		end
 		local r = root()
-		if os.clock() - lastAdvance > 0.5 then
+		if os.clock() - lastAdvance > Config.Tutorial.AdvancePollSeconds then
 			lastAdvance = os.clock()
 			sendAdvance() -- also covers a request that was throttled or lost
 		end
-		if r and not facts.onPad and os.clock() - lastCheck > 0.2 then
+		if r and not facts.onPad and os.clock() - lastCheck > Config.Tutorial.PadPollSeconds then
 			lastCheck = os.clock()
 			local d = Vector3.new(r.Position.X - Config.World.PadPosition.X, 0, r.Position.Z - Config.World.PadPosition.Z).Magnitude
 			if d <= Config.Shot.PadRadius then

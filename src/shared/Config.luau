@@ -265,6 +265,7 @@ Config.Progression = {
 	RebirthMoneyBase = 500000,
 	RebirthMoneyGrowth = 6,
 	RebirthMaxCount = 30,
+	RebirthPaceSeconds = 900, -- the cash goal is never less than this many seconds of the income your best creatures could earn (pacing floor for retained high income)
 	IncomePerRebirth = 0.25, -- permanent income multiplier: 1 + this * rebirths
 	LuckLevelsPerRebirth = 1, -- permanent Luck levels (same scale as the Luck upgrade)
 	ShardsBase = 2, -- rebirth currency granted: ShardsBase + ShardsPerRebirth * rebirths done
@@ -277,7 +278,7 @@ Config.Progression = {
 	PrestigeEnabled = 1, -- 0 turns advanced prestige off
 	PrestigeRebirths = 10, -- rebirths needed to ascend
 	PrestigeIncomePerLevel = 0.5, -- permanent income multiplier per prestige level
-	PrestigeShardBonus = 10,
+	PrestigeShardBonus = 10, -- shards you hold right after ascending (they replace the old balance)
 	PlazaRange = 60, -- studs from a plaza station to use the mutation machine or fusion
 	RequestRateCount = 10,
 	RequestRateWindow = 3,
@@ -380,6 +381,8 @@ Config.Ui = {
 	CenterReserve = 360, -- width kept free at the bottom centre for the charge meter and hotbar
 	ChatReserveTop = 190, -- kept free at the top-left of keyboard devices (chat window)
 	LeaderboardReserve = 300, -- kept free at the top-right of keyboard devices (player list)
+	IndexCellWidth = 140, -- Index cells are wide enough for the longest creature name at the readable minimum
+	IndexCellHeight = 150,
 	PanelMaxWidth = 560,
 	PanelMaxHeight = 640,
 	NoticeSeconds = 4,
@@ -396,6 +399,8 @@ Config.Tutorial = {
 	ArrowHeight = 0.4,
 	StepRateCount = 6,
 	StepRateWindow = 5,
+	AdvancePollSeconds = 0.5, -- how often the guide checks whether to ask for the next stage (<= StepRetrySeconds)
+	PadPollSeconds = 0.2, -- how often it checks whether you stand on the launch pad
 	StepRetrySeconds = 2, -- a stage request without an answer is repeated after this long
 }
 

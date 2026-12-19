@@ -566,12 +566,14 @@ function indexSummary(p) {
 }
 const progIncomeMultiplier = (p) => (p.progression ? permanentMultiplier(p.progression.rebirths, p.progression.prestige) : 1);
 const luckLevels = (p) => (p.progression ? PR.LuckLevelsPerRebirth * p.progression.rebirths + perkEffect('Lucky', p.progression.perks.Lucky || 0) : 0);
-function goalState(done, money, rarities) {
-  const need = rebirthMoney(done), rarity = rebirthRarity(done);
+const potentialRate = (incomes, slots, incomeMult, permanent) => [...incomes].sort((a, b) => b - a).slice(0, slots).reduce((a, b) => a + b, 0) * incomeMult * permanent;
+function goalState(done, money, rarities, potential = 0) {
+  const rarity = rebirthRarity(done), floor = Math.floor(potential * PR.RebirthPaceSeconds), need = Math.max(rebirthMoney(done), floor);
   const mm = money >= need, rm = rarities.some((r) => rarityIndex(r) >= rarityIndex(rarity));
-  return { money: need, rarity, moneyMet: mm, rarityMet: rm, met: mm && rm && done < PR.RebirthMaxCount };
+  return { money: need, rarity, moneyMet: mm, rarityMet: rm, met: mm && rm && done < PR.RebirthMaxCount, floor };
 }
-const goals = (p) => goalState(p.progression.rebirths, p.money, p.inventory.map((i) => i.rarity));
+const goals = (p) => goalState(p.progression.rebirths, p.money, p.inventory.map((i) => i.rarity),
+  potentialRate(p.inventory.map((i) => itemIncome(i.rarity, i.mutation)), slotCount(p.baseLevel), incomeMultiplier(p.upgrades.Income || 0), progIncomeMultiplier(p)));
 const clone = (o) => JSON.parse(JSON.stringify(o));
 function transact(p, fn) {
   const backup = clone({ money: p.money, power: p.power, speedLevel: p.speedLevel, pending: p.offline.pending, padCash: p.padCash, upgrades: p.upgrades, progression: p.progression, inventory: p.inventory, discovered: p.discovered });
@@ -708,7 +710,7 @@ function fuse(p, ids, txn, ctx) {
 
 module.exports = {
   exclusive, entryOf, rarityIndex, rebirthMoney, rebirthRarity, permanentMultiplier, shardsFor, perkCost, perkEffect, titlesFor, effectFor, exclusivesFor, LADDER, nextMutation, machineCostFor, machineOdds, machineRoll,
-  goalState, discover, indexSummary, progIncomeMultiplier, luckLevels, goals, rebirthPreview, rebirth, prestigePreview, prestige, buyPerk, setTitle, machineCostOf, machine, fusePlan, fuse, defaultProgression, transact,
+  goalState, potentialRate, discover, indexSummary, progIncomeMultiplier, luckLevels, goals, rebirthPreview, rebirth, prestigePreview, prestige, buyPerk, setTitle, machineCostOf, machine, fusePlan, fuse, defaultProgression, transact,
   wallSpeedFor, wallStart, wallPos, wallCrossTime, gapOf, progress, crossingTime, decide, isCaught,
   suggestion, pickCreature, proximity, bankCap, applyPhaseEntry, acceptStep, stepEscapeMirror, newEscape, placeItem, canMove, isLive, newRun, beginRun, cancelRun, launchRun, advance, resolve,
   settle, finishRun, clearCooldown, migrateProfile, C,

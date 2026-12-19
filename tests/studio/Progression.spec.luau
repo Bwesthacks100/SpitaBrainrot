@@ -135,9 +135,26 @@ return function(): number
 	check("title and perk rules", ProgressionLogic.setTitle(pr, "Ascendant").ok and ProgressionLogic.setTitle(pr, "Nope").reason == "locked" and ProgressionLogic.buyPerk(pr, "x").reason == "bad_perk")
 
 	-- goals use one rule for server and client
-	local gs = ProgressionMath.goalState(0, Config.Progression.RebirthMoneyBase, { "Common" })
-	local gs2 = ProgressionMath.goalState(0, Config.Progression.RebirthMoneyBase, { "Common", Config.Progression.RebirthRarityGoals[1] })
+	local gs = ProgressionMath.goalState(0, Config.Progression.RebirthMoneyBase, { "Common" }, 0)
+	local gs2 = ProgressionMath.goalState(0, Config.Progression.RebirthMoneyBase, { "Common", Config.Progression.RebirthRarityGoals[1] }, 0)
 	check("goal state flips on catch and on sale", gs.moneyMet and not gs.rarityMet and not gs.met and gs2.met)
+
+	-- pacing floor: the goal is at least RebirthPaceSeconds of the income the best creatures could earn
+	local pot = ProgressionMath.potentialRate({ 1e9, 1e9, 5 }, 2, 1, 1)
+	local gf = ProgressionMath.goalState(0, 0, { "Epic" }, pot)
+	check("pacing floor lifts the cash goal for retained high income", pot == 2e9 and gf.money == 2e9 * Config.Progression.RebirthPaceSeconds and gf.money > ProgressionMath.rebirthMoney(0) and ProgressionMath.goalState(0, 0, { "Epic" }, 0).money == ProgressionMath.rebirthMoney(0))
+	local pvp = ProgressionLogic.prestigePreview((function()
+		local q: any = rich()
+		q.progression.rebirths, q.progression.shards = Config.Progression.PrestigeRebirths, 50
+		return q
+	end)())
+	local keepsShards = false
+	for _, k in pvp.keep do
+		if string.find(string.lower(k), "shard") then
+			keepsShards = true
+		end
+	end
+	check("prestige preview loses shards and does not claim to keep them", pvp.lose.shards == 50 and not keepsShards and pvp.gain.shards == Config.Progression.PrestigeShardBonus)
 
 	-- every mutation has its own look on the model
 	local seen: { [string]: boolean } = {}

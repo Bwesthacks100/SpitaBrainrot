@@ -30,10 +30,28 @@ function ProgressionMath.rebirthRarity(done: number): string
 	return list[math.min(done + 1, #list)]
 end
 
+-- Income per second your best creatures could earn if they filled the base: the top `slots` incomes
+-- times the Income upgrade and the permanent bonus. Independent of what is placed right now, so
+-- unplacing creatures cannot lower the goal.
+function ProgressionMath.potentialRate(incomes: { number }, slots: number, incomeMult: number, permanent: number): number
+	local sorted = table.clone(incomes)
+	table.sort(sorted, function(a, b)
+		return a > b
+	end)
+	local total = 0
+	for i = 1, math.min(slots, #sorted) do
+		total += sorted[i]
+	end
+	return total * incomeMult * permanent
+end
+
 -- The goals for the next rebirth from plain numbers, so the server (profile) and the client (live
--- snapshot) evaluate exactly the same rule: enough cash and a creature of the goal rarity or better.
-function ProgressionMath.goalState(done: number, money: number, rarities: { string }): { money: number, rarity: string, moneyMet: boolean, rarityMet: boolean, met: boolean }
-	local need, rarity = ProgressionMath.rebirthMoney(done), ProgressionMath.rebirthRarity(done)
+-- snapshot) evaluate exactly the same rule: cash of at least the configured curve AND the pacing floor
+-- (RebirthPaceSeconds of potential income), plus a creature of the goal rarity or better.
+function ProgressionMath.goalState(done: number, money: number, rarities: { string }, potential: number): { money: number, rarity: string, moneyMet: boolean, rarityMet: boolean, met: boolean, floor: number }
+	local rarity = ProgressionMath.rebirthRarity(done)
+	local floor = math.floor(potential * P.RebirthPaceSeconds)
+	local need = math.max(ProgressionMath.rebirthMoney(done), floor)
 	local want = ProgressionMath.rarityIndex(rarity)
 	local mm, rm = money >= need, false
 	for _, r in rarities do
@@ -42,7 +60,7 @@ function ProgressionMath.goalState(done: number, money: number, rarities: { stri
 			break
 		end
 	end
-	return { money = need, rarity = rarity, moneyMet = mm, rarityMet = rm, met = mm and rm and done < P.RebirthMaxCount }
+	return { money = need, rarity = rarity, moneyMet = mm, rarityMet = rm, met = mm and rm and done < P.RebirthMaxCount, floor = floor }
 end
 
 -- Permanent income multiplier from rebirths and prestige.

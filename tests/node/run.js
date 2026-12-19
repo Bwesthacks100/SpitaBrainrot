@@ -1878,9 +1878,9 @@ test('rebirth goals are evaluated live from cash and owned creatures (earn / cat
   assert.ok(caught.met, 'catching the goal rarity completes it');
   const sold = M.goalState(0, PR.RebirthMoneyBase, ['Common']);
   assert.ok(!sold.met && !sold.rarityMet, 'selling the qualifying creature takes it away again');
-  const p = rich(); assert.deepStrictEqual(M.goals(p), M.goalState(p.progression.rebirths, p.money, p.inventory.map((i) => i.rarity)));
+  const p = rich(); assert.deepStrictEqual(M.goals(p).rarity, M.goalState(p.progression.rebirths, p.money, p.inventory.map((i) => i.rarity), 0).rarity);
   const c = read('src/client/ProgressionClient.luau');
-  assert.ok(/ProgressionMath\.goalState\(snap\.rebirths or 0, snap\.money or 0, rarities\)/.test(c) && /request\("sync"\)/.test(c), 'client uses the shared rule and syncs on item changes and on open');
+  assert.ok(/ProgressionMath\.goalState\(snap\.rebirths or 0, snap\.money or 0, rarities, potential\)/.test(c) && /request\("sync"\)/.test(c), 'client uses the shared rule and syncs on item changes and on open');
   assert.ok(/if key ~= lastItems then/.test(c), 'a gained or sold creature triggers a progression sync (index refresh)');
 });
 test('catch -> Index: a banked creature is discovered server-side and the client resyncs when the item list changes', () => {
@@ -1996,6 +1996,70 @@ test('guide animation rates are Config values', () => {
   for (const k of ['MarchRate', 'HighlightRate', 'BobRate']) assert.ok(new RegExp(k + ' = [0-9.]+,').test(cfg) && t.includes('Config.Tutorial.' + k), k);
   assert.ok(!/t \* 2\)|t \* 4\)/.test(t), 'no rate literals left');
   assert.strictEqual(Object.keys(UI.T).includes('MarchRate'), true);
+});
+
+console.log('Review fixes 4 (Dee): Index text, prestige contract, retained-income pacing, guide cadence');
+const slotsOf = (lvl) => M.slotCount(lvl);
+test('retained high-income profiles: the pacing floor keeps every rebirth >= 14 minutes; without it they would be seconds', () => {
+  const cases = [
+    ['normal: 8 Rare-tier pads kept', Array(8).fill(M.C.income.Epic), 1, 0, 0],
+    ['expanded base: 64 pads of mutated Godly/Mythic', [...Array(32).fill(M.C.income.Mythic * 2), ...Array(32).fill(M.C.income.Godly * 15)], 7, 10, 3],
+    ['8 Celestial Transcendents, Income 10', Array(8).fill(M.C.income.Transcendent * 50), 1, 10, 4],
+    ['post-prestige: 64 Celestial Transcendents, Income 60', Array(64).fill(M.C.income.Transcendent * 50), 7, 60, 8],
+  ];
+  const table = [];
+  for (const [name, incomes, baseLevel, incomeLvl, rebirths] of cases) {
+    const perm = M.permanentMultiplier(rebirths, name.startsWith('post') ? 1 : 0), um = M.incomeMultiplier(incomeLvl);
+    const slots = slotsOf(baseLevel), pot = M.potentialRate(incomes, slots, um, perm);
+    const actual = incomes.slice(0, slots).reduce((a, b) => a + b, 0) * um * perm; // everything placed
+    const withFloor = M.goalState(rebirths, 0, ['Transcendent'], pot).money;
+    const curveOnly = M.rebirthMoney(rebirths);
+    const secs = withFloor / actual, secsNoFloor = curveOnly / actual;
+    table.push({ name, withFloorMin: +(secs / 60).toFixed(1), noFloorSeconds: +secsNoFloor.toFixed(2) });
+    assert.ok(secs >= 14 * 60 - 1e-6, `${name}: ${secs}s`);
+  }
+  assert.ok(table[2].noFloorSeconds < 60 && table[3].noFloorSeconds < 60, 'without the floor the endgame profiles rebirth in under a minute');
+  assert.ok(table[0].withFloorMin >= 14 && table[0].withFloorMin <= 25, 'ordinary play is not slowed much by the floor');
+  global.__pacingTable = table;
+});
+test('the pacing floor cannot be lowered by unplacing creatures, and the client evaluates the same number', () => {
+  const p = rich({ money: 0 }); p.inventory = [...Array(8)].map((_, i) => mkItem('c' + i, 'Legendary')); p.placements = {};
+  const none = M.goals(p).money;
+  p.placements = { 1: 'c0', 2: 'c1' }; p.inventory[0].placed = true; p.inventory[1].placed = true;
+  assert.strictEqual(M.goals(p).money, none, 'placed or not, the goal is the same');
+  const pot = M.potentialRate(p.inventory.map((i) => M.itemIncome(i.rarity, i.mutation)), M.slotCount(p.baseLevel), M.incomeMultiplier(p.upgrades.Income || 0), 1);
+  assert.strictEqual(M.goals(p).money, Math.max(M.rebirthMoney(0), Math.floor(pot * PR.RebirthPaceSeconds)));
+  const c = read('src/client/ProgressionClient.luau'), lg = read('src/server/ProgressionLogic.luau');
+  assert.ok(/ProgressionMath\.potentialRate\(incomes, snap\.slots or 8, EconomyMath\.incomeMultiplier\(snap\.incomeLevel or 0\), snap\.income or 1\)/.test(c) && /ProgressionMath\.potentialRate\(incomes, EconomyMath\.slotCount/.test(lg));
+  assert.ok(PR.RebirthPaceSeconds >= 600, 'configured, at least ten minutes');
+});
+test('prestige preview: shards are listed as lost and not as kept, and the gain says what the balance becomes', () => {
+  const lg = read('src/server/ProgressionLogic.luau');
+  const prest = lg.slice(lg.indexOf('local KEEP_PRESTIGE'), lg.indexOf('local function lossOf'));
+  assert.ok(!/shards/i.test(prest.replace(/--[^\n]*/g, '')), 'the prestige keep list does not claim shards');
+  assert.ok(/keep = KEEP_PRESTIGE/.test(lg) && /lose\.shards = pr\.shards/.test(lg) && /shards = P\.PrestigeShardBonus/.test(lg));
+  const keepRebirth = lg.slice(lg.indexOf('local KEEP = table.clone'), lg.indexOf('-- Prestige replaces'));
+  assert.ok(/Rebirth shards/.test(keepRebirth), 'a rebirth does keep shards');
+  const p = rich(); p.progression.rebirths = PR.PrestigeRebirths; p.progression.shards = 50;
+  const pv = M.prestigePreview(p); assert.strictEqual(pv.lose.shards, 50); assert.strictEqual(pv.gain.shards, PR.PrestigeShardBonus);
+});
+test('Index names use a real font size in cells sized for the longest name at the readable minimum', () => {
+  const c = read('src/client/ProgressionClient.luau');
+  const cell = c.slice(c.indexOf('local function cell'), c.indexOf('local function section'));
+  assert.ok(!/TextScaled/.test(cell) && /TextYAlignment/.test(cell));
+  assert.ok(/Config\.Ui\.IndexCellWidth, Config\.Ui\.IndexCellHeight/.test(c));
+  const longest = Math.max(...[...M.roster, ...M.exclusive].flatMap((e) => e.name.split(' ')).map((w) => w.length));
+  const readable = Math.ceil(UI.U.TextMinPixels / UI.U.ScaleMin); // design px at the smallest scale
+  assert.ok(longest * readable * 0.55 <= UI.U.IndexCellWidth - 4, `longest word ${longest} chars at ${readable}px fits ${UI.U.IndexCellWidth}px`);
+  const lines = Math.max(...[...M.roster, ...M.exclusive].map((e) => Math.ceil(e.name.length * readable * 0.55 / (UI.U.IndexCellWidth - 4))));
+  assert.ok(lines * (readable + 4) <= UI.U.IndexCellHeight - 72, `${lines} lines fit the cell`);
+  assert.ok(new RegExp('TouchMinPixels\\)').test(read('src/client/ChargeMeter.luau')), 'the unscaled charge HUD motion button is a real touch target');
+});
+test('guide polling cadence is Config and never slower than the retry window', () => {
+  const t = read('src/client/TutorialClient.luau');
+  assert.ok(/Config\.Tutorial\.AdvancePollSeconds/.test(t) && /Config\.Tutorial\.PadPollSeconds/.test(t) && !/> 0\.5 then|> 0\.2 then/.test(t));
+  assert.ok(UI.T.AdvancePollSeconds <= UI.T.StepRetrySeconds && UI.T.PadPollSeconds > 0);
+  const old = { poll: 0.5 }; assert.ok(old.poll > 0.1, 'model of the bug: a retry window of 0.1 s could not beat a hardcoded 0.5 s poll; now both come from Config');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

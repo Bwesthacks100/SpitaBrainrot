@@ -14,6 +14,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local WorldData = require(Shared:WaitForChild("WorldData"))
 local CreatureModel = require(Shared:WaitForChild("CreatureModel"))
 local ProgressionMath = require(Shared:WaitForChild("ProgressionMath"))
+local EconomyMath = require(Shared:WaitForChild("EconomyMath"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
@@ -187,14 +188,14 @@ local function buildIndex()
 		stroke.Thickness = 2
 		stroke.Parent = c
 		local icon = CreatureModel.icon(e)
-		icon.Size = UDim2.new(1, -8, 0.62, 0)
+		icon.Size = UDim2.new(1, -8, 0, 64)
 		icon.Position = UDim2.fromOffset(4, 4)
 		if not m then
 			icon.Ambient, icon.LightColor = Color3.new(0, 0, 0), Color3.new(0, 0, 0) -- silhouette until it is found
 		end
 		icon.Parent = c
-		local t = UiKit.label(c, UDim2.new(1, -4, 0.34, 0), UDim2.new(0, 2, 0.64, 0), 12)
-		t.TextScaled = true
+		local t = UiKit.label(c, UDim2.new(1, -4, 1, -72), UDim2.fromOffset(2, 70), 12) -- real font size (readable minimum), wraps over lines
+		t.TextYAlignment = Enum.TextYAlignment.Top
 		if m then
 			local n = 0
 			for _ in m do
@@ -220,7 +221,7 @@ local function buildIndex()
 		grid.LayoutOrder = nextOrder()
 		grid.Parent = list
 		local g = Instance.new("UIGridLayout")
-		g.CellSize = UDim2.fromOffset(88, 96)
+		g.CellSize = UDim2.fromOffset(Config.Ui.IndexCellWidth, Config.Ui.IndexCellHeight)
 		g.CellPadding = UDim2.fromOffset(6, 6)
 		g.SortOrder = Enum.SortOrder.LayoutOrder
 		g.Parent = grid
@@ -262,11 +263,16 @@ local function liveGoals(): any
 	for _, it in items do
 		table.insert(rarities, it.rarity)
 	end
-	return ProgressionMath.goalState(snap.rebirths or 0, snap.money or 0, rarities)
+	local incomes = {}
+	for _, it in items do
+		table.insert(incomes, EconomyMath.itemIncome(it.rarity, if it.mutation ~= "Normal" then it.mutation else nil))
+	end
+	local potential = ProgressionMath.potentialRate(incomes, snap.slots or 8, EconomyMath.incomeMultiplier(snap.incomeLevel or 0), snap.income or 1)
+	return ProgressionMath.goalState(snap.rebirths or 0, snap.money or 0, rarities, potential)
 end
 
 local function moneyLine(g: any): string
-	return ("%s  Have $%s / need $%s"):format(if g.moneyMet then "[OK]" else "[  ]", fmt(snap.money or 0), fmt(g.money))
+	return ("%s  Have $%s / need $%s%s"):format(if g.moneyMet then "[OK]" else "[  ]", fmt(snap.money or 0), fmt(g.money), if g.floor > ProgressionMath.rebirthMoney(snap.rebirths or 0) then " (15 min of your best creatures' income)" else "")
 end
 
 local function buildRebirth()
@@ -631,9 +637,9 @@ function ProgressionClient.start()
 		return true
 	end })
 	Remotes.get("ProgressionSync").OnClientEvent:Connect(function(s: any)
-		local previewR, previewP, previewF, money = snap.rebirthPreview, snap.prestigePreview, snap.fusePreview, snap.money
+		local previewR, previewP, previewF, money, slots, incomeLevel = snap.rebirthPreview, snap.prestigePreview, snap.fusePreview, snap.money, snap.slots, snap.incomeLevel
 		snap = s
-		snap.money = money
+		snap.money, snap.slots, snap.incomeLevel = money, slots, incomeLevel
 		snap.rebirthPreview, snap.prestigePreview, snap.fusePreview = previewR, previewP, previewF
 		ProgressionClient.render()
 	end)
@@ -642,6 +648,8 @@ function ProgressionClient.start()
 	Remotes.get("EconomySync").OnClientEvent:Connect(function(e: any)
 		items = e.items or {}
 		snap.money = e.money
+		snap.slots = e.slots
+		snap.incomeLevel = e.upgrades and e.upgrades.Income and e.upgrades.Income.level or 0
 		-- A creature gained or sold changes the index and the rebirth goals: refresh them from the server.
 		local ids = {}
 		for _, it in items do

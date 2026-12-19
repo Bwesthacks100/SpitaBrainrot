@@ -111,12 +111,14 @@ end
 
 -- ---- rebirth ----
 
-function ProgressionLogic.goals(profile: Types.Profile): { money: number, rarity: string, moneyMet: boolean, rarityMet: boolean, met: boolean }
-	local rarities = {}
+function ProgressionLogic.goals(profile: Types.Profile): { money: number, rarity: string, moneyMet: boolean, rarityMet: boolean, met: boolean, floor: number }
+	local rarities, incomes = {}, {}
 	for _, item in profile.inventory do
 		table.insert(rarities, item.rarity)
+		table.insert(incomes, EconomyMath.itemIncome(item.rarity, item.mutation))
 	end
-	return ProgressionMath.goalState(profile.progression.rebirths, profile.money, rarities)
+	local potential = ProgressionMath.potentialRate(incomes, EconomyMath.slotCount(profile.baseLevel), EconomyMath.incomeMultiplier(profile.upgrades.Income or 0), ProgressionLogic.incomeMultiplier(profile))
+	return ProgressionMath.goalState(profile.progression.rebirths, profile.money, rarities, potential)
 end
 
 local function clearTable(t: any)
@@ -169,10 +171,15 @@ local function grantExclusives(profile: Types.Profile, ctx: Ctx): { string }
 	return granted
 end
 
-local KEEP = {
+local KEEP_COMMON = {
 	"Your creatures and their pads", "Index discoveries and mutations seen", "Cosmetics and spit styles", "Passes, event items and achievements",
-	"Base expansions and the other upgrades", "Rebirth shards, perks, titles and effects",
+	"Base expansions and the other upgrades",
 }
+local KEEP = table.clone(KEEP_COMMON)
+table.insert(KEEP, "Rebirth shards, perks, titles and effects")
+-- Prestige replaces the shard balance, so shards are NOT kept (they are listed under "lose").
+local KEEP_PRESTIGE = table.clone(KEEP_COMMON)
+table.insert(KEEP_PRESTIGE, "Perks, titles, effects, exclusives and your best rebirth count")
 
 local function lossOf(profile: Types.Profile): { [string]: number }
 	local cash = 0
@@ -269,7 +276,7 @@ function ProgressionLogic.prestigePreview(profile: Types.Profile): Result
 	lose.rebirths = pr.rebirths
 	lose.shards = pr.shards
 	return {
-		ok = can, reason = if can then nil else (if P.PrestigeEnabled == 1 then "goals" else "disabled"), need = P.PrestigeRebirths, have = pr.rebirths, lose = lose, keep = KEEP,
+		ok = can, reason = if can then nil else (if P.PrestigeEnabled == 1 then "goals" else "disabled"), need = P.PrestigeRebirths, have = pr.rebirths, lose = lose, keep = KEEP_PRESTIGE,
 		gain = {
 			incomeBefore = ProgressionMath.incomeMultiplier(pr.rebirths, pr.prestige), incomeAfter = ProgressionMath.incomeMultiplier(0, after),
 			shards = P.PrestigeShardBonus, exclusives = names, effect = ProgressionMath.effect(pr.bestRebirths, after),

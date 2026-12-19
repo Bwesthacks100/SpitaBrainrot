@@ -82,7 +82,7 @@ function ChargeMeter.build()
 	bestLabel.Visible = false
 
 	motionButton = Instance.new("TextButton")
-	motionButton.Size = UDim2.fromOffset(150, 36)
+	motionButton.Size = UDim2.fromOffset(150, Config.Ui.TouchMinPixels) -- a real touch target (this HUD is not UiKit scaled)
 	motionButton.Position = UDim2.new(1, -160, 0, 10)
 	motionButton.Font = Enum.Font.FredokaOne
 	motionButton.TextSize = 16
