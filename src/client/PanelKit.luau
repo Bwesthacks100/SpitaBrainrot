@@ -14,7 +14,7 @@ local C = UiKit.colors
 
 export type Tab = { id: string, label: string }
 export type ButtonSpec = { label: string, color: Color3?, fn: () -> (), disabled: boolean? }
-export type RowSpec = { text: string, sub: string?, color: Color3?, buttons: { ButtonSpec }?, icon: string? }
+export type RowSpec = { text: string, sub: string?, color: Color3?, buttons: { ButtonSpec }?, icon: string?, subLines: number? }
 export type Panel = {
 	id: string, frame: Frame, list: ScrollingFrame, tab: string, tabs: { Tab }, status: TextLabel,
 	setTab: (Panel, string) -> (), refresh: (Panel) -> (), setStatus: (Panel, string) -> (),
@@ -49,7 +49,8 @@ function PanelKit.row(list: ScrollingFrame, key: string, spec: RowSpec)
 	row.Size = UDim2.new(1, -8, 0, 0)
 	row.LayoutOrder = counter
 	row.Parent = list
-	UiKit.tall(row, if spec.sub then 62 else 48, 12)
+	local extraLines = math.max(0, (spec.subLines or 1) - 1)
+	UiKit.tall(row, (if spec.sub then 62 else 48) + extraLines * 18, 12)
 	local corner = Instance.new("UICorner")
 	corner.Parent = row
 	local buttons = spec.buttons or {}
@@ -59,7 +60,12 @@ function PanelKit.row(list: ScrollingFrame, key: string, spec: RowSpec)
 	text.TextXAlignment = Enum.TextXAlignment.Left
 	if spec.sub then
 		text.Position = UDim2.fromOffset(10, 2)
-		local sub = UiKit.label(row, UDim2.new(1, -(reserve + 14), 0.4, 0), UDim2.new(0, 10, 0.58, 0), 14)
+		local titleH, subY, subH = 0.55, 0.58, 0.4 -- one line of detail
+		if extraLines > 0 then
+			titleH, subY, subH = 0.3, 0.32, 0.66 -- two lines of detail
+		end
+		text.Size = UDim2.new(1, -(reserve + 14), titleH, 0)
+		local sub = UiKit.label(row, UDim2.new(1, -(reserve + 14), subH, 0), UDim2.new(0, 10, subY, 0), 14)
 		sub.Text = spec.sub
 		sub.TextXAlignment = Enum.TextXAlignment.Left
 		sub.TextColor3 = Color3.fromRGB(200, 200, 220)
@@ -133,7 +139,8 @@ function PanelKit.create(id: string, title: string, tabs: { Tab }, render: (stri
 		end,
 	}
 	for i, t in tabs do
-		local b = UiKit.button(strip, t.label, UDim2.new(0, 104, 1, 0), C.info, function()
+		-- tabs share the strip equally (scale width), so any number of them fits any panel width
+		local b = UiKit.button(strip, t.label, UDim2.new(1 / #tabs, -4, 1, 0), C.info, function()
 			panel:setTab(t.id)
 		end)
 		b.Name = "Tab_" .. t.id

@@ -191,6 +191,20 @@ return function(): number
 	end))
 	check("a fault in the middle of apply restores the profile; the retry works", bad.reason == "failed" and ids(pf) == ids(backup) and pf.transfers.F ~= nil and SocialLogic.apply(pf, "F", ctx(1002)).ok and ids(pf) == "")
 
+	-- review: evidence outlives 150 later transfers; a failed-load partner is never proof
+	local wl = world()
+	run(wl, "LATE1", "saveAfterA")
+	local a2: any = DataService.migrate(HttpService:JSONDecode(wl.store.A))
+	local b2: any = DataService.migrate(HttpService:JSONDecode(wl.store.B))
+	for i = 1, 150 do
+		local t = "N" .. i
+		a2.transfers[t] = { txn = t, partner = 9, kind = "gift", give = {}, get = {}, deliver = "mailbox", note = "", fromName = "x", state = "decided", at = 1500 + i }
+		SocialLogic.apply(a2, t, ctx(1500 + i))
+	end
+	check("commit evidence survives 150 later transfers, so the late partner completes", a2.trades.done.LATE1 ~= nil and SocialLogic.reconcileAction(b2, "LATE1", SocialLogic.stateIn(a2, "LATE1"), LATE) == "apply")
+	local defaults = prof()
+	check("a failed-load partner's default profile is not proof (wait or use the stored profile)", SocialLogic.stateIn(defaults, "LATE1") == "gone" and SocialLogic.lookupState(defaults, true, false, "LATE1") == "unknown" and SocialLogic.lookupState(defaults, true, a2, "LATE1") == "applied" and SocialLogic.reconcileAction(b2, "LATE1", "unknown", LATE) == "wait")
+
 	-- gifts and the mailbox
 	local g1, g2 = prof({ item("a1") }), prof({})
 	local gs = { txn = "G1", partner = 2, kind = "gift", give = { "a1" }, get = {}, deliver = "mailbox", note = "", fromName = "Ann" }

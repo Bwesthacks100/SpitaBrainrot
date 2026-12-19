@@ -306,18 +306,13 @@ function SocialService.reconcile(player: Player)
 	end
 	local function lookup(partnerId: number, txn: string): string
 		local other = Players:GetPlayerByUserId(partnerId)
-		local theirs: any = if other then DataService.get(other) else nil
-		if theirs == nil then
-			local peeked = DataService.peek(partnerId)
-			if peeked == false then
-				return "unknown"
-			end
-			theirs = peeked
-			if theirs == nil then
-				return "gone"
-			end
+		local online: any = if other then DataService.get(other) else nil
+		local readOnly = other == nil or DataService.isReadOnly(other)
+		local peeked: any = nil
+		if online == nil or readOnly then
+			peeked = DataService.peek(partnerId)
 		end
-		return SocialLogic.stateIn(theirs, txn)
+		return SocialLogic.lookupState(online, readOnly, peeked, txn)
 	end
 	local done = SocialLogic.reconcile(profile, lookup, ctx())
 	local any = false
@@ -736,7 +731,7 @@ function SocialService.start(h: { busy: (Player) -> boolean, changed: (Player) -
 	task.spawn(function()
 		local sweep = 0
 		while true do
-			task.wait(0.5)
+			task.wait(S.SessionPollSeconds)
 			local t = clock()
 			for _, s in sessions do
 				if not committing[s.id] then
@@ -748,8 +743,8 @@ function SocialService.start(h: { busy: (Player) -> boolean, changed: (Player) -
 					end
 				end
 			end
-			sweep += 0.5
-			if sweep >= 15 then
+			sweep += S.SessionPollSeconds
+			if sweep >= S.SweepSeconds then
 				sweep = 0
 				for _, p in Players:GetPlayers() do
 					task.spawn(function()

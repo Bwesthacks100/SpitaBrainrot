@@ -278,18 +278,61 @@ end
 
 -- ---- display ----
 
-function EventsMath.rewardText(r: any): string
-	local parts = {}
-	if r.Label then
-		table.insert(parts, r.Label)
+local function packOf(id: string): any?
+	for _, p in Config.Packs do
+		if p.Id == id then
+			return p
+		end
+	end
+	return nil
+end
+
+local function moneyText(r: any): string
+	local t = ("$%d+"):format(r.Money or 0)
+	if r.Seconds then
+		t ..= (" (or %d min of income)"):format(math.floor(r.Seconds / 60))
+	end
+	return t
+end
+
+-- What a reward is, with every quantity spelled out and an icon per kind: { icon, text }. A pack is
+-- opened up so its fixed contents are visible before it is claimed.
+function EventsMath.rewardParts(r: any): { { icon: string, text: string } }
+	local out = {}
+	if r.Pack then
+		local p = packOf(r.Pack)
+		if p then
+			local inner = { moneyText(p) }
+			if p.Shards then
+				table.insert(inner, p.Shards .. " shards")
+			end
+			table.insert(out, { icon = "🎁", text = ("%s: %s"):format(p.Name, table.concat(inner, ", ")) })
+		end
 	end
 	if r.Money or r.Seconds then
-		table.insert(parts, ("$%d+"):format(r.Money or 0) .. (if r.Seconds then (" (or %d min of income)"):format(math.floor(r.Seconds / 60)) else ""))
+		table.insert(out, { icon = "💰", text = moneyText(r) })
 	end
 	if r.Shards then
-		table.insert(parts, r.Shards .. " shards")
+		table.insert(out, { icon = "💎", text = r.Shards .. " shards" })
 	end
-	return table.concat(parts, ", ")
+	if r.Cosmetic then
+		table.insert(out, { icon = "🎨", text = (r.Label or r.Cosmetic) .. " x1" })
+	end
+	if r.Creature then
+		table.insert(out, { icon = "🐾", text = ((r.Mutation and r.Mutation .. " ") or "") .. r.Creature .. " x1" })
+	end
+	if r.Exclusive then
+		table.insert(out, { icon = "⭐", text = r.Exclusive .. " x1 (exclusive)" })
+	end
+	return out
+end
+
+function EventsMath.rewardText(r: any): string
+	local parts = {}
+	for _, p in EventsMath.rewardParts(r) do
+		table.insert(parts, p.icon .. " " .. p.text)
+	end
+	return table.concat(parts, "  ")
 end
 
 return EventsMath

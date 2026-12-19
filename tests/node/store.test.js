@@ -79,11 +79,13 @@ module.exports = function register({ test, assert, read }) {
     for (const id of [101, 102, 201, 203, undefined]) assert.strictEqual(S.processReceipt(p, { PurchaseId: 'live' + id, ProductId: id, PlayerId: 1 }, ctx()).decision, 'not_processed');
     assert.deepStrictEqual(p, before);
   });
-  test('a pass is not a receipt; a developer product is not a pass; the receipt log stays bounded', () => verified(() => {
+  test('a pass is not a receipt; a developer product is not a pass; an old receipt is still recognised after many purchases', () => verified(() => {
     const p = prof(); assert.strictEqual(S.processReceipt(p, receipt('vip', 'V1'), ctx()).reason, 'not_a_product'); assert.strictEqual(p.store.owned.vip, undefined);
     assert.strictEqual(S.syncPass(p, 'cash_pack', true).reason, 'unknown_product'); assert.strictEqual(S.syncPass(p, 'nope', true).reason, 'unknown_product');
-    for (let i = 0; i < S.K.ReceiptKeep + 25; i++) S.processReceipt(p, receipt('cash_pack', 'B' + i), { now: 1000 + i, eligible: true });
-    assert.strictEqual(Object.keys(p.store.receipts).length, S.K.ReceiptKeep); assert.ok(p.store.receipts['B' + (S.K.ReceiptKeep + 24)], 'the newest are kept');
+    for (let i = 0; i < 600; i++) S.processReceipt(p, receipt('cash_pack', 'B' + i), { now: 1000 + i, eligible: true });
+    assert.strictEqual(Object.keys(p.store.receipts).length, 600, 'no receipt is ever evicted');
+    const money = p.money; const again = S.processReceipt(p, receipt('cash_pack', 'B0'), ctx());
+    assert.deepStrictEqual([again.decision, again.duplicate], ['granted', true], 'the very first receipt is still recognised after 600 later purchases'); assert.strictEqual(p.money, money);
   }));
 
   console.log('Store (11): entitlements are decided by the server');

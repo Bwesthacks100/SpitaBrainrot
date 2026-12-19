@@ -101,9 +101,9 @@ local function calendarTab(list: ScrollingFrame)
 	PanelKit.heading(list, ("21-day calendar - day %d (missed days can be claimed for %d days)"):format(math.min(cal.index, Config.Events.CalendarDays), Config.Events.CalendarRecoveryDays))
 	for _, d in cal.days do
 		local y, m, dd = EventsMath.civil(d.date)
-		local special = d.reward and d.reward.Label ~= nil
+		local special = d.reward and (d.reward.Label ~= nil or d.reward.Pack ~= nil)
 		local ready = d.status == "today" or d.status == "missed"
-		PanelKit.row(list, "cal" .. d.day, { text = ("Day %d  (%04d-%02d-%02d)"):format(d.day, y, m, dd), sub = EventsMath.rewardText(d.reward or {}) .. "  -  " .. (STATUS[d.status] or d.status), icon = if special then "⭐" else nil,
+		PanelKit.row(list, "cal" .. d.day, { text = ("Day %d  (%04d-%02d-%02d)"):format(d.day, y, m, dd), sub = EventsMath.rewardText(d.reward or {}) .. "  -  " .. (STATUS[d.status] or d.status), subLines = if special then 2 else 1, icon = if special then "⭐" else nil,
 			color = if d.status == "claimed" then C.good elseif d.status == "today" then C.warn else nil, buttons = { claimButton(if d.status == "claimed" then "Done" else "Claim", "calendar", d.day, ready) } })
 	end
 end

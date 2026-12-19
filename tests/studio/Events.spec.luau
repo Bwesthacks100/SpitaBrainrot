@@ -12,6 +12,7 @@ local DataService = require(SSS.Server.DataService)
 local EconomyLogic = require(SSS.Server.EconomyLogic)
 local EventsLogic = require(SSS.Server.EventsLogic)
 local BonusLogic = require(SSS.Server.BonusLogic)
+local EventsService = require(SSS.Server.EventsService)
 
 return function(): number
 	local failures = 0
@@ -191,6 +192,16 @@ return function(): number
 	local brief = prof()
 	EventsLogic.worldTick(brief, 7200, 10)
 	check("a brief visit earns no final reward", #EventsLogic.worldSettle(brief, ctx(EventsMath.eventOf(7200).endsAt)) == 0)
+
+	-- review: a season/weekend rollover rewrites the bonus without any world-event transition
+	BonusLogic.clear()
+	EventsService.refreshBonuses(at(2026, 12, 20))
+	local weekendMut = BonusLogic.mutation()
+	local changed = EventsService.refreshBonuses(at(2026, 12, 21))
+	check("the weekend bonus ends at the Monday rollover and the service reports the change", changed and BonusLogic.mutation() < weekendMut and not EventsService.refreshBonuses(at(2026, 12, 21, 13)))
+	BonusLogic.clear()
+	local parts = EventsMath.rewardParts(EventsMath.calendarReward(5) :: any)
+	check("calendar day 5 spells out the pack contents", #parts == 1 and parts[1].icon == "🎁" and parts[1].text:find("3 shards") ~= nil and EventsMath.rewardText(EventsMath.calendarReward(21) :: any):find("x1") ~= nil)
 
 	-- welcome back and profile v6
 	local wb = withPads(prof(), 1, "Rare")

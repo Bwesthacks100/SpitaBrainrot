@@ -117,6 +117,13 @@ return function(): number
 	local reloaded: any = DataService.migrate(copy(d))
 	check("fixture duplicate receipt: paid once, still remembered after a rejoin", d.money == 25000 and StoreLogic.processReceipt(reloaded, receipt("cash_pack", "D1"), ctx()).duplicate == true and reloaded.money == 25000)
 
+	local many = prof()
+	for i = 1, 600 do
+		StoreLogic.processReceipt(many, receipt("cash_pack", "B" .. i), ctx())
+	end
+	local replay = StoreLogic.processReceipt(many, receipt("cash_pack", "B1"), ctx())
+	check("a receipt is still recognised after 600 later purchases", replay.decision == "granted" and replay.duplicate == true and many.money == 600 * 25000)
+
 	-- entitlements
 	local en = withPads(prof(), 2)
 	StoreLogic.syncPass(en, "double_money", true)

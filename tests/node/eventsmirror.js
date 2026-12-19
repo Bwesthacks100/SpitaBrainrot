@@ -219,10 +219,33 @@ function worldSettle(p, ctx) {
   if (keys.length > E.WorldClaimedKeep) for (let i = 0; i < keys.length - E.WorldClaimedKeep; i++) delete w.claimed[keys[i]];
   return paid;
 }
-const rewardText = (r) => { const parts = []; if (r.Label) parts.push(r.Label); if (r.Money || r.Seconds) parts.push(`$${r.Money || 0}+` + (r.Seconds ? ` (or ${Math.floor(r.Seconds / 60)} min of income)` : '')); if (r.Shards) parts.push(r.Shards + ' shards'); return parts.join(', '); };
+const packOf = (id) => T.packs.find((p) => p.Id === id) || null;
+const moneyText = (r) => `$${r.Money || 0}+` + (r.Seconds ? ` (or ${Math.floor(r.Seconds / 60)} min of income)` : '');
+function rewardParts(r) {
+  const out = [];
+  if (r.Pack) { const p = packOf(r.Pack); if (p) out.push({ icon: '🎁', text: `${p.Name}: ${[moneyText(p), ...(p.Shards ? [p.Shards + ' shards'] : [])].join(', ')}` }); }
+  if (r.Money || r.Seconds) out.push({ icon: '💰', text: moneyText(r) });
+  if (r.Shards) out.push({ icon: '💎', text: r.Shards + ' shards' });
+  if (r.Cosmetic) out.push({ icon: '🎨', text: (r.Label || r.Cosmetic) + ' x1' });
+  if (r.Creature) out.push({ icon: '🐾', text: (r.Mutation ? r.Mutation + ' ' : '') + r.Creature + ' x1' });
+  if (r.Exclusive) out.push({ icon: '⭐', text: r.Exclusive + ' x1 (exclusive)' });
+  return out;
+}
+const rewardText = (r) => rewardParts(r).map((p) => p.icon + ' ' + p.text).join('  ');
+
+// Mirror of EventsService.refreshBonuses: the season/weekend bonus is applied from the clock and the player
+// attributes are rewritten whenever luck or mutation changed (also while a world event runs).
+const svc = { last: '', attrs: { luck: null, mutation: null }, refreshes: 0 };
+function refreshBonuses(t) {
+  const b = bonus(t); setSeason(b.income, b.luck, b.mutation);
+  const sig = bonusLuck().toFixed(6) + '|' + bonusMutation().toFixed(6);
+  if (sig !== svc.last) { svc.last = sig; svc.attrs = { luck: bonusLuck(), mutation: bonusMutation() }; svc.refreshes++; return true; }
+  return false;
+}
+function serviceWorld(ev) { if (ev) setWorld(ev.def.Income, ev.def.Luck, ev.def.Mutation); else setWorld(1, 0, 0); svc.last = bonusLuck().toFixed(6) + '|' + bonusMutation().toFixed(6); svc.attrs = { luck: bonusLuck(), mutation: bonusMutation() }; }
 
 M.bonusHook.income = bonusIncome;
 
 module.exports = { E, T, defaults, clean, dayOf, weekday, weekOf, civil, daysFromCivil, easter, season, weekend, bonus, hash, slotOf, eventOf, activeEvent, upcoming, loginReward, calendarStale, calendarStatus, calendarReward,
   pick, missionById, setWorld, setSeason, clearBonus, bonusIncome, bonusLuck, bonusMutation, grant, chestWait, chest, loginState, login, addPlaytime, claimPlaytime, rollMissions, missionList, claimMission,
-  calendarOpen, calendarView, claimCalendar, checkReturn, claimReturn, worldTick, worldSettle, rewardText };
+  calendarOpen, calendarView, claimCalendar, checkReturn, claimReturn, worldTick, worldSettle, rewardText, rewardParts, refreshBonuses, serviceWorld, svc };

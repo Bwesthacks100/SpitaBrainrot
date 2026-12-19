@@ -427,16 +427,11 @@ function SocialLogic.apply(profile: Types.Profile, txn: string, ctx: Ctx): Resul
 		end
 		table.insert(profile.trades.log, { txn = txn, kind = t.kind, partner = t.partner, gave = #t.give, got = names, at = ctx.now })
 		trim(profile.trades.log, S.TradeLogMax)
-		local keys = {}
-		for k in profile.trades.done do
-			table.insert(keys, k)
-		end
-		if #keys > S.DoneLogMax then
-			table.sort(keys, function(x, y)
-				return profile.trades.done[x] < profile.trades.done[y]
-			end)
-			for i = 1, #keys - S.DoneLogMax do
-				profile.trades.done[keys[i]] = nil
+		-- Applied ids are the proof a partner with a still-prepared record relies on, so they are never
+		-- evicted by count, only after DoneKeepSeconds (and a record older than that never rolls back).
+		for k, at in profile.trades.done do
+			if ctx.now - at > S.DoneKeepSeconds then
+				profile.trades.done[k] = nil
 			end
 		end
 		return { ok = true, got = #t.get, gave = #t.give }
@@ -458,6 +453,23 @@ function SocialLogic.stateIn(partner: Types.Profile?, txn: string): string
 	return "gone"
 end
 
+-- The partner's state for reconcile, from what is trustworthy: a loaded, writable profile in memory,
+-- else the stored profile read without a lock. A failed-load or lost-ownership session holds a
+-- temporary DEFAULT profile that proves nothing, so it is never consulted; an unreadable store waits.
+-- `peeked` is the stored profile, nil when none exists, or false when the read failed.
+function SocialLogic.lookupState(online: Types.Profile?, onlineReadOnly: boolean, peeked: any, txn: string): string
+	if online ~= nil and not onlineReadOnly then
+		return SocialLogic.stateIn(online, txn)
+	end
+	if peeked == false then
+		return "unknown"
+	end
+	if peeked == nil then
+		return "gone"
+	end
+	return SocialLogic.stateIn(peeked, txn)
+end
+
 -- Decides what to do with an unfinished record: "apply" (the commit is durable somewhere),
 -- "rollback" (nobody committed and the record is old enough that nobody will) or "wait".
 function SocialLogic.reconcileAction(profile: Types.Profile, txn: string, partnerState: string, now: number): string
@@ -470,6 +482,9 @@ function SocialLogic.reconcileAction(profile: Types.Profile, txn: string, partne
 	end
 	if partnerState == "unknown" then
 		return "wait"
+	end
+	if now - t.at > S.DoneKeepSeconds then
+		return "wait" -- the partner's proof may have expired: never guess a rollback
 	end
 	if now - t.at > S.TransferTimeoutSeconds then
 		return "rollback"

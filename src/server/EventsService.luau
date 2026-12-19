@@ -133,18 +133,30 @@ end
 
 -- ---- world events ----
 
+local lastBonus = ""
+
 local function applyAttributes()
 	local luck, mutation = BonusLogic.luck(), BonusLogic.mutation()
+	lastBonus = ("%.6f|%.6f"):format(luck, mutation)
 	for _, p in Players:GetPlayers() do
 		p:SetAttribute("EventLuck", luck)
 		p:SetAttribute("EventMutation", mutation)
 	end
 end
 
-local function seasonNow(t: number)
+-- Applies the season and weekend bonus of server time `t`. When the luck or mutation chance changed
+-- (a season or weekend ended or began, with or without a world event running) every player's
+-- attributes are refreshed at once; returns whether they were.
+function EventsService.refreshBonuses(t: number): boolean
 	local b = EventsMath.bonus(t)
 	BonusLogic.setSeason(b.income, b.luck, b.mutation)
 	workspace:SetAttribute("Season", table.concat(b.names, " + "))
+	local sig = ("%.6f|%.6f"):format(BonusLogic.luck(), BonusLogic.mutation())
+	if sig ~= lastBonus then
+		applyAttributes()
+		return true
+	end
+	return false
 end
 
 local function startEvent(ev: any)
@@ -202,7 +214,7 @@ local function tick()
 	local t = os.time()
 	local dt = os.clock() - lastTick
 	lastTick = os.clock()
-	seasonNow(t)
+	EventsService.refreshBonuses(t)
 	local ev = EventsMath.activeEvent(t)
 	local slot = if ev then ev.slot else nil
 	if slot ~= currentSlot then
@@ -250,11 +262,12 @@ function EventsService.start(h: { changed: (Player) -> (), announce: (string, st
 	tick()
 	task.spawn(function()
 		local n = 0
+		local syncEvery = math.max(1, math.floor(E.SyncSeconds / E.TickSeconds))
 		while true do
-			task.wait(1)
+			task.wait(E.TickSeconds)
 			tick()
 			n += 1
-			if n % 20 == 0 then
+			if n % syncEvery == 0 then
 				for _, p in Players:GetPlayers() do
 					EventsService.sync(p)
 				end

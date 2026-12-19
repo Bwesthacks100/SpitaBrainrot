@@ -2086,5 +2086,17 @@ require('./social.test.js')({ test, assert, read });
 require('./events.test.js')({ test, assert, read });
 require('./store.test.js')({ test, assert, read });
 
+test('review: panel tabs share the strip by scale, so every tab fits on every device preset (including a 320 px phone)', () => {
+  const pk = read('src/client/PanelKit.luau');
+  assert.ok(/UDim2\.new\(1 \/ #tabs, -4, 1, 0\)/.test(pk) && !/UDim2\.new\(0, 104, 1, 0\)/.test(pk), 'tab width is a share of the strip');
+  const MAXTABS = 5, PHONE = [['phone 320x568', 320, 568, true], ...DEVICES.map((d) => [d[0], d[1], d[2], d[3]])];
+  for (const [name, w, h, touch] of PHONE) {
+    const l = UI.rects(w, h, touch, false, 6, 6), p = UI.panel(l.designW, l.designH, l.margin), strip = p.w - 16, tab = strip / MAXTABS - 4;
+    assert.ok(tab * l.scale >= UI.U.TouchMinPixels * 0.9 || tab >= 60, `${name}: tab ${tab.toFixed(0)} design px`);
+    assert.ok(MAXTABS * (tab + 4) <= strip + 1e-6, `${name}: the tabs end inside the strip`);
+    assert.ok(8 + strip <= p.w, `${name}: the strip ends inside the panel`);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

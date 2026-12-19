@@ -64,8 +64,6 @@ function processReceipt(p, info, ctx) {
   const backup = clone(p);
   try { applyProduct(p, x, ctx.now); p.store.receipts[info.PurchaseId] = { key: x.Key, at: ctx.now }; if (ctx.fault) ctx.fault(); }
   catch (e) { for (const k of Object.keys(p)) delete p[k]; Object.assign(p, backup); return notProcessed('failed'); }
-  const keys = Object.keys(p.store.receipts);
-  if (keys.length > K.ReceiptKeep) { keys.sort((a, b) => p.store.receipts[a].at - p.store.receipts[b].at); for (let i = 0; i < keys.length - K.ReceiptKeep; i++) delete p.store.receipts[keys[i]]; }
   return { ok: true, decision: 'granted', duplicate: false, key: x.Key };
 }
 const promptFinished = (_p, _key, purchased) => ({ ok: purchased, decision: 'none', reason: purchased ? null : 'cancelled' });

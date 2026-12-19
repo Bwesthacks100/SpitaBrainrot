@@ -10,7 +10,7 @@ const sblock = cfg.slice(cfg.indexOf('Config.Social = {'), cfg.indexOf('\n}\n', 
 const sn = (k) => { const m = sblock.match(new RegExp('^\\s*' + k + ' = (-?[0-9.]+),', 'm')); if (!m) throw new Error('Config.Social lacks ' + k); return Number(m[1]); };
 const ss = (k) => { const m = sblock.match(new RegExp('^\\s*' + k + ' = "([^"]*)",', 'm')); if (!m) throw new Error('Config.Social lacks ' + k); return m[1]; };
 const S = Object.fromEntries(['InviteSeconds', 'TradeIdleSeconds', 'TradeCountdownSeconds', 'MaxOffer', 'TransferTimeoutSeconds', 'MailboxMax', 'GiftCooldownSeconds', 'TradeLogMax',
-  'DoneLogMax', 'VisitCooldownSeconds', 'FriendsLuckPerFriend', 'FriendsLuckCap', 'BoardTop', 'BoardRefreshSeconds', 'BoardScoreMax', 'SocialRateCount', 'SocialRateWindow'].map((k) => [k, sn(k)]));
+  'DoneKeepSeconds', 'SessionPollSeconds', 'SweepSeconds', 'VisitCooldownSeconds', 'FriendsLuckPerFriend', 'FriendsLuckCap', 'BoardTop', 'BoardRefreshSeconds', 'BoardScoreMax', 'SocialRateCount', 'SocialRateWindow'].map((k) => [k, sn(k)]));
 S.AlertServerRarity = ss('AlertServerRarity'); S.AlertGlobalRarity = ss('AlertGlobalRarity');
 S.Boards = [...sblock.matchAll(/\{ Id = "(\w+)", Name = "([^"]+)", Stat = "(\w+)" \}/g)].map((m) => ({ id: m[1], name: m[2], stat: m[3] }));
 
@@ -152,8 +152,7 @@ function apply(p, txn, ctx) {
     if (t.kind === 'trade') p.records.trades++; else if (t.give.length > 0) p.records.gifts++;
     p.trades.log.push({ txn, kind: t.kind, partner: t.partner, gave: t.give.length, got: names, at: ctx.now });
     while (p.trades.log.length > S.TradeLogMax) p.trades.log.shift();
-    const keys = Object.keys(p.trades.done);
-    if (keys.length > S.DoneLogMax) { keys.sort((x, y) => p.trades.done[x] - p.trades.done[y]); for (let i = 0; i < keys.length - S.DoneLogMax; i++) delete p.trades.done[keys[i]]; }
+    for (const k of Object.keys(p.trades.done)) if (ctx.now - p.trades.done[k] > S.DoneKeepSeconds) delete p.trades.done[k];
     return { ok: true, got: t.get.length, gave: t.give.length };
   });
 }
@@ -162,10 +161,17 @@ function stateIn(partner, txn) {
   if (partner.trades.done[txn] !== undefined) return 'applied';
   const t = partner.transfers[txn]; return t ? t.state : 'gone';
 }
+function lookupState(online, onlineReadOnly, peeked, txn) {
+  if (online && !onlineReadOnly) return stateIn(online, txn);
+  if (peeked === false) return 'unknown';
+  if (peeked === null || peeked === undefined) return 'gone';
+  return stateIn(peeked, txn);
+}
 function reconcileAction(p, txn, partnerState, now) {
   const t = p.transfers[txn]; if (!t) return 'none';
   if (t.state === 'decided' || partnerState === 'decided' || partnerState === 'applied') return 'apply';
   if (partnerState === 'unknown') return 'wait';
+  if (now - t.at > S.DoneKeepSeconds) return 'wait';
   if (now - t.at > S.TransferTimeoutSeconds) return 'rollback';
   return 'wait';
 }
@@ -194,4 +200,4 @@ function claim(p, entryId, ctx) {
 }
 
 module.exports = { S, blockReason, itemView, alertLevel, friendsLuck, stats, boardScore, rank, merge, boardById, checkAchievements, visit, partnerOf, isLive, invite, accept, decline, cancel, offerProblem, setOffer,
-  approve, unapprove, tick, validate, prepare, decide, rollback, apply, stateIn, reconcileAction, reconcile, claim, capacity, rarityIndex };
+  approve, unapprove, tick, validate, prepare, decide, rollback, apply, stateIn, lookupState, reconcileAction, reconcile, claim, capacity, rarityIndex };

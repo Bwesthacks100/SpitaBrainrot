@@ -220,6 +220,40 @@ module.exports = function register({ test, assert, read }) {
     SO.decide(a, 'T6', 1100); assert.strictEqual(SO.rollback(a, 'T6').reason, 'decided', 'a decided transfer is never rolled back');
     assert.strictEqual(SO.reconcileAction(a, 'zzz', 'gone', 5), 'none');
   });
+  test('review: commit evidence outlives 100+ later trades, so a partner that returns late completes instead of rolling back', () => {
+    const w = world(); run(w, 'LATE1', 'saveAfterA'); // A applied and saved; B still holds a saved, prepared record (never saved after)
+    const A = JSON.parse(w.store.A); assert.ok(A.trades.done.LATE1);
+    A.inventory.push({ id: 'x0', creature: 'Toasty Toado', rarity: 'Common', distance: 1, acquired: 1 });
+    for (let i = 1; i <= 150; i++) { // 150 further completed gifts/trades by A, far past the old 100-entry log
+      const t = 'N' + i; A.transfers[t] = { txn: t, partner: 9, kind: 'gift', give: [], get: [], deliver: 'mailbox', note: '', fromName: 'x', state: 'decided', at: 1500 + i };
+      assert.ok(SO.apply(A, t, ctx(1500 + i)).ok);
+    }
+    assert.ok(A.trades.done.LATE1 !== undefined, 'the proof is still there after 150 more');
+    const B = JSON.parse(w.store.B);
+    assert.strictEqual(SO.reconcileAction(B, 'LATE1', SO.stateIn(A, 'LATE1'), LATE), 'apply');
+    SO.reconcile(B, (pid, txn) => SO.stateIn(A, txn), ctx(LATE));
+    assert.deepStrictEqual(ids(B), ['a1'], 'B received A creature; nothing was rolled back');
+    assert.ok(ids(A).includes('b1'), 'A retained the creature received from B');
+    assert.strictEqual(ids(A).filter((i) => i === 'b1').length + ids(B).filter((i) => i === 'b1').length, 1, 'b1 exists exactly once');
+    // evidence only expires with age; a record older than that never guesses a rollback
+    const old = JSON.parse(w.store.B); assert.strictEqual(SO.reconcileAction(old, 'LATE1', 'gone', 1000 + SO.S.DoneKeepSeconds + 1), 'wait');
+    const aged = JSON.parse(w.store.A); SO.apply(aged, 'NEW', ctx(1)); const t2 = 'AGE'; aged.transfers[t2] = { txn: t2, partner: 9, kind: 'gift', give: [], get: [], deliver: 'mailbox', note: '', fromName: 'x', state: 'decided', at: 1 };
+    SO.apply(aged, t2, ctx(1002 + SO.S.DoneKeepSeconds + 5)); assert.strictEqual(aged.trades.done.LATE1, undefined, 'entries older than DoneKeepSeconds are dropped');
+  });
+  test('review: a partner whose load failed (temporary default profile) is never taken as proof; the stored profile decides or we wait', () => {
+    const w = world(); run(w, 'FL1', 'saveAfterA'); const A = JSON.parse(w.store.A), B = JSON.parse(w.store.B);
+    const defaults = prof(); // what a failed-load session holds in memory
+    assert.strictEqual(SO.stateIn(defaults, 'FL1'), 'gone', 'a default profile would read as gone and trigger the rollback');
+    // B (prepared) asks about A, whose session failed to load: the in-memory default is ignored and the stored A is used
+    assert.strictEqual(SO.lookupState(defaults, true, A, 'FL1'), 'applied');
+    assert.strictEqual(SO.lookupState(defaults, true, false, 'FL1'), 'unknown', 'store unreadable too: wait');
+    assert.strictEqual(SO.reconcileAction(B, 'FL1', SO.lookupState(defaults, true, false, 'FL1'), LATE), 'wait');
+    assert.strictEqual(SO.lookupState(null, true, null, 'FL1'), 'gone', 'no profile anywhere: nothing was committed there');
+    assert.strictEqual(SO.lookupState(A, false, 'ignored', 'FL1'), 'applied', 'a loaded writable profile is trusted');
+    const r = SO.reconcile(B, (pid, txn) => SO.lookupState(defaults, true, false, txn), ctx(LATE)); assert.strictEqual(r.FL1, 'waiting'); assert.ok(B.transfers.FL1, 'still reserved, not rolled back');
+    const svc = read('src/server/SocialService.luau'); const lk = svc.slice(svc.indexOf('local function lookup'), svc.indexOf('local done = SocialLogic.reconcile'));
+    assert.ok(/DataService\.isReadOnly\(other\)/.test(lk) && /SocialLogic\.lookupState\(online, readOnly, peeked, txn\)/.test(lk) && /DataService\.peek\(partnerId\)/.test(lk), 'the service consults the stored profile for a read-only partner');
+  });
   test('a failure in the middle of applying restores the profile and the same transfer can be retried', () => {
     const w = world(); SO.prepare(w.A, spec('T7', 2, ['a1'], [item('b1', { creature: 'Pickle Pigeon' })]), 1000); SO.decide(w.A, 'T7', 1000);
     const before = clone(w.A);
@@ -306,10 +340,11 @@ module.exports = function register({ test, assert, read }) {
   console.log('Social (09): Luau source contracts');
   test('Luau Social constants parse and match the mirror (nothing hard-coded in the logic)', () => {
     const lg = read('src/server/SocialLogic.luau'), sv = read('src/server/SocialService.luau'), mt = read('src/shared/SocialMath.luau');
-    for (const k of ['MaxOffer', 'TradeCountdownSeconds', 'InviteSeconds', 'TradeIdleSeconds', 'TransferTimeoutSeconds', 'MailboxMax', 'TradeLogMax', 'DoneLogMax']) assert.ok(new RegExp('S\\.' + k).test(lg), k);
+    for (const k of ['MaxOffer', 'TradeCountdownSeconds', 'InviteSeconds', 'TradeIdleSeconds', 'TransferTimeoutSeconds', 'MailboxMax', 'TradeLogMax', 'DoneKeepSeconds']) assert.ok(new RegExp('S\\.' + k).test(lg), k);
     assert.ok(/S\.FriendsLuckCap/.test(mt) && /S\.AlertGlobalRarity/.test(mt) && /S\.BoardScoreMax/.test(mt));
     for (const k of ['SocialRateCount', 'GiftCooldownSeconds', 'VisitCooldownSeconds', 'BoardRefreshSeconds', 'BoardTop']) assert.ok(new RegExp('S\\.' + k).test(sv), k);
     assert.ok(!/\b(30|180|300|50|100)\b/.test(lg.replace(/--.*$/gm, '').replace(/"[^"]*"/g, '')), 'no magic numbers left in SocialLogic');
+    assert.ok(/task\.wait\(S\.SessionPollSeconds\)/.test(sv) && /sweep >= S\.SweepSeconds/.test(sv) && !/task\.wait\(0\.5\)|sweep >= 15/.test(sv), 'loop cadences come from Config');
   });
   test('Luau SocialService: one validated, rate-limited request; commit order is prepare -> save -> decide -> apply; the client names ids only', () => {
     const sv = read('src/server/SocialService.luau');

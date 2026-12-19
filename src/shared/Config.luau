@@ -431,7 +431,7 @@ Config.Social = {
 	MailboxMax = 50,
 	GiftCooldownSeconds = 8,
 	TradeLogMax = 40, -- finished trades kept for display
-	DoneLogMax = 100, -- transaction ids remembered as applied (replay guard)
+	DoneKeepSeconds = 7776000, -- applied transaction ids are kept this long (90 days): a partner still holding a prepared record needs them as proof; nothing else evicts them
 	VisitCooldownSeconds = 20,
 	VisitStandoff = 18, -- studs in front of the visited base the visitor arrives
 	FriendsLuckPerFriend = 0.01, -- extra chance of a one-rarity jackpot per friend in the server
@@ -441,6 +441,8 @@ Config.Social = {
 	AnnounceSeconds = 6,
 	AnnounceMax = 20, -- lines the alert list remembers
 	GlobalTopic = "SpitRareFinds",
+	SessionPollSeconds = 0.5, -- how often open trades are ticked (countdown, expiry, commit)
+	SweepSeconds = 15, -- how often transfers are reconciled and achievements checked
 	BoardTop = 10,
 	BoardRefreshSeconds = 60,
 	BoardStoreName = "SpitBrainrotBoards",
@@ -498,6 +500,8 @@ Config.Events = {
 	WorldWarnSeconds = 60, -- "starting soon" announcement
 	WorldMinSeconds = 30, -- time you must be present to earn the final reward
 	WorldClaimedKeep = 20,
+	TickSeconds = 1, -- world-event schedule and playtime tick
+	SyncSeconds = 20, -- how often every player's Events snapshot is refreshed
 	ExclusiveRepeatShards = 5, -- an exclusive already owned pays shards instead
 }
 
@@ -623,7 +627,6 @@ Config.Store = {
 	StoreRateWindow = 5,
 	PromptCooldownSeconds = 5,
 	RulesVerified = 0, -- 0 until the owner has verified the catalog against current platform rules
-	ReceiptKeep = 500, -- processed purchase ids remembered (idempotency log)
 	VipIncome = 0.1, -- extra income fraction for VIP
 	TimedBoostMaxSeconds = 86400, -- stacked timed boosts never run past this far ahead
 }

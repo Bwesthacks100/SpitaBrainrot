@@ -201,6 +201,34 @@ module.exports = function register({ test, assert, read }) {
     assert.deepStrictEqual(M.migrateProfile(clone(out)), out, 'a current profile is unchanged');
   });
 
+  console.log('Events (10): review fixes');
+  test('review: a season or weekend ending rewrites every player attribute at once, with or without a world event running', () => {
+    X.clearBonus(); const sat = at(2026, 12, 20, 12), mon = at(2026, 12, 21, 12);
+    assert.strictEqual(X.refreshBonuses(sat), true); const during = { ...X.svc.attrs };
+    assert.ok(during.mutation > 0 || during.luck > 0, 'Christmas + weekend rotation give a chance on Saturday/Sunday');
+    assert.strictEqual(X.refreshBonuses(sat + 5), false, 'no change, no rewrite');
+    assert.strictEqual(X.refreshBonuses(mon), true, 'Monday: the weekend bonus ended');
+    assert.ok(X.svc.attrs.mutation < during.mutation || X.svc.attrs.luck < during.luck, 'players no longer keep the weekend chance');
+    assert.deepStrictEqual(X.svc.attrs, { luck: X.bonusLuck(), mutation: X.bonusMutation() });
+    const ev = X.eventOf(7000); X.serviceWorld(ev); X.refreshBonuses(sat); const withEvent = { ...X.svc.attrs };
+    assert.ok(Math.abs(withEvent.luck - (ev.def.Luck + 0.02)) < 1e-9 || withEvent.mutation >= ev.def.Mutation, 'an event stacks on the season');
+    assert.strictEqual(X.refreshBonuses(mon), true, 'rollover while an event is running refreshes too'); assert.ok(X.svc.attrs.mutation <= withEvent.mutation);
+    X.serviceWorld(null); X.clearBonus();
+    const sv = read('src/server/EventsService.luau');
+    assert.ok(/function EventsService\.refreshBonuses\(t: number\): boolean[\s\S]*sig ~= lastBonus then\s+applyAttributes\(\)/.test(sv) && /local function tick\(\)[\s\S]*EventsService\.refreshBonuses\(t\)/.test(sv), 'every tick compares the bonus and rewrites the attributes');
+  });
+  test('review: calendar rewards show illustrations and explicit quantities (a pack is opened up, creatures and cosmetics say x1)', () => {
+    const text = (d) => X.rewardText(X.calendarReward(d)), parts = (d) => X.rewardParts(X.calendarReward(d));
+    assert.deepStrictEqual(parts(5).map((p) => p.icon), ['🎁']); assert.ok(/Brainrot Pack: \$2500\+ \(or 10 min of income\), 3 shards/.test(text(5)));
+    assert.ok(/🎨 Bubblegum spit style x1/.test(text(7))); assert.ok(/🐾 Golden Pancake Panther x1/.test(text(14))); assert.ok(/⭐ Calendar Cupcake x1 \(exclusive\)/.test(text(21)));
+    assert.ok(/💰 \$300\+ \(or 1 min of income\)/.test(text(1))); assert.ok(/💎 1 shards/.test(text(10)));
+    for (let d = 1; d <= 21; d++) assert.ok(parts(d).length > 0 && parts(d).every((p) => p.icon && /\d|x1/.test(p.text)), 'day ' + d + ' has an icon and a quantity');
+    const cl = read('src/client/EventsClient.luau'); assert.ok(/EventsMath\.rewardText\(d\.reward or \{\}\)/.test(cl) && /subLines = if special then 2 else 1/.test(cl));
+  });
+  test('review: Events cadences are Config values', () => {
+    const sv = read('src/server/EventsService.luau'); assert.ok(/task\.wait\(E\.TickSeconds\)/.test(sv) && /E\.SyncSeconds/.test(sv) && !/task\.wait\(1\)|n % 20/.test(sv));
+  });
+
   console.log('Events (10): Luau source contracts');
   test('Luau Events: configurable (no magic numbers), server time only, one validated rate-limited request', () => {
     const lg = read('src/server/EventsLogic.luau'), sv = read('src/server/EventsService.luau'), mt = read('src/shared/EventsMath.luau');

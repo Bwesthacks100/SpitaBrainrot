@@ -240,18 +240,8 @@ function StoreLogic.processReceipt(profile: any?, info: any, ctx: Ctx): Result
 		Util.restoreInto(profile, backup)
 		return notProcessed("failed")
 	end
-	local keys = {}
-	for id in profile.store.receipts do
-		table.insert(keys, id)
-	end
-	if #keys > K.ReceiptKeep then
-		table.sort(keys, function(a, b)
-			return profile.store.receipts[a].at < profile.store.receipts[b].at
-		end)
-		for i = 1, #keys - K.ReceiptKeep do
-			profile.store.receipts[keys[i]] = nil
-		end
-	end
+	-- The receipt log is the only proof a purchase was granted and is never trimmed: Roblox may redeliver
+	-- any receipt that was not acknowledged, however many purchases came after it.
 	return { ok = true, decision = "granted", duplicate = false, key = p.Key }
 end
 
