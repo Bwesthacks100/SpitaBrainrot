@@ -25,7 +25,18 @@ export type Backend = {
 }
 
 local function realBackend(): Backend
-	local store = DataStoreService:GetDataStore(DataService.storeName())
+	-- GetDataStore throws when API access is off (unpublished local place). Treat that as a failed
+	-- load: the session stays read-only on default data and nothing is ever saved.
+	local okStore, store = pcall(function()
+		return DataStoreService:GetDataStore(DataService.storeName())
+	end)
+	if not okStore then
+		return {
+			update = function()
+				return false, "DataStore unavailable: " .. tostring(store)
+			end,
+		}
+	end
 	return {
 		update = function(key, fn)
 			return pcall(function()

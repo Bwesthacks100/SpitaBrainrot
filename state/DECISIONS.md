@@ -28,3 +28,4 @@ Record date, task, choice, reason, affected files and any superseded choice.
 - 2026-12-18 | 03 | Review (Rex): SpeedTolerance 1.0 (was 1.25); ProgressSlack 12 is a one-off start/bank allowance, not a rate | sustained extra speed must not be funded | Config.Chase, ChaseMath.acceptStep
 - 2026-12-18 | 03 | Review (Rex): Countdown and Escape entry re-place the frozen avatar at the impact point | skipped Reveal frames | ChaseService.placeAtImpact
 - 2026-12-18 | 03 | Review (Ula): acceptStep allowance = banked spare (<=12) + WalkSpeed*elapsed interval; bank re-capped after each step | honest hitches must not roll back | ChaseMath.acceptStep
+- 2026-12-18 | 03 | DataService.realBackend pcalls GetDataStore; unavailable DataStore (unpublished place) yields a read-only session | found in Studio runtime test | DataService
