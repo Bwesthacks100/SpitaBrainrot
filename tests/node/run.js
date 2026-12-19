@@ -570,6 +570,21 @@ test('startup sample: server seeds the walker with the same ProgressSlack allowa
   for (let i = 1; i <= 200; i++) if (!M.acceptStep(rec.walker, 0, 3, rec.walker.z + 1.2, 0.05 + i * 0.05, 20)) refused++;
   assert.ok(refused > 0, 'sustained 1.2 studs / 0.05 s (24 studs/s) is eventually refused');
 });
+test('HONEST long sampling gap is accepted: 20 studs in 1 s at speed 20 (server hitch / replication gap)', () => {
+  const rec = M.newEscape(40, 0, -28);
+  const r = M.stepEscapeMirror(rec, 0, 3, -8, 1);
+  assert.strictEqual(rec.walker.z, -8, 'position accepted, not rolled back');
+  assert.ok(r.s > 0);
+  const w = { x: 0, y: 3, z: 0, bucket: 0, t: 0 };
+  assert.strictEqual(M.acceptStep(w, 0, 3, -20, 1, 20), true, 'a gap of 1 s funds its own 20 studs');
+  assert.strictEqual(M.acceptStep(w, 0, 3, -20 - 30, 2, 20), false, '30 studs in 1 s is over WalkSpeed plus the one-off allowance');
+});
+test('long gaps cannot bank: a 10 s idle then a one-frame teleport is still refused', () => {
+  const w = { x: 0, y: 3, z: 0, bucket: 12, t: 0 };
+  assert.strictEqual(M.acceptStep(w, 0, 3, 0, 10, 20), true);
+  assert.ok(w.bucket <= M.C.chase.ProgressSlack);
+  assert.strictEqual(M.acceptStep(w, 0, 3, -40, 10.017, 20), false);
+});
 test('a runner who stands still is captured; a slow level-0 runner at D=250 loses, level 6 wins', () => {
   assert.strictEqual(runWith(60, 0, (t, p) => [p.x, p.y, p.z]).out.done, 'captured');
   const slow = runWith(250, 0, runSpeed(0)), fast = runWith(250, 6, runSpeed(6));

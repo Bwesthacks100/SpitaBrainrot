@@ -50,3 +50,6 @@ Limits unchanged: JS mirrors and source checks; the Roblox loop (P-011..P-014) h
 
 ## T-006 | 2026-12-18 | review fix round 4 (Rex) | Node v22.22.1
 `npm test` passes (95 tests). ChaseService now seeds the walker with `bucket = Config.Chase.ProgressSlack` (was 0), matching mirror `newEscape` and T-005's description. New test: a 1.2-stud first sample after 0.05 s at speed 20 is accepted, and sustained 24 studs/s is eventually refused. Studio checks P-010..P-014 still pending.
+
+## T-007 | 2026-12-18 | review fix round 5 (Ula) | Node v22.22.1
+`npm test` -> 97 passed. `ChaseMath.acceptStep` now allows banked spare (<= ProgressSlack) PLUS the travel WalkSpeed authorises for the whole elapsed interval, then re-caps the bank, so an honest 20 studs in a 1 s sampling gap is accepted (was rolled back). Regressions: honest long gap, 30 studs/s refused, 10 s idle then one-frame teleport refused; earlier idle-teleport, off-world, sustained 1.25x/3x and startup-sample tests still pass. Still mirror-only; P-010..P-014 pending in Studio.

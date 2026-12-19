@@ -106,13 +106,14 @@ const isCaught = (gap, w, eps) => gap < -w * eps;
 // Mirror of ChaseMath.acceptStep: leaky movement budget against the last ACCEPTED position.
 function acceptStep(w, x, y, z, t, speed) {
   const c = C.chase;
-  w.bucket = Math.min(w.bucket + speed * c.SpeedTolerance * Math.max(t - w.t, 0), c.ProgressSlack);
+  const allowance = w.bucket + speed * c.SpeedTolerance * Math.max(t - w.t, 0);
+  w.bucket = Math.min(allowance, c.ProgressSlack);
   w.t = t;
   if (![x, y, z].every(Number.isFinite)) return false;
   if (Math.abs(x) > c.RegionHalfWidth || y > c.RegionMaxY || y < -10) return false;
   const d = Math.hypot(x - w.x, z - w.z);
-  if (d > w.bucket) return false;
-  w.bucket -= d; w.x = x; w.y = y; w.z = z;
+  if (d > allowance) return false;
+  w.bucket = Math.min(allowance - d, c.ProgressSlack); w.x = x; w.y = y; w.z = z;
   return true;
 }
 // Mirror of stepEscape's decision core. `home` is the safe line z; s = (home - z) in alley terms

@@ -91,7 +91,10 @@ function ChaseMath.acceptStep(w: Walker, x: number, y: number, z: number, t: num
 	local C = Config.Chase
 	local dt = math.max(t - w.t, 0)
 	w.t = t
-	w.bucket = math.min(w.bucket + speed * C.SpeedTolerance * dt, C.ProgressSlack)
+	-- Allowance = banked spare (never above the cap) + the travel WalkSpeed authorises for the whole
+	-- elapsed interval, so an honest long sampling gap is not punished while idle time cannot be banked.
+	local allowance = w.bucket + speed * C.SpeedTolerance * dt
+	w.bucket = math.min(allowance, C.ProgressSlack)
 	if not (Util.isFiniteNumber(x) and Util.isFiniteNumber(y) and Util.isFiniteNumber(z)) then
 		return false
 	end
@@ -99,10 +102,10 @@ function ChaseMath.acceptStep(w: Walker, x: number, y: number, z: number, t: num
 		return false
 	end
 	local d = math.sqrt((x - w.x) ^ 2 + (z - w.z) ^ 2)
-	if d > w.bucket then
+	if d > allowance then
 		return false
 	end
-	w.bucket -= d
+	w.bucket = math.min(allowance - d, C.ProgressSlack)
 	w.x, w.y, w.z = x, y, z
 	return true
 end
