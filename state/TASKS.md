@@ -1,9 +1,17 @@
-# Current handoff
+# Task status
 
-Active file: 05-Economy.md (next; mission task #3). 03-Chase and 04-Banking implemented awaiting verification.
-Status: `npm test` 97/97. No Luau executed (no rojo/luau/Studio here); Studio checks P-010..P-014 pending in TESTS.md.
-Next action: the loop WAS demonstrated in Studio (T-008: win, capture, retry, placement, reset, 2-player, disconnect). Remaining: P-014 visuals/screenshots, death during Escape, controls re-enable. Then read docs/ARCHITECTURE.md (Chase flow) and build Economy on `profile.inventory` items (id, creature, rarity, distance, acquired) and `Config.Income`. Placement button sends `PlaceCreature` -> `RunLogic.place` sets `item.placed`; Economy must give it meaning (income, base slot).
-Changed files: src/shared/{Config,ChaseMath,Remotes,Types}, src/server/{RunLogic,ChaseService,ShotService,ShotLogic,DataService,WorldBuilder}, src/client/{ChaseClient,ChaseHud,WallVisual,CameraRig,ClientState,FlightController,Bootstrap.client}, tests/, docs/, state/.
-Tests: node mirror only (RunLogic/ChaseMath/migration). tests/studio/Chase.spec.luau not run.
-Blockers: none for Studio (a generated place from src/ opens as a separate instance; owner's place untouched). logical distances beyond Config.World.AlleyLength (1200) have no physical alley; World task must add compressed travel. Profile version is now 2.
-Notes: keep tests/node/mirror.js in sync with ChaseMath/RunLogic. Wall = record, no server Part.
+Use pending, active, blocked, implemented awaiting verification, or passed. Link evidence by test ID.
+
+- 01-Foundation.md | implemented awaiting verification | T-001 passed; P-001,P-002,P-006 pending (Studio)
+- 02-Launch.md | implemented awaiting verification | T-001 passed; P-002..P-005,P-007 pending (Studio)
+- 03-Chase.md | implemented, Studio partly verified | T-003, T-008, T-009 (P-010,P-011,P-012,P-013 passed in Studio; P-014 partly: reveal, escape HUD, success panel, phone layouts seen); capture squash, particles, audio, shake, Reduced Motion, gamepad pending
+- 04-Banking.md | implemented, Studio partly verified | T-003, T-008 (win/capture/retry/placement/disconnect verified); same outstanding P-014 items (capture squash panel, audio)
+- 05-Economy.md | pending
+- 06-World.md | pending
+- 07-Interface.md | pending
+- 08-Progression.md | pending
+- 09-Social.md | pending
+- 10-Events.md | pending
+- 11-Store.md | pending
+- 12-Polish.md | pending
+- 13-Release.md | pending

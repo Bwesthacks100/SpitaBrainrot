@@ -47,6 +47,7 @@ type Rec = {
 }
 
 local recs: { [Player]: Rec } = {}
+local placeLimiter = Util.newRateLimiter(Config.Chase.PlaceRateCount, Config.Chase.PlaceRateWindow)
 local claimLimiter = Util.newRateLimiter(Config.Chase.ClaimRateCount, Config.Chase.ClaimRateWindow)
 local rng = Random.new()
 local hooks: { clearCooldown: (Player) -> () } = { clearCooldown = function() end }
@@ -323,7 +324,7 @@ local function enterPhase(rec: Rec, phase: Types.RunPhase)
 		local _, r0 = parts(rec.player)
 		if r0 then
 			local p0 = r0.Position
-			rec.walker = { x = p0.X, y = p0.Y, z = p0.Z, bucket = Config.Chase.ProgressSlack, t = 0 } -- one-off start allowance
+			rec.walker = { x = p0.X, y = p0.Y, z = p0.Z, bucket = ChaseMath.bankCap(rec.runnerSpeed), t = 0 } -- start allowance = the bank cap
 			rec.prevS = ChaseMath.alongAlley(p0, home(), Config.World.Forward)
 		end
 		unfreeze(rec, rec.runnerSpeed) -- WalkSpeed is set by the server; `saved` kept for the final restore
@@ -461,6 +462,7 @@ function ChaseService.start(h: { clearCooldown: (Player) -> () })
 		end
 		recs[p] = nil
 		claimLimiter:forget(p)
+		placeLimiter:forget(p)
 	end)
 	-- The client's claim proves nothing: it only asks for an immediate re-sample.
 	Remotes.get("RunFinishClaim").OnServerEvent:Connect(function(player, runId: any)
@@ -472,7 +474,6 @@ function ChaseService.start(h: { clearCooldown: (Player) -> () })
 			stepEscape(rec, now() - rec.escapeStart)
 		end
 	end)
-	local placeLimiter = Util.newRateLimiter(Config.Chase.PlaceRateCount, Config.Chase.PlaceRateWindow)
 	Remotes.get("PlaceCreature").OnServerEvent:Connect(function(player, itemId: any)
 		if not placeLimiter:allow(player, os.clock()) then
 			return

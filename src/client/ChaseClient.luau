@@ -209,7 +209,6 @@ local function onRunState(st: Types.RunState)
 	end
 	if st.phase == "Reveal" then
 		ClientState.runCamera = true
-		CameraRig.setControlsEnabled(false)
 		carryPose(true)
 		local style = (Config.RarityStyle :: any)[st.rarity or "Common"]
 		local at = (st.impact or Vector3.zero) + Vector3.new(0, 3, 0)
@@ -223,6 +222,8 @@ local function onRunState(st: Types.RunState)
 			local eye = p + Config.World.Forward * 22 + Vector3.new(0, 10, 0)
 			return CFrame.lookAt(eye, Vector3.new(home.X, p.Y + 4, home.Z))
 		end, if ClientState.reducedMotion then 0.05 else Config.Chase.CinematicSeconds)
+		-- After cinematic(): it recovers an active flight camera first, which would re-enable controls.
+		CameraRig.setControlsEnabled(false)
 	elseif st.phase == "Countdown" then
 		task.spawn(function()
 			local runId = st.runId

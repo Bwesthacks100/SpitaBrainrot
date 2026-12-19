@@ -97,7 +97,8 @@ Config.Chase = {
 	WallHeight = 30,
 	WallThickness = 4,
 	TieEpsilon = 0.0167, -- one frame at 60 Hz; a tie goes to the runner
-	ProgressSlack = 12, -- one-off replication-jitter allowance (studs): the start budget and the bank cap
+	ProgressSlack = 4, -- flat jitter allowance (studs) added to the bank cap
+	MaxStallSeconds = 1.0, -- longest replication stall an honest runner may catch up after (bank cap = slack + speed * this)
 	SpeedTolerance = 1.0, -- budget refills at exactly the authorised WalkSpeed; extra speed is never funded
 	RegionHalfWidth = 60, -- accepted |x| from home (the safe line is 120 wide)
 	RegionMaxY = 60, -- accepted height above the floor

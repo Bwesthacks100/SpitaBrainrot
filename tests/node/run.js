@@ -521,11 +521,11 @@ test('STATIONARY then teleport home: no award (landing 40, speed 20, t=1.6)', ()
   });
   assert.strictEqual(out.done, 'captured', 'the teleport is refused each frame and the wall wins');
 });
-test('banked time is capped: a runner idle for 5 s cannot move more than the ProgressSlack in one step', () => {
+test('banked time is capped: a runner idle for 5 s cannot move more than bankCap(speed) in one step', () => {
   const w = { x: 0, y: 3, z: 0, bucket: 0, t: 0 };
   assert.strictEqual(M.acceptStep(w, 0, 3, 0, 5, 20), true);
-  assert.strictEqual(M.acceptStep(w, 0, 3, -(M.C.chase.ProgressSlack + 1), 5.001, 20), false);
-  assert.strictEqual(M.acceptStep(w, 0, 3, -(M.C.chase.ProgressSlack - 1), 5.002, 20), true);
+  assert.strictEqual(M.acceptStep(w, 0, 3, -(M.bankCap(20) + 1), 5.001, 20), false);
+  assert.strictEqual(M.acceptStep(w, 0, 3, -(M.bankCap(20) - 1), 5.002, 20), true);
 });
 test('OFF-WORLD finish positions award nothing (X=10000, Y=10000, NaN, Infinity)', () => {
   for (const bad of [[10000, 3, 12], [0, 10000, 12], [NaN, 3, 12], [0, 3, Infinity], [0, -500, 12]]) {
@@ -559,10 +559,10 @@ test('SKIPPED Reveal frames: a hitch across Reveal/Countdown/Escape still starts
   assert.ok(/rec\.escapeStart = rec\.logic\.escapeAt\s*placeAtImpact\(rec\)/.test(sv));
   assert.ok(sv.indexOf('placeAtImpact(rec)', sv.indexOf('rec.escapeStart')) < sv.indexOf('rec.walker = {'), 'placed before the walker is seeded');
 });
-test('startup sample: server seeds the walker with the same ProgressSlack allowance as the mirror', () => {
-  assert.ok(/bucket = Config\.Chase\.ProgressSlack, t = 0 \}/.test(read('src/server/ChaseService.luau')));
+test('startup sample: server seeds the walker with the same bankCap allowance as the mirror', () => {
+  assert.ok(/bucket = ChaseMath\.bankCap\(rec\.runnerSpeed\), t = 0 \}/.test(read('src/server/ChaseService.luau')));
   const rec = M.newEscape(180, 0, zAt(180));
-  assert.strictEqual(rec.walker.bucket, M.C.chase.ProgressSlack);
+  assert.strictEqual(rec.walker.bucket, M.bankCap(20));
   // first sample 0.05 s after RUN that moved 1.2 studs (just above 20*0.05 = 1): accepted
   assert.strictEqual(M.acceptStep(rec.walker, 0, 3, rec.walker.z + 1.2, 0.05, 20), true);
   // but the allowance is one-off: the same overshoot repeated forever is refused once spent
@@ -582,8 +582,21 @@ test('HONEST long sampling gap is accepted: 20 studs in 1 s at speed 20 (server 
 test('long gaps cannot bank: a 10 s idle then a one-frame teleport is still refused', () => {
   const w = { x: 0, y: 3, z: 0, bucket: 12, t: 0 };
   assert.strictEqual(M.acceptStep(w, 0, 3, 0, 10, 20), true);
-  assert.ok(w.bucket <= M.C.chase.ProgressSlack);
+  assert.ok(w.bucket <= M.bankCap(20));
   assert.strictEqual(M.acceptStep(w, 0, 3, -40, 10.017, 20), false);
+});
+test('DELAYED REPLICATION: server samples a stale position at 60 Hz for 1 s, then the honest catch-up arrives', () => {
+  const w = { x: 0, y: 3, z: -80, bucket: M.bankCap(20), t: 0 };
+  for (let i = 1; i <= 60; i++) assert.strictEqual(M.acceptStep(w, 0, 3, -80, i / 60, 20), true, 'stale sample ' + i);
+  assert.strictEqual(M.acceptStep(w, 0, 3, -60, 1 + 1 / 60, 20), true, '20 studs caught up after a 1 s stall is accepted');
+  assert.strictEqual(w.z, -60);
+});
+test('replication stalls longer than MaxStallSeconds do not fund an unlimited catch-up', () => {
+  const w = { x: 0, y: 3, z: -80, bucket: M.bankCap(20), t: 0 };
+  for (let i = 1; i <= 60 * 5; i++) M.acceptStep(w, 0, 3, -80, i / 60, 20);
+  assert.strictEqual(M.acceptStep(w, 0, 3, -80 + 60, 5 + 1 / 60, 20), false, '60 studs after a 5 s stall is refused');
+  assert.ok(w.bucket <= M.bankCap(20));
+  assert.strictEqual(M.acceptStep(w, 0, 3, -80 + 20, 5 + 2 / 60, 20), true, 'a stall-sized catch-up is still honoured');
 });
 test('a runner who stands still is captured; a slow level-0 runner at D=250 loses, level 6 wins', () => {
   assert.strictEqual(runWith(60, 0, (t, p) => [p.x, p.y, p.z]).out.done, 'captured');
@@ -709,6 +722,20 @@ test('capture of a non-Common run still describes rarity and wall name (item sur
   assert.ok(!/local pending = rec\.logic\.pending/.test(sv));
   // The rarity -> wall/color lookup that describe() and the client use exists for every rarity.
   for (const r of M.C.rarity) assert.ok(M.C.wallNames[r.name], r.name);
+});
+test('ChaseHud escape readouts stack in a UIListLayout (no overlap) and every width is scale-based with a cap', () => {
+  const h = read('src/client/ChaseHud.luau');
+  assert.ok(/UIListLayout/.test(h) && /RunStack/.test(h));
+  assert.ok(!/UDim2\.fromOffset\((3|4|5)\d\d,/.test(h), 'no fixed 300-500 px widths');
+  assert.ok(/UISizeConstraint/.test(h));
+});
+test('placeLimiter is module level and forgotten on PlayerRemoving', () => {
+  const sv = read('src/server/ChaseService.luau');
+  assert.ok(/^local placeLimiter = /m.test(sv) && /placeLimiter:forget\(p\)/.test(sv));
+});
+test('Reveal disables controls AFTER cinematic() (cinematic recovers an active camera and re-enables them)', () => {
+  const c = read('src/client/ChaseClient.luau');
+  assert.ok(c.indexOf('CameraRig.cinematic(') < c.indexOf('CameraRig.setControlsEnabled(false)'));
 });
 test('creature is rolled on impact (Reveal), not at release', () => {
   const sv = read('src/server/ChaseService.luau');

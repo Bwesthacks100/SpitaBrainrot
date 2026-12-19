@@ -84,7 +84,7 @@ return function(): number
 
 	-- Movement validation and placement
 	local w = { x = 0, y = 3, z = 0, bucket = 0, t = 0 }
-	check("idle then teleport refused", ChaseMath.acceptStep(w, 0, 3, 0, 5, 20) and not ChaseMath.acceptStep(w, 0, 3, -(Config.Chase.ProgressSlack + 1), 5.001, 20))
+	check("idle then teleport refused", ChaseMath.acceptStep(w, 0, 3, 0, 5, 20) and not ChaseMath.acceptStep(w, 0, 3, -(ChaseMath.bankCap(20) + 1), 5.001, 20))
 	check("off-world refused", not ChaseMath.acceptStep(w, 10000, 3, 0, 5.002, 20) and not ChaseMath.acceptStep(w, 0, 10000, 0, 5.003, 20))
 	local pp = profile()
 	table.insert(pp.inventory, item("pl"))

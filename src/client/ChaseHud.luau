@@ -31,6 +31,8 @@ local panelTip: TextLabel
 local placeButton: TextButton
 local sound: Sound
 local panelToken = 0
+local PANEL_SIZE = UDim2.new(0.92, 0, 0, 250)
+local BANNER_SIZE = UDim2.new(0.95, 0, 0, 60)
 local itemId: string? = nil -- the creature the success panel offers to place
 local placeCallback: ((string) -> ())? = nil
 
@@ -60,18 +62,41 @@ function ChaseHud.build()
 	runFrame.Visible = false
 	runFrame.Parent = gui
 
-	distLabel = text(runFrame, UDim2.fromOffset(360, 36), UDim2.fromScale(0.5, 0.16), 28)
-	gapLabel = text(runFrame, UDim2.fromOffset(360, 28), UDim2.fromScale(0.5, 0.21), 22)
-	arrow = text(runFrame, UDim2.fromOffset(60, 60), UDim2.fromScale(0.5, 0.26), 54)
+	-- Responsive: the three readouts stack in a list so they can never overlap, whatever the
+	-- viewport. They sit below the launch counter (top 8-15%) and scale down on short screens.
+	local stack = Instance.new("Frame")
+	stack.Name = "RunStack"
+	stack.BackgroundTransparency = 1
+	stack.AnchorPoint = Vector2.new(0.5, 0)
+	stack.Position = UDim2.fromScale(0.5, 0.2)
+	stack.Size = UDim2.new(0.9, 0, 0, 124)
+	stack.Parent = runFrame
+	local list = Instance.new("UIListLayout")
+	list.FillDirection = Enum.FillDirection.Vertical
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Padding = UDim.new(0, 2)
+	list.Parent = stack
+	local stackCap = Instance.new("UISizeConstraint")
+	stackCap.MaxSize = Vector2.new(420, 124)
+	stackCap.Parent = stack
+	local function row(order: number, height: number, size: number): TextLabel
+		local t = text(stack, UDim2.new(1, 0, 0, height), UDim2.new(), size)
+		t.LayoutOrder = order
+		t.AnchorPoint = Vector2.zero
+		t.TextScaled = true
+		return t
+	end
+	distLabel = row(1, 32, 28)
+	gapLabel = row(2, 24, 22)
+	arrow = row(3, 40, 40)
 	arrow.Text = "▲"
-	arrow.AnchorPoint = Vector2.new(0.5, 0.5)
 
 	local bar = Instance.new("Frame")
-	bar.AnchorPoint = Vector2.new(0.5, 1)
-	bar.Position = UDim2.fromScale(0.5, 0.94)
-	bar.Size = UDim2.fromOffset(420, 22)
+	bar.LayoutOrder = 4 -- in the top stack: the bottom corners belong to touch controls
+	bar.Size = UDim2.new(1, 0, 0, 18)
 	bar.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
-	bar.Parent = runFrame
+	bar.Parent = stack
 	Instance.new("UICorner", bar).CornerRadius = UDim.new(0, 11)
 	Instance.new("UIStroke", bar).Thickness = 3
 	barFill = Instance.new("Frame")
@@ -81,32 +106,41 @@ function ChaseHud.build()
 	barFill.Parent = bar
 	Instance.new("UICorner", barFill).CornerRadius = UDim.new(0, 11)
 
-	banner = text(gui, UDim2.fromOffset(520, 60), UDim2.fromScale(0.5, 0.3), 48)
+	banner = text(gui, UDim2.new(0.95, 0, 0, 60), UDim2.fromScale(0.5, 0.3), 48)
+	banner.TextScaled = true
+	Instance.new("UISizeConstraint", banner).MaxSize = Vector2.new(520, 60)
 	banner.Visible = false
-	sub = text(gui, UDim2.fromOffset(520, 30), UDim2.fromScale(0.5, 0.3), 24)
+	sub = text(gui, UDim2.new(0.95, 0, 0, 30), UDim2.fromScale(0.5, 0.3), 24)
+	sub.TextScaled = true
 	sub.Position = UDim2.new(0.5, 0, 0.3, 64)
 	sub.Visible = false
-	big = text(gui, UDim2.fromOffset(400, 140), UDim2.fromScale(0.5, 0.4), 120)
+	big = text(gui, UDim2.new(0.8, 0, 0, 140), UDim2.fromScale(0.5, 0.35), 120)
+	big.TextScaled = true
+	Instance.new("UISizeConstraint", big).MaxSize = Vector2.new(400, 140)
 	big.Visible = false
 
 	panel = Instance.new("Frame")
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.45)
-	panel.Size = UDim2.fromOffset(380, 250)
+	panel.Size = PANEL_SIZE
+	Instance.new("UISizeConstraint", panel).MaxSize = Vector2.new(380, 250)
 	panel.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
 	panel.Visible = false
 	panel.Parent = gui
 	Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 18)
 	Instance.new("UIStroke", panel).Thickness = 4
-	panelTitle = text(panel, UDim2.new(1, -20, 0, 44), UDim2.fromOffset(190, 14), 34)
-	panelRarity = text(panel, UDim2.new(1, -20, 0, 36), UDim2.fromOffset(190, 66), 28)
-	panelIncome = text(panel, UDim2.new(1, -20, 0, 30), UDim2.fromOffset(190, 108), 22)
-	panelTip = text(panel, UDim2.new(1, -30, 0, 60), UDim2.fromOffset(190, 150), 20)
+	panelTitle = text(panel, UDim2.new(1, -20, 0, 44), UDim2.new(0.5, 0, 0, 14), 34)
+	panelRarity = text(panel, UDim2.new(1, -20, 0, 36), UDim2.new(0.5, 0, 0, 66), 28)
+	panelIncome = text(panel, UDim2.new(1, -20, 0, 30), UDim2.new(0.5, 0, 0, 108), 22)
+	panelTip = text(panel, UDim2.new(1, -30, 0, 60), UDim2.new(0.5, 0, 0, 150), 20)
 	panelTip.TextWrapped = true
+	for _, l in { panelTitle, panelRarity, panelIncome } do
+		l.TextScaled = true -- fits narrow phones
+	end
 	placeButton = Instance.new("TextButton")
 	placeButton.AnchorPoint = Vector2.new(0.5, 1)
 	placeButton.Position = UDim2.new(0.5, 0, 1, -16)
-	placeButton.Size = UDim2.fromOffset(300, 44)
+	placeButton.Size = UDim2.new(0.9, 0, 0, 44)
 	placeButton.Font = Enum.Font.FredokaOne
 	placeButton.TextSize = 20
 	placeButton.Text = "Place on your base"
@@ -167,8 +201,8 @@ function ChaseHud.reveal(state: Types.RunState, reduced: boolean)
 	flash(banner, (state.rarity or "") .. "!", style.Color, Config.Chase.RevealSeconds)
 	flash(sub, state.creature or "", Color3.new(1, 1, 1), Config.Chase.RevealSeconds)
 	if not reduced then
-		banner.Size = UDim2.fromOffset(100, 12)
-		TweenService:Create(banner, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(520, 60) }):Play()
+		banner.Size = UDim2.new(0.2, 0, 0, 12)
+		TweenService:Create(banner, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = BANNER_SIZE }):Play()
 	end
 end
 
@@ -248,8 +282,8 @@ function ChaseHud.success(state: Types.RunState, reduced: boolean)
 	placeButton.BackgroundColor3 = Color3.fromRGB(60, 160, 90)
 	placeButton.Visible = true
 	if not reduced then
-		panel.Size = UDim2.fromOffset(120, 80)
-		TweenService:Create(panel, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(380, 250) }):Play()
+		panel.Size = UDim2.new(0.3, 0, 0, 80)
+		TweenService:Create(panel, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = PANEL_SIZE }):Play()
 	end
 end
 
@@ -257,7 +291,7 @@ function ChaseHud.captured(state: Types.RunState, reduced: boolean)
 	openPanel("SPLAT!", Color3.fromRGB(255, 100, 80))
 	panelRarity.Text, panelRarity.TextColor3 = ("%s caught you"):format(state.wallName or "The wall"), Color3.new(1, 1, 1)
 	panelIncome.Text = "The creature got away. Try again!"
-	panel.Size = UDim2.fromOffset(380, 250)
+	panel.Size = PANEL_SIZE
 	panelTip.Text = if state.suggestion == "speed"
 		then "Tip: buy a speed upgrade, or spit a shorter shot."
 		else "Tip: a shorter shot gives you a slower wall."
@@ -266,8 +300,8 @@ function ChaseHud.captured(state: Types.RunState, reduced: boolean)
 	placeButton.Visible = false
 	if not reduced then
 		-- Cartoon squash: flattened and wide, then bouncing up to size.
-		panel.Size = UDim2.fromOffset(520, 60)
-		TweenService:Create(panel, TweenInfo.new(0.5, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(380, 250) }):Play()
+		panel.Size = UDim2.new(0.98, 0, 0, 60)
+		TweenService:Create(panel, TweenInfo.new(0.5, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), { Size = PANEL_SIZE }):Play()
 	end
 end
 

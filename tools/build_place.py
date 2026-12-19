@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+# Builds build/SpitABrainrot.rbxlx from src/ (same layout as default.project.json) plus the
+# Studio specs, for machines without Rojo. Open the result in Studio; nothing is published.
+import os,sys
+root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+n=[0]
+def rid():
+    n[0]+=1; return 'RBX%032X'%n[0]
+def esc(s): return s.replace(']]>',']]]]><![CDATA[>')
+def script(name,cls,src,extra=''):
+    return f'<Item class="{cls}" referent="{rid()}"><Properties><string name="Name">{name}</string>{extra}<ProtectedString name="Source"><![CDATA[{esc(src)}]]></ProtectedString></Properties></Item>'
+def folder(name,children):
+    return f'<Item class="Folder" referent="{rid()}"><Properties><string name="Name">{name}</string></Properties>{"".join(children)}</Item>'
+def svc(cls,children,name=None):
+    return f'<Item class="{cls}" referent="{rid()}"><Properties><string name="Name">{name or cls}</string></Properties>{"".join(children)}</Item>'
+def load(d,kind):
+    out=[]
+    for f in sorted(os.listdir(os.path.join(root,d))):
+        src=open(os.path.join(root,d,f)).read()
+        if f.endswith('.server.luau'): out.append(script(f[:-12],'Script',src,'<token name="RunContext">0</token>'))
+        elif f.endswith('.client.luau'): out.append(script(f[:-12],'LocalScript',src))
+        elif f.endswith('.luau'): out.append(script(f[:-5],'ModuleScript',src))
+    return out
+rs=svc('ReplicatedStorage',[folder('Shared',load('src/shared','m'))])
+specs=[script('ChaseSpec','ModuleScript',open(root+'/tests/studio/Chase.spec.luau').read()),script('LaunchSpec','ModuleScript',open(root+'/tests/studio/Launch.spec.luau').read())]
+sss=svc('ServerScriptService',[folder('Server',load('src/server','m'))]+specs)
+sps=svc('StarterPlayer',[svc('StarterPlayerScripts',[folder('Client',load('src/client','m'))])])
+ws=svc('Workspace',[])
+xml='<roblox version="4">'+ws+rs+sss+sps+svc('StarterGui',[])+svc('Lighting',[])+'</roblox>'
+out=os.path.join(root,'build','SpitABrainrot.rbxlx')
+os.makedirs(os.path.dirname(out),exist_ok=True)
+open(out,'w').write(xml)
+print(out,len(xml))

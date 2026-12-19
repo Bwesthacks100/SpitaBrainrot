@@ -78,7 +78,7 @@ function release(st, now, claimed, onPad, power, level) {
 
 // ---- ChaseMath mirror (src/shared/ChaseMath.luau) ----
 C.chase = Object.fromEntries(['CountdownSeconds', 'RevealSeconds', 'WallSpawnOffset', 'WallWidth',
-  'TieEpsilon', 'ProgressSlack', 'SpeedTolerance', 'RegionHalfWidth', 'RegionMaxY', 'CaptureSeconds', 'ShakeDistance', 'ProximityDistance', 'ClaimRateCount']
+  'TieEpsilon', 'ProgressSlack', 'MaxStallSeconds', 'SpeedTolerance', 'RegionHalfWidth', 'RegionMaxY', 'CaptureSeconds', 'ShakeDistance', 'ProximityDistance', 'ClaimRateCount']
   .map((k) => [k, num(k)]));
 C.alleyWidth = num('AlleyWidth');
 C.safeLineZ = num('SafeLineZ');
@@ -104,16 +104,18 @@ function crossingTime(s0, t0, s1, t1, line) {
 const decide = (tr, tw, eps) => (tr <= tw + eps ? 'success' : 'captured');
 const isCaught = (gap, w, eps) => gap < -w * eps;
 // Mirror of ChaseMath.acceptStep: leaky movement budget against the last ACCEPTED position.
+const bankCap = (speed) => C.chase.ProgressSlack + speed * C.chase.MaxStallSeconds;
 function acceptStep(w, x, y, z, t, speed) {
   const c = C.chase;
+  const cap = bankCap(speed);
   const allowance = w.bucket + speed * c.SpeedTolerance * Math.max(t - w.t, 0);
-  w.bucket = Math.min(allowance, c.ProgressSlack);
+  w.bucket = Math.min(allowance, cap);
   w.t = t;
   if (![x, y, z].every(Number.isFinite)) return false;
   if (Math.abs(x) > c.RegionHalfWidth || y > c.RegionMaxY || y < -10) return false;
   const d = Math.hypot(x - w.x, z - w.z);
   if (d > allowance) return false;
-  w.bucket = Math.min(allowance - d, c.ProgressSlack); w.x = x; w.y = y; w.z = z;
+  w.bucket = Math.min(allowance - d, cap); w.x = x; w.y = y; w.z = z;
   return true;
 }
 // Mirror of stepEscape's decision core. `home` is the safe line z; s = (home - z) in alley terms
@@ -132,7 +134,7 @@ function stepEscapeMirror(rec, x, y, z, t) {
 function newEscape(landing, level, impactZ) {
   const wallSpeed_ = wallSpeed(landing), start = wallStart(landing);
   return { v: runnerSpeed(level), wallSpeed: wallSpeed_, wallStart: start, wallTime: wallCrossTime(start, wallSpeed_, 0),
-    walker: { x: 0, y: 3, z: impactZ, bucket: C.chase.ProgressSlack, t: 0 }, prevS: landing, prevT: 0 };
+    walker: { x: 0, y: 3, z: impactZ, bucket: bankCap(runnerSpeed(level)), t: 0 }, prevS: landing, prevT: 0 };
 }
 // Mirror of ChaseService.enterPhase position effects (Reveal at origin, Countdown/Escape at impact).
 function applyPhaseEntry(pos, phase, origin, impact) {
@@ -224,6 +226,6 @@ function migrateProfile(raw) {
 
 module.exports = {
   wallSpeedFor, wallStart, wallPos, wallCrossTime, gapOf, progress, crossingTime, decide, isCaught,
-  suggestion, pickCreature, proximity, applyPhaseEntry, acceptStep, stepEscapeMirror, newEscape, placeItem, canMove, isLive, newRun, beginRun, cancelRun, launchRun, advance, resolve,
+  suggestion, pickCreature, proximity, bankCap, applyPhaseEntry, acceptStep, stepEscapeMirror, newEscape, placeItem, canMove, isLive, newRun, beginRun, cancelRun, launchRun, advance, resolve,
   settle, finishRun, clearCooldown, migrateProfile, C, ORDER, meterValue, tierForMeter, distance, wallSpeed, runnerSpeed, lead, spareSeconds,
   riskLabel, rarityFor, isOnPad, predict, newState, begin, cancel, release, flightTime };

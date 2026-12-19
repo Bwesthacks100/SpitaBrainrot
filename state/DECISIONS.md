@@ -29,3 +29,6 @@ Record date, task, choice, reason, affected files and any superseded choice.
 - 2026-12-18 | 03 | Review (Rex): Countdown and Escape entry re-place the frozen avatar at the impact point | skipped Reveal frames | ChaseService.placeAtImpact
 - 2026-12-18 | 03 | Review (Ula): acceptStep allowance = banked spare (<=12) + WalkSpeed*elapsed interval; bank re-capped after each step | honest hitches must not roll back | ChaseMath.acceptStep
 - 2026-12-18 | 03 | DataService.realBackend pcalls GetDataStore; unavailable DataStore (unpublished place) yields a read-only session | found in Studio runtime test | DataService
+- 2026-12-18 | 03 | Review (Dee): bank cap = ProgressSlack(4) + speed*MaxStallSeconds(1.0), so honest replication stalls up to 1 s catch up; idle-teleport reach is bounded by the same cap (~24 studs at speed 20) | stale-sample catch-up | ChaseMath.bankCap
+- 2026-12-18 | 03 | Review (Dee): HUD readouts and the progress bar live in one top UIListLayout stack; all widths scale-based | phone landscape/portrait; bottom corners are touch controls | ChaseHud
+- 2026-12-18 | 03 | tools/build_place.py + npm run build:place generate an .rbxlx from src/ without Rojo | Studio verification without Rojo | tools, package.json

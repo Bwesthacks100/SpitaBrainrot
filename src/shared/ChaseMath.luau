@@ -81,6 +81,12 @@ function ChaseMath.home(): Vector3
 	return Vector3.new(pad.X, pad.Y, Config.World.SafeLineZ)
 end
 
+-- Largest spare allowance that can be banked. It covers a bounded replication stall (the server
+-- keeps sampling a stale position while the client keeps running) and nothing longer.
+function ChaseMath.bankCap(speed: number): number
+	return Config.Chase.ProgressSlack + speed * Config.Chase.MaxStallSeconds
+end
+
 export type Walker = { x: number, y: number, z: number, bucket: number, t: number }
 
 -- Movement validation against the previous ACCEPTED position. The budget refills at
@@ -94,7 +100,8 @@ function ChaseMath.acceptStep(w: Walker, x: number, y: number, z: number, t: num
 	-- Allowance = banked spare (never above the cap) + the travel WalkSpeed authorises for the whole
 	-- elapsed interval, so an honest long sampling gap is not punished while idle time cannot be banked.
 	local allowance = w.bucket + speed * C.SpeedTolerance * dt
-	w.bucket = math.min(allowance, C.ProgressSlack)
+	local cap = ChaseMath.bankCap(speed)
+	w.bucket = math.min(allowance, cap)
 	if not (Util.isFiniteNumber(x) and Util.isFiniteNumber(y) and Util.isFiniteNumber(z)) then
 		return false
 	end
@@ -105,7 +112,7 @@ function ChaseMath.acceptStep(w: Walker, x: number, y: number, z: number, t: num
 	if d > allowance then
 		return false
 	end
-	w.bucket = math.min(allowance - d, C.ProgressSlack)
+	w.bucket = math.min(allowance - d, cap)
 	w.x, w.y, w.z = x, y, z
 	return true
 end
