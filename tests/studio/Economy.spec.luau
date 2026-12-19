@@ -12,6 +12,7 @@ local WorldData = require(RS.Shared.WorldData)
 local CreatureModel = require(RS.Shared.CreatureModel)
 local EconomyLogic = require(SSS.Server.EconomyLogic)
 local DataService = require(SSS.Server.DataService)
+local HttpService = game:GetService("HttpService")
 
 return function(): number
 	local failures = 0
@@ -119,6 +120,82 @@ return function(): number
 	check("catalog fields resolve", resolved)
 	local iconOk, icon = pcall(CreatureModel.icon, WorldData.roster[1])
 	check("icon builds", iconOk and (icon :: ViewportFrame):FindFirstChildOfClass("Camera") ~= nil)
+
+	-- Persistence boundary: the real DataService load/save/release against an injected backend that
+	-- serialises through JSON like a DataStore (string keys, no sparse arrays, no shared tables).
+	do
+		local store: { [string]: string } = {}
+		DataService.setBackend({
+			update = function(key, fn)
+				local old: any = if store[key] then HttpService:JSONDecode(store[key]) else nil
+				local new = fn(old)
+				if new == nil then
+					return true, old
+				end
+				store[key] = HttpService:JSONEncode(new)
+				return true, HttpService:JSONDecode(store[key])
+			end,
+		})
+		local user = { UserId = -77 } :: any
+		-- a stored v2 profile (as written by the previous version) loads and migrates
+		store["player_-77"] = HttpService:JSONEncode({ profile = { version = 2, money = 500, power = 14, speedLevel = 2, bestDistance = 40, settings = { reducedCameraMotion = false }, lastLogout = 0,
+			inventory = { { id = "m1", creature = "Toasty Toado", rarity = "Common", distance = 5, acquired = 1, placed = true } } } })
+		local e1 = DataService.load(user)
+		local p1: any = e1.profile
+		check("persist: v2 record migrates on load", not e1.loadFailed and p1.version == 3 and p1.placements["1"] == "m1" and p1.power == 14)
+		table.insert(p1.inventory, { id = "m2", creature = "Flamingo Fridge", rarity = "Rare", distance = 5, acquired = 1, mutation = "Golden", favorite = true })
+		EconomyLogic.place(p1, "m2", 5)
+		p1.money = 1e6
+		EconomyLogic.buyUpgrade(p1, "Income", 5)
+		EconomyLogic.buyUpgrade(p1, "Power", 5)
+		EconomyLogic.buyUpgrade(p1, "Base", 1)
+		EconomyLogic.accrue(p1, 9)
+		EconomyLogic.equipSpit(p1, "basic")
+		p1.offline.pending = 1234
+		DataService.markDirty(user)
+		local function same(x: any, y: any): boolean -- deep equality, numbers within float noise (DataStore JSON)
+			if type(x) == "number" and type(y) == "number" then
+				return math.abs(x - y) <= 1e-9 * math.max(1, math.abs(x))
+			elseif type(x) == "table" and type(y) == "table" then
+				for k, v in x do
+					if not same(v, y[k]) then
+						return false
+					end
+				end
+				for k in y do
+					if x[k] == nil then
+						return false
+					end
+				end
+				return true
+			end
+			return x == y
+		end
+		local before: any = { placements = p1.placements, padCash = p1.padCash, upgrades = p1.upgrades, inventory = p1.inventory, baseLevel = p1.baseLevel, money = p1.money, power = p1.power }
+		before = HttpService:JSONDecode(HttpService:JSONEncode(before)) -- detach from the live profile
+		DataService.release(user) -- saves, stamps lastLogout, drops the lock
+		local e2 = DataService.load(user)
+		local p2: any = e2.profile
+		local after: any = { placements = p2.placements, padCash = p2.padCash, upgrades = p2.upgrades, inventory = p2.inventory, baseLevel = p2.baseLevel, money = p2.money, power = p2.power }
+		check("persist: placements, pad cash, upgrades, inventory, base level, money survive rejoin", same(before, after) and p2.baseLevel == 2 and p2.upgrades.Income == 5 and p2.padCash["5"] ~= nil)
+		check("persist: favourite and mutation survive", p2.inventory[2].favorite == true and p2.inventory[2].mutation == "Golden")
+		check("persist: logout time stamped", p2.lastLogout > 0)
+		p2.lastLogout = os.time() - 24 * 3600
+		local acc = EconomyLogic.accountOffline(p2, os.time())
+		local pending = p2.offline.pending
+		check("persist: offline accounted after rejoin", acc.ok and pending > 1234)
+		local claim = EconomyLogic.claimOffline(p2, os.time())
+		DataService.markDirty(user)
+		DataService.release(user)
+		local e3 = DataService.load(user)
+		local p3: any = e3.profile
+		check("persist: claim stamp survives and the claim cannot repeat", claim.ok and p3.offline.pending == 0 and p3.offline.claimedAt > 0 and not EconomyLogic.claimOffline(p3, os.time()).ok)
+		-- the second release stamped a new logout time: it is accounted once, then never again
+		local first = EconomyLogic.accountOffline(p3, os.time() + 3600)
+		check("persist: each logout is accounted once", first.ok and not EconomyLogic.accountOffline(p3, os.time() + 99999).ok)
+		DataService.release(user)
+		DataService.setBackend(nil)
+	end
 
 	-- World
 	check("roster >= 100", #WorldData.roster >= 100)

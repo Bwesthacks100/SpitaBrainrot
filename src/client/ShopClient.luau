@@ -299,14 +299,16 @@ local function buildManage()
 	local sizes = row(36)
 	local lay = Instance.new("UIListLayout")
 	lay.FillDirection = Enum.FillDirection.Horizontal
+	lay.SortOrder = Enum.SortOrder.LayoutOrder
 	lay.Padding = UDim.new(0, 4)
 	lay.Parent = sizes
-	for _, step in STEPS do
+	for index, step in STEPS do
 		bulkButtons[tostring(step)] = button(sizes, if step == "MAX" then "MAX" else "+" .. tostring(step), UDim2.new(0.19, 0, 1, 0), if step == bulk then GOOD else BAD, function()
 			bulk = step
 			builtKey = ""
 			ShopClient.render()
 		end)
+		bulkButtons[tostring(step)].LayoutOrder = index
 	end
 	for _, kind in BASE_KINDS do
 		local r = row(48)
@@ -437,15 +439,17 @@ function ShopClient.build()
 	rowF.Parent = shopFrame
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.SortOrder = Enum.SortOrder.LayoutOrder -- by default children sort by Name ("+1", "+10", "+25", "+5", "MAX")
 	layout.Padding = UDim.new(0, 4)
 	layout.Parent = rowF
-	for _, step in STEPS do
+	for index, step in STEPS do
 		local b = button(rowF, "", UDim2.new(0.2, -4, 1, 0), BAD, function()
 			if openKind then
 				request("upgrade", openKind, step)
 			end
 		end)
 		b.Name = tostring(step)
+		b.LayoutOrder = index
 		b.TextSize = 14
 		shopButtons[tostring(step)] = b
 	end

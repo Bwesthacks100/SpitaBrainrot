@@ -1404,5 +1404,12 @@ test('walk-over rate and idle animation distance are Config values used by both 
   assert.ok(/<= Config\.World\.IdleAnimateDistance/.test(an) && !/MaxDistance = 140/.test(an));
 });
 
+test('shop and size buttons keep the +1/+5/+10/+25/MAX order (LayoutOrder, not name order)', () => {
+  const c = read('src/client/ShopClient.luau');
+  assert.strictEqual((c.match(/SortOrder = Enum\.SortOrder\.LayoutOrder/g) || []).length >= 3, true, 'manager list and both button rows');
+  assert.ok(/for index, step in STEPS do[\s\S]*?b\.LayoutOrder = index/.test(c) && /bulkButtons\[tostring\(step\)\]\.LayoutOrder = index/.test(c));
+  const byName = ['+1', '+5', '+10', '+25', 'MAX'].sort(); assert.notDeepStrictEqual(byName, ['+1', '+5', '+10', '+25', 'MAX'], 'name order would scramble them');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
