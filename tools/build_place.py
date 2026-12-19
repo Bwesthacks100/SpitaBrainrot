@@ -22,7 +22,7 @@ def load(d,kind):
         elif f.endswith('.luau'): out.append(script(f[:-5],'ModuleScript',src))
     return out
 rs=svc('ReplicatedStorage',[folder('Shared',load('src/shared','m'))])
-specs=[script('ChaseSpec','ModuleScript',open(root+'/tests/studio/Chase.spec.luau').read()),script('LaunchSpec','ModuleScript',open(root+'/tests/studio/Launch.spec.luau').read()),script('EconomySpec','ModuleScript',open(root+'/tests/studio/Economy.spec.luau').read()),script('InterfaceSpec','ModuleScript',open(root+'/tests/studio/Interface.spec.luau').read()),script('ProgressionSpec','ModuleScript',open(root+'/tests/studio/Progression.spec.luau').read())]
+specs=[script('ChaseSpec','ModuleScript',open(root+'/tests/studio/Chase.spec.luau').read()),script('LaunchSpec','ModuleScript',open(root+'/tests/studio/Launch.spec.luau').read()),script('EconomySpec','ModuleScript',open(root+'/tests/studio/Economy.spec.luau').read()),script('InterfaceSpec','ModuleScript',open(root+'/tests/studio/Interface.spec.luau').read()),script('ProgressionSpec','ModuleScript',open(root+'/tests/studio/Progression.spec.luau').read()),script('SocialSpec','ModuleScript',open(root+'/tests/studio/Social.spec.luau').read())]
 sss=svc('ServerScriptService',[folder('Server',load('src/server','m'))]+specs)
 sps=svc('StarterPlayer',[svc('StarterPlayerScripts',[folder('Client',load('src/client','m'))])])
 ws=svc('Workspace',[])

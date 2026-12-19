@@ -32,6 +32,13 @@ local function findItem(profile: Types.Profile, id: any): (Types.InventoryItem?,
 	return nil, nil
 end
 
+-- Lifetime earnings feed the leaderboard and achievements (records exist on every v5 profile).
+local function earned(profile: Types.Profile, amount: number)
+	if profile.records and amount > 0 then
+		profile.records.lifetimeMoney += amount
+	end
+end
+
 -- Room for one more creature (Storage upgrade). Checked when a run starts.
 function EconomyLogic.hasRoom(profile: Types.Profile): boolean
 	return EconomyMath.hasRoom(#profile.inventory, profile.upgrades.Storage or 0)
@@ -103,6 +110,9 @@ function EconomyLogic.place(profile: Types.Profile, itemId: any, pad: any): Resu
 	if padOf(profile, item.id) then
 		return fail("already_placed")
 	end
+	if item.reserved then
+		return fail("reserved")
+	end
 	local target: number?
 	if pad == nil then
 		target = firstFree(profile)
@@ -156,6 +166,7 @@ function EconomyLogic.unplace(profile: Types.Profile, pad: any): Result
 	end
 	local cash = profile.padCash[k] or 0
 	profile.money += cash
+	earned(profile, cash)
 	profile.padCash[k] = nil
 	profile.placements[k] = nil
 	local item = findItem(profile, id)
@@ -176,6 +187,7 @@ function EconomyLogic.collect(profile: Types.Profile, pad: any): Result
 		return fail("nothing")
 	end
 	profile.money += cash
+	earned(profile, cash)
 	profile.padCash[k] = nil
 	return { ok = true, collected = cash }
 end
@@ -216,15 +228,20 @@ function EconomyLogic.sell(profile: Types.Profile, itemId: any): Result
 	if item.favorite then
 		return fail("favorite")
 	end
+	if item.reserved then
+		return fail("reserved")
+	end
 	local price = EconomyMath.sellPrice(item.rarity, item.mutation)
 	local k = padOf(profile, item.id)
 	if k then
 		profile.money += profile.padCash[k] or 0
+		earned(profile, profile.padCash[k] or 0)
 		profile.padCash[k] = nil
 		profile.placements[k] = nil
 	end
 	table.remove(profile.inventory, index)
 	profile.money += price
+	earned(profile, price)
 	return { ok = true, price = price }
 end
 
@@ -273,6 +290,7 @@ function EconomyLogic.accrue(profile: Types.Profile, dt: number): number
 	local floor = Config.Economy.StarterIncome
 	if total < floor then
 		profile.money += (floor - total) * dt
+		earned(profile, (floor - total) * dt)
 	end
 	return total
 end
@@ -311,6 +329,7 @@ function EconomyLogic.claimOffline(profile: Types.Profile, now: number): Result
 	local amount = off.pending
 	local away = off.away
 	profile.money += amount
+	earned(profile, amount)
 	off.pending = 0
 	off.claimedAt = now
 	return { ok = true, amount = amount, away = away, cappedSeconds = math.min(away, EconomyMath.offlineCapSeconds()) }

@@ -16,6 +16,7 @@ local Types = require(Shared:WaitForChild("Types"))
 local SettingsLogic = require(Shared:WaitForChild("SettingsLogic"))
 local TutorialLogic = require(Shared:WaitForChild("TutorialLogic"))
 local WorldData = require(Shared:WaitForChild("WorldData"))
+local SocialMath = require(Shared:WaitForChild("SocialMath"))
 
 local DataService = {}
 
@@ -68,7 +69,9 @@ function DataService.defaultProgression(): Types.Progression
 end
 
 function DataService.defaultProfile(): Types.Profile
+	local social = SocialMath.defaults()
 	return {
+		records = social.records, achievements = social.achievements, mailbox = social.mailbox, transfers = social.transfers, trades = social.trades, social = social.social,
 		version = Config.Data.Version,
 		money = 0,
 		power = Config.Balance.StartPower,
@@ -142,6 +145,19 @@ local migrations: { [number]: (any) -> () } = {
 	end,
 }
 
+-- v4 -> v5: social fields. The records start from what the profile already proves: the best spit and
+-- the creatures owned; every existing field is kept as it is.
+migrations[4] = function(raw)
+	SocialMath.clean(raw)
+	if type(raw.inventory) == "table" then
+		for _, item in raw.inventory do
+			if type(item) == "table" and Util.isFiniteNumber(item.distance) then
+				raw.records.longestSpit = math.max(raw.records.longestSpit, item.distance)
+			end
+		end
+	end
+end
+
 function DataService.migrate(raw: any): Types.Profile?
 	if type(raw) ~= "table" then
 		return nil
@@ -168,6 +184,7 @@ function DataService.migrate(raw: any): Types.Profile?
 			raw[k] = Util.deepCopy(v)
 		end
 	end
+	SocialMath.clean(raw)
 	raw.settings = SettingsLogic.clean(raw.settings)
 	raw.tutorial = TutorialLogic.clean(raw.tutorial)
 	local pr = raw.progression
@@ -270,6 +287,24 @@ end
 function DataService.get(player: Player): Types.Profile?
 	local e = entries[player]
 	return e and e.profile or nil
+end
+
+-- Reads another player's stored profile without writing or locking (used to see how a transfer ended).
+-- Returns the migrated profile, nil when there is none, or false when the read failed.
+function DataService.peek(userId: number): any
+	local b = backend or realBackend()
+	local seen: any = nil
+	local ok = b.update(keyFor(userId), function(old)
+		seen = old
+		return nil -- cancel: a peek never writes
+	end)
+	if not ok then
+		return false
+	end
+	if type(seen) ~= "table" or type(seen.profile) ~= "table" then
+		return nil
+	end
+	return DataService.migrate(Util.deepCopy(seen.profile)) or false
 end
 
 function DataService.isReadOnly(player: Player): boolean

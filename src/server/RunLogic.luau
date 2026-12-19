@@ -10,6 +10,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local ChaseMath = require(Shared:WaitForChild("ChaseMath"))
 local Types = require(Shared:WaitForChild("Types"))
 local ProgressionLogic = require(script.Parent:WaitForChild("ProgressionLogic"))
+local SocialLogic = require(script.Parent:WaitForChild("SocialLogic"))
 
 export type State = {
 	phase: Types.RunPhase,
@@ -158,6 +159,7 @@ function RunLogic.settle(s: State, profile: Types.Profile, runId: number, outcom
 		ProgressionLogic.discover(profile, pending, os.time()) -- the index keeps it even after a sale
 		awarded = pending
 	end
+	SocialLogic.noteRun(profile, outcome, awarded) -- escapes, capture streak and the longest brought-home spit
 	return { ok = true, outcome = outcome, awarded = awarded }
 end
 

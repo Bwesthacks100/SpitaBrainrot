@@ -25,6 +25,10 @@ local NAMES = {
 	"ProgressionReply", -- server -> client (action: string, ok: boolean, reason: string?, data: table?)
 	"ProgressionSync", -- server -> client (ProgressionLogic.snapshot); display only
 	"UiRequest", -- client -> server (action: "sync" | "setting" | "tutorial", a: any, b: any); validated and rate-limited
+	"SocialRequest", -- client -> server (action: string, a: any, b: any); invitations, offers, approvals, gifts, mailbox, visits, boards
+	"SocialReply", -- server -> client (action: string, ok: boolean, reason: string?, data: table?)
+	"SocialSync", -- server -> client (SocialService snapshot); display only
+	"SocialAnnounce", -- server -> clients (kind: string, text: string, data: table?); rare finds, achievements, server and global alerts
 	"UiSync", -- server -> client ({ settings = Types.Settings, tutorial = Types.Tutorial }); display only
 }
 

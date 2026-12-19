@@ -68,7 +68,7 @@ return function(): number
 		return HttpService:JSONDecode(HttpService:JSONEncode(t))
 	end
 
-	check("default profile has progression and an empty index", DataService.defaultProfile().progression.rebirths == 0 and next(DataService.defaultProfile().discovered) == nil and Config.Data.Version == 4)
+	check("default profile has progression and an empty index", DataService.defaultProfile().progression.rebirths == 0 and next(DataService.defaultProfile().discovered) == nil and Config.Data.Version >= 4)
 	check("goals grow", ProgressionMath.rebirthMoney(1) > ProgressionMath.rebirthMoney(0) and ProgressionMath.rebirthRarity(99) == Config.Progression.RebirthRarityGoals[#Config.Progression.RebirthRarityGoals])
 
 	local p = rich()
@@ -195,7 +195,7 @@ return function(): number
 			inventory = { { id = "m1", creature = "Toasty Toado", rarity = "Common", distance = 5, acquired = 1, mutation = "Lava" } }, placements = {}, padCash = {}, baseLevel = 1, upgrades = {}, offline = { accounted = 0, pending = 0, away = 0, claimedAt = 0 }, spit = "basic" } })
 		local e1 = DataService.load(user)
 		local a: any = e1.profile
-		check("persist: v3 record migrates to v4 with its creature discovered", not e1.loadFailed and a.version == 4 and a.discovered.toasty_toado ~= nil and a.discovered.toasty_toado.mutations.Lava == true and a.progression.rebirths == 0)
+		check("persist: v3 record migrates to v4 with its creature discovered", not e1.loadFailed and a.version == Config.Data.Version and a.discovered.toasty_toado ~= nil and a.discovered.toasty_toado.mutations.Lava == true and a.progression.rebirths == 0)
 		a.money = 1e13
 		table.insert(a.inventory, item("e1", "Epic"))
 		local rb = ProgressionLogic.rebirth(a, "tx", ctx())

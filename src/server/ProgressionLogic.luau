@@ -17,6 +17,7 @@ local WorldData = require(Shared:WaitForChild("WorldData"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local Util = require(Shared:WaitForChild("Util"))
+local SocialMath = require(Shared:WaitForChild("SocialMath"))
 
 local P = Config.Progression
 local ProgressionLogic = {}
@@ -331,12 +332,24 @@ function ProgressionLogic.buyPerk(profile: Types.Profile, id: any): Result
 	return { ok = true, level = level + 1, cost = cost }
 end
 
+-- Rebirth titles plus the ones earned by achievements.
+function ProgressionLogic.titles(profile: Types.Profile): { string }
+	local pr = profile.progression
+	local out = ProgressionMath.titles(pr.bestRebirths, pr.prestige)
+	if profile.achievements then
+		for _, t in SocialMath.achievementTitles(profile.achievements) do
+			table.insert(out, t)
+		end
+	end
+	return out
+end
+
 function ProgressionLogic.setTitle(profile: Types.Profile, name: any): Result
 	if type(name) ~= "string" then
 		return fail("bad_title")
 	end
 	local pr = profile.progression
-	for _, t in ProgressionMath.titles(pr.bestRebirths, pr.prestige) do
+	for _, t in ProgressionLogic.titles(profile) do
 		if t == name then
 			pr.title = name
 			return { ok = true, title = name }
@@ -358,6 +371,9 @@ function ProgressionLogic.machine(profile: Types.Profile, itemId: any, roll: any
 	local item = findItem(profile, itemId)
 	if not item then
 		return fail("unknown_item")
+	end
+	if item.reserved then
+		return fail("reserved")
 	end
 	if not Util.isFiniteNumber(roll) or roll < 0 or roll >= 1 then
 		return fail("bad_roll")
@@ -404,6 +420,9 @@ function ProgressionLogic.fusePlan(profile: Types.Profile, ids: any): Result
 			return fail("duplicate")
 		end
 		seen[item.id] = true
+		if item.reserved then
+			return fail("reserved")
+		end
 		if item.favorite then
 			return fail("favorite")
 		end
@@ -466,7 +485,7 @@ function ProgressionLogic.snapshot(profile: Types.Profile): { [string]: any }
 	end
 	return {
 		rebirths = pr.rebirths, totalRebirths = pr.totalRebirths, prestige = pr.prestige, shards = pr.shards, title = pr.title,
-		titles = ProgressionMath.titles(pr.bestRebirths, pr.prestige), effect = ProgressionMath.effect(pr.bestRebirths, pr.prestige),
+		titles = ProgressionLogic.titles(profile), effect = ProgressionMath.effect(pr.bestRebirths, pr.prestige),
 		income = ProgressionMath.incomeMultiplier(pr.rebirths, pr.prestige), luckLevels = ProgressionLogic.luckLevels(profile),
 		goals = ProgressionLogic.goals(profile), perks = perks, discovered = discovered, index = ProgressionLogic.indexSummary(profile),
 		prestigeOn = P.PrestigeEnabled == 1, prestigeNeed = P.PrestigeRebirths, odds = ProgressionMath.machineOdds(),

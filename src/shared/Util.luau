@@ -37,6 +37,23 @@ function Util.deepCopy<T>(t: T): T
 	return out :: any
 end
 
+-- Puts `target` back to the contents of `backup` (a deepCopy taken earlier) in place, so every
+-- reference to the profile or its sub-tables stays valid. Used to roll a failed commit back.
+function Util.restoreInto(target: any, backup: any)
+	for k in pairs(target) do
+		if backup[k] == nil then
+			target[k] = nil
+		end
+	end
+	for k, v in pairs(backup) do
+		if type(v) == "table" and type(target[k]) == "table" then
+			Util.restoreInto(target[k], v)
+		else
+			target[k] = Util.deepCopy(v)
+		end
+	end
+end
+
 export type RateLimiter = {
 	allow: (self: RateLimiter, key: any, now: number) -> boolean,
 	forget: (self: RateLimiter, key: any) -> (),

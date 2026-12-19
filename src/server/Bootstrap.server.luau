@@ -21,6 +21,7 @@ local EconomyService = require(script.Parent:WaitForChild("EconomyService"))
 local UiService = require(script.Parent:WaitForChild("UiService"))
 local ProgressionService = require(script.Parent:WaitForChild("ProgressionService"))
 local ChaseService = require(script.Parent:WaitForChild("ChaseService"))
+local SocialService = require(script.Parent:WaitForChild("SocialService"))
 
 print("[Spit] server bootstrap")
 
@@ -55,6 +56,7 @@ local function onJoin(player: Player)
 	sync(player)
 	UiService.sync(player)
 	ProgressionService.sync(player)
+	SocialService.onJoin(player)
 	for slot, owner in slots do
 		if owner == player then
 			EconomyService.attach(player, slot)
@@ -76,6 +78,25 @@ ProgressionService.start({
 		return not ChaseService.canStart(player)
 	end,
 })
+
+SocialService.start({
+	busy = function(player)
+		return not ChaseService.canStart(player)
+	end,
+	changed = function(player)
+		EconomyService.refresh(player)
+		ProgressionService.sync(player)
+		sync(player)
+	end,
+	baseSpawn = function(player)
+		for slot, owner in slots do
+			if owner == player then
+				return WorldBuilder.spawnFor(slot)
+			end
+		end
+		return nil
+	end,
+}, ChaseService)
 
 -- A client that connects after the push above asks again.
 local syncLimiter = Util.newRateLimiter(3, 10)

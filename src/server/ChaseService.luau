@@ -62,6 +62,29 @@ local placeLimiter = Util.newRateLimiter(Config.Chase.PlaceRateCount, Config.Cha
 local claimLimiter = Util.newRateLimiter(Config.Chase.ClaimRateCount, Config.Chase.ClaimRateWindow)
 local rng = Random.new()
 local hooks: Hooks = { clearCooldown = function() end }
+-- Other services (social alerts, event missions) hear about every resolved run: (player, outcome, awarded item).
+local listeners: { (Player, Types.RunOutcome, Types.InventoryItem?) -> () } = {}
+
+-- Temporary extra chances (friends in the server, a luck or mutation world event) are server-set player
+-- attributes holding a chance (0..1); the roll takes them as extra levels of the matching upgrade.
+local function bonusLevels(player: Player, names: { string }, step: number): number
+	local chance = 0
+	for _, n in names do
+		local v = player:GetAttribute(n)
+		if type(v) == "number" and v > 0 then
+			chance += v
+		end
+	end
+	return chance / step
+end
+
+local function bonusLuckLevels(player: Player): number
+	return bonusLevels(player, { "FriendsLuck", "EventLuck" }, Config.Upgrades.Luck.Step)
+end
+
+function ChaseService.listen(fn: (Player, Types.RunOutcome, Types.InventoryItem?) -> ())
+	table.insert(listeners, fn)
+end
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -278,6 +301,9 @@ local function resolveOutcome(rec: Rec, outcome: Types.RunOutcome, result: RunLo
 	end
 	destroyCarry(rec)
 	toAll(state)
+	for _, fn in listeners do
+		task.spawn(fn, rec.player, outcome, result.awarded)
+	end
 	if outcome == "success" then
 		unfreeze(rec)
 		disconnectAll(rec)
@@ -469,7 +495,7 @@ function ChaseService.onLaunch(player: Player, shot: Shot, profile: Types.Profil
 	rec.landing, rec.logical, rec.impact, rec.origin, rec.speedLevel =
 		shot.landing, shot.logical, shot.impact, shot.origin, profile.speedLevel
 	rec.item = item
-	rec.zoneRarity, rec.luckLevel, rec.mutationLevel = rarity, (profile.upgrades.Luck or 0) + ProgressionLogic.luckLevels(profile), profile.upgrades.Mutation or 0
+	rec.zoneRarity, rec.luckLevel, rec.mutationLevel = rarity, (profile.upgrades.Luck or 0) + ProgressionLogic.luckLevels(profile) + bonusLuckLevels(player), (profile.upgrades.Mutation or 0) + bonusLevels(player, { "EventMutation" }, Config.Upgrades.Mutation.Step)
 	-- Compressed travel: the run is balanced in logical studs, played in physical studs. Wall start,
 	-- wall speed and the runner's WalkSpeed shrink by the same factor, so every time in seconds is
 	-- unchanged (scale is 1 while the shot lands inside the 1:1 zones).

@@ -27,6 +27,8 @@ export type InventoryItem = {
 	mutation: string?, -- Config.Mutations key; nil = Normal
 	favorite: boolean?,
 	exclusive: boolean?, -- granted by a rebirth milestone
+	locked: boolean?, -- cannot be traded or gifted
+	reserved: string?, -- txn of the unfinished transfer holding this item
 }
 
 export type Offline = {
@@ -53,6 +55,35 @@ export type Discovery = { first: number, mutations: { [string]: boolean } }
 
 export type Upgrades = { [string]: number }
 
+export type Records = {
+	lifetimeMoney: number,
+	escapes: number,
+	captures: number,
+	winStreak: number,
+	bestStreak: number,
+	longestSpit: number, -- best distance of a spit whose creature was brought home
+	trades: number,
+	gifts: number,
+	visitsMade: number,
+	visitsReceived: number,
+}
+
+export type MailEntry = { id: string, from: number, fromName: string, item: InventoryItem, note: string, at: number }
+
+-- A recovery record: written to a profile BEFORE a creature moves between owners.
+export type Transfer = {
+	txn: string,
+	partner: number,
+	kind: string, -- "trade" | "gift"
+	give: { string }, -- item ids this owner loses
+	get: { InventoryItem }, -- items this owner receives (embedded so either side can finish alone)
+	deliver: string, -- "inventory" | "mailbox"
+	note: string,
+	fromName: string,
+	state: string, -- "prepared" | "decided"
+	at: number,
+}
+
 export type Profile = {
 	version: number,
 	money: number,
@@ -71,6 +102,12 @@ export type Profile = {
 	upgrades: Upgrades, -- purchased levels per kind (Power, Speed, ...)
 	offline: Offline,
 	spit: string, -- equipped spit cosmetic (WorldData.spitStyles id)
+	records: Records,
+	achievements: { [string]: number }, -- achievement id -> unlock time
+	mailbox: { MailEntry },
+	transfers: { [string]: Transfer }, -- unfinished multi-owner transfers (reserved items)
+	trades: { done: { [string]: number }, log: { { [string]: any } } }, -- applied txn ids (replay guard) and the display log
+	social: { tradeOptIn: boolean, visitsOpen: boolean },
 }
 
 export type ShotRejection =

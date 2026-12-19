@@ -87,7 +87,7 @@ test('DataService refuses to save after a failed load and uses a dev namespace',
   const s = read('src/server/DataService.luau');
   assert.ok(/e\.loadFailed/.test(s) && /never overwrite/i.test(s));
   assert.ok(s.includes('DevSuffix') && s.includes('IsStudio'));
-  assert.ok(read('src/shared/Config.luau').includes('Version = 4'));
+  assert.ok(read('src/shared/Config.luau').includes('Version = 5'));
 });
 
 console.log('Balance math (JS mirror, constants parsed from Config.luau)');
@@ -702,7 +702,7 @@ test('migration never overwrites an existing inventory or a current profile', ()
   const v2 = { version: 2, money: 9, inventory: [item('x'), item('y')] };
   assert.deepStrictEqual(M.migrateProfile(JSON.parse(JSON.stringify(v2))), { ...v2, version: M.C.dataVersion, power: 10, speedLevel: 0, bestDistance: 0, settings: UI.settingsDefaults(), tutorial: UI.veteran(), lastLogout: 0,
     placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic',
-    progression: M.defaultProgression(), discovered: { toasty_toado: { first: 0, mutations: { Normal: true } } } });
+    progression: M.defaultProgression(), discovered: { toasty_toado: { first: 0, mutations: { Normal: true } } }, ...M.socialDefaults(), records: { ...M.socialDefaults().records, longestSpit: item('x').distance } });
 });
 test('future versions and non-tables are refused rather than mangled', () => {
   assert.strictEqual(M.migrateProfile({ version: 99 }), null);
@@ -1310,7 +1310,7 @@ test('Mutation chance mutates creatures, rarer mutations are rarer, income uses 
   assert.strictEqual(M.totalRate(p), 25 * M.C.mutations.Golden);
   const sv = read('src/server/ChaseService.luau');
   assert.ok(/EconomyMath\.rollOutcome\(rec\.zoneRarity, rec\.luckLevel, rec\.mutationLevel/.test(sv) && /item\.mutation = outcome\.mutation/.test(sv));
-  assert.ok(/\(profile\.upgrades\.Luck or 0\) \+ ProgressionLogic\.luckLevels\(profile\), profile\.upgrades\.Mutation or 0/.test(sv));
+  assert.ok(/\(profile\.upgrades\.Luck or 0\) \+ ProgressionLogic\.luckLevels\(profile\) \+ bonusLuckLevels\(player\), \(profile\.upgrades\.Mutation or 0\)/.test(sv));
   assert.ok(/income = rarity and EconomyMath\.itemIncome\(rarity, pending and pending\.mutation\)/.test(sv), 'HUD income includes the mutation');
   assert.ok(/wallName = style and style\.Wall|style\.Wall/.test(sv) && /rec\.zoneRarity\]/.test(sv), 'the wall stays the landing zone wall');
 });
@@ -1576,7 +1576,7 @@ const rich = (extra = {}) => {
   p.inventory = [mkItem('e1', 'Epic', { placed: true }), mkItem('c1', 'Common', { favorite: true })];
   p.placements = { 1: 'e1' };
   // fields later tasks own: a rebirth must never touch them
-  Object.assign(p, { passes: { vip: true }, eventItems: ['x'], achievements: { first: 1 }, cosmetics: { hat: 'red' }, trades: [], quests: { q: 1 } });
+  Object.assign(p, { passes: { vip: true }, eventItems: ['x'], achievements: { first: 1 }, cosmetics: { hat: 'red' }, trades: { done: { x: 1 }, log: [] }, quests: { q: 1 } });
   return Object.assign(p, extra);
 };
 const PROTECTED = ['inventory', 'placements', 'discovered', 'baseLevel', 'bestDistance', 'spit', 'settings', 'tutorial', 'passes', 'eventItems', 'achievements', 'cosmetics', 'trades', 'quests', 'lastLogout'];
@@ -2081,6 +2081,8 @@ test('menu header: the scaled close button (4..4+touch) never overlaps the first
   assert.ok(/math\.max\(top, UiKit\.headerHeight\(\)\)/.test(k) && /x\.Size = UDim2\.fromOffset\(touch, touch\)/.test(k) && /UiLayout\.headerHeight\(l\.scale\)/.test(k));
   assert.ok(/UiKit\.headerHeight\(\)/.test(read('src/client/ShopClient.luau')), 'the shop panel content starts below the header too');
 });
+
+require('./social.test.js')({ test, assert, read });
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

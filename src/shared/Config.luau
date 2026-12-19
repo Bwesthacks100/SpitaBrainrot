@@ -416,8 +416,65 @@ Config.Settings = {
 	WriteRateWindow = 2,
 }
 
+-- Social (09). Trades need two opt-ins, two approvals on the same revision and a final countdown; a
+-- transfer is written as a recovery record on both profiles before anything moves (SocialLogic).
+-- Every Boards entry is ranked by SocialMath.boardScore(Stat); keep one `Key = value,` per line.
+Config.Social = {
+	SocialRateCount = 14, -- requests per player ...
+	SocialRateWindow = 3, -- ... per this many seconds
+	InviteSeconds = 30, -- an invitation is answered within this long
+	TradeIdleSeconds = 180, -- an open trade nobody touches closes
+	TradeCountdownSeconds = 5, -- both approved: the last chance to cancel
+	MaxOffer = 5, -- creatures one side can put in a trade
+	TransferTimeoutSeconds = 300, -- a recovery record older than this may be rolled back when the partner never committed
+	MailboxMax = 50,
+	GiftCooldownSeconds = 8,
+	TradeLogMax = 40, -- finished trades kept for display
+	DoneLogMax = 100, -- transaction ids remembered as applied (replay guard)
+	VisitCooldownSeconds = 20,
+	VisitStandoff = 18, -- studs in front of the visited base the visitor arrives
+	FriendsLuckPerFriend = 0.01, -- extra chance of a one-rarity jackpot per friend in the server
+	FriendsLuckCap = 0.05,
+	AlertServerRarity = "Legendary", -- finds at or above this are announced to the server
+	AlertGlobalRarity = "Divine", -- ... and at or above this to every server (MessagingService)
+	AnnounceSeconds = 6,
+	AnnounceMax = 20, -- lines the alert list remembers
+	GlobalTopic = "SpitRareFinds",
+	BoardTop = 10,
+	BoardRefreshSeconds = 60,
+	BoardStoreName = "SpitBrainrotBoards",
+	BoardScoreMax = 9007199254740991, -- OrderedDataStore values are integers
+	Boards = {
+		{ Id = "power", Name = "Power", Stat = "power" },
+		{ Id = "speed", Name = "Speed", Stat = "speed" },
+		{ Id = "spit", Name = "Longest spit", Stat = "longestSpit" },
+		{ Id = "money", Name = "Lifetime money", Stat = "lifetimeMoney" },
+		{ Id = "income", Name = "Income / s", Stat = "income" },
+		{ Id = "rebirths", Name = "Rebirths", Stat = "rebirths" },
+		{ Id = "discoveries", Name = "Discoveries", Stat = "discoveries" },
+		{ Id = "escapes", Name = "Escapes", Stat = "escapes" },
+		{ Id = "streak", Name = "Win streak", Stat = "bestStreak" },
+	},
+}
+
+-- Achievements unlock once from a records stat reaching Goal; Reward is cash, Title (optional) becomes selectable.
+Config.Achievements = {
+	{ Id = "first_escape", Name = "First Escape", Stat = "escapes", Goal = 1, Reward = 250 },
+	{ Id = "ten_escapes", Name = "Wall Dodger", Stat = "escapes", Goal = 10, Reward = 2500, Title = "Escape Artist" },
+	{ Id = "hundred_escapes", Name = "Unstoppable", Stat = "escapes", Goal = 100, Reward = 50000, Title = "Unstoppable" },
+	{ Id = "streak_5", Name = "On a Roll", Stat = "bestStreak", Goal = 5, Reward = 5000 },
+	{ Id = "streak_20", Name = "Untouchable", Stat = "bestStreak", Goal = 20, Reward = 100000, Title = "Untouchable" },
+	{ Id = "found_10", Name = "Collector", Stat = "discoveries", Goal = 10, Reward = 2000 },
+	{ Id = "found_50", Name = "Curator", Stat = "discoveries", Goal = 50, Reward = 75000, Title = "Curator" },
+	{ Id = "spit_1000", Name = "Long Hauler", Stat = "longestSpit", Goal = 1000, Reward = 10000 },
+	{ Id = "rich_1m", Name = "Millionaire", Stat = "lifetimeMoney", Goal = 1000000, Reward = 25000, Title = "Millionaire" },
+	{ Id = "trader", Name = "Fair Trader", Stat = "trades", Goal = 1, Reward = 1000, Title = "Trader" },
+	{ Id = "generous", Name = "Generous", Stat = "gifts", Goal = 3, Reward = 1500 },
+	{ Id = "host", Name = "Good Host", Stat = "visitsReceived", Goal = 5, Reward = 1500 },
+}
+
 Config.Data = {
-	Version = 4,
+	Version = 5,
 	StoreName = "SpitBrainrotProfiles",
 	DevSuffix = "_Dev", -- Studio and unpublished places never touch production keys
 	KeyPrefix = "player_",
