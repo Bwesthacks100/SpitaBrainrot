@@ -233,4 +233,4 @@ Fixes: (1) ProgressionClient lists rebuild only when a structural key changes (a
 
 ## T-028 | 2026-12-20 | ASK-31 title fix | Node v22; separate Studio working copy of rebuilt place (closed afterwards, nothing saved)
 `npm test` -> 303 passed, 0 failed, including the new title test: `default.project.json` name and both plaza sign faces say "Spit a Brainrot", and no "SPIT A BRAINROT" remains. Studio: `npm run build:place`, `WorldBuilder.build()` in edit; `FountainSign` Gui and GuiB both read "Spit a Brainrot" (screenshot). `game.Name` in that copy is the file name `SpitABrainrot.rbxlx`, PlaceId 0.
-- NOT done and not possible here: the hosted experience/place display name lives in the Roblox Creator Dashboard and needs publishing or a settings change (owner task, not allowed here). The build file name `build/SpitABrainrot.rbxlx` is unchanged on purpose (not player-facing).
+- Out of scope (agent_reco, 2026-12-20): nothing is hosted yet, so there is no hosted experience/place display name to rename; that happens when the game is first published with the owner's approval. The build file name `build/SpitABrainrot.rbxlx` is unchanged on purpose (not player-facing).
