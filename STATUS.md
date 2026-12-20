@@ -1,9 +1,8 @@
 # ASK-31 / task #6 status (2026-12-20)
 
 Worktree: /home/bbs/git/worktrees/spit-a-brainrot/agent-office-ask-31-polish-release
-Branch: agent-office-ask-31-polish-release (HEAD 91ff059). 47 uncommitted paths from the
-previous agent (T-048/T-049 + T-050 start). NOT committed by me: this session had no write
-access outside the notes folder.
+Branch: agent-office-ask-31-polish-release. All previous WIP (T-048/T-049 + T-050 start:
+WaterMotion.luau, ZonePbrModels.rbxmx, builder changes) is committed as of 6746477.
 
 ## Done
 - T-049 recorded in state/TESTS.md, state/CURRENT.md, docs/ZONE-ASSET-AUDIT.md (previous agent).
@@ -24,7 +23,7 @@ access outside the notes folder.
 1. Write tools/rbxm_to_rbxmx.py (binary -> sanitized rbxmx; allowlist Model/Folder/parts/
    unions/meshes/decals/textures/SurfaceAppearance; drop scripts, joints, constraints, movers,
    humanoids, emitters, lights, sounds, tags, attributes; force anchored + no collide/touch/query).
-   Draft was refused (no worktree write access) - recreate it.
+   Not written: paused by Pam on 2026-12-20; get direction before starting it.
 2. build_place.py: hoist <SharedStrings> to root of the rbxlx (current slice would nest it).
 3. Export the 4 models, convert to assets/zone-models/<id>.rbxmx, clone/scale them in
    ZoneAssetParts outside the chase walls; update ZoneAssetParts spec part count.
@@ -33,4 +32,4 @@ access outside the notes folder.
    update TESTS/CURRENT/audit, report to Pam. No publish/upload/purchase/access changes.
 
 ## Next step
-Get a worktree with write access, commit the existing WIP first, then item 1.
+Confirm with Pam that the converter (item 1) may go ahead, then do items 1-5 in order.
