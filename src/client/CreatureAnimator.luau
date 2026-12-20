@@ -7,6 +7,8 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local ClientState = require(script.Parent:WaitForChild("ClientState"))
+local SettingsApply = require(script.Parent:WaitForChild("SettingsApply"))
 
 local CreatureAnimator = {}
 
@@ -42,6 +44,15 @@ local function register(m: Instance)
 end
 
 function CreatureAnimator.start()
+	-- Return models to their resting pose when motion is reduced; newly registered models
+	-- already start at their base pose and stay there until the setting is disabled.
+	SettingsApply.onChange(function()
+		if ClientState.reducedMotion then
+			for _, entry in tracked do
+				entry.model:PivotTo(entry.base)
+			end
+		end
+	end)
 	local bases = workspace:WaitForChild("Bases")
 	bases.DescendantAdded:Connect(register)
 	for _, d in bases:GetDescendants() do
@@ -49,7 +60,7 @@ function CreatureAnimator.start()
 	end
 	RunService.RenderStepped:Connect(function()
 		local cam = workspace.CurrentCamera
-		if not cam then
+		if not cam or ClientState.reducedMotion then
 			return
 		end
 		local t = os.clock()

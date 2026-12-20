@@ -28,6 +28,9 @@ local CreatureAnimator = require(script.Parent:WaitForChild("CreatureAnimator"))
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local SettingsApply = require(script.Parent:WaitForChild("SettingsApply"))
+local BackgroundMusic = require(script.Parent:WaitForChild("BackgroundMusic"))
+local ZoneEffects = require(script.Parent:WaitForChild("ZoneEffects"))
+local WaterMotion = require(script.Parent:WaitForChild("WaterMotion"))
 local SettingsMenu = require(script.Parent:WaitForChild("SettingsMenu"))
 local TutorialClient = require(script.Parent:WaitForChild("TutorialClient"))
 local ProgressionClient = require(script.Parent:WaitForChild("ProgressionClient"))
@@ -45,6 +48,7 @@ local chargeCancel = Remotes.get("ChargeCancel")
 
 UiKit.build()
 SettingsApply.apply({}) -- defaults until the server's saved settings arrive
+BackgroundMusic.start(Config.BackgroundMusic.AssetId)
 ChargeMeter.build()
 ChargeMeter.refreshMotionButton()
 ChaseHud.build()
@@ -64,6 +68,8 @@ Remotes.get("ShopOpen").OnClientEvent:Connect(function(kind: string)
 	end
 end)
 task.spawn(CreatureAnimator.start)
+task.spawn(ZoneEffects.start)
+task.spawn(WaterMotion.start)
 
 local function setReduced(on: boolean)
 	SettingsMenu.set("reducedCameraMotion", on) -- one path: applies, saves and keeps the Settings screen truthful

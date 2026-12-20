@@ -240,6 +240,26 @@ module.exports = function register({ test, assert, read }) {
     const aged = JSON.parse(w.store.A); SO.apply(aged, 'NEW', ctx(1)); const t2 = 'AGE'; aged.transfers[t2] = { txn: t2, partner: 9, kind: 'gift', give: [], get: [], deliver: 'mailbox', note: '', fromName: 'x', state: 'decided', at: 1 };
     SO.apply(aged, t2, ctx(1002 + SO.S.DoneKeepSeconds + 5)); assert.strictEqual(aged.trades.done.LATE1, undefined, 'entries older than DoneKeepSeconds are dropped');
   });
+  test('expired trade evidence is ambiguous: neither forced rollback nor forced apply is safe', () => {
+    const committed = world(); run(committed, 'OLD', 'saveAfterA');
+    const A = JSON.parse(committed.store.A), B = JSON.parse(committed.store.B);
+    const age = 1003 + SO.S.DoneKeepSeconds + 1;
+    A.transfers.PRUNE = { txn: 'PRUNE', partner: 9, kind: 'gift', give: [], get: [], deliver: 'mailbox', note: '', fromName: 'x', state: 'decided', at: age };
+    assert.ok(SO.apply(A, 'PRUNE', ctx(age)).ok);
+    const uncommitted = world(); run(uncommitted, 'OLD', 'savePrep');
+    const C = JSON.parse(uncommitted.store.A), D = JSON.parse(uncommitted.store.B);
+    assert.ok(SO.rollback(C, 'OLD').ok);
+    assert.deepStrictEqual(B, D, 'waiting profile is identical in the two histories');
+    assert.strictEqual(SO.stateIn(A, 'OLD'), 'gone'); assert.strictEqual(SO.stateIn(C, 'OLD'), 'gone');
+    for (const p of [B, D]) {
+      assert.strictEqual(SO.reconcile(p, () => 'gone', ctx(age)).OLD, 'waiting');
+      assert.strictEqual(p.inventory.find((i) => i.id === 'b1').reserved, 'OLD');
+    }
+    const forcedRollback = clone(B); assert.ok(SO.rollback(forcedRollback, 'OLD').ok);
+    assert.strictEqual(allIds(A, forcedRollback).filter((id) => id === 'b1').length, 2, 'rollback duplicates the committed partner item');
+    const forcedApply = clone(D); assert.ok(SO.apply(forcedApply, 'OLD', ctx(age)).ok);
+    assert.strictEqual(allIds(C, forcedApply).filter((id) => id === 'a1').length, 2, 'apply duplicates the uncommitted partner item');
+  });
   test('review: a partner whose load failed (temporary default profile) is never taken as proof; the stored profile decides or we wait', () => {
     const w = world(); run(w, 'FL1', 'saveAfterA'); const A = JSON.parse(w.store.A), B = JSON.parse(w.store.B);
     const defaults = prof(); // what a failed-load session holds in memory

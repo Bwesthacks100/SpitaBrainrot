@@ -15,6 +15,7 @@ local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local ChargeMeter = require(script.Parent:WaitForChild("ChargeMeter"))
 local SpitStyle = require(script.Parent:WaitForChild("SpitStyle"))
+local SpitAudio = require(script.Parent:WaitForChild("SpitAudio"))
 
 local FlightController = {}
 
@@ -91,6 +92,7 @@ function FlightController.play(result: Types.ShotResult)
 	if not result.ok or not result.origin or not result.impact or not result.distance or not result.flightTime then
 		return
 	end
+	SpitAudio.play(result.powerLevel, result.origin)
 	local mine = result.userId == Players.LocalPlayer.UserId
 	local reduced = mine and ClientState.reducedMotion
 	local tier = Config.Tiers[result.tier :: Types.TierName]

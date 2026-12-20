@@ -8,7 +8,6 @@ local Config = require(Shared:WaitForChild("Config"))
 local Types = require(Shared:WaitForChild("Types"))
 local WorldData = require(Shared:WaitForChild("WorldData"))
 
-local TweenService = game:GetService("TweenService")
 local Lighting = game:GetService("Lighting")
 
 local WorldBuilder = {}
@@ -95,6 +94,7 @@ function WorldBuilder.build()
 	end
 	WorldBuilder.buildShops(folder("Shops"))
 	WorldBuilder.buildSky()
+	WorldBuilder.buildBoundary()
 end
 
 
@@ -121,6 +121,31 @@ local function cpart(parent: Instance, name: string, size: Vector3, cf: CFrame, 
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Parent = parent
 	return p
+end
+
+-- A continuous, collidable grass underlay and perimeter enclose every base and the whole
+-- compressed chase, including the wall's maximum lead behind the furthest landing. Existing
+-- floors sit above the grass to avoid changing their collision surfaces.
+function WorldBuilder.buildBoundary()
+	local W = Config.World
+	local halfWidth = W.BaseRingRadius + 125
+	local north = W.PlazaCenter.Z + W.BaseRingRadius + 115
+	local lead = math.max(Config.Balance.LeadMin, W.AlleyLength * Config.Balance.LeadFraction)
+	local south = W.SafeLineZ - W.AlleyLength - lead - 60
+	local length = north - south
+	local center = (north + south) / 2
+	local enclosure = folder("WorldBoundary")
+	local ground = part(enclosure, "Grass", Vector3.new(halfWidth * 2, 2, length), Vector3.new(0, -0.1, center), Color3.fromRGB(93, 187, 66))
+	ground.Material = Enum.Material.Grass
+	local height, thickness = 32, 4
+	for _, side in { -1, 1 } do
+		local wall = part(enclosure, if side < 0 then "WestWall" else "EastWall", Vector3.new(thickness, height, length + thickness), Vector3.new(side * halfWidth, 0.9 + height / 2, center), Color3.fromRGB(154, 114, 74))
+		wall.Material = Enum.Material.Brick
+	end
+	for _, edge in { { name = "NorthWall", z = north }, { name = "SouthWall", z = south } } do
+		local wall = part(enclosure, edge.name, Vector3.new(halfWidth * 2 + thickness, height, thickness), Vector3.new(0, 0.9 + height / 2, edge.z), Color3.fromRGB(154, 114, 74))
+		wall.Material = Enum.Material.Brick
+	end
 end
 
 local function scenery(p: Part): Part
@@ -201,21 +226,23 @@ end
 
 -- 12 themed zone segments along the alley: floor overlay, checkerboard walls, grass rim, a zone
 -- gate with the theme and wall names, a few cheap props and a tall beacon that stays visible.
-local THEME_LOOK: { [string]: { floor: Color3, wall1: Color3, wall2: Color3, rim: Color3 } } = {}
-local function lookFor(zone: WorldData.Zone)
-	local c = zone.color
-	local look = THEME_LOOK[zone.theme]
-	if not look then
-		look = {
-			floor = c:Lerp(Color3.fromRGB(120, 120, 130), 0.55),
-			wall1 = c:Lerp(Color3.new(1, 1, 1), 0.25),
-			wall2 = c:Lerp(Color3.new(0, 0, 0), 0.35),
-			rim = c:Lerp(Color3.fromRGB(80, 200, 90), 0.4),
-		}
-		THEME_LOOK[zone.theme] = look
-	end
-	return look
-end
+-- Explicit palettes keep every named biome distinct without external assets or animated effects.
+local THEME_LOOK = {
+	["Grassland"] = { Color3.fromRGB(102, 190, 75), Color3.fromRGB(130, 207, 90), Color3.fromRGB(73, 148, 62), Enum.Material.Grass, "Tree" },
+	["Candy Valley"] = { Color3.fromRGB(255, 172, 210), Color3.fromRGB(255, 210, 228), Color3.fromRGB(221, 106, 165), Enum.Material.SmoothPlastic, "Candy" },
+	["Crystal Caves"] = { Color3.fromRGB(87, 76, 142), Color3.fromRGB(114, 105, 170), Color3.fromRGB(53, 48, 95), Enum.Material.Slate, "Crystal" },
+	["Lava Canyon"] = { Color3.fromRGB(196, 40, 28), Color3.fromRGB(107, 61, 48), Color3.fromRGB(47, 38, 37), Enum.Material.Basalt, "Lava" },
+	["Golden Kingdom"] = { Color3.fromRGB(218, 185, 103), Color3.fromRGB(255, 221, 132), Color3.fromRGB(181, 135, 52), Enum.Material.Sandstone, "Pillar" },
+	["Frozen Wasteland"] = { Color3.fromRGB(185, 226, 247), Color3.fromRGB(224, 247, 255), Color3.fromRGB(125, 192, 224), Enum.Material.Ice, "Ice" },
+	["Cloud Kingdom"] = { Color3.fromRGB(201, 223, 255), Color3.fromRGB(244, 246, 255), Color3.fromRGB(168, 194, 239), Enum.Material.SmoothPlastic, "Cloud" },
+	["Outer Space"] = { Color3.fromRGB(39, 43, 82), Color3.fromRGB(71, 66, 126), Color3.fromRGB(25, 28, 58), Enum.Material.Slate, "Star" },
+	["Celestial Realm"] = { Color3.fromRGB(225, 205, 246), Color3.fromRGB(255, 240, 255), Color3.fromRGB(172, 143, 220), Enum.Material.Marble, "Pillar" },
+	["Black Hole"] = { Color3.fromRGB(39, 29, 60), Color3.fromRGB(27, 42, 53), Color3.fromRGB(17, 15, 26), Enum.Material.Brick, "Rift" },
+	["Dimensional Rift"] = { Color3.fromRGB(138, 76, 180), Color3.fromRGB(213, 142, 241), Color3.fromRGB(82, 49, 135), Enum.Material.SmoothPlastic, "Rift" },
+	["Infinity Realm"] = { Color3.fromRGB(128, 205, 207), Color3.fromRGB(221, 255, 244), Color3.fromRGB(100, 141, 214), Enum.Material.Marble, "Crystal" },
+}
+
+local ZoneAssetParts = require(script.Parent:WaitForChild("ZoneAssetParts"))
 
 function WorldBuilder.buildZones(alley: Folder)
 	local W = Config.World
@@ -229,7 +256,8 @@ function WorldBuilder.buildZones(alley: Folder)
 	zonesF.Parent = alley
 	local halfW = W.AlleyWidth / 2
 	for _, zone in WorldData.zones do
-		local look = lookFor(zone)
+		local look = THEME_LOOK[zone.theme]
+		assert(look, "Missing world theme: " .. zone.theme)
 		local f = Instance.new("Folder")
 		f.Name = ("Zone%02d_%s"):format(zone.index, zone.rarity)
 		f:SetAttribute("Theme", zone.theme)
@@ -240,17 +268,20 @@ function WorldBuilder.buildZones(alley: Folder)
 		f.Parent = zonesF
 		local span = zone.localHi - zone.localLo
 		local zMid = home - (zone.localLo + zone.localHi) / 2
-		local fl = cpart(f, "Floor", Vector3.new(W.AlleyWidth, 0.04, span), CFrame.new(0, 1.02, zMid), look.floor)
+		-- Floor appearances use built-in materials from the inspected Lava Wall (11687402067)
+		-- and Ice Wall (11687409605); the collision surface beneath remains unchanged.
+		local floorMaterial = if zone.theme == "Lava Canyon" then Enum.Material.CrackedLava else look[4]
+		local fl = cpart(f, "Floor", Vector3.new(W.AlleyWidth, 0.04, span), CFrame.new(0, 1.02, zMid), look[1], floorMaterial)
 		fl.CanCollide = false
 		-- Checkerboard walls: alternating blocks, 24 studs each side.
 		local blocks = math.max(1, math.floor(span / 24))
 		local bl = span / blocks
 		for b = 0, blocks - 1 do
 			local z = home - zone.localLo - (b + 0.5) * bl
-			local col = if (b + zone.index) % 2 == 0 then look.wall1 else look.wall2
+			local col = if (b + zone.index) % 2 == 0 then look[2] else look[3]
 			for _, sx in { -1, 1 } do
-				cpart(f, ("Wall%d_%d"):format(b, sx), Vector3.new(2, 14, bl), CFrame.new(sx * (halfW + 1), 7, z), col)
-				scenery(cpart(f, ("Rim%d_%d"):format(b, sx), Vector3.new(6, 0.6, bl), CFrame.new(sx * (halfW + 5), 14.3, z), look.rim, Enum.Material.Grass))
+				cpart(f, ("Wall%d_%d"):format(b, sx), Vector3.new(2, 14, bl), CFrame.new(sx * (halfW + 1), 7, z), col, look[4])
+				scenery(cpart(f, ("Rim%d_%d"):format(b, sx), Vector3.new(6, 0.6, bl), CFrame.new(sx * (halfW + 5), 14.3, z), look[2], look[4]))
 			end
 		end
 		-- Gate with theme and wall names at the zone start.
@@ -261,22 +292,38 @@ function WorldBuilder.buildZones(alley: Folder)
 		local beam = scenery(cpart(f, "Gate", Vector3.new(W.AlleyWidth + 6, 5, 2), CFrame.new(0, 19, zStart), zone.color:Lerp(Color3.new(0, 0, 0), 0.4)))
 		surfaceText(beam, Enum.NormalId.Front, ("%s  |  %s"):format(zone.theme, zone.wall), nil)
 		surfaceText(beam, Enum.NormalId.Back, ("%s  |  %s"):format(zone.theme, zone.wall), "B")
-		-- Props: three per side, deterministic so rebuilds match.
+		-- Six bounded, static props per zone, outside the chase walls and never queryable.
+		local props = Instance.new("Folder")
+		props.Name = "Scenery"
+		props.Parent = f
 		for n = 1, 3 do
 			local z = home - zone.localLo - span * (n / 4)
 			for _, sx in { -1, 1 } do
-				local x = sx * (halfW + 12 + ((n + zone.index) % 3) * 4)
-				local kind = (zone.index + n) % 3
-				if kind == 0 then
-					scenery(cpart(f, ("Trunk%d_%d"):format(n, sx), Vector3.new(10, 2, 2), CFrame.new(x, 6, z), Color3.fromRGB(120, 80, 50), Enum.Material.Wood, Enum.PartType.Cylinder)).CFrame = CFrame.new(x, 6, z) * CFrame.Angles(0, 0, math.rad(90))
-					scenery(cpart(f, ("Crown%d_%d"):format(n, sx), Vector3.new(9, 9, 9), CFrame.new(x, 14, z), look.rim, Enum.Material.Grass, Enum.PartType.Ball))
-				elseif kind == 1 then
-					scenery(cpart(f, ("Crystal%d_%d"):format(n, sx), Vector3.new(4, 14, 4), CFrame.new(x, 8, z) * CFrame.Angles(0, math.rad(n * 35), math.rad(12 * sx)), zone.color, Enum.Material.Neon))
+				local x = sx * (halfW + 18)
+				local kind = look[5]
+				local name = ("Prop%d_%d"):format(n, sx)
+				if kind == "Tree" or kind == "Candy" or kind == "Cloud" then
+					local stem = scenery(cpart(props, name .. "Stem", Vector3.new(2, 9, 2), CFrame.new(x, 5.5, z), if kind == "Tree" then Color3.fromRGB(115, 78, 51) else look[2], Enum.Material.Wood))
+					if kind == "Cloud" then stem.Transparency = 1 end
+					scenery(cpart(props, name .. kind, Vector3.new(9, 9, 9), CFrame.new(x, 12, z), look[2], if kind == "Tree" then Enum.Material.Grass else Enum.Material.SmoothPlastic, Enum.PartType.Ball))
+				elseif kind == "Lava" then
+					scenery(cpart(props, name .. "Basalt", Vector3.new(9, 8, 9), CFrame.new(x, 5, z), look[3], Enum.Material.Basalt))
+					scenery(cpart(props, name .. "Lava", Vector3.new(7, 0.3, 7), CFrame.new(x, 9.1, z), Color3.fromRGB(255, 107, 32), Enum.Material.Neon))
+				elseif kind == "Pillar" then
+					scenery(cpart(props, name .. "Pillar", Vector3.new(5, 14, 5), CFrame.new(x, 8, z), look[2], look[4]))
+					scenery(cpart(props, name .. "Cap", Vector3.new(7, 1, 7), CFrame.new(x, 15.5, z), look[3], look[4]))
 				else
-					scenery(cpart(f, ("Rock%d_%d"):format(n, sx), Vector3.new(9, 6, 8), CFrame.new(x, 4, z) * CFrame.Angles(0, math.rad(n * 50), 0), look.wall2, Enum.Material.Slate))
+					local c = if kind == "Ice" then Color3.fromRGB(183, 237, 255) elseif kind == "Star" then Color3.fromRGB(255, 240, 154) else zone.color
+					local shape = if kind == "Star" then Enum.PartType.Ball else Enum.PartType.Block
+					scenery(cpart(props, name .. kind, Vector3.new(4, 14, 4), CFrame.new(x, 8, z) * CFrame.Angles(0, math.rad(n * 35), math.rad(12 * sx)), c, if kind == "Ice" then Enum.Material.Ice else Enum.Material.Neon, shape))
 				end
 			end
 		end
+		-- Raise the scenery above the fourteen-stud alley walls so runners can see it.
+		for _, prop in props:GetChildren() do
+			(prop :: BasePart).CFrame += Vector3.new(0, 9, 0)
+		end
+		ZoneAssetParts.build(f, zone.theme, halfW, zMid, span)
 		-- Distant goal: one tall translucent beacon per zone, visible from the launch pad.
 		local beacon = scenery(cpart(f, "Beacon", Vector3.new(10, 220, 10), CFrame.new((if zone.index % 2 == 0 then 1 else -1) * 90, 110, zMid), zone.color, Enum.Material.Neon))
 		beacon.Transparency = 0.55
@@ -287,13 +334,27 @@ function WorldBuilder.buildZones(alley: Folder)
 end
 
 function WorldBuilder.buildSky()
-	Lighting.ClockTime = 14
-	Lighting.Brightness = 2.5
+	Lighting.ClockTime = 17.5
+	Lighting.Brightness = 3
+	Lighting.Ambient = Color3.fromRGB(150, 139, 180)
+	Lighting.OutdoorAmbient = Color3.fromRGB(175, 170, 205)
+	Lighting.ColorShift_Top = Color3.fromRGB(220, 200, 255)
+	local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
+	sky.StarCount = 3000
+	sky.Parent = Lighting
+	-- Static distant stars remain visible against a bright sky, without particles or animation.
+	local stars = folder("WorldStars")
+	for i = 1, 24 do
+		local x = if i % 2 == 0 then 125 else -125
+		local z = Config.World.SafeLineZ - (i - 1) * Config.World.AlleyLength / 24
+		local star = scenery(cpart(stars, "Star" .. i, Vector3.new(2, 2, 2), CFrame.new(x, 150 + (i % 3) * 16, z), Color3.fromRGB(255, 245, 209), Enum.Material.Neon, Enum.PartType.Ball))
+		star.Transparency = 0.1
+	end
 	if not Lighting:FindFirstChildOfClass("Atmosphere") then
 		local a = Instance.new("Atmosphere")
 		a.Density = 0.25
 		a.Haze = 1.2
-		a.Color = Color3.fromRGB(190, 215, 255)
+		a.Color = Color3.fromRGB(212, 200, 255)
 		a.Parent = Lighting
 	end
 	local terrain = workspace.Terrain
@@ -440,6 +501,29 @@ function WorldBuilder.buildBase(bases: Folder, slot: number)
 			lamp:SetAttribute("Row", row)
 		end
 	end
+	-- Decorative fence surrounds the camp; the front has a wide entrance. Every piece
+	-- is non-colliding, non-touching and non-queryable, including its posts and rails.
+	local fence = Instance.new("Folder")
+	fence.Name = "DecorativeFence"
+	fence.Parent = model
+	local fenceColor = Color3.fromRGB(231, 210, 173)
+	local half = width / 2 + 1
+	local front, back = z0 - 1, z1 + 1
+	local function rail(name: string, x: number, z: number, w: number, depth: number)
+		for _, y in { 2.3, 4.2 } do
+			scenery(cpart(fence, name .. y, Vector3.new(w, 0.6, depth), at(x, y, z), fenceColor, Enum.Material.Wood))
+		end
+	end
+	local length = back - front
+	for _, sx in { -1, 1 } do
+		rail("Side" .. sx, sx * half, (front + back) / 2, 0.6, length)
+		rail("Front" .. sx, sx * (half + 10) / 2, front, half - 10, 0.6)
+		for n = 0, 4 do
+			scenery(cpart(fence, ("SidePost%d_%d"):format(sx, n), Vector3.new(1, 5, 1), at(sx * half, 3, front + length * n / 4), fenceColor, Enum.Material.Wood))
+		end
+		scenery(cpart(fence, "EntrancePost" .. sx, Vector3.new(1, 5, 1), at(sx * 10, 3, front), fenceColor, Enum.Material.Wood))
+	end
+	rail("Back", 0, back, width + 2, 0.6)
 	-- Path from the plaza ring to the base entrance.
 	local entranceZ = WorldData.padLocal(1, maxSlots).Z - 20
 	local pos, _ = WorldData.baseCenter(slot)
@@ -519,22 +603,24 @@ function WorldBuilder.buildBase(bases: Folder, slot: number)
 	spawn.Parent = bases
 end
 
--- Power and Speed shop stands in the launch lobby, each with an animated keeper.
+-- Static procedural elf keepers avoid motion and use no external assets.
 local function keeper(parent: Model, x: number, z: number, color: Color3)
-	local torso = cpart(parent, "Torso", Vector3.new(2.4, 3, 1.4), CFrame.new(x, 5.5, z + 3), color)
-	local head = cpart(parent, "Head", Vector3.new(2.2, 2.2, 2.2), CFrame.new(x, 8.2, z + 3), Color3.fromRGB(255, 220, 180), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
-	for _, sx in { -1, 1 } do
-		cpart(parent, "Arm" .. sx, Vector3.new(0.8, 2.6, 0.8), CFrame.new(x + sx * 1.8, 5.5, z + 3), color)
+	local skin = Color3.fromRGB(255, 218, 178)
+	local function piece(name: string, size: Vector3, cf: CFrame, c: Color3, shape: Enum.PartType?)
+		return scenery(cpart(parent, name, size, cf, c, Enum.Material.SmoothPlastic, shape))
 	end
-	cpart(parent, "Legs", Vector3.new(2, 3, 1.2), CFrame.new(x, 2.5, z + 3), Color3.fromRGB(60, 60, 90))
-	-- Idle bob: a looping tween on the head and the arms (replicates to clients; no per-frame code).
-	local info = TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
-	TweenService:Create(head, info, { CFrame = head.CFrame * CFrame.new(0, 0.5, 0) }):Play()
-	for _, sx in { -1, 1 } do
-		local arm = parent:FindFirstChild("Arm" .. sx) :: Part
-		TweenService:Create(arm, info, { CFrame = arm.CFrame * CFrame.new(0, 0.35, 0) * CFrame.Angles(math.rad(35), 0, 0) }):Play()
-	end
+	local torso = piece("Torso", Vector3.new(2.4, 3, 1.4), CFrame.new(x, 5.5, z + 3), color)
 	torso:SetAttribute("Keeper", true)
+	torso:SetAttribute("Elf", true)
+	piece("Head", Vector3.new(2.2, 2.2, 2.2), CFrame.new(x, 8.2, z + 3), skin, Enum.PartType.Ball)
+	for _, sx in { -1, 1 } do
+		piece("Arm" .. sx, Vector3.new(0.8, 2.6, 0.8), CFrame.new(x + sx * 1.8, 5.5, z + 3), color)
+		piece("ElfEar" .. sx, Vector3.new(1.4, 0.55, 0.45), CFrame.new(x + sx * 1.45, 8.45, z + 3) * CFrame.Angles(0, 0, math.rad(sx * 25)), skin)
+		piece("Eye" .. sx, Vector3.new(0.24, 0.3, 0.15), CFrame.new(x + sx * 0.4, 8.35, z + 1.91), Color3.fromRGB(37, 33, 48))
+	end
+	piece("Legs", Vector3.new(2, 3, 1.2), CFrame.new(x, 2.5, z + 3), Color3.fromRGB(60, 60, 90))
+	piece("HatBrim", Vector3.new(2.8, 0.35, 2.8), CFrame.new(x, 9.25, z + 3), Color3.fromRGB(43, 119, 76))
+	piece("ElfHat", Vector3.new(1.5, 2, 1.5), CFrame.new(x, 10.3, z + 3) * CFrame.Angles(0, 0, math.rad(12)), Color3.fromRGB(52, 157, 91))
 end
 
 function WorldBuilder.buildShops(shops: Folder)
@@ -560,6 +646,12 @@ function WorldBuilder.buildShops(shops: Folder)
 		for _, sx in { -1, 1 } do
 			cpart(m, "Post" .. sx, Vector3.new(0.8, 12, 0.8), CFrame.new(x + sx * 7.5, 6, z + 3), Color3.fromRGB(70, 60, 80))
 		end
+		-- Colorful market awning and trim frame the existing counter and prompt.
+		for stripe = 0, 7 do
+			local awning = scenery(cpart(m, "Awning" .. stripe, Vector3.new(2, 0.7, 7), CFrame.new(x - 7 + stripe * 2, 12.4, z), if stripe % 2 == 0 then d.color else Color3.fromRGB(255, 239, 201), Enum.Material.Fabric))
+			awning.Orientation = Vector3.new(-8, 0, 0)
+		end
+		scenery(cpart(m, "CounterTrim", Vector3.new(14.5, 0.5, 4.5), CFrame.new(x, 4.6, z - 1), Color3.fromRGB(255, 220, 112), Enum.Material.Wood))
 		local glow = scenery(cpart(m, "Glow", Vector3.new(14, 0.4, 5), CFrame.new(x, 1.2, z - 1), d.color, Enum.Material.Neon))
 		glow.Transparency = 0.4
 		keeper(m, x, z, d.color)

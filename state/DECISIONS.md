@@ -84,3 +84,15 @@ Record date, task, choice, reason, affected files and any superseded choice.
 - 2026-12-19 | 11 | Entitlements are consumed from the server profile (income, power, speed, auto-collect, storage, pads, offline, cosmetics, timed boosts); the catalog avoids paid randomness (fixed cash amount, fixed durations), has no discounts or countdowns, and the store window shows no prices (Roblox shows them) | platform rules and "core progression free" | StoreLogic, StoreClient
 - 2026-12-19 | 09-11 | A blocking Roblox call (MessagingService:SubscribeAsync) must never run on the bootstrap thread: it hung the server before later services started (found in the live playtest) | gotcha | SocialService
 - 2026-12-19 | 09 | Recovery keeps applied transaction evidence for 90 days; if an older prepared transfer has no partner proof, it waits rather than guessing a rollback. Its items can remain reserved indefinitely. Revisit a safe resolution before launch | avoid duplication or loss when proof has expired | SocialLogic, Config.Social
+
+- 2026-12-19 | Owner correction | Remove the starter income floor: only active occupied pads generate passive income; offline earnings and the HUD use the same server-calculated rate. Previously earned pad and offline cash remains claimable. | EconomyLogic, EconomyMath
+
+
+## 2026-12-20 — Background music deferred
+
+agent_reco deferred choosing a music track. Keep `Config.BackgroundMusic.AssetId` empty; the controller is retained, and there is no audible background music until a rights-cleared asset with confirmed Roblox access is supplied.
+
+
+## 2026-12-20 — Supplied music ID supersedes deferral
+
+agent_reco supplied `rbxassetid://1837465295` and requested looping music. Config uses that ID; usage rights and access for the eventual experience remain unverified. T-039 records local playback checks and their limits.

@@ -73,6 +73,50 @@ return function(): number
 		DataService.setBackend(nil)
 	end
 
+	-- A delayed save from a previous same-server session must not overwrite a later rejoin.
+	do
+		local HttpService = game:GetService("HttpService")
+		local store: any = {}
+		local pause, entered, resume = false, false, false
+		local function copy(value: any): any
+			return if value == nil then nil else HttpService:JSONDecode(HttpService:JSONEncode(value))
+		end
+		DataService.setBackend({ update = function(key, fn)
+			if pause then
+				pause, entered = false, true
+				while not resume do task.wait() end
+			end
+			local old = copy(store[key])
+			local value = fn(old)
+			if value ~= nil then store[key] = copy(value) end
+			return true, copy(store[key])
+		end })
+		local first, second = { UserId = -3 } :: any, { UserId = -3 } :: any
+		DataService.load(first)
+		DataService.get(first).money = 111
+		pause = true
+		local oldResult: boolean? = nil
+		task.spawn(function() oldResult = DataService.save(first) end)
+		while not entered do task.wait() end
+		DataService.load(second)
+		DataService.get(second).money = 222
+		local newResult = DataService.save(second)
+		resume = true
+		while oldResult == nil do task.wait() end
+		check("lease: delayed old same-server session cannot overwrite a rejoin", newResult and not oldResult and store["player_-3"].profile.money == 222 and DataService.isReadOnly(first))
+		local legacy = { UserId = -4 } :: any
+		local legacyProfile = DataService.defaultProfile()
+		legacyProfile.money = 88
+		store["player_-4"] = { profile = legacyProfile, lock = { jobId = game.JobId, at = os.time() } }
+		local migrated = DataService.load(legacy)
+		local migratedSave = DataService.save(legacy)
+		check("lease: existing same-server lock gains a session fence without losing data", migratedSave and migrated.profile.money == 88 and type(store["player_-4"].lock.session) == "string")
+		DataService.release(legacy)
+		DataService.release(first)
+		DataService.release(second)
+		DataService.setBackend(nil)
+	end
+
 	-- DataService: a failed load must never be saved over.
 	local writes = 0
 	DataService.setBackend({

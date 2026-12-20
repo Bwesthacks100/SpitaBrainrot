@@ -214,7 +214,7 @@ const clearCooldown = (st) => { st.cooldownUntil = 0; };
 const block = (header) => { const i = cfgSrc.indexOf(header); const j = cfgSrc.indexOf('\n}\n', i); return cfgSrc.slice(i, j); };
 const nums = (txt) => txt.split(',').map((x) => Number(x.trim())).filter((x) => !Number.isNaN(x));
 C.ui = require('./uimirror');
-C.econ = Object.fromEntries(['OfflineRate', 'OfflineCapHours', 'StarterIncome', 'PadStoreSeconds', 'MaxTickSeconds', 'StartStorage',
+C.econ = Object.fromEntries(['OfflineRate', 'OfflineCapHours', 'PadStoreSeconds', 'MaxTickSeconds', 'StartStorage',
   'ShopRange', 'StationRange', 'PadColumns', 'PadSpacing', 'RateLimitCount', 'PowerCurve', 'SpeedCurve', 'LuckCap', 'BaseMutationChance', 'MutationCap', 'WalkRateCount', 'WalkRateWindow'].map((k) => [k, num(k)]));
 C.econ.slots = nums(cfgSrc.match(/Slots = \{ ([0-9, ]+) \}/)[1]);
 C.econ.bulk = nums(cfgSrc.match(/BulkSteps = \{ ([0-9, ]+) \}/)[1]);
@@ -267,7 +267,7 @@ function planUpgrade(kind, level, money, request) {
 }
 const offlineCapSeconds = () => C.econ.OfflineCapHours * 3600;
 const offlineAmount = (rate, away, offRate, cap) => (!Number.isFinite(rate) || !Number.isFinite(away) || rate <= 0 || away <= 0 ? 0 : rate * offRate * Math.min(away, cap));
-const effectiveRate = (r) => Math.max(r, C.econ.StarterIncome);
+const effectiveRate = (r) => r;
 const timeToFirstUpgrades = (rate) => ({ power: upgradeCost('Power', 0) / effectiveRate(rate), speed: upgradeCost('Speed', 0) / effectiveRate(rate) });
 const dailyEstimate = (rate, offRate) => ({ perDay: offlineAmount(rate, 86400, offRate, offlineCapSeconds()), capHours: C.econ.OfflineCapHours });
 
@@ -399,7 +399,6 @@ function eAccrue(p, dt) {
     const rate = padRate(p, i);
     if (rate > 0) { const k = String(i); p.padCash[k] = Math.min(rate * C.econ.PadStoreSeconds, (p.padCash[k] || 0) + rate * dt); total += rate; }
   }
-  if (total < C.econ.StarterIncome) { p.money += (C.econ.StarterIncome - total) * dt; earned(p, (C.econ.StarterIncome - total) * dt); }
   return total;
 }
 const eOfflineRate = (p) => Math.min(1, offlineRateFor(p.upgrades.Offline || 0) + storeHook.offline(p));

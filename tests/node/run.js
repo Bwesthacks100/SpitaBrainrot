@@ -246,9 +246,26 @@ test('normal save, release and reload round-trip', () => {
   assert.ok(A.save('k', true));
   assert.strictEqual(B.load('k').profile.bestDistance, 40);
 });
+test('same-server newer session fences earlier saves and preserves the new profile', () => {
+  const clock = { now: 0 }, b = makeBackend('old');
+  const earlier = new Server('A', b, clock), later = new Server('A', b, clock);
+  earlier.load('k'); earlier.entries.k.profile.bestDistance = 111;
+  later.load('k'); later.entries.k.profile.bestDistance = 222;
+  assert.ok(later.save('k')); assert.strictEqual(earlier.save('k'), false);
+  assert.strictEqual(b.store.k.profile.bestDistance, 222); assert.strictEqual(earlier.entries.k.lost, true);
+});
+
+test('legacy same-server lock acquires a new session fence without losing profile data', () => {
+  const clock = { now: 0 }, b = makeBackend('old');
+  b.store.k = { profile: { bestDistance: 88 }, lock: { jobId: 'A', at: 0 } };
+  const server = new Server('A', b, clock); const entry = server.load('k');
+  assert.strictEqual(entry.profile.bestDistance, 88); assert.ok(server.save('k'));
+  assert.strictEqual(b.store.k.profile.bestDistance, 88); assert.strictEqual(typeof b.store.k.lock.session, 'string');
+});
+
 test('DataService source: ownership-checked saves, stamp commit check, lease renewal for all entries', () => {
   const s = read('src/server/DataService.luau');
-  assert.ok(s.includes('old.lock.jobId == jobId') && s.includes('committed('));
+  assert.ok(s.includes('old.lock.jobId == jobId') && s.includes('old.lock.session == e.session') && s.includes('committed('));
   assert.ok(/function DataService\.renewAll/.test(s) && !/if e\.dirty then\s*DataService\.save/.test(s));
 });
 
@@ -904,17 +921,27 @@ test('Speed and Power upgrades change what the shot and chase read (profile.powe
   assert.ok(M.eBuyUpgrade(p, 'Base', 1).ok && p.baseLevel === 2 && M.totalRate(p) === 0);
   assert.strictEqual(M.slotCount(p.baseLevel), 12);
 });
-test('a player with no income can reach both first upgrades (the starter floor)', () => {
-  const t = M.timeToFirstUpgrades(0);
-  assert.ok(Number.isFinite(t.power) && Number.isFinite(t.speed) && t.power <= 60 && t.speed <= 60, JSON.stringify(t));
-  const p = M.newProfile(); let seconds = 0;
-  while ((p.money < M.upgradeCost('Power', 0) || p.money < M.upgradeCost('Speed', 0) * 0) && seconds < 600) { M.eAccrue(p, 1); seconds++; }
-  assert.ok(M.eBuyUpgrade(p, 'Power', 1).ok, 'first Power upgrade bought from $0 with nothing placed');
-  while (M.upgradeCost('Speed', 0) > p.money && seconds < 1200) { M.eAccrue(p, 1); seconds++; }
-  assert.ok(M.eBuyUpgrade(p, 'Speed', 1).ok, 'first Speed upgrade bought too');
-  assert.ok(seconds <= 120, 'both inside two minutes: ' + seconds);
-  assert.ok(M.timeToFirstUpgrades(1000).power < t.power, 'a bigger base is faster');
-  assert.strictEqual(M.timeToFirstUpgrades(1).power, t.power, 'a $1/s creature never makes things slower than the floor');
+test('passive income requires an active placed creature, including after reload', () => {
+  let p = M.newProfile(); const start = p.money;
+  p.upgrades.Income = 10;
+  for (let i = 0; i < 120; i++) M.eAccrue(p, 1);
+  assert.strictEqual(p.money, start); assert.strictEqual(M.totalRate(p), 0);
+  assert.strictEqual(M.effectiveRate(M.totalRate(p)), 0);
+  p.inventory.push(mkItem('stored'));
+  for (let i = 0; i < 120; i++) M.eAccrue(p, 1);
+  assert.strictEqual(p.money, start); assert.strictEqual(M.totalRate(p), 0);
+  p.lastLogout = 1000; M.eAccountOffline(p, 4600); assert.strictEqual(p.offline.pending, 0);
+  assert.ok(M.ePlace(p, 'stored', 1).ok);
+  const rate = M.totalRate(p); assert.ok(rate > 0);
+  M.eAccrue(p, 4); near(p.padCash['1'], rate * 4, 1e-9);
+  assert.ok(M.eUnplace(p, 1).ok); const after = p.money;
+  for (let i = 0; i < 120; i++) M.eAccrue(p, 1);
+  assert.strictEqual(p.money, after); assert.strictEqual(M.totalRate(p), 0);
+  p = JSON.parse(JSON.stringify(p)); p.lastLogout = 5000;
+  M.eAccountOffline(p, 8600); assert.strictEqual(p.offline.pending, 0);
+  M.eAccrue(p, 1); assert.strictEqual(p.money, after);
+  assert.ok(!read('src/server/EconomyLogic.luau').includes('StarterIncome'));
+  assert.ok(!read('src/shared/EconomyMath.luau').includes('StarterIncome'));
 });
 test('place assigns pads, rejects duplicates, taken pads, bad pads and foreign ids', () => {
   const p = withItems(mkItem('a'), mkItem('b'), mkItem('c'));
@@ -949,7 +976,7 @@ test('accrual stores income on pads (capped), collect and collect-all move it to
   M.ePlace(p, 'a'); M.ePlace(p, 'b');
   M.eAccrue(p, 4);
   assert.strictEqual(p.padCash['1'], 25 * 4); assert.strictEqual(p.padCash['2'], 125 * 4);
-  assert.strictEqual(p.money, 0, 'no starter top-up while the base total exceeds the floor');
+  assert.strictEqual(p.money, 0, 'pad accrual does not directly credit the wallet');
   const r = M.eCollect(p, 1);
   assert.ok(r.ok && r.collected === 100 && p.money === 100);
   assert.strictEqual(M.eCollect(p, 1).ok, false, 'a repeat finds nothing');
@@ -1164,7 +1191,7 @@ test('base layout: pad grid rows are configurable, positions unique, bases do no
 });
 test('WorldBuilder builds the plaza fountain, 8 bases, shops, stations and the 12 zones', () => {
   const wb = read('src/server/WorldBuilder.luau');
-  for (const need of ['"SpitBlob"', 'ParticleEmitter', 'FountainSign', 'for slot = 1, W.SpawnSlots do', 'buildBase(bases, slot)', '"SellStation"', '"CollectAll"', '"Chest"', '"Storage"', '"Sign"', '"Pad_" .. i', 'PowerShop', 'SpeedShop', 'SPIT POWER SHOP', 'RUNNING SPEED SHOP', 'Keeper', 'TweenService:Create', '"Beacon"', '"InfinityGate"', 'Atmosphere', 'Clouds'])
+  for (const need of ['"SpitBlob"', 'ParticleEmitter', 'FountainSign', 'for slot = 1, W.SpawnSlots do', 'buildBase(bases, slot)', '"SellStation"', '"CollectAll"', '"Chest"', '"Storage"', '"Sign"', '"Pad_" .. i', 'PowerShop', 'SpeedShop', 'SPIT POWER SHOP', 'RUNNING SPEED SHOP', 'Keeper', 'ElfEar', 'ElfHat', 'DecorativeFence', '"Beacon"', '"InfinityGate"', 'Atmosphere', 'Clouds'])
     assert.ok(wb.includes(need), 'missing ' + need);
   for (const st of ['Index', 'Store', 'Rebirth', 'Trade', 'Mutation', 'Fusion', 'Mailbox', 'Events', 'Passes', 'Rankings', 'VIP', 'Tutorial']) assert.ok(new RegExp('"' + st + '"').test(wb), st);
   assert.ok(/maxSlots/.test(wb) && /Config\.Economy\.Slots\[#Config\.Economy\.Slots\]/.test(wb), 'pad count follows the config');
@@ -1224,7 +1251,8 @@ test('late game is reachable with supported purchases and a round trip is winnab
 test('mid-game purchases make zone progress plausible (cost to reach each zone with a Common/Rare base)', () => {
   let cost = 0; for (let l = 0; l < 60; l++) cost += M.upgradeCost('Power', l);
   assert.ok(M.powerFor(60) > 300 && cost < 1e7, `Power 60 costs ${cost}`);
-  assert.ok(M.timeToFirstUpgrades(0).power <= 30);
+  assert.strictEqual(M.timeToFirstUpgrades(0).power, Infinity);
+  assert.ok(M.timeToFirstUpgrades(2).power <= 30);
 });
 test('shop buttons price and colour each bulk size separately (+1 affordable, +5 not)', () => {
   const money = 50, up = (n) => M.planUpgrade('Speed', 0, money, n);
@@ -2083,6 +2111,7 @@ test('menu header: the scaled close button (4..4+touch) never overlaps the first
 });
 
 require('./social.test.js')({ test, assert, read });
+require('./trade_decision_model.test.js')({ test, assert });
 require('./events.test.js')({ test, assert, read });
 require('./store.test.js')({ test, assert, read });
 
@@ -2095,6 +2124,18 @@ test('review: panel tabs share the strip by scale, so every tab fits on every de
     assert.ok(tab * l.scale >= UI.U.TouchMinPixels * 0.9 || tab >= 60, `${name}: tab ${tab.toFixed(0)} design px`);
     assert.ok(MAXTABS * (tab + 4) <= strip + 1e-6, `${name}: the tabs end inside the strip`);
     assert.ok(8 + strip <= p.w, `${name}: the strip ends inside the panel`);
+  }
+});
+
+test('zone visual recipes match the inspected source data and contain only allowlisted geometry', () => {
+  const source = read('src/server/ZoneAssetParts.luau');
+  const match = source.match(/JSONDecode\(\[==\[([\s\S]*?)\]==\]\)/);
+  assert.ok(match, 'embedded zone recipe missing');
+  const recipes = JSON.parse(match[1]);
+  assert.deepStrictEqual(recipes, JSON.parse(read('assets/zone-safe-parts.json')));
+  for (const parts of Object.values(recipes)) for (const part of parts) {
+    assert.ok(['Part', 'WedgePart', 'CornerWedgePart', 'MeshPart'].includes(part.class));
+    for (const child of part.children) assert.ok(['Decal', 'Texture', 'SpecialMesh', 'SurfaceAppearance'].includes(child.class));
   }
 });
 

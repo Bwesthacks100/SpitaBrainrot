@@ -208,7 +208,6 @@ Config.Economy = {
 	Slots = { 8, 12, 16, 24, 32, 48, 64 }, -- display slots per base level (level 1 = 8)
 	OfflineRate = 0.25, -- fraction of the rate earned while away (before the offline upgrade)
 	OfflineCapHours = 12,
-	StarterIncome = 2, -- $/s floor: a player with nothing placed can still afford the first upgrades
 	PadStoreSeconds = 600, -- a pad stores at most this many seconds of its income until collected
 	MaxTickSeconds = 10, -- longest span one accrual tick may credit
 	StartStorage = 20,
@@ -337,6 +336,9 @@ Config.MutationLooks = {
 Config.MutationShimmer = { LifeMin = 0.6, LifeMax = 1.2, SpeedMin = 1, SpeedMax = 3, Size = 0.35 }
 -- Fusion reveal card and mutation machine spin (client/ProgressionClient).
 Config.Reveal = { PopSeconds = 0.55, HoldSeconds = 3, CardWidth = 220, CardHeight = 240, SpinSteps = 12, SpinStep = 0.1 }
+-- Supplied by agent_reco; rights and access for the eventual experience remain unverified.
+Config.BackgroundMusic = { AssetId = "rbxassetid://1837465295", Volume = 0.4 }
+
 -- Interface sounds (built-in rbxasset sounds until the art pass); they play through the Effects volume.
 Config.Audio = {
 	Click = { Id = "rbxasset://sounds/clickfast.wav", Volume = 0.5, Pitch = 1 },

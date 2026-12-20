@@ -21,7 +21,9 @@ def load(d,kind):
         elif f.endswith('.client.luau'): out.append(script(f[:-12],'LocalScript',src))
         elif f.endswith('.luau'): out.append(script(f[:-5],'ModuleScript',src))
     return out
-rs=svc('ReplicatedStorage',[folder('Shared',load('src/shared','m'))])
+pbr=open(root+'/assets/zone-pbr/ZonePbrModels.rbxmx').read()
+pbr_item=pbr[pbr.index('<Item'):pbr.rindex('</roblox>')]
+rs=svc('ReplicatedStorage',[folder('Shared',load('src/shared','m')),folder('Assets',[pbr_item])])
 specs=[script('ChaseSpec','ModuleScript',open(root+'/tests/studio/Chase.spec.luau').read()),script('LaunchSpec','ModuleScript',open(root+'/tests/studio/Launch.spec.luau').read()),script('EconomySpec','ModuleScript',open(root+'/tests/studio/Economy.spec.luau').read()),script('InterfaceSpec','ModuleScript',open(root+'/tests/studio/Interface.spec.luau').read()),script('ProgressionSpec','ModuleScript',open(root+'/tests/studio/Progression.spec.luau').read()),script('SocialSpec','ModuleScript',open(root+'/tests/studio/Social.spec.luau').read()),script('EventsSpec','ModuleScript',open(root+'/tests/studio/Events.spec.luau').read()),script('StoreSpec','ModuleScript',open(root+'/tests/studio/Store.spec.luau').read())]
 sss=svc('ServerScriptService',[folder('Server',load('src/server','m'))]+specs)
 sps=svc('StarterPlayer',[svc('StarterPlayerScripts',[folder('Client',load('src/client','m'))])])

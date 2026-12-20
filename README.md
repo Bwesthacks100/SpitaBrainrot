@@ -13,6 +13,8 @@ Phases 01–11 are implemented with partial Studio verification. Polish and rele
 3. Game Settings -> Players -> Max Players = 8 (cannot be set from scripts).
 4. Press Play. Output should show exactly one `[Spit] server bootstrap` and one `[Spit] client bootstrap` per client.
 
+The supplied music asset is configured, but its usage rights, access in the eventual experience and human audibility remain unverified. Trade recovery remains a release blocker; see `docs/TRADE-RECOVERY-RISK.md`.
+
 Do not publish without the owner's approval.
 
 ## Controls
