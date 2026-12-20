@@ -2101,7 +2101,12 @@ test('review: panel tabs share the strip by scale, so every tab fits on every de
 test('title: the project and the plaza sign both say "Spit a Brainrot"', () => {
   assert.strictEqual(JSON.parse(read('default.project.json')).name, 'Spit a Brainrot');
   const wb = read('src/server/WorldBuilder.luau');
-  assert.strictEqual((wb.match(/"FountainSign"[\s\S]*?-- Station pads/)[0].match(/"Spit a Brainrot"/g) || []).length, 2, 'both sign faces');
+  assert.ok(/WorldBuilder\.GameTitle = "Spit a Brainrot"/.test(wb), 'one title constant');
+  const fn = wb.match(/local function titleSign[\s\S]*?\nend/)[0];
+  assert.ok(/NormalId\.Front, WorldBuilder\.GameTitle/.test(fn) && /NormalId\.Back, WorldBuilder\.GameTitle/.test(fn), 'both sign faces');
+  const plaza = wb.match(/function WorldBuilder\.buildPlaza[\s\S]*?-- Station pads/)[0];
+  assert.ok(/if existing then[\s\S]*?titleSign\(sign\)[\s\S]*?return/.test(plaza), 'an existing plaza gets the title before the early return');
+  assert.ok(/"FountainSign"[\s\S]*?titleSign\(sign\)/.test(plaza), 'a new plaza gets the title');
   assert.ok(!/SPIT A BRAINROT|SpitABrainrot"/.test(wb), 'no old title strings');
 });
 

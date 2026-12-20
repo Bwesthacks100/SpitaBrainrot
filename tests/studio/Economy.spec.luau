@@ -227,5 +227,31 @@ return function(): number
 	local zone, offset = WorldData.segmentFor(30000)
 	check("late-game segment", zone.rarity == "Cosmic" and offset >= 0 and WorldData.localDistance(1e9) < Config.World.AlleyLength)
 	check("12 spit styles", #WorldData.spitStyles == 12)
+	-- Title: a plaza left by an older build keeps its parts but gets the current title on both faces.
+	local WorldBuilder = require(SSS.Server.WorldBuilder)
+	local lobby = Instance.new("Folder")
+	local oldPlaza = Instance.new("Model")
+	oldPlaza.Name = "Plaza"
+	oldPlaza.Parent = lobby
+	local sign = Instance.new("Part")
+	sign.Name = "FountainSign"
+	sign.Parent = oldPlaza
+	for _, gname in { "Gui", "GuiB" } do
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = gname
+		gui.Parent = sign
+		local label = Instance.new("TextLabel")
+		label.Name = "Text"
+		label.Text = "SPIT A BRAINROT!"
+		label.Parent = gui
+	end
+	WorldBuilder.buildPlaza(lobby)
+	local front = sign:FindFirstChild("Gui") and (sign :: any).Gui:FindFirstChild("Text")
+	local back = sign:FindFirstChild("GuiB") and (sign :: any).GuiB:FindFirstChild("Text")
+	check(
+		"existing plaza sign retitled",
+		front ~= nil and back ~= nil and front.Text == "Spit a Brainrot" and back.Text == "Spit a Brainrot" and #lobby:GetChildren() == 1
+	)
+	lobby:Destroy()
 	return failures
 end
