@@ -1,5 +1,5 @@
 {
-  "name": "SpitABrainrot",
+  "name": "Spit a Brainrot!",
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {

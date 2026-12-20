@@ -348,8 +348,8 @@ function WorldBuilder.buildPlaza(lobby: Folder)
 		e.Parent = blob
 	end
 	local sign = scenery(cpart(plaza, "FountainSign", Vector3.new(28, 6, 1), CFrame.new(c.X, 50, c.Z), Color3.fromRGB(30, 30, 50)))
-	surfaceText(sign, Enum.NormalId.Front, "SPIT A BRAINROT!", nil, Color3.fromRGB(150, 255, 120))
-	surfaceText(sign, Enum.NormalId.Back, "SPIT A BRAINROT!", "B", Color3.fromRGB(150, 255, 120))
+	surfaceText(sign, Enum.NormalId.Front, "Spit a Brainrot!", nil, Color3.fromRGB(150, 255, 120))
+	surfaceText(sign, Enum.NormalId.Back, "Spit a Brainrot!", "B", Color3.fromRGB(150, 255, 120))
 	-- Station pads on the ring (marked, with labels; the features behind them come in later tasks).
 	local stations = Instance.new("Folder")
 	stations.Name = "Stations"
