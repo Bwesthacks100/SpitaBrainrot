@@ -230,3 +230,7 @@ Fixes: (1) ProgressionClient lists rebuild only when a structural key changes (a
 ## T-027 | 2026-12-19 | Phase 09–11 review changes | Node v22; separate Studio working copy of rebuilt place
 `npm test` -> 302 passed, 0 failed. SocialSpec, EventsSpec and StoreSpec each returned 0 failures against the rebuilt Luau modules. The late-transfer test also checks that the first owner retains the received creature after 150 subsequent transfers.
 - Published DataStore, real purchase, and visual/input checks are deferred for later manual testing.
+
+## T-028 | 2026-12-20 | ASK-31 title fix | Node v22; separate Studio working copy of rebuilt place (closed afterwards, nothing saved)
+`npm test` -> 303 passed, 0 failed, including the new title test: `default.project.json` name and both plaza sign faces say "Spit a Brainrot", and no "SPIT A BRAINROT" remains. Studio: `npm run build:place`, `WorldBuilder.build()` in edit; `FountainSign` Gui and GuiB both read "Spit a Brainrot" (screenshot). `game.Name` in that copy is the file name `SpitABrainrot.rbxlx`, PlaceId 0.
+- NOT done and not possible here: the hosted experience/place display name lives in the Roblox Creator Dashboard and needs publishing or a settings change (owner task, not allowed here). The build file name `build/SpitABrainrot.rbxlx` is unchanged on purpose (not player-facing).

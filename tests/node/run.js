@@ -2098,5 +2098,12 @@ test('review: panel tabs share the strip by scale, so every tab fits on every de
   }
 });
 
+test('title: the project and the plaza sign both say "Spit a Brainrot"', () => {
+  assert.strictEqual(JSON.parse(read('default.project.json')).name, 'Spit a Brainrot');
+  const wb = read('src/server/WorldBuilder.luau');
+  assert.strictEqual((wb.match(/"FountainSign"[\s\S]*?-- Station pads/)[0].match(/"Spit a Brainrot"/g) || []).length, 2, 'both sign faces');
+  assert.ok(!/SPIT A BRAINROT|SpitABrainrot"/.test(wb), 'no old title strings');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
