@@ -61,6 +61,8 @@ local function apply(player: Player)
 			tag = g
 		end
 		((tag :: BillboardGui):FindFirstChild("Text") :: TextLabel).Text = title
+	elseif tag then
+		tag:Destroy()
 	end
 end
 

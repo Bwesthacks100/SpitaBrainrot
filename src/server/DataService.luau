@@ -22,7 +22,7 @@ local StoreLogic = require(script.Parent:WaitForChild("StoreLogic"))
 
 local DataService = {}
 
-type Entry = { profile: Types.Profile, key: string, locked: boolean, loadFailed: boolean, dirty: boolean, lost: boolean }
+type Entry = { profile: Types.Profile, key: string, session: string, locked: boolean, loadFailed: boolean, dirty: boolean, lost: boolean }
 local entries: { [Player]: Entry } = {}
 
 -- Backend is injectable so specs can run without DataStore access.
@@ -266,6 +266,7 @@ function DataService.load(player: Player): Entry
 	local b = backend or realBackend()
 	local key = keyFor(player.UserId)
 	local jobId = game.JobId
+	local session = newStamp(jobId) -- a distinct fence for each load, even on the same server
 	local lastErr: any = nil
 	for attempt = 1, Config.Data.LoadRetries do
 		local stamp: string? = nil
@@ -281,10 +282,10 @@ function DataService.load(player: Player): Entry
 				return nil
 			end
 			stamp, profile = newStamp(jobId), p
-			return { profile = p, lock = { jobId = jobId, at = os.time() }, stamp = stamp }
+			return { profile = p, lock = { jobId = jobId, session = session, at = os.time() }, stamp = stamp }
 		end)
 		if committed(ok, result, stamp) and profile then
-			local e: Entry = { profile = profile, key = key, locked = true, loadFailed = false, dirty = false, lost = false }
+			local e: Entry = { profile = profile, key = key, session = session, locked = true, loadFailed = false, dirty = false, lost = false }
 			entries[player] = e
 			return e
 		end
@@ -295,7 +296,7 @@ function DataService.load(player: Player): Entry
 	end
 	warn(("[Spit] profile load failed for %d: %s (session is read-only, nothing will be saved)"):format(player.UserId, tostring(lastErr)))
 	-- Temporary defaults let the player play, but loadFailed blocks every save.
-	local e: Entry = { profile = DataService.defaultProfile(), key = key, locked = false, loadFailed = true, dirty = false, lost = false }
+	local e: Entry = { profile = DataService.defaultProfile(), key = key, session = session, locked = false, loadFailed = true, dirty = false, lost = false }
 	entries[player] = e
 	return e
 end
@@ -349,7 +350,7 @@ function DataService.save(player: Player, release: boolean?): boolean
 	local owned = true
 	local ok, result = b.update(e.key, function(old)
 		stamp = nil
-		owned = old ~= nil and old.lock ~= nil and old.lock.jobId == jobId
+		owned = old ~= nil and old.lock ~= nil and old.lock.jobId == jobId and old.lock.session == e.session
 		if not owned then
 			return nil -- someone else owns it (or it is gone): cancel the write
 		end
@@ -357,7 +358,7 @@ function DataService.save(player: Player, release: boolean?): boolean
 		if release then
 			e.profile.lastLogout = os.time()
 		end
-		return { profile = e.profile, lock = if release then nil else { jobId = jobId, at = os.time() }, stamp = stamp }
+		return { profile = e.profile, lock = if release then nil else { jobId = jobId, session = e.session, at = os.time() }, stamp = stamp }
 	end)
 	if committed(ok, result, stamp) then
 		e.dirty = false

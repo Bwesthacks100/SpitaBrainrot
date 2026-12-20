@@ -21,15 +21,16 @@ class Server {
   stampOf() { return `${this.jobId}:${++counter}`; }
   load(key) {
     let stamp = null, profile = null;
+    const session = this.stampOf();
     const [ok, res] = this.b.update(key, (old) => {
       stamp = profile = null;
       if (old && old.lock && old.lock.jobId !== this.jobId && this.clock.now - old.lock.at < LOCK) return null;
       profile = old ? old.profile : { bestDistance: 0 };
       stamp = this.stampOf();
-      return { profile, lock: { jobId: this.jobId, at: this.clock.now }, stamp };
+      return { profile, lock: { jobId: this.jobId, session, at: this.clock.now }, stamp };
     });
     if (ok && res && stamp && res.stamp === stamp) {
-      return (this.entries[key] = { profile, locked: true, loadFailed: false, dirty: false, lost: false });
+      return (this.entries[key] = { profile, session, locked: true, loadFailed: false, dirty: false, lost: false });
     }
     return (this.entries[key] = { profile: { bestDistance: 0 }, locked: false, loadFailed: true, dirty: false, lost: false });
   }
@@ -39,10 +40,10 @@ class Server {
     let stamp = null, owned = true;
     const [ok, res] = this.b.update(key, (old) => {
       stamp = null;
-      owned = !!(old && old.lock && old.lock.jobId === this.jobId);
+      owned = !!(old && old.lock && old.lock.jobId === this.jobId && old.lock.session === e.session);
       if (!owned) return null;
       stamp = this.stampOf();
-      return { profile: e.profile, lock: release ? null : { jobId: this.jobId, at: this.clock.now }, stamp };
+      return { profile: e.profile, lock: release ? null : { jobId: this.jobId, session: e.session, at: this.clock.now }, stamp };
     });
     if (ok && res && stamp && res.stamp === stamp) { e.dirty = false; if (release) e.locked = false; return true; }
     if (ok && !owned) e.lost = true;

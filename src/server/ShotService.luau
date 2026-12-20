@@ -141,6 +141,7 @@ function ShotService.start(onPlaced: ((Player) -> ())?)
 			risk = LaunchMath.riskLabel(spare),
 			rarity = LaunchMath.rarityFor(logical),
 			style = profile.spit,
+			powerLevel = profile.upgrades.Power or 0,
 		}
 		ChaseService.onLaunch(player, { landing = landing, logical = logical, impact = impact, origin = launchOrigin, flightTime = r.flightTime :: number }, profile)
 		Remotes.get("ShotResult"):FireAllClients(result)

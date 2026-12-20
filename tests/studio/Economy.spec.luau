@@ -53,12 +53,24 @@ return function(): number
 	check("MAX never overspends", r.ok and q.money >= 0 and q.money == before - (r.cost :: number) and math.abs(q.power - EconomyMath.powerFor(r.level :: number)) < 1e-6)
 	check("bad bulk request refused", not EconomyLogic.buyUpgrade(q, "Speed", 7).ok and not EconomyLogic.buyUpgrade(q, "Nope", 1).ok)
 	local z = profile()
-	local secs = 0
-	while z.money < EconomyMath.upgradeCost("Power", 0) and secs < 600 do
-		EconomyLogic.accrue(z, 1)
-		secs += 1
-	end
-	check("no-income player reaches the first upgrade", EconomyLogic.buyUpgrade(z, "Power", 1).ok and secs <= 60)
+	local startMoney = z.money
+	z.upgrades.Income = 10
+	for _ = 1, 120 do EconomyLogic.accrue(z, 1) end
+	check("empty base earns zero for 120 seconds", z.money == startMoney and EconomyLogic.totalRate(z) == 0 and EconomyLogic.snapshot(z).effectiveRate == 0)
+	table.insert(z.inventory, item("stored"))
+	for _ = 1, 120 do EconomyLogic.accrue(z, 1) end
+	check("stored creature earns zero", z.money == startMoney and EconomyLogic.totalRate(z) == 0)
+	z.lastLogout = 1000
+	EconomyLogic.accountOffline(z, 4600)
+	check("empty base earns zero offline", z.offline.pending == 0)
+	EconomyLogic.place(z, "stored", 1)
+	local rate = EconomyLogic.totalRate(z)
+	EconomyLogic.accrue(z, 4)
+	check("placed creature earns correct rate", rate > 0 and math.abs(z.padCash["1"] - 4 * rate) < 0.001)
+	EconomyLogic.unplace(z, 1)
+	local removedMoney = z.money
+	for _ = 1, 120 do EconomyLogic.accrue(z, 1) end
+	check("removal stops income immediately", z.money == removedMoney and EconomyLogic.totalRate(z) == 0)
 	local s = profile()
 	table.insert(s.inventory, item("a", "Rare"))
 	table.insert(s.inventory, item("b"))

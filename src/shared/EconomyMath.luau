@@ -256,9 +256,9 @@ function EconomyMath.dailyEstimate(rate: number, offlineRate: number): { perDay:
 	}
 end
 
--- A player with no placed creature still earns the starter floor.
+-- The effective rate is the sum of active occupied pads.
 function EconomyMath.effectiveRate(rate: number): number
-	return math.max(rate, Config.Economy.StarterIncome)
+	return rate
 end
 
 -- Seconds until the first Power and Speed upgrades are affordable from $0 at `rate` $/s.

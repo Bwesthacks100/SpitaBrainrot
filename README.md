@@ -4,14 +4,16 @@ Original eight-player Roblox simulator in Luau. A longer spit gives a better cre
 This repo is built by the PAM mission; start every session with `requirements/MASTER.md`, then `state/CURRENT.md` and `state/TASKS.md`.
 
 ## Status
-Tasks 01-Foundation and 02-Launch are implemented. Studio runtime checks are **pending** (see `state/TESTS.md`).
+Phases 01–11 are implemented with partial Studio verification. Polish and release acceptance remain pending; see `state/TASKS.md`, `state/TESTS.md`, and `docs/RELEASE-READINESS.md`.
 
 ## Setup
-1. Install [Rojo](https://rojo.space) (and the Studio plugin). Nothing else is required.
+1. Install Node.js and Python 3 for the tests and built-in place builder. Rojo and its Studio plugin are optional for live synchronization.
 2. `rojo serve` in this folder, then **Connect** from Studio on an empty Baseplate (delete the baseplate part; the script builds the world).
-   Or build a file: `rojo build -o build/SpitABrainrot.rbxlx`.
+   Or run `npm run build:place` and open `build/SpitABrainrot.rbxlx` in Studio; Rojo can also build the project.
 3. Game Settings -> Players -> Max Players = 8 (cannot be set from scripts).
 4. Press Play. Output should show exactly one `[Spit] server bootstrap` and one `[Spit] client bootstrap` per client.
+
+The supplied music asset is configured, but its usage rights, access in the eventual experience and human audibility remain unverified. Trade recovery remains a release blocker; see `docs/TRADE-RECOVERY-RISK.md`.
 
 Do not publish without the owner's approval.
 

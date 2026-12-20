@@ -276,8 +276,7 @@ function EconomyLogic.buyUpgrade(profile: Types.Profile, kind: any, request: any
 	return { ok = true, count = plan.count, cost = plan.cost, level = plan.newLevel }
 end
 
--- Passive accrual for `dt` server seconds. Occupied pads store income (capped); the starter floor
--- tops the wallet up directly when the base total is below it so nobody is stuck at $0.
+-- Passive accrual for `dt` server seconds. Only occupied active pads store income (capped).
 function EconomyLogic.accrue(profile: Types.Profile, dt: number): number
 	if not Util.isFiniteNumber(dt) or dt <= 0 then
 		return 0
@@ -292,11 +291,6 @@ function EconomyLogic.accrue(profile: Types.Profile, dt: number): number
 			profile.padCash[k] = math.min(cap, (profile.padCash[k] or 0) + rate * dt)
 			total += rate
 		end
-	end
-	local floor = Config.Economy.StarterIncome
-	if total < floor then
-		profile.money += (floor - total) * dt
-		earned(profile, (floor - total) * dt)
 	end
 	return total
 end
@@ -413,7 +407,7 @@ function EconomyLogic.snapshot(profile: Types.Profile): { [string]: any }
 		})
 	end
 	return {
-		money = profile.money, rate = rate, effectiveRate = EconomyMath.effectiveRate(rate), baseLevel = profile.baseLevel,
+		money = profile.money, rate = rate, effectiveRate = rate, baseLevel = profile.baseLevel,
 		assist = EconomyMath.assistBonus(profile.upgrades.Assist or 0),
 		spit = { equipped = profile.spit, styles = styles }, slots = EconomyLogic.slots(profile), pads = pads, upgrades = upgrades, items = items,
 		storage = { used = #profile.inventory, capacity = EconomyLogic.capacity(profile) },

@@ -202,6 +202,23 @@ return function(): number
 		SocialLogic.apply(a2, t, ctx(1500 + i))
 	end
 	check("commit evidence survives 150 later transfers, so the late partner completes", a2.trades.done.LATE1 ~= nil and SocialLogic.reconcileAction(b2, "LATE1", SocialLogic.stateIn(a2, "LATE1"), LATE) == "apply")
+	-- An expired committed proof and a rolled-back partner both appear gone to the same prepared side.
+	local wa, wu = world(), world()
+	run(wa, "OLD", "saveAfterA")
+	run(wu, "OLD", "savePrep")
+	local ca, cb = HttpService:JSONDecode(wa.store.A), HttpService:JSONDecode(wa.store.B)
+	local ua, ub = HttpService:JSONDecode(wu.store.A), HttpService:JSONDecode(wu.store.B)
+	local age = 1003 + Config.Social.DoneKeepSeconds + 1
+	ca.transfers.PRUNE = { txn = "PRUNE", partner = 9, kind = "gift", give = {}, get = {}, deliver = "mailbox", note = "", fromName = "x", state = "decided", at = age }
+	SocialLogic.apply(ca, "PRUNE", ctx(age))
+	SocialLogic.rollback(ua, "OLD")
+	local stateA, stateU = SocialLogic.stateIn(ca, "OLD"), SocialLogic.stateIn(ua, "OLD")
+	local actionA = SocialLogic.reconcile(cb, function() return stateA end, ctx(age))
+	local actionU = SocialLogic.reconcile(ub, function() return stateU end, ctx(age))
+	local forcedRollback, forcedApply = copy(cb), copy(ub)
+	SocialLogic.rollback(forcedRollback, "OLD")
+	SocialLogic.apply(forcedApply, "OLD", ctx(age))
+	check("expired evidence leaves ambiguous histories waiting: forced outcomes duplicate items", stateA == "gone" and stateU == "gone" and actionA.OLD == "waiting" and actionU.OLD == "waiting" and cb.inventory[1].reserved == "OLD" and ub.inventory[1].reserved == "OLD" and ids(ca) == "a2,b1" and ids(forcedRollback) == "b1" and ids(ua) == "a1,a2" and ids(forcedApply) == "a1")
 	local defaults = prof()
 	check("a failed-load partner's default profile is not proof (wait or use the stored profile)", SocialLogic.stateIn(defaults, "LATE1") == "gone" and SocialLogic.lookupState(defaults, true, false, "LATE1") == "unknown" and SocialLogic.lookupState(defaults, true, a2, "LATE1") == "applied" and SocialLogic.reconcileAction(b2, "LATE1", "unknown", LATE) == "wait")
 
