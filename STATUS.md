@@ -1,35 +1,21 @@
 # ASK-31 / task #6 status (2026-12-20)
 
-Worktree: /home/bbs/git/worktrees/spit-a-brainrot/agent-office-ask-31-polish-release
-Branch: agent-office-ask-31-polish-release. All previous WIP (T-048/T-049 + T-050 start:
-WaterMotion.luau, ZonePbrModels.rbxmx, builder changes) is committed as of 6746477.
+Worktree: /home/bbs/git/worktrees/spit-a-brainrot/agent-office-ask-31-polishing-roblox-game-title-fix
+Branch: agent-office-ask-31-polishing-roblox-game-title-fix (the office's mission branch for task #6).
+It contains the title fix (T-051) and the merged agent-office-ask-31-polish-release work (b422378).
 
 ## Done
-- T-049 recorded in state/TESTS.md, state/CURRENT.md, docs/ZONE-ASSET-AUDIT.md (previous agent).
-- T-050 started (previous agent, uncommitted): src/client/WaterMotion.luau (+ spec),
-  assets/zone-pbr/ZonePbrModels.rbxmx, PBR template clone in src/server/ZoneAssetParts.luau,
-  build_place.py + default.project.json embed ReplicatedStorage.Assets.
-- This session: npm test 308/308; rebuilt build/SpitABrainrot.rbxlx; in isolated Studio
-  confirmed serialized MeshPart templates render source mesh + SurfaceAppearance (PBR kept).
-- Ice Cave Entrance: ProceduralModel, 44 unions + 24 wedges; Studio export is LZ4 binary with
-  union data in SSTR; decodable with local Python 3.14 (no zstd needed).
-- Golden Of The Void (741 studs; Humanoid, BodyGyro/Position, 4 emitters), Celestial Body
-  (CylindricalConstraints, welds, 10 emitters), Glitch Effect (18 Motor6D, 36 emitters,
-  sounds, lights): inspected.
-- Neon Dimension Skybox face IDs: Bk 95326668766504, Dn 71338459040195, Ft 100399867879564,
-  Lf 80800073451994, Rt 114788781015895, Up 136071993579760.
+- Title: "Spit a Brainrot" on the project and both plaza sign faces, including older plazas (T-051).
+- Converter `tools/rbxm_to_rbxmx.py` and cleaned models in `assets/zone-models` (T-052).
+- Build embeds them as ReplicatedStorage.Assets.ZoneModels and hoists their SharedStrings to the root.
+- `ZoneAssetParts` places Ice Cave Entrance (Crystal Caves), Golden Of The Void (Outer Space) and
+  Glitch Effect (Dimensional Rift) outside the chase walls; ZoneAssetPartsSpec PASS (254 parts).
+- Moving water verified in Studio, including the reduced-motion stop (T-050).
+- Screenshots of the three changed zones shared; place rebuilt (SHA-256 0c0554fc23c9b79c563f111a8c3a03a98bc8caa52eb71d81c44277f3e3f0fa50).
 
-## Left
-1. Write tools/rbxm_to_rbxmx.py (binary -> sanitized rbxmx; allowlist Model/Folder/parts/
-   unions/meshes/decals/textures/SurfaceAppearance; drop scripts, joints, constraints, movers,
-   humanoids, emitters, lights, sounds, tags, attributes; force anchored + no collide/touch/query).
-   Not written: paused by Pam on 2026-12-20; get direction before starting it.
-2. build_place.py: hoist <SharedStrings> to root of the rbxlx (current slice would nest it).
-3. Export the 4 models, convert to assets/zone-models/<id>.rbxmx, clone/scale them in
-   ZoneAssetParts outside the chase walls; update ZoneAssetParts spec part count.
-4. Verify WaterMotion moves in Studio; decide zone-local skybox panels (or document obstacle).
-5. Neutral-light screenshots, launch/long return, world + regression specs, rebuild place,
-   update TESTS/CURRENT/audit, report to Pam. No publish/upload/purchase/access changes.
-
-## Next step
-Confirm with Pam that the converter (item 1) may go ahead, then do items 1-5 in order.
+## Not done / obstacles
+- Celestial Body: only invisible emitter carriers, so nothing static to place.
+- Neon Dimension Skybox: one Sky per client; no faithful zone-local form.
+- The eight gameplay specs pass in edit but 8 income/leaderboard/event checks fail on a live Play server;
+  not yet checked whether that predates this work.
+- Long-return replay (T-037) not repeated. Scary Wall unplaced. No publishing, uploads, purchases or access changes.
