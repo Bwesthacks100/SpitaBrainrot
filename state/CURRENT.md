@@ -6,4 +6,4 @@ Evidence: state/TESTS.md T-054. Asset findings: docs/ZONE-ASSET-AUDIT.md T-054. 
 
 Standing cautions: do not publish, purchase or change access without approval; trade recovery, published persistence, device checks and asset rights remain release blockers.
 
-Next action: once review passes, open the PR against main and report its link and the full build path to Pam. Then ask agent_reco whether to apply the same Realistic snow fix to Crystal Caves.
+Next action: get the PR against main reviewed and merged (link reported to Pam). Then ask agent_reco whether to apply the same Realistic snow fix to Crystal Caves.
