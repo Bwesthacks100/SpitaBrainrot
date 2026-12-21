@@ -9,7 +9,6 @@ local data = HttpService:JSONDecode([==[{"1211457946":[{"color":[0.9294117689132
 local assetIds = {
  ["Lava Canyon"] = {"11687389472", "12656184355", "3108354047"},
  ["Crystal Caves"] = {"11687409605", "5533397292", "16069327423", "16164235601"},
- ["Frozen Wasteland"] = {"11687409605", "5533397292"},
  ["Black Hole"] = {"101651862787665"},
  ["Outer Space"] = {"105836608538550"},
  ["Golden Kingdom"] = {"8654579793"},
@@ -193,18 +192,22 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
   walls.Parent = group
   for _, wall in zoneFolder:GetChildren() do
    if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
-    local source = cloneModel(dressing.WallModel)
-    local skin = source and onlyPart(source)
-    if skin then
-     -- Mesh X runs along the wall, Y through it and -Z up (its jagged edge). Only its -Y face is
-     -- modelled, so that face is turned to the alley on both sides; a little larger than the collision
-     -- box so the box never shows through.
-     local side = math.sign(wall.Position.X)
-     skin.Name = wall.Name .. "Skin"
-     skin.Size = Vector3.new(wall.Size.Z + 0.2, wall.Size.X + 0.4, wall.Size.Y + 0.4)
-     skin.CFrame = CFrame.fromMatrix(wall.Position, -side * Vector3.zAxis, side * Vector3.xAxis)
-     skin:SetAttribute("SourceModelId", dressing.WallModel)
-     skin.Parent = walls
+    -- Mesh X runs along the wall, Y through it and -Z up (its jagged edge). Only its -Y face is
+    -- modelled, so one copy turns that face to the alley and a second to the outside; each is a little
+    -- larger than the collision box, centred on it and covering it from below the ground to the top.
+    local side = math.sign(wall.Position.X)
+    for _, facing in {{name = "Skin", out = -1}, {name = "SkinOut", out = 1}} do
+     local source = cloneModel(dressing.WallModel)
+     local skin = source and onlyPart(source)
+     if skin then
+      -- Mesh +Y points away from the face being shown.
+      local up = -side * facing.out
+      skin.Name = wall.Name .. facing.name
+      skin.Size = Vector3.new(wall.Size.Z + 0.2, wall.Size.X + 0.4, wall.Size.Y + 0.4)
+      skin.CFrame = CFrame.fromMatrix(wall.Position, -up * Vector3.zAxis, up * Vector3.xAxis)
+      skin:SetAttribute("SourceModelId", dressing.WallModel)
+      skin.Parent = walls
+     end
     end
    end
   end

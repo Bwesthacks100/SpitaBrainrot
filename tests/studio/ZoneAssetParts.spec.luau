@@ -57,17 +57,20 @@ for _, zone in workspace.Alley.Zones:GetChildren() do
   end
  end
 end
--- Frozen Wasteland restyle: three 30-stud Snow trees, four Ice Crystals, snow mounds, patches and drifts,
--- Ice Wall (11687409605) as the floor, and an ice wall (5533397292) skin on each collision wall, which
--- keeps its size, position and collision. Anything reaching into the chase path is flat.
+-- Frozen Wasteland restyle: Snow trees, Ice Crystals, snow mounds, patches and drifts, Ice Wall
+-- (11687409605) as the floor, and ice wall (5533397292) skins on both faces of each collision wall, which
+-- keeps its size, position and collision. Inside the hallway, decorations stay low, along the walls and
+-- out of the clear centre lane; nothing floats.
 local frozen
 for _, z in workspace.Alley.Zones:GetChildren() do if z:GetAttribute("Theme") == "Frozen Wasteland" then frozen = z end end
 local visuals = frozen.ImportedStaticVisuals
+local laneHalf = require(game.ReplicatedStorage.Shared.Config).ZoneDressing["Frozen Wasteland"].LaneHalfWidth
+local floorTop = frozen.Floor.Position.Y + frozen.Floor.Size.Y / 2
 assert(visuals.SuppliedFloor:GetAttribute("SourceModelId") == "11687409605" and visuals.SuppliedFloor.Material == Enum.Material.Ice, "frozen floor")
-for _, id in {"15508125361", "132757970707421", "16069327423", "16164235601", "15353654638"} do
+for _, id in {"15508125361", "132757970707421", "16069327423", "16164235601", "15353654638", "11687409605", "5533397292"} do
  assert(not visuals:FindFirstChild("Asset_" .. id .. "_1") and not visuals:FindFirstChild("Asset_" .. id .. "_-1"), "the old " .. id .. " recipe copies are gone")
 end
-local inPath = 0
+local inside, insideCrystals, insideSides = 0, 0, {}
 local counts = {}
 for _, model in visuals:GetChildren() do
  local id = model:IsA("Model") and string.match(model.Name, "^Standing_(%d+)_")
@@ -79,32 +82,56 @@ for _, model in visuals:GetChildren() do
    if p:IsA("BasePart") then
     local r, h = p.CFrame, p.Size / 2
     local reachX = math.abs(r.XVector.X) * h.X + math.abs(r.YVector.X) * h.Y + math.abs(r.ZVector.X) * h.Z
+    local reachY = math.abs(r.XVector.Y) * h.X + math.abs(r.YVector.Y) * h.Y + math.abs(r.ZVector.Y) * h.Z
     if math.abs(r.X) - reachX <= wallX then
-     -- In the chase path: a flat patch lying on the floor (noninteractive like every part here).
-     inPath += 1
-     assert(p.Position.Y + p.Size.Y / 2 <= 1.5, p:GetFullName() .. " is not flat in the chase path")
+     -- Inside the hallway: clear of the centre lane and low (crystals up to 5 studs, patches flat).
+     inside += 1
+     insideSides[math.sign(r.X)] = true
+     assert(math.abs(r.X) - reachX >= laneHalf, p:GetFullName() .. " reaches into the centre lane")
+     assert(r.Y + reachY <= floorTop + 5.2, p:GetFullName() .. " is too tall inside the hallway")
+     if id == "132757970707421" then insideCrystals += 1 else assert(r.Y + reachY <= floorTop + 0.5, p:GetFullName() .. " is not flat") end
     end
-    assert(p.Position.Y - p.Size.Y / 2 < 1.5, p:GetFullName() .. " stands on the ground")
+    assert(r.Y - reachY < 1.5, p:GetFullName() .. " stands on the ground")
     assert(math.abs(p.Position.Z - (frozen.Floor.Position.Z)) < frozen.Floor.Size.Z / 2, p:GetFullName() .. " stays in the zone")
    end
   end
  end
 end
-assert(counts["15508125361"] == 3 and counts["132757970707421"] == 4, "three trees and four crystals")
-assert(counts["15353654638"] == 5 and counts["16164235601"] == 6 and counts["16069327423"] == 5, "snow mounds, patches and drifts")
-assert(inPath >= 6, "flat snow patches and drifts on the chase floor edges")
+assert(counts["15508125361"] == 3 and counts["132757970707421"] == 6, "three trees and six crystals")
+assert(counts["15353654638"] == 5 and counts["16164235601"] == 9 and counts["16069327423"] == 8, "snow mounds, patches and drifts")
+assert(insideCrystals == 4 and inside >= 20 and insideSides[-1] and insideSides[1], "crystals and snow lining both walls inside the hallway")
+-- The decorations are CanQuery off, so rays cannot see them; the lane check above is the geometric guarantee.
+-- These rays along the centre lane catch anything collidable or queryable added to the path.
+local zStart, zEnd = frozen.Floor.Position.Z + frozen.Floor.Size.Z / 2, frozen.Floor.Position.Z - frozen.Floor.Size.Z / 2
+for _, x in {-laneHalf + 0.5, -laneHalf / 2, 0, laneHalf / 2, laneHalf - 0.5} do
+ for _, y in {floorTop + 0.25, 2, 4, 8, 12} do
+  local hit = workspace:Raycast(Vector3.new(x, y, zStart - 1), Vector3.new(0, 0, zEnd - zStart + 2))
+  assert(not hit, ("lane ray at x=%.1f y=%.2f hits %s"):format(x, y, hit and hit.Instance:GetFullName() or ""))
+ end
+end
+for _, prop in frozen.Scenery:GetChildren() do
+ if prop:IsA("BasePart") then
+  local r, h = prop.CFrame, prop.Size / 2
+  local reachY = math.abs(r.XVector.Y) * h.X + math.abs(r.YVector.Y) * h.Y + math.abs(r.ZVector.Y) * h.Z
+  assert(r.Y - reachY < 1.5, prop:GetFullName() .. " floats")
+ end
+end
 local walls = 0
 for _, wall in frozen:GetChildren() do
  if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
   walls += 1
   assert(wall.CanCollide and wall.CanQuery and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == 13 and wall.Position.Y == 7, wall.Name .. " is unchanged")
-  local skin = visuals.WallSkins:FindFirstChild(wall.Name .. "Skin")
-  assert(skin and skin:IsA("MeshPart") and skin:GetAttribute("SourceModelId") == "5533397292" and skin.Position == wall.Position, wall.Name .. " skin")
-  -- The modelled face (mesh -Y) looks into the alley.
-  assert(skin.CFrame.UpVector.X * wall.Position.X > 0.99 * math.abs(wall.Position.X), wall.Name .. " skin faces the alley")
+  for _, facing in {{name = "Skin", out = -1}, {name = "SkinOut", out = 1}} do
+   local skin = visuals.WallSkins:FindFirstChild(wall.Name .. facing.name)
+   assert(skin and skin:IsA("MeshPart") and skin:GetAttribute("SourceModelId") == "5533397292" and skin.Position == wall.Position, wall.Name .. facing.name)
+   -- Covers the wall: centred on it, full length, from below the ground to above the top.
+   assert(skin.Size.X >= wall.Size.Z and skin.Size.Y >= wall.Size.X and skin.Size.Z >= wall.Size.Y and skin.Position.Y - skin.Size.Z / 2 <= 0, wall.Name .. facing.name .. " covers the wall")
+   -- The modelled face (mesh -Y) looks into the alley (Skin) or away from it (SkinOut).
+   assert(skin.CFrame.UpVector.X * math.sign(wall.Position.X) * -facing.out > 0.99, wall.Name .. facing.name .. " faces the wrong way")
+  end
  end
 end
-assert(walls == 6 and #visuals.WallSkins:GetChildren() == 6, "six skinned walls")
-assert(partCount == 277, "Unexpected visual part count " .. partCount)
+assert(walls == 6 and #visuals.WallSkins:GetChildren() == 12, "six walls skinned on both faces")
+assert(partCount == 290, "Unexpected visual part count " .. partCount)
 print("ZoneAssetParts structural PASS: " .. partCount .. " anchored, noninteractive visual parts")
 return partCount
