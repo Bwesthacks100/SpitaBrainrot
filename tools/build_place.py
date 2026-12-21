@@ -23,18 +23,21 @@ def load(d,kind):
     return out
 pbr=open(root+'/assets/zone-pbr/ZonePbrModels.rbxmx').read()
 pbr_item=pbr[pbr.index('<Item'):pbr.rindex('</roblox>')]
-# Cleaned zone models (tools/rbxm_to_rbxmx.py). Their <SharedStrings> (union geometry) must sit at the
+# Cleaned zone and shop models (tools/rbxm_to_rbxmx.py). Their <SharedStrings> (union geometry) must sit at the
 # root of the place file, so they are collected here and appended after the services.
-zone_items,shared={},{}
-zdir=os.path.join(root,'assets','zone-models')
-for f in sorted(os.listdir(zdir)):
-    if not f.endswith('.rbxmx'): continue
-    x=open(os.path.join(zdir,f)).read()
-    start=x.index('<Item'); end=x.rindex('</Item>')+len('</Item>')
-    zone_items[f]=x[start:end]
-    for m in re.finditer(r'<SharedString md5="([^"]+)">([^<]*)</SharedString>',x[end:]): shared.setdefault(m.group(1),m.group(2))
-rs=svc('ReplicatedStorage',[folder('Shared',load('src/shared','m')),folder('Assets',[pbr_item,folder('ZoneModels',list(zone_items.values()))])])
-specs=[script('ChaseSpec','ModuleScript',open(root+'/tests/studio/Chase.spec.luau').read()),script('LaunchSpec','ModuleScript',open(root+'/tests/studio/Launch.spec.luau').read()),script('EconomySpec','ModuleScript',open(root+'/tests/studio/Economy.spec.luau').read()),script('InterfaceSpec','ModuleScript',open(root+'/tests/studio/Interface.spec.luau').read()),script('ProgressionSpec','ModuleScript',open(root+'/tests/studio/Progression.spec.luau').read()),script('SocialSpec','ModuleScript',open(root+'/tests/studio/Social.spec.luau').read()),script('EventsSpec','ModuleScript',open(root+'/tests/studio/Events.spec.luau').read()),script('StoreSpec','ModuleScript',open(root+'/tests/studio/Store.spec.luau').read()),script('ZoneAssetPartsSpec','ModuleScript',open(root+'/tests/studio/ZoneAssetParts.spec.luau').read())]
+shared={}
+def model_items(sub):
+    items={}
+    d=os.path.join(root,'assets',sub)
+    for f in sorted(os.listdir(d)):
+        if not f.endswith('.rbxmx'): continue
+        x=open(os.path.join(d,f)).read()
+        start=x.index('<Item'); end=x.rindex('</Item>')+len('</Item>')
+        items[f]=x[start:end]
+        for m in re.finditer(r'<SharedString md5="([^"]+)">([^<]*)</SharedString>',x[end:]): shared.setdefault(m.group(1),m.group(2))
+    return list(items.values())
+rs=svc('ReplicatedStorage',[folder('Shared',load('src/shared','m')),folder('Assets',[pbr_item,folder('ZoneModels',model_items('zone-models')),folder('ShopModels',model_items('shop-models'))])])
+specs=[script('ChaseSpec','ModuleScript',open(root+'/tests/studio/Chase.spec.luau').read()),script('LaunchSpec','ModuleScript',open(root+'/tests/studio/Launch.spec.luau').read()),script('EconomySpec','ModuleScript',open(root+'/tests/studio/Economy.spec.luau').read()),script('InterfaceSpec','ModuleScript',open(root+'/tests/studio/Interface.spec.luau').read()),script('ProgressionSpec','ModuleScript',open(root+'/tests/studio/Progression.spec.luau').read()),script('SocialSpec','ModuleScript',open(root+'/tests/studio/Social.spec.luau').read()),script('EventsSpec','ModuleScript',open(root+'/tests/studio/Events.spec.luau').read()),script('StoreSpec','ModuleScript',open(root+'/tests/studio/Store.spec.luau').read()),script('ZoneAssetPartsSpec','ModuleScript',open(root+'/tests/studio/ZoneAssetParts.spec.luau').read()),script('ShopModelsSpec','ModuleScript',open(root+'/tests/studio/ShopModels.spec.luau').read())]
 sss=svc('ServerScriptService',[folder('Server',load('src/server','m'))]+specs)
 sps=svc('StarterPlayer',[svc('StarterPlayerScripts',[folder('Client',load('src/client','m'))])])
 ws=svc('Workspace',[])

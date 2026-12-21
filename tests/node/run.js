@@ -2176,5 +2176,127 @@ test('cleaned zone models: allowlisted classes, static parts, provenance, and ev
   assert.ok(/ZoneModels/.test(build) && /<SharedStrings>/.test(build), 'build embeds the models and hoists SharedStrings');
 });
 
+console.log('Shop models and workers (ASK-33)');
+const SHOP = require('./shopmirror');
+const SHOP_IDS = { building: ['113237302623779', '9405571711'], worker: ['7315192066', '7907970704'] };
+const ZONE_ALLOWED = ['Model', 'Folder', 'Part', 'WedgePart', 'CornerWedgePart', 'MeshPart', 'UnionOperation', 'SpecialMesh', 'BlockMesh', 'CylinderMesh', 'Decal', 'Texture', 'SurfaceAppearance'];
+const RIG_ALLOWED = ['Motor6D', 'Weld', 'Attachment', 'Accessory', 'Hat', 'Shirt', 'Pants', 'CharacterMesh', 'Humanoid'];
+const PART_CLASSES = ['Part', 'WedgePart', 'CornerWedgePart', 'MeshPart', 'UnionOperation'];
+
+test('rbxm_to_rbxmx allowlist: --rig adds only the character classes; scripts, Animator and friends stay out', () => {
+  const py = read('tools/rbxm_to_rbxmx.py');
+  const rig = [...py.match(/^RIG = \{([^}]*)\}/m)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]).sort();
+  assert.deepStrictEqual(rig, [...RIG_ALLOWED].sort());
+  const keep = py.match(/^KEEP = PARTS \| \{([^}]*)\}/m)[1];
+  for (const gated of RIG_ALLOWED) assert.ok(!keep.includes(`'${gated}'`), gated + ' leaked into the default (non --rig) allowlist');
+  for (const banned of ['Script', 'LocalScript', 'ModuleScript', 'Animator', 'AnimationController', 'Camera', 'TouchTransmitter', 'WrapTarget', 'Vector3Value', 'ParticleEmitter', 'PointLight', 'Sound'])
+    assert.ok(!keep.includes(`'${banned}'`) && !rig.includes(banned), banned + ' is allowlisted');
+  // The rig classes are only kept behind --rig; the Humanoid is neutralised.
+  assert.ok(/not \(rig and out_cls in RIG\)/.test(py) && /'--rig' in argv/.test(py));
+  for (const k of ["'DisplayDistanceType': ('token', 2)", "'HealthDisplayType': ('token', 2)", "'NameDisplayDistance': ('float', 0.0)", "'EvaluateStateMachine': ('bool', False)", "'AutoRotate': ('bool', False)", "'AutomaticScalingEnabled': ('bool', False)"])
+    assert.ok(py.includes(k), k);
+  assert.ok(/HUMANOID_KEEP = \{'Name', 'RigType'\}/.test(py));
+});
+
+test('cleaned shop models: provenance, allowlisted classes, inert parts, no scripts, neutral Humanoids', () => {
+  const dir = path.join(root, 'assets/shop-models');
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.rbxmx')).sort();
+  assert.deepStrictEqual(files, [...SHOP_IDS.building, ...SHOP_IDS.worker].map((i) => i + '.rbxmx').sort());
+  for (const f of files) {
+    const id = f.replace('.rbxmx', ''), isWorker = SHOP_IDS.worker.includes(id);
+    const x = read('assets/shop-models/' + f);
+    assert.ok(x.startsWith(`<roblox version="4"><!-- Source: Roblox Creator Store asset ${id} `), f + ': provenance comment');
+    assert.ok(/rights and access unverified/.test(x.slice(0, 700)), f + ': rights note');
+    assert.ok(isWorker === x.slice(0, 700).includes('tools/rbxm_to_rbxmx.py --rig'), f + ': --rig recorded exactly for the workers');
+    assert.ok(!/name="(Tags|AttributesSerialize|UniqueId|HistoryId)"/.test(x), f + ': no tags, attributes or ids');
+    assert.ok(!/<ProtectedString|class="(Script|LocalScript|ModuleScript|Animator|AnimationController|Camera|TouchTransmitter|WrapTarget|Vector3Value|ParticleEmitter|PointLight|Sound)"/.test(x), f + ': no scripts, animators or effects');
+    const allowed = isWorker ? [...ZONE_ALLOWED, ...RIG_ALLOWED] : ZONE_ALLOWED;
+    const items = [...x.matchAll(/<Item class="([^"]+)" referent="[^"]+"><Properties>([\s\S]*?)<\/Properties>/g)];
+    assert.strictEqual(items[0][1], 'Model', f + ': one root Model');
+    for (const [, cls, props] of items) {
+      assert.ok(allowed.includes(cls), `${f}: ${cls} is not allowlisted`);
+      if (PART_CLASSES.includes(cls)) for (const flag of ['<bool name="Anchored">true', '<bool name="CanCollide">false', '<bool name="CanTouch">false', '<bool name="CanQuery">false'])
+        assert.ok(props.includes(flag), `${f}: ${cls} ${flag}`);
+      if (cls === 'Humanoid') {
+        for (const flag of ['<token name="DisplayDistanceType">2<', '<token name="HealthDisplayType">2<', '<float name="NameDisplayDistance">0.0<', '<float name="HealthDisplayDistance">0.0<', '<bool name="EvaluateStateMachine">false<', '<bool name="AutoRotate">false<', '<bool name="AutomaticScalingEnabled">false<'])
+          assert.ok(props.includes(flag), `${f}: Humanoid ${flag}`);
+      }
+    }
+    if (isWorker) {
+      assert.ok(items.some(([, c]) => c === 'Humanoid') && items.filter(([, c]) => c === 'Motor6D').length >= 6, f + ': rig kept (Humanoid and Motor6Ds)');
+      assert.ok(items.some(([, c]) => c === 'Shirt') && items.some(([, c]) => c === 'Pants'), f + ': clothing kept');
+    } else assert.ok(!items.some(([, c]) => RIG_ALLOWED.includes(c)), f + ': buildings carry no rig classes');
+  }
+  // The seated Noob figure and its ground decal were dropped by name from the Spit shop building.
+  const noob = read('assets/shop-models/113237302623779.rbxmx').slice(0, 900);
+  assert.ok(/Dropped by name: Head, Torso, Left Arm, Left Leg, Right Arm, Right Leg, Shop gui\./.test(noob));
+});
+
+test('the place build and the Rojo project embed ShopModels next to ZoneModels', () => {
+  assert.strictEqual(project.tree.ReplicatedStorage.Assets.ShopModels.$path, 'assets/shop-models');
+  assert.strictEqual(project.tree.ReplicatedStorage.Assets.ZoneModels.$path, 'assets/zone-models');
+  const build = read('tools/build_place.py');
+  assert.ok(/model_items\('shop-models'\)/.test(build) && /folder\('ShopModels'/.test(build) && /<SharedStrings>/.test(build));
+  assert.ok(/ShopModelsSpec/.test(build), 'the ShopModels spec is embedded');
+});
+
+test('shop placement keeps the counter, prompt and Kind where they were; models only add visuals', () => {
+  const wb = read('src/server/WorldBuilder.luau');
+  const shops = wb.slice(wb.indexOf('function WorldBuilder.buildShops'));
+  assert.ok(/x = -34/.test(shops) && /x = 34/.test(shops) && /local x, z = d\.x, 42/.test(shops));
+  assert.ok(/cpart\(m, "Counter", Vector3\.new\(14, 3\.5, 4\), CFrame\.new\(x, 2\.75, z - 1\), d\.color\)/.test(shops), 'counter spot unchanged');
+  assert.ok(/counter:SetAttribute\("Kind", d\.kind\)/.test(shops));
+  assert.ok(/prompt\(counter, "Open shop", d\.title, \{ Kind = "Shop", Shop = d\.kind \}\)/.test(shops), 'prompt unchanged');
+  assert.ok(shops.indexOf('prompt(counter') < shops.indexOf('placeShopModels(m, d'), 'the prompt exists before any model is placed');
+  // The invisible counter is inert; the procedural stand and keeper remain as the fallback.
+  assert.ok(/counter\.Transparency = 1\s+scenery\(counter\)/.test(shops));
+  for (const need of ['keeper(m, x, z, d.color)', 'ElfEar', 'warn("WorldBuilder: missing shop model'])
+    assert.ok(wb.includes(need), need);
+  // Same ids as the files; the workers face the customers (-Z) and keep their standing spot for the idle.
+  for (const id of [...SHOP_IDS.building, ...SHOP_IDS.worker]) assert.ok(wb.includes(`"${id}"`), id);
+  assert.ok(/w:SetAttribute\("IdleBase", w:GetPivot\(\)\)/.test(wb) && /SHOP_YAW = -math\.pi \/ 2/.test(wb) && /CFrame\.Angles\(0, math\.pi, 0\)/.test(wb));
+  // The runtime allowlist repeats the cleaner: scripts and anything else unknown are destroyed, parts forced inert.
+  assert.ok(/local function cleanShopModel[\s\S]*?item:Destroy\(\)[\s\S]*?item\.Anchored, item\.CanCollide, item\.CanTouch, item\.CanQuery = true, false, false, false/.test(wb));
+  assert.ok(!/RemoteEvent|RemoteFunction|\.Touched/.test(shops), 'no new remotes or touch handlers in the shop code');
+  // A Humanoid re-enables torso collision, so workers get a never-colliding group and a CanCollide guard.
+  assert.ok(/WORKER_GROUP = "ShopWorkers"/.test(wb) && /CollisionGroupSetCollidable\(WORKER_GROUP, "Default", false\)/.test(wb) && /item\.CollisionGroup = WORKER_GROUP/.test(wb));
+  assert.ok(/GetPropertyChangedSignal\("CanCollide"\)[\s\S]*?item\.CanCollide = false/.test(wb) && /w\.Parent = m\s+lockWorker\(w\)/.test(wb));
+  // The server logic and client panel are untouched by this job: they still find the shop through Counter + Kind.
+  assert.ok(/Config\.Economy\.ShopRange/.test(read('src/server/EconomyService.luau')));
+  assert.ok(/PowerShop/.test(read('src/client/TutorialClient.luau')));
+});
+
+test('worker idle: the pose never leaves the box behind the counter, paces across it, and stops with reduced motion', () => {
+  const W = SHOP.W;
+  assert.ok(W.BoxHalfWidth <= 4 && W.BoxHalfDepth <= 1, 'the box is small');
+  let maxX = 0, maxZ = 0, maxYaw = 0, left = 0, right = 0;
+  for (let t = 0; t <= 3600; t += 0.05) for (const phase of [0, Math.PI, 1.3]) {
+    const p = SHOP.pose(t, phase, false);
+    assert.ok(SHOP.inBox(p), `t=${t} phase=${phase} left the box: ${JSON.stringify(p)}`);
+    assert.ok(Math.abs(p.yaw) <= W.SwayDegrees + 1e-9);
+    maxX = Math.max(maxX, Math.abs(p.x)); maxZ = Math.max(maxZ, Math.abs(p.z)); maxYaw = Math.max(maxYaw, Math.abs(p.yaw));
+    if (p.x > 0) right++; else if (p.x < 0) left++;
+    assert.deepStrictEqual(SHOP.pose(t, phase, true), { x: 0, z: 0, yaw: 0 }, 'reduced motion = standing still');
+  }
+  near(maxX, W.BoxHalfWidth, 0.01, 'paces the full width');
+  assert.ok(maxZ > 0 && maxZ <= W.BoxHalfDepth && maxYaw > 0, 'a little depth movement and sway');
+  assert.ok(Math.abs(left - right) / (left + right) < 0.01, 'back and forth is symmetric');
+  const a = SHOP.pose(1, 0, false), b = SHOP.pose(1, Math.PI, false);
+  assert.ok(Math.abs(a.x - b.x) > 0.5, 'the two shops are out of step');
+  // Smooth: no jump larger than the top speed over a frame.
+  for (let t = 0; t < 60; t += 1 / 60) assert.ok(Math.abs(SHOP.pose(t + 1 / 60, 0, false).x - SHOP.pose(t, 0, false).x) < 0.1);
+});
+
+test('ShopWorkerIdle (client) only moves the local copy: IdleBase, reduced motion, nearby only, no remotes', () => {
+  const c = read('src/client/ShopWorkerIdle.luau'), m = read('src/shared/ShopIdleMath.luau');
+  assert.ok(/ClientState\.reducedMotion/.test(c) && /GetAttribute\("IdleBase"\)/.test(c) && /Config\.ShopWorker\.AnimateDistance/.test(c));
+  assert.ok(/ShopIdleMath\.pose\(elapsed, .*, false\)/.test(c), 'the pure pose drives the motion');
+  assert.ok(/if ClientState\.reducedMotion or not near then[\s\S]*?w:PivotTo\(base\)/.test(c), 'reduced motion returns the worker to its spot');
+  assert.ok(!/Remotes|FireServer|InvokeServer|SetAttribute|Destroy/.test(c), 'no server writes from the idle');
+  assert.ok(/if reduced then\s+return \{ x = 0, z = 0, yaw = 0 \}/.test(m) && /math\.clamp\(W\.BoxHalfWidth/.test(m));
+  const b = read('src/client/Bootstrap.client.luau');
+  assert.ok(/task\.spawn\(ShopWorkerIdle\.start\)/.test(b));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

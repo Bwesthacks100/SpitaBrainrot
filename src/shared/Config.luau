@@ -95,6 +95,15 @@ Config.World = {
 	Forward = Vector3.new(0, 0, -1), -- alley direction away from home (server and client agree)
 }
 
+-- Shop workers (Creator Store rigs behind each counter) pace locally on each client; see ShopIdleMath.
+Config.ShopWorker = {
+	BoxHalfWidth = 3, -- studs the worker may move either side of its standing spot (along the counter)
+	BoxHalfDepth = 0.5, -- studs toward and away from the counter
+	PaceSeconds = 9, -- one full back-and-forth along the counter
+	SwayDegrees = 10, -- yaw sway toward the walking direction
+	AnimateDistance = 140, -- workers farther than this from the camera stay still
+}
+
 Config.Chase = {
 	CountdownSeconds = 3,
 	RevealSeconds = 2.5,

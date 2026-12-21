@@ -23,3 +23,5 @@ T-044 world visuals use procedural Parts and built-in Roblox materials only; no 
 T-046 adds the five agent_reco-supplied spit sound IDs 1370363170, 80823876684258, 83972998563394, 118643744751181 and 127286425610385. Their local load test is T-045; usage rights and access in the eventual experience are unverified.
 
 T-048 zone asset IDs, creators, preview script counts, five particle texture dependencies and unverified rights/access are documented in `docs/ZONE-ASSET-AUDIT.md`. Only limited asset-derived appearances and particles are integrated; most supplied models are not.
+
+ASK-33 shop models: Creator Store assets 113237302623779 (R3FA), 9405571711 (4PAINxd, who asks users not to re-upload it), 7315192066 (Victional101) and 7907970704 (Arisiche) replace the T-044 procedural shop stands and elf keepers. Contents, what was dropped and the unverified rights/access are in `docs/ZONE-ASSET-AUDIT.md` ("ASK-33 shop buildings and workers"). Cleaned copies are in `assets/shop-models`.
