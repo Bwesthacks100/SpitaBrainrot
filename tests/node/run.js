@@ -2254,7 +2254,8 @@ test('shop placement keeps the counter, prompt and Kind where they were; models 
     assert.ok(wb.includes(need), need);
   assert.ok(!/spec\.(width|spot|workerScale)/.test(wb), 'placement tuning lives in Config.ShopModels, not in WorldBuilder');
   const cfg = read('src/shared/Config.luau');
-  for (const kind of ['Power', 'Speed']) assert.ok(new RegExp(kind + ' = \\{ Width = [0-9.]+, WorkerScale = [0-9.]+, Spot = Vector3\\.new\\(').test(cfg.slice(cfg.indexOf('Config.ShopModels'))), kind + ' tuning in Config');
+  // One `Key = value,` per line (docs/ARCHITECTURE.md), nested under each shop kind.
+  for (const kind of ['Power', 'Speed']) assert.ok(new RegExp('\\n\\t' + kind + ' = \\{\\n\\t\\tWidth = [0-9.]+,\\n\\t\\tWorkerScale = [0-9.]+,\\n\\t\\tSpot = Vector3\\.new\\([-0-9., ]+\\),\\n\\t\\},').test(cfg.slice(cfg.indexOf('Config.ShopModels'))), kind + ' tuning in Config');
   // Same ids as the files; the workers face the customers (-Z) and keep their standing spot for the idle.
   for (const id of [...SHOP_IDS.building, ...SHOP_IDS.worker]) assert.ok(wb.includes(`"${id}"`), id);
   assert.ok(/w:SetAttribute\("IdleBase", w:GetPivot\(\)\)/.test(wb) && /SHOP_YAW = -math\.pi \/ 2/.test(wb) && /CFrame\.Angles\(0, math\.pi, 0\)/.test(wb));

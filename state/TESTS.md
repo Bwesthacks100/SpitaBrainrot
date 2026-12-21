@@ -430,3 +430,7 @@ Actual:
 - Screenshots: both stalls stand on the floor with the counter toward the lobby, the title billboard above, and the worker behind the counter, visibly in a different place in each frame.
 Defects found: none; no code changed in ASK-34.
 Result: PASSED for what it covers. Not covered: human-operated play, devices, more than two clients, limb animation (none by design), rights and access for the four assets (unverified). Place SHA-256 `4a55a7e63cc1314a85140218687148a0816f1abd91c1823418678e32004863fb`.
+
+### ASK-34 review round 1 | 2026-12-21 | Config format
+Change: `Config.ShopModels` Power and Speed entries expanded to one `Key = value,` per line (docs/ARCHITECTURE.md); values unchanged; the Node source-text check now requires that layout.
+Actual: `npm test` 316 passed, 0 failed. Rebuilt place in a fresh managed Studio, Play: ShopModelsSpec PASS (55,952 checks); Config.ShopModels read back Power 12.5 / 1.2 / (24.2, 1.25, -53.94), Speed 16 / 1.2 / (-27.6, 0.45, 8.77). Place SHA-256 `28fc327a2798fc9234db62df3c712ce9b7405e96658bfde3e89e5d0b5a202d12`.
