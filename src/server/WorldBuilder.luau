@@ -645,10 +645,10 @@ local RIG_CLASSES = { Motor6D = true, Weld = true, Attachment = true, Accessory 
 local FLOOR_TOP = 1 -- lobby floor surface
 local SHOP_YAW = -math.pi / 2
 
--- spot = the standing spot in source-model coordinates (behind the counter); width = target building width.
+-- Asset ids and idle phase only; the sizes and standing spots are tuning in Config.ShopModels.
 local SHOP_MODELS = {
-	Power = { building = "113237302623779", width = 12.5, spot = Vector3.new(24.2, 1.25, -53.94), worker = "7315192066", workerScale = 1.2, phase = 0 },
-	Speed = { building = "9405571711", width = 16, spot = Vector3.new(-27.6, 0.45, 8.77), worker = "7907970704", workerScale = 1.2, phase = math.pi },
+	Power = { building = "113237302623779", worker = "7315192066", phase = 0 },
+	Speed = { building = "9405571711", worker = "7907970704", phase = math.pi },
 }
 
 local function shopSource(id: string): Model?
@@ -698,7 +698,7 @@ end
 
 -- Returns the height of the building's top (nil, placing nothing, when either model is missing from the library).
 local function placeShopModels(m: Model, d: { [string]: any }, x: number, frontZ: number): number?
-	local spec = SHOP_MODELS[d.kind]
+	local spec, tuning = SHOP_MODELS[d.kind], Config.ShopModels[d.kind]
 	local building, worker = shopSource(spec.building), shopSource(spec.worker)
 	if not (building and worker) then
 		warn("WorldBuilder: missing shop model for " .. d.model)
@@ -709,7 +709,7 @@ local function placeShopModels(m: Model, d: { [string]: any }, x: number, frontZ
 	b.Name = "Building"
 	b.Parent = m
 	local c0, s0 = b:GetBoundingBox()
-	local k = spec.width / s0.Z
+	local k = tuning.Width / s0.Z
 	b:ScaleTo(k)
 	local c, size = b:GetBoundingBox()
 	local rot = CFrame.Angles(0, SHOP_YAW, 0)
@@ -717,14 +717,14 @@ local function placeShopModels(m: Model, d: { [string]: any }, x: number, frontZ
 	local target = Vector3.new(x, FLOOR_TOP + size.Y / 2, frontZ + size.X / 2)
 	b:PivotTo(CFrame.new(target) * rot * CFrame.new(-c.Position) * b:GetPivot())
 	-- The standing spot follows the same transform (scaled about the old box centre, then turned).
-	local spot = rot:VectorToWorldSpace((spec.spot - c0.Position) * k)
-	local floorY = FLOOR_TOP + (spec.spot.Y - (c0.Position.Y - s0.Y / 2)) * k
+	local spot = rot:VectorToWorldSpace((tuning.Spot - c0.Position) * k)
+	local floorY = FLOOR_TOP + (tuning.Spot.Y - (c0.Position.Y - s0.Y / 2)) * k
 	local w = worker:Clone()
 	cleanShopModel(w, true)
 	w.Name = "Worker"
 	w.Parent = m
 	lockWorker(w)
-	w:ScaleTo(spec.workerScale)
+	w:ScaleTo(tuning.WorkerScale)
 	local wc, wsize = w:GetBoundingBox()
 	local ground = Vector3.new(target.X + spot.X, floorY, target.Z + spot.Z)
 	-- Both rigs are exported facing +Z; turn them to face the customers at -Z.
