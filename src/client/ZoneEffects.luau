@@ -37,7 +37,7 @@ local EXTRA_EFFECTS = {
 -- 1000/s, life 5-10 s, speed 30, spread 50, size 0.33-0.40-0.33, fading out at the end, LightEmission 0.5.
 -- Here one box covers only the Frozen Wasteland zone, at a low rate per graphics level (1, 2, 3); speed is
 -- slowed to 2-4 so the flakes drift and stay inside the zone for their whole life instead of falling
--- 150-300 studs, and the flakes are a little larger so the few of them still read.
+-- 150-300 studs.
 local SNOW = {
 	theme = "Frozen Wasteland", source = "243533538", texture = "rbxassetid://99851851",
 	rates = { 4, 8, 16 }, width = 64, height = 30,
@@ -73,7 +73,7 @@ function ZoneEffects.start()
 			e.Lifetime = NumberRange.new(5, 10)
 			e.Speed = NumberRange.new(2, 4)
 			e.SpreadAngle = Vector2.new(50, 50)
-			e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.55, 0.6), NumberSequenceKeypoint.new(1, 0.5) })
+			e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.33), NumberSequenceKeypoint.new(0.55, 0.4), NumberSequenceKeypoint.new(1, 0.33) })
 			e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.98, 0.05), NumberSequenceKeypoint.new(1, 1) })
 			e.Color = ColorSequence.new(Color3.new(1, 1, 1))
 			e.LightEmission = 0.5

@@ -33,10 +33,10 @@ local standingModels = {
   {id = "15508125361", size = 30, side = -1, gap = 30, at = 0.15, yaw = 20},
   {id = "15508125361", size = 30, side = 1, gap = 30, at = 0.45, yaw = 140},
   {id = "15508125361", size = 30, side = -1, gap = 30, at = 0.85, yaw = 250},
-  {id = "132757970707421", size = 16, side = 1, gap = 14, at = 0.1, yaw = 0},
-  {id = "132757970707421", size = 13, side = -1, gap = 14, at = 0.38, yaw = 70},
-  {id = "132757970707421", size = 16, side = -1, gap = 14, at = 0.62, yaw = 160},
-  {id = "132757970707421", size = 13, side = 1, gap = 14, at = 0.9, yaw = 230},
+  {id = "132757970707421", size = 20, side = 1, gap = 15, at = 0.1, yaw = 0},
+  {id = "132757970707421", size = 16, side = -1, gap = 15, at = 0.38, yaw = 70},
+  {id = "132757970707421", size = 20, side = -1, gap = 15, at = 0.62, yaw = 160},
+  {id = "132757970707421", size = 16, side = 1, gap = 15, at = 0.9, yaw = 230},
  },
 }
 -- The zone's chase walls wear this model's mesh and material as a noninteractive overlay; the collision
@@ -44,6 +44,9 @@ local standingModels = {
 local wallModels = {["Frozen Wasteland"] = {id = "5533397292"}}
 -- A single-part model resized into the noninteractive floor overlay.
 local floorModels = {["Frozen Wasteland"] = {id = "11687409605"}}
+-- The ZonePbrModels templates have no InitialSize, so a native copy renders at Size times its mesh units:
+-- Realistic snow becomes a 600-stud sheet over the chase floor. Restyled zones keep the SpecialMesh copy.
+local specialMeshOnly = {["Frozen Wasteland"] = true}
 local modelClasses = {Model = true, Folder = true, Part = true, WedgePart = true, CornerWedgePart = true, MeshPart = true, UnionOperation = true, SpecialMesh = true, BlockMesh = true, CylinderMesh = true, Decal = true, Texture = true, SurfaceAppearance = true}
 local materials = {}
 for _, value in Enum.Material:GetEnumItems() do materials[value.Value] = value end
@@ -51,7 +54,7 @@ local shapes = {}
 for _, value in Enum.PartType:GetEnumItems() do shapes[value.Value] = value end
 local faces = {}
 for _, value in Enum.NormalId:GetEnumItems() do faces[value.Value] = value end
-local function createPart(parent, item, cf, size)
+local function createPart(parent, item, cf, size, keepSpecialMesh)
  local p = Instance.new(if item.class == "MeshPart" then "Part" else item.class)
  p.Name = item.name
  p.Size = Vector3.new(math.max(size.X, 0.05), math.max(size.Y, 0.05), math.max(size.Z, 0.05))
@@ -100,7 +103,7 @@ local function createPart(parent, item, cf, size)
  end
  p.Parent = parent
  -- Serialized native MeshParts retain PBR maps, which runtime scripts cannot write.
- if item.class == "MeshPart" then
+ if item.class == "MeshPart" and not keepSpecialMesh then
   local assets = ReplicatedStorage:FindFirstChild("Assets")
   local templates = assets and assets:FindFirstChild("ZonePbrModels")
   local id = string.match(item.mesh, "(%d+)$")
@@ -212,11 +215,13 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
     local source = cloneModel(wallModel.id)
     local skin = source and onlyPart(source)
     if skin then
-     -- Mesh X runs along the wall, Y through it and -Z up (its jagged edge); a little larger than the
-     -- collision box so the box never shows through the faces.
+     -- Mesh X runs along the wall, Y through it and -Z up (its jagged edge). Only its -Y face is
+     -- modelled, so that face is turned to the alley on both sides; a little larger than the collision
+     -- box so the box never shows through.
+     local side = math.sign(wall.Position.X)
      skin.Name = wall.Name .. "Skin"
      skin.Size = Vector3.new(wall.Size.Z + 0.2, wall.Size.X + 0.4, wall.Size.Y + 0.4)
-     skin.CFrame = CFrame.fromMatrix(wall.Position, Vector3.zAxis, -Vector3.xAxis)
+     skin.CFrame = CFrame.fromMatrix(wall.Position, -side * Vector3.zAxis, side * Vector3.xAxis)
      skin:SetAttribute("SourceModelId", wallModel.id)
      skin.Parent = walls
     end
@@ -262,7 +267,7 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
     local original = CFrame.new(table.unpack(item.cf))
     local offset = (original.Position - center) * scale
     local size = Vector3.new(item.size[1], item.size[2], item.size[3]) * scale
-    createPart(model, item, CFrame.new(target + offset) * original.Rotation, size)
+    createPart(model, item, CFrame.new(target + offset) * original.Rotation, size, specialMeshOnly[theme])
    end
   end
  end

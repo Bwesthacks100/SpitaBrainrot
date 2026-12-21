@@ -57,6 +57,45 @@ for _, zone in workspace.Alley.Zones:GetChildren() do
   end
  end
 end
-assert(partCount == 254, "Unexpected visual part count " .. partCount)
+-- Frozen Wasteland restyle: three 30-stud Snow trees and four Ice Crystals on the ground outside the chase
+-- walls, Ice Wall (11687409605) as the floor, and an ice wall (5533397292) skin on each collision wall,
+-- which keeps its size, position and collision.
+local frozen
+for _, z in workspace.Alley.Zones:GetChildren() do if z:GetAttribute("Theme") == "Frozen Wasteland" then frozen = z end end
+local visuals = frozen.ImportedStaticVisuals
+assert(visuals.SuppliedFloor:GetAttribute("SourceModelId") == "11687409605" and visuals.SuppliedFloor.Material == Enum.Material.Ice, "frozen floor")
+assert(not visuals:FindFirstChild("Asset_15508125361_1") and not visuals:FindFirstChild("Asset_132757970707421_1"), "the old tree and crystal recipes are gone")
+local counts = {}
+for _, model in visuals:GetChildren() do
+ local id = model:IsA("Model") and string.match(model.Name, "^Standing_(%d+)_")
+ if id then
+  counts[id] = (counts[id] or 0) + 1
+  local _, size = model:GetBoundingBox()
+  if id == "15508125361" then assert(math.abs(size.Y - 30) < 0.5, model.Name .. " height " .. size.Y) end
+  for _, p in model:GetDescendants() do
+   if p:IsA("BasePart") then
+    local r, h = p.CFrame, p.Size / 2
+    local reachX = math.abs(r.XVector.X) * h.X + math.abs(r.YVector.X) * h.Y + math.abs(r.ZVector.X) * h.Z
+    assert(math.abs(r.X) - reachX > wallX, p:GetFullName() .. " reaches the chase walls")
+    assert(p.Position.Y - p.Size.Y / 2 < 1.5, p:GetFullName() .. " stands on the ground")
+    assert(math.abs(p.Position.Z - (frozen.Floor.Position.Z)) < frozen.Floor.Size.Z / 2, p:GetFullName() .. " stays in the zone")
+   end
+  end
+ end
+end
+assert(counts["15508125361"] == 3 and counts["132757970707421"] == 4, "three trees and four crystals")
+local walls = 0
+for _, wall in frozen:GetChildren() do
+ if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
+  walls += 1
+  assert(wall.CanCollide and wall.CanQuery and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == 13 and wall.Position.Y == 7, wall.Name .. " is unchanged")
+  local skin = visuals.WallSkins:FindFirstChild(wall.Name .. "Skin")
+  assert(skin and skin:IsA("MeshPart") and skin:GetAttribute("SourceModelId") == "5533397292" and skin.Position == wall.Position, wall.Name .. " skin")
+  -- The modelled face (mesh -Y) looks into the alley.
+  assert(skin.CFrame.UpVector.X * wall.Position.X > 0.99 * math.abs(wall.Position.X), wall.Name .. " skin faces the alley")
+ end
+end
+assert(walls == 6 and #visuals.WallSkins:GetChildren() == 6, "six skinned walls")
+assert(partCount == 264, "Unexpected visual part count " .. partCount)
 print("ZoneAssetParts structural PASS: " .. partCount .. " anchored, noninteractive visual parts")
 return partCount
