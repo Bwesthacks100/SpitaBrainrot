@@ -35,13 +35,8 @@ local EXTRA_EFFECTS = {
 }
 -- Snow Particles (Realistic) 243533538, read in Studio: a 470 x 571 stud box emitting texture 99851851 at
 -- 1000/s, life 5-10 s, speed 30, spread 50, size 0.33-0.40-0.33, fading out at the end, LightEmission 0.5.
--- Here one box covers only the Frozen Wasteland zone, at a low rate per graphics level (1, 2, 3); speed is
--- slowed to 2-4 so the flakes drift and stay inside the zone for their whole life instead of falling
--- 150-300 studs.
-local SNOW = {
-	theme = "Frozen Wasteland", source = "243533538", texture = "rbxassetid://99851851",
-	rates = { 4, 8, 16 }, width = 64, height = 30,
-}
+-- Recreated from Config.ZoneSnow as one box over its zone at a low rate per graphics level.
+local SNOW = Config.ZoneSnow
 local started = false
 function ZoneEffects.start()
 	if started then return end
@@ -53,33 +48,40 @@ function ZoneEffects.start()
 	local entries = {}
 	for _, zone in zones:GetChildren() do
 		local theme = zone:GetAttribute("Theme")
-		if theme == SNOW.theme then
+		if theme == SNOW.Theme then
 			local lo, hi = zone:GetAttribute("LocalLo"), zone:GetAttribute("LocalHi")
 			local p = Instance.new("Part")
 			p.Name = theme .. "Snow"
-			p.Size = Vector3.new(SNOW.width, SNOW.height, hi - lo)
-			p.Position = Vector3.new(0, 1 + SNOW.height / 2, Config.World.SafeLineZ - (lo + hi) / 2)
+			p.Size = Vector3.new(SNOW.Width, SNOW.Height, hi - lo)
+			p.Position = Vector3.new(0, 1 + SNOW.Height / 2, Config.World.SafeLineZ - (lo + hi) / 2)
 			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
 			p.Transparency = 1
 			p.Parent = effects
 			local e = Instance.new("ParticleEmitter")
 			e.Name = "ZoneParticle"
-			e:SetAttribute("SourceModelId", SNOW.source)
-			e.Texture = SNOW.texture
+			e:SetAttribute("SourceModelId", SNOW.Source)
+			e.Texture = SNOW.Texture
 			e.Shape = Enum.ParticleEmitterShape.Box
 			e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
 			e.EmissionDirection = Enum.NormalId.Bottom
-			e.Rate = SNOW.rates[3]
-			e.Lifetime = NumberRange.new(5, 10)
-			e.Speed = NumberRange.new(2, 4)
-			e.SpreadAngle = Vector2.new(50, 50)
-			e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.33), NumberSequenceKeypoint.new(0.55, 0.4), NumberSequenceKeypoint.new(1, 0.33) })
+			e.Rate = SNOW.Rates[3]
+			e.Lifetime = NumberRange.new(SNOW.LifeMin, SNOW.LifeMax)
+			e.Speed = NumberRange.new(SNOW.SpeedMin, SNOW.SpeedMax)
+			-- On this unrotated part, emitting down, SpreadAngle.Y spreads along world X and SpreadAngle.X along
+			-- world Z (checked in Studio). Z spread, acceleration and drag stay zero, so every flake keeps the Z
+			-- it spawned at inside this zone.
+			e.SpreadAngle = Vector2.new(0, SNOW.SpreadAcross)
+			e.Acceleration = Vector3.zero
+			e.Drag = 0
+			e.WindAffectsDrag = false
+			e.LockedToPart = false
+			e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, SNOW.SizeStart), NumberSequenceKeypoint.new(0.55, SNOW.SizeMid), NumberSequenceKeypoint.new(1, SNOW.SizeStart) })
 			e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.98, 0.05), NumberSequenceKeypoint.new(1, 1) })
 			e.Color = ColorSequence.new(Color3.new(1, 1, 1))
-			e.LightEmission = 0.5
+			e.LightEmission = SNOW.LightEmission
 			e.Enabled = false
 			e.Parent = p
-			table.insert(entries, { part = p, emitter = e, rates = SNOW.rates })
+			table.insert(entries, { part = p, emitter = e, rates = SNOW.Rates })
 		end
 		local specs = {}
 		if EFFECTS[theme] then table.insert(specs, EFFECTS[theme]) end

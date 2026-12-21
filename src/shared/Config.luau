@@ -338,6 +338,44 @@ Config.MutationShimmer = { LifeMin = 0.6, LifeMax = 1.2, SpeedMin = 1, SpeedMax 
 Config.Reveal = { PopSeconds = 0.55, HoldSeconds = 3, CardWidth = 220, CardHeight = 240, SpinSteps = 12, SpinStep = 0.1 }
 -- Supplied by agent_reco; rights and access for the eventual experience remain unverified.
 Config.BackgroundMusic = { AssetId = "rbxassetid://1837465295", Volume = 0.4 }
+-- Zone dressing from cleaned Creator Store models (src/server/ZoneAssetParts, docs/ZONE-ASSET-AUDIT.md).
+-- Standing copies sit on the ground outside the chase walls: Size is the largest dimension, Side -1 west /
+-- 1 east, Gap the studs from the alley edge to the visible centre, At the fraction along the zone from its
+-- start, Yaw in degrees. WallModel skins the zone's chase walls; FloorModel becomes its floor overlay.
+Config.ZoneDressing = {
+	["Frozen Wasteland"] = {
+		Standing = {
+			{ Id = "15508125361", Size = 30, Side = -1, Gap = 30, At = 0.15, Yaw = 20 },
+			{ Id = "15508125361", Size = 30, Side = 1, Gap = 30, At = 0.45, Yaw = 140 },
+			{ Id = "15508125361", Size = 30, Side = -1, Gap = 30, At = 0.85, Yaw = 250 },
+			{ Id = "132757970707421", Size = 20, Side = 1, Gap = 15, At = 0.1, Yaw = 0 },
+			{ Id = "132757970707421", Size = 16, Side = -1, Gap = 15, At = 0.38, Yaw = 70 },
+			{ Id = "132757970707421", Size = 20, Side = -1, Gap = 15, At = 0.62, Yaw = 160 },
+			{ Id = "132757970707421", Size = 16, Side = 1, Gap = 15, At = 0.9, Yaw = 230 },
+		},
+		WallModel = "5533397292",
+		FloorModel = "11687409605",
+	},
+}
+-- Zone-only snow recreated from Snow Particles (Realistic) 243533538 (client/ZoneEffects). One box over the
+-- zone; flakes spread only across the alley (SpreadAcross) and never along it, and nothing accelerates
+-- them, so a flake keeps the Z it spawned at and cannot drift into the next zone.
+Config.ZoneSnow = {
+	Theme = "Frozen Wasteland",
+	Source = "243533538",
+	Texture = "rbxassetid://99851851",
+	Rates = { 4, 8, 16 }, -- per graphics level 1, 2, 3; off with reduced motion
+	Width = 64,
+	Height = 30,
+	SpeedMin = 2, -- source 30: slowed so the flakes drift instead of falling 150-300 studs
+	SpeedMax = 4,
+	LifeMin = 5,
+	LifeMax = 10,
+	SpreadAcross = 50, -- source spread, kept across the alley only
+	SizeStart = 0.33,
+	SizeMid = 0.4,
+	LightEmission = 0.5,
+}
 
 -- Interface sounds (built-in rbxasset sounds until the art pass); they play through the Effects volume.
 Config.Audio = {

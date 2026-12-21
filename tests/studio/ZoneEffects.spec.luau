@@ -29,6 +29,14 @@ assert(flakes:GetAttribute("SourceModelId") == "243533538" and flakes.Texture ==
 assert(flakes.ShapeStyle == Enum.ParticleEmitterShapeStyle.Volume and flakes.Size.Keypoints[1].Value < 0.5, "snow shape")
 assert(math.abs(snow.Position.Z - floor.Position.Z) < 0.01 and math.abs(snow.Size.Z - floor.Size.Z) < 0.01, "snow covers the zone's length")
 assert(snow.Size.X <= 64 and snow.Position.Y - snow.Size.Y / 2 >= 0, "snow stays over the zone")
+-- The whole flake path, not just the spawn box, stays in the zone: on this unrotated downward emitter
+-- SpreadAngle.X is the world-Z spread (checked in Studio), so the farthest a flake can move along the
+-- alley is speed x life x sin(that spread) plus any Z acceleration; drag and wind are off.
+assert(snow.Orientation == Vector3.zero and flakes.EmissionDirection == Enum.NormalId.Bottom and not flakes.LockedToPart, "snow frame")
+assert(flakes.Drag == 0 and not flakes.WindAffectsDrag, "no drag or wind")
+local life = flakes.Lifetime.Max
+local zReach = flakes.Speed.Max * life * math.sin(math.rad(flakes.SpreadAngle.X)) + 0.5 * math.abs(flakes.Acceleration.Z) * life * life
+assert(math.abs(snow.Position.Z - floor.Position.Z) + snow.Size.Z / 2 + zReach <= floor.Size.Z / 2 + 0.01, "flakes can drift " .. zReach .. " studs out of the zone")
 assert(not fx:FindFirstChild("Frozen WastelandEffect"), "the generic Frozen emitters are replaced")
 local root = p.Character:WaitForChild("HumanoidRootPart") :: BasePart
 local prior = root.CFrame
