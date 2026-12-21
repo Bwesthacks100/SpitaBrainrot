@@ -11,11 +11,10 @@ It contains the title fix (T-051) and the merged agent-office-ask-31-polish-rele
 - `ZoneAssetParts` places Ice Cave Entrance (Crystal Caves), Golden Of The Void (Outer Space) and
   Glitch Effect (Dimensional Rift) outside the chase walls; ZoneAssetPartsSpec PASS (254 parts).
 - Moving water verified in Studio, including the reduced-motion stop (T-050).
-- Screenshots of the three changed zones shared; place rebuilt (SHA-256 0c0554fc23c9b79c563f111a8c3a03a98bc8caa52eb71d81c44277f3e3f0fa50).
+- Live-server spec failures: pre-existing on ask-30, caused by spec isolation; fixed (T-053).
+- Screenshots of the three changed zones shared; place rebuilt (SHA-256 4e39cbc806436b39d8e147d6647e5455d9da1ffc1a87ea47e96ec8ec3bcaa29a).
 
 ## Not done / obstacles
 - Celestial Body: only invisible emitter carriers, so nothing static to place.
 - Neon Dimension Skybox: one Sky per client; no faithful zone-local form.
-- The eight gameplay specs pass in edit but 8 income/leaderboard/event checks fail on a live Play server;
-  not yet checked whether that predates this work.
 - Long-return replay (T-037) not repeated. Scary Wall unplaced. No publishing, uploads, purchases or access changes.

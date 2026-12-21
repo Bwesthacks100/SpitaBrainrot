@@ -255,12 +255,19 @@ return function(): number
 			return store[id]
 		end,
 	})
-	local top = SocialService.board("power")
+	-- Online players are merged into a board, so on a live server look only at the two stored entries.
+	local top = {}
+	for _, e in SocialService.board("power") do
+		if e.userId == 1 or e.userId == 7 then
+			table.insert(top, e)
+		end
+	end
 	check("a leaderboard ranks the stored scores best first", #top == 2 and top[1].userId == 1 and top[2].userId == 7)
 	local order = SocialMath.rank({ { userId = 3, name = "c", score = 5 }, { userId = 1, name = "a", score = 9 }, { userId = 2, name = "b", score = 5 } }, 3)
 	check("ranking is stable on ties and scores are whole numbers", order[1].userId == 1 and order[2].userId == 2 and SocialMath.boardScore(12.9) == 12 and SocialMath.boardScore(-1) == 0)
 	SocialService.setBoardBackend(nil)
 
 	print(failures == 0 and "ALL PASS" or (failures .. " FAILED"))
+	SocialService.setBoardBackend(nil) -- back to the real leaderboards
 	return failures
 end

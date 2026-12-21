@@ -15,6 +15,9 @@ local BonusLogic = require(SSS.Server.BonusLogic)
 local EventsService = require(SSS.Server.EventsService)
 
 return function(): number
+	-- Neutral event multipliers while the spec runs; the live values come back before it returns.
+	local liveBonus = BonusLogic.snapshot()
+	BonusLogic.clear()
 	local failures = 0
 	local function check(name: string, cond: boolean)
 		if not cond then
@@ -215,5 +218,6 @@ return function(): number
 	check("profile v6 migration adds events and cosmetics", mig ~= nil and mig.version == Config.Data.Version and mig.events.calendar.start == -1 and next(mig.cosmetics) == nil)
 
 	print(failures == 0 and "ALL PASS" or (failures .. " FAILED"))
+	BonusLogic.restore(liveBonus)
 	return failures
 end

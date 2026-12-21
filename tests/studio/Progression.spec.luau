@@ -14,8 +14,12 @@ local CreatureModel = require(RS.Shared.CreatureModel)
 local DataService = require(SSS.Server.DataService)
 local EconomyLogic = require(SSS.Server.EconomyLogic)
 local ProgressionLogic = require(SSS.Server.ProgressionLogic)
+local BonusLogic = require(SSS.Server.BonusLogic)
 
 return function(): number
+	-- Neutral event multipliers while the spec runs; the live values come back before it returns.
+	local liveBonus = BonusLogic.snapshot()
+	BonusLogic.clear()
 	local failures = 0
 	local function check(name: string, cond: boolean)
 		if not cond then
@@ -211,5 +215,6 @@ return function(): number
 	end
 
 	print(failures == 0 and "ALL PASS" or (failures .. " FAILED"))
+	BonusLogic.restore(liveBonus)
 	return failures
 end
