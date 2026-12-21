@@ -11,7 +11,6 @@ local ZoneEffects = {}
 local EFFECTS = {
 	["Lava Canyon"] = { texture = "rbxassetid://2683896539", source = "6888930318", color = Color3.fromRGB(255, 125, 40), rate = 8, speed = 3 },
 	["Crystal Caves"] = { texture = "rbxassetid://99851851", source = "243533538", color = Color3.fromRGB(188, 229, 255), rate = 6, speed = 2 },
-	["Frozen Wasteland"] = { texture = "rbxassetid://99851851", source = "243533538", color = Color3.fromRGB(235, 250, 255), rate = 8, speed = 2 },
 	["Cloud Kingdom"] = { texture = "rbxassetid://569507523", source = "8306030089", color = Color3.fromRGB(255, 250, 170), rate = 3, speed = 1 },
 	["Dimensional Rift"] = { texture = "rbxassetid://5352896021", source = "13435646872", color = Color3.fromRGB(224, 130, 255), rate = 4, speed = 3 },
 	["Infinity Realm"] = { texture = "rbxassetid://11620040569", source = "96144751629641", color = Color3.fromRGB(210, 245, 255), rate = 3, speed = 1 },
@@ -34,6 +33,15 @@ local EXTRA_EFFECTS = {
   { texture = "rbxassetid://10216044269", source = "10947935377", color = Color3.fromRGB(205, 135, 255), rate = 2, speed = 1 },
  },
 }
+-- Snow Particles (Realistic) 243533538, read in Studio: a 470 x 571 stud box emitting texture 99851851 at
+-- 1000/s, life 5-10 s, speed 30, spread 50, size 0.33-0.40-0.33, fading out at the end, LightEmission 0.5.
+-- Here one box covers only the Frozen Wasteland zone, at a low rate per graphics level (1, 2, 3); speed is
+-- slowed to 2-4 so the flakes drift and stay inside the zone for their whole life instead of falling
+-- 150-300 studs, and the flakes are a little larger so the few of them still read.
+local SNOW = {
+	theme = "Frozen Wasteland", source = "243533538", texture = "rbxassetid://99851851",
+	rates = { 4, 8, 16 }, width = 64, height = 30,
+}
 local started = false
 function ZoneEffects.start()
 	if started then return end
@@ -45,6 +53,34 @@ function ZoneEffects.start()
 	local entries = {}
 	for _, zone in zones:GetChildren() do
 		local theme = zone:GetAttribute("Theme")
+		if theme == SNOW.theme then
+			local lo, hi = zone:GetAttribute("LocalLo"), zone:GetAttribute("LocalHi")
+			local p = Instance.new("Part")
+			p.Name = theme .. "Snow"
+			p.Size = Vector3.new(SNOW.width, SNOW.height, hi - lo)
+			p.Position = Vector3.new(0, 1 + SNOW.height / 2, Config.World.SafeLineZ - (lo + hi) / 2)
+			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+			p.Transparency = 1
+			p.Parent = effects
+			local e = Instance.new("ParticleEmitter")
+			e.Name = "ZoneParticle"
+			e:SetAttribute("SourceModelId", SNOW.source)
+			e.Texture = SNOW.texture
+			e.Shape = Enum.ParticleEmitterShape.Box
+			e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+			e.EmissionDirection = Enum.NormalId.Bottom
+			e.Rate = SNOW.rates[3]
+			e.Lifetime = NumberRange.new(5, 10)
+			e.Speed = NumberRange.new(2, 4)
+			e.SpreadAngle = Vector2.new(50, 50)
+			e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.55, 0.6), NumberSequenceKeypoint.new(1, 0.5) })
+			e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.98, 0.05), NumberSequenceKeypoint.new(1, 1) })
+			e.Color = ColorSequence.new(Color3.new(1, 1, 1))
+			e.LightEmission = 0.5
+			e.Enabled = false
+			e.Parent = p
+			table.insert(entries, { part = p, emitter = e, rates = SNOW.rates })
+		end
 		local specs = {}
 		if EFFECTS[theme] then table.insert(specs, EFFECTS[theme]) end
 		for _, extra in EXTRA_EFFECTS[theme] or {} do table.insert(specs, extra) end
@@ -82,7 +118,15 @@ function ZoneEffects.start()
 		local char = Players.LocalPlayer.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 		for _, entry in entries do
-			entry.emitter.Enabled = root ~= nil and ClientState.graphics >= 2 and not ClientState.reducedMotion and (root.Position - entry.part.Position).Magnitude <= 180
+			local near = root ~= nil and not ClientState.reducedMotion and (root.Position - entry.part.Position).Magnitude <= 180
+			if entry.rates then
+				entry.emitter.Rate = entry.rates[ClientState.graphics] or 0
+				entry.emitter.Enabled = near and entry.emitter.Rate > 0
+				-- Long-lived flakes would otherwise keep drifting for up to ten seconds.
+				if ClientState.reducedMotion then entry.emitter:Clear() end
+			else
+				entry.emitter.Enabled = near and ClientState.graphics >= 2
+			end
 		end
 	end
 	SettingsApply.onChange(refresh)

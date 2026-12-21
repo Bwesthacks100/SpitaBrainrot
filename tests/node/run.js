@@ -2156,7 +2156,8 @@ test('cleaned zone models: allowlisted classes, static parts, provenance, and ev
   const allowed = ['Model', 'Folder', 'Part', 'WedgePart', 'CornerWedgePart', 'MeshPart', 'UnionOperation', 'SpecialMesh', 'BlockMesh', 'CylinderMesh', 'Decal', 'Texture', 'SurfaceAppearance'];
   const parts = ['Part', 'WedgePart', 'CornerWedgePart', 'MeshPart', 'UnionOperation'];
   const files = fs.readdirSync(path.join(root, 'assets/zone-models')).filter((f) => f.endsWith('.rbxmx'));
-  const placed = [...read('src/server/ZoneAssetParts.luau').matchAll(/\{id = "(\d+)", size = /g)].map((m) => m[1]);
+  // Full, standing, wall and floor models all name their file as {id = "<id>"}; standing copies repeat ids.
+  const placed = [...new Set([...read('src/server/ZoneAssetParts.luau').matchAll(/\{id = "(\d+)"/g)].map((m) => m[1]))];
   assert.deepStrictEqual(placed.sort(), files.map((f) => f.replace('.rbxmx', '')).sort());
   for (const f of files) {
     const x = read('assets/zone-models/' + f);

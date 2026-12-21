@@ -8,7 +8,7 @@ local data = HttpService:JSONDecode([==[{"1211457946":[{"color":[0.9294117689132
 local assetIds = {
  ["Lava Canyon"] = {"11687389472", "12656184355", "3108354047"},
  ["Crystal Caves"] = {"11687409605", "5533397292", "16069327423", "16164235601"},
- ["Frozen Wasteland"] = {"11687409605", "5533397292", "16069327423", "16164235601", "132757970707421", "15508125361", "15353654638"},
+ ["Frozen Wasteland"] = {"11687409605", "5533397292", "16069327423", "16164235601", "15353654638"},
  ["Black Hole"] = {"101651862787665"},
  ["Outer Space"] = {"105836608538550"},
  ["Golden Kingdom"] = {"8654579793"},
@@ -25,6 +25,25 @@ local fullModels = {
  ["Outer Space"] = {id = "11399290832", size = 28, y = 50},
  ["Dimensional Rift"] = {id = "10947935377", size = 18},
 }
+-- Single copies standing on the ground outside the chase walls. side is -1 (west) or 1 (east), gap the
+-- studs between the alley edge and the model's visible centre, at the fraction along the zone from its start.
+-- The Snow tree used to be a recipe whose PBR template has no InitialSize, so it rendered about 1000 studs tall.
+local standingModels = {
+ ["Frozen Wasteland"] = {
+  {id = "15508125361", size = 30, side = -1, gap = 30, at = 0.15, yaw = 20},
+  {id = "15508125361", size = 30, side = 1, gap = 30, at = 0.45, yaw = 140},
+  {id = "15508125361", size = 30, side = -1, gap = 30, at = 0.85, yaw = 250},
+  {id = "132757970707421", size = 16, side = 1, gap = 14, at = 0.1, yaw = 0},
+  {id = "132757970707421", size = 13, side = -1, gap = 14, at = 0.38, yaw = 70},
+  {id = "132757970707421", size = 16, side = -1, gap = 14, at = 0.62, yaw = 160},
+  {id = "132757970707421", size = 13, side = 1, gap = 14, at = 0.9, yaw = 230},
+ },
+}
+-- The zone's chase walls wear this model's mesh and material as a noninteractive overlay; the collision
+-- walls keep their size, position and collision.
+local wallModels = {["Frozen Wasteland"] = {id = "5533397292"}}
+-- A single-part model resized into the noninteractive floor overlay.
+local floorModels = {["Frozen Wasteland"] = {id = "11687409605"}}
 local modelClasses = {Model = true, Folder = true, Part = true, WedgePart = true, CornerWedgePart = true, MeshPart = true, UnionOperation = true, SpecialMesh = true, BlockMesh = true, CylinderMesh = true, Decal = true, Texture = true, SurfaceAppearance = true}
 local materials = {}
 for _, value in Enum.Material:GetEnumItems() do materials[value.Value] = value end
@@ -117,29 +136,42 @@ local function visibleBounds(model)
  end
  return (lo + hi) / 2, hi - lo
 end
-local function placeModel(group, spec, halfWidth, zMid)
+-- A cleaned copy of ReplicatedStorage.Assets.ZoneModels.<id>, or nil with a warning when it is missing.
+local function cloneModel(id)
  local assets = ReplicatedStorage:FindFirstChild("Assets")
  local library = assets and assets:FindFirstChild("ZoneModels")
- local source = library and library:FindFirstChild(spec.id)
+ local source = library and library:FindFirstChild(id)
  if not (source and source:IsA("Model")) then
-  warn("ZoneAssetParts: missing zone model " .. spec.id)
-  return
+  warn("ZoneAssetParts: missing zone model " .. id)
+  return nil
  end
- for _, side in {-1, 1} do
-  local model = source:Clone()
-  -- The file is already cleaned; repeat the allowlist and the static flags at runtime anyway.
-  for _, item in model:GetDescendants() do
-   if not modelClasses[item.ClassName] then
-    item:Destroy()
-   elseif item:IsA("BasePart") and item.Transparency >= 1 and not item:FindFirstChildWhichIsA("Decal") then
-    -- Invisible helpers that the removed scripts used to show (Golden Of The Void's lasers) stay hidden forever.
-    item:Destroy()
-   elseif item:IsA("BasePart") then
-    item.Anchored, item.CanCollide, item.CanTouch, item.CanQuery = true, false, false, false
-   end
+ local model = source:Clone()
+ -- The file is already cleaned; repeat the allowlist and the static flags at runtime anyway.
+ for _, item in model:GetDescendants() do
+  if not modelClasses[item.ClassName] then
+   item:Destroy()
+  elseif item:IsA("BasePart") and item.Transparency >= 1 and not item:FindFirstChildWhichIsA("Decal") then
+   -- Invisible helpers that the removed scripts used to show (Golden Of The Void's lasers) stay hidden forever.
+   item:Destroy()
+  elseif item:IsA("BasePart") then
+   item.Anchored, item.CanCollide, item.CanTouch, item.CanQuery = true, false, false, false
   end
+ end
+ model:SetAttribute("SourceModelId", id)
+ return model
+end
+-- The first visible part of a single-part model.
+local function onlyPart(model)
+ for _, item in model:GetDescendants() do
+  if item:IsA("BasePart") then return item end
+ end
+ return nil
+end
+local function placeModel(group, spec, halfWidth, zMid)
+ for _, side in {-1, 1} do
+  local model = cloneModel(spec.id)
+  if not model then return end
   model.Name = "Model_" .. spec.id .. "_" .. tostring(side)
-  model:SetAttribute("SourceModelId", spec.id)
   model.Parent = group
   local _, raw = visibleBounds(model)
   model:ScaleTo(spec.size / math.max(raw.X, raw.Y, raw.Z))
@@ -161,6 +193,49 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
   floor:SetAttribute("SourceModelId", floorId)
   floor.Name = "SuppliedFloor"
  end
+ local floorModel = floorModels[theme]
+ local floorSource = floorModel and cloneModel(floorModel.id)
+ local floorPart = floorSource and onlyPart(floorSource)
+ if floorPart then
+  floorPart.Name = "SuppliedFloor"
+  floorPart.Size, floorPart.CFrame = Vector3.new(halfWidth * 2, 0.04, span), CFrame.new(0, 1.055, zMid)
+  floorPart:SetAttribute("SourceModelId", floorModel.id)
+  floorPart.Parent = group
+ end
+ local wallModel = wallModels[theme]
+ if wallModel then
+  local walls = Instance.new("Folder")
+  walls.Name = "WallSkins"
+  walls.Parent = group
+  for _, wall in zoneFolder:GetChildren() do
+   if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
+    local source = cloneModel(wallModel.id)
+    local skin = source and onlyPart(source)
+    if skin then
+     -- Mesh X runs along the wall, Y through it and -Z up (its jagged edge); a little larger than the
+     -- collision box so the box never shows through the faces.
+     skin.Name = wall.Name .. "Skin"
+     skin.Size = Vector3.new(wall.Size.Z + 0.2, wall.Size.X + 0.4, wall.Size.Y + 0.4)
+     skin.CFrame = CFrame.fromMatrix(wall.Position, Vector3.zAxis, -Vector3.xAxis)
+     skin:SetAttribute("SourceModelId", wallModel.id)
+     skin.Parent = walls
+    end
+   end
+  end
+ end
+ for index, spec in standingModels[theme] or {} do
+  local model = cloneModel(spec.id)
+  if model then
+   model.Name = "Standing_" .. spec.id .. "_" .. tostring(index)
+   model.Parent = group
+   local _, raw = visibleBounds(model)
+   model:ScaleTo(spec.size / math.max(raw.X, raw.Y, raw.Z))
+   model:PivotTo(CFrame.Angles(0, math.rad(spec.yaw), 0) * model:GetPivot())
+   local center, size = visibleBounds(model)
+   local target = Vector3.new(spec.side * (halfWidth + spec.gap), 1 + size.Y / 2, zMid + span / 2 - spec.at * span)
+   model:PivotTo(CFrame.new(target - center) * model:GetPivot())
+  end
+ end
  local full = fullModels[theme]
  if full then placeModel(group, full, halfWidth, zMid) end
  local ids = assetIds[theme] or {}
@@ -175,9 +250,8 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
   end
   local center = (lo + hi) / 2
   local ext = hi - lo
-  local limit = if id == "15508125361" then 20 else 12
-  local scale = math.min(1, limit / math.max(ext.X, ext.Y, ext.Z))
-  local grounded = id == "16069327423" or id == "16164235601" or id == "15508125361" or id == "15353654638"
+  local scale = math.min(1, 12 / math.max(ext.X, ext.Y, ext.Z))
+  local grounded = id == "16069327423" or id == "16164235601" or id == "15353654638"
   for _, side in {-1, 1} do
    local model = Instance.new("Model")
    model.Name = "Asset_" .. id .. "_" .. tostring(side)
