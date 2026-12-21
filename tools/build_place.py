@@ -40,7 +40,8 @@ sps=svc('StarterPlayer',[svc('StarterPlayerScripts',[folder('Client',load('src/c
 ws=svc('Workspace',[])
 ss=''.join(f'<SharedString md5="{k}">{v}</SharedString>' for k,v in shared.items())
 xml='<roblox version="4">'+ws+rs+sss+sps+svc('StarterGui',[])+svc('Lighting',[])+(f'<SharedStrings>{ss}</SharedStrings>' if ss else '')+'</roblox>'
-out=os.path.join(root,'build','SpitABrainrot.rbxlx')
+# Optional output path, e.g. when Studio has the default file open: build_place.py build/Other.rbxlx
+out=os.path.abspath(sys.argv[1]) if len(sys.argv)>1 else os.path.join(root,'build','SpitABrainrot.rbxlx')
 os.makedirs(os.path.dirname(out),exist_ok=True)
 open(out,'w').write(xml)
 print(out,len(xml))
