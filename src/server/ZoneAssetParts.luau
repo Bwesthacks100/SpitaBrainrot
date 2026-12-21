@@ -193,18 +193,23 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
   for _, wall in zoneFolder:GetChildren() do
    if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
     -- Mesh X runs along the wall, Y through it and -Z up (its jagged edge). Only its -Y face is
-    -- modelled, so one copy turns that face to the alley and a second to the outside; each is a little
-    -- larger than the collision box, centred on it and covering it from below the ground to the top.
+    -- modelled, so one copy turns that face to the alley and a second to the outside. Each keeps the
+    -- source part's depth-to-height ratio, so the ice relief stays 3D: full wall height from below the
+    -- ground, its back plane on the far face of the collision wall, the relief standing proud of the
+    -- near face. Collision stays with the unchanged wall.
     local side = math.sign(wall.Position.X)
+    local height = wall.Size.Y + 0.4
     for _, facing in {{name = "Skin", out = -1}, {name = "SkinOut", out = 1}} do
      local source = cloneModel(dressing.WallModel)
      local skin = source and onlyPart(source)
      if skin then
+      local depth = height * skin.Size.Y / skin.Size.Z
       -- Mesh +Y points away from the face being shown.
       local up = -side * facing.out
+      local back = wall.Position.X + up * wall.Size.X / 2
       skin.Name = wall.Name .. facing.name
-      skin.Size = Vector3.new(wall.Size.Z + 0.2, wall.Size.X + 0.4, wall.Size.Y + 0.4)
-      skin.CFrame = CFrame.fromMatrix(wall.Position, -up * Vector3.zAxis, up * Vector3.xAxis)
+      skin.Size = Vector3.new(wall.Size.Z + 0.2, depth, height)
+      skin.CFrame = CFrame.fromMatrix(Vector3.new(back - up * depth / 2, wall.Position.Y, wall.Position.Z), -up * Vector3.zAxis, up * Vector3.xAxis)
       skin:SetAttribute("SourceModelId", dressing.WallModel)
       skin.Parent = walls
      end

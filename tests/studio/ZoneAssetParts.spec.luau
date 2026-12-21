@@ -66,6 +66,8 @@ for _, z in workspace.Alley.Zones:GetChildren() do if z:GetAttribute("Theme") ==
 local visuals = frozen.ImportedStaticVisuals
 local laneHalf = require(game.ReplicatedStorage.Shared.Config).ZoneDressing["Frozen Wasteland"].LaneHalfWidth
 local floorTop = frozen.Floor.Position.Y + frozen.Floor.Size.Y / 2
+local sourceWall = game.ReplicatedStorage.Assets.ZoneModels["5533397292"]:FindFirstChildWhichIsA("BasePart", true)
+local sourceRatio = sourceWall.Size.Y / sourceWall.Size.Z
 assert(visuals.SuppliedFloor:GetAttribute("SourceModelId") == "11687409605" and visuals.SuppliedFloor.Material == Enum.Material.Ice, "frozen floor")
 for _, id in {"15508125361", "132757970707421", "16069327423", "16164235601", "15353654638", "11687409605", "5533397292"} do
  assert(not visuals:FindFirstChild("Asset_" .. id .. "_1") and not visuals:FindFirstChild("Asset_" .. id .. "_-1"), "the old " .. id .. " recipe copies are gone")
@@ -123,11 +125,19 @@ for _, wall in frozen:GetChildren() do
   assert(wall.CanCollide and wall.CanQuery and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == 13 and wall.Position.Y == 7, wall.Name .. " is unchanged")
   for _, facing in {{name = "Skin", out = -1}, {name = "SkinOut", out = 1}} do
    local skin = visuals.WallSkins:FindFirstChild(wall.Name .. facing.name)
-   assert(skin and skin:IsA("MeshPart") and skin:GetAttribute("SourceModelId") == "5533397292" and skin.Position == wall.Position, wall.Name .. facing.name)
-   -- Covers the wall: centred on it, full length, from below the ground to above the top.
-   assert(skin.Size.X >= wall.Size.Z and skin.Size.Y >= wall.Size.X and skin.Size.Z >= wall.Size.Y and skin.Position.Y - skin.Size.Z / 2 <= 0, wall.Name .. facing.name .. " covers the wall")
+   assert(skin and skin:IsA("MeshPart") and skin:GetAttribute("SourceModelId") == "5533397292", wall.Name .. facing.name)
+   local up = skin.CFrame.UpVector
    -- The modelled face (mesh -Y) looks into the alley (Skin) or away from it (SkinOut).
-   assert(skin.CFrame.UpVector.X * math.sign(wall.Position.X) * -facing.out > 0.99, wall.Name .. facing.name .. " faces the wrong way")
+   assert(up.X * math.sign(wall.Position.X) * -facing.out > 0.99, wall.Name .. facing.name .. " faces the wrong way")
+   -- Full length and height, grounded from below the floor, level with the wall.
+   assert(skin.Size.X >= wall.Size.Z and skin.Position.Z == wall.Position.Z and skin.Position.Y - skin.Size.Z / 2 <= 0 and skin.Position.Y + skin.Size.Z / 2 >= wall.Position.Y + wall.Size.Y / 2, wall.Name .. facing.name .. " covers the wall")
+   -- 3D relief kept: the source part's depth-to-height ratio, not squashed to the wall's thickness.
+   assert(math.abs(skin.Size.Y / skin.Size.Z - sourceRatio) < 0.01 and skin.Size.Y > wall.Size.X, wall.Name .. facing.name .. " is flattened")
+   -- Its back plane sits on the far face of the collision wall, so the relief stands proud of the near face.
+   local backX = skin.Position.X + up.X * skin.Size.Y / 2
+   assert(math.abs(backX - (wall.Position.X + up.X * wall.Size.X / 2)) < 0.01, wall.Name .. facing.name .. " back plane")
+   local frontX = skin.Position.X - up.X * skin.Size.Y / 2
+   if facing.out == -1 then assert(math.abs(frontX) >= laneHalf, wall.Name .. " relief reaches into the centre lane") end
   end
  end
 end
