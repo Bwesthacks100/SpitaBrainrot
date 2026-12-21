@@ -33,7 +33,8 @@ test('every mapped path exists and is non-empty', () => {
   for (const m of mapped) {
     const abs = path.join(root, m.p);
     assert.ok(fs.existsSync(abs), 'missing ' + m.p);
-    assert.ok(fs.readdirSync(abs).length > 0, 'empty ' + m.p);
+    const isDir = fs.statSync(abs).isDirectory();
+    assert.ok(isDir ? fs.readdirSync(abs).length > 0 : fs.statSync(abs).size > 0, 'empty ' + m.p);
   }
 });
 test('Workspace folder skeleton and ServerStorage declared', () => {

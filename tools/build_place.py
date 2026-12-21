@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Builds build/SpitABrainrot.rbxlx from src/ (same layout as default.project.json) plus the
 # Studio specs, for machines without Rojo. Open the result in Studio; nothing is published.
-import os,sys
+import os,re,sys
 root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 n=[0]
 def rid():
@@ -23,12 +23,23 @@ def load(d,kind):
     return out
 pbr=open(root+'/assets/zone-pbr/ZonePbrModels.rbxmx').read()
 pbr_item=pbr[pbr.index('<Item'):pbr.rindex('</roblox>')]
-rs=svc('ReplicatedStorage',[folder('Shared',load('src/shared','m')),folder('Assets',[pbr_item])])
+# Cleaned zone models (tools/rbxm_to_rbxmx.py). Their <SharedStrings> (union geometry) must sit at the
+# root of the place file, so they are collected here and appended after the services.
+zone_items,shared={},{}
+zdir=os.path.join(root,'assets','zone-models')
+for f in sorted(os.listdir(zdir)):
+    if not f.endswith('.rbxmx'): continue
+    x=open(os.path.join(zdir,f)).read()
+    start=x.index('<Item'); end=x.rindex('</Item>')+len('</Item>')
+    zone_items[f]=x[start:end]
+    for m in re.finditer(r'<SharedString md5="([^"]+)">([^<]*)</SharedString>',x[end:]): shared.setdefault(m.group(1),m.group(2))
+rs=svc('ReplicatedStorage',[folder('Shared',load('src/shared','m')),folder('Assets',[pbr_item,folder('ZoneModels',list(zone_items.values()))])])
 specs=[script('ChaseSpec','ModuleScript',open(root+'/tests/studio/Chase.spec.luau').read()),script('LaunchSpec','ModuleScript',open(root+'/tests/studio/Launch.spec.luau').read()),script('EconomySpec','ModuleScript',open(root+'/tests/studio/Economy.spec.luau').read()),script('InterfaceSpec','ModuleScript',open(root+'/tests/studio/Interface.spec.luau').read()),script('ProgressionSpec','ModuleScript',open(root+'/tests/studio/Progression.spec.luau').read()),script('SocialSpec','ModuleScript',open(root+'/tests/studio/Social.spec.luau').read()),script('EventsSpec','ModuleScript',open(root+'/tests/studio/Events.spec.luau').read()),script('StoreSpec','ModuleScript',open(root+'/tests/studio/Store.spec.luau').read())]
 sss=svc('ServerScriptService',[folder('Server',load('src/server','m'))]+specs)
 sps=svc('StarterPlayer',[svc('StarterPlayerScripts',[folder('Client',load('src/client','m'))])])
 ws=svc('Workspace',[])
-xml='<roblox version="4">'+ws+rs+sss+sps+svc('StarterGui',[])+svc('Lighting',[])+'</roblox>'
+ss=''.join(f'<SharedString md5="{k}">{v}</SharedString>' for k,v in shared.items())
+xml='<roblox version="4">'+ws+rs+sss+sps+svc('StarterGui',[])+svc('Lighting',[])+(f'<SharedStrings>{ss}</SharedStrings>' if ss else '')+'</roblox>'
 out=os.path.join(root,'build','SpitABrainrot.rbxlx')
 os.makedirs(os.path.dirname(out),exist_ok=True)
 open(out,'w').write(xml)

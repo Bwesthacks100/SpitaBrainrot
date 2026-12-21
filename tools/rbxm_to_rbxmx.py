@@ -292,7 +292,9 @@ def convert(data, asset_id, title, creator=None):
         kids = ''.join(item(k) for k in children.get(ref, []) if k in keptset)
         return f'<Item class="{out_cls}" referent="{refmap[ref]}"><Properties>{"".join(parts)}</Properties>{kids}</Item>'
 
-    body = ''.join(item(r) for r in roots if r in keptset)
+    # One top-level Model named after the asset (Rojo needs a single root; runtime code can ScaleTo it).
+    body = (f'<Item class="Model" referent="Z{asset_id}_root"><Properties><string name="Name">{asset_id}</string></Properties>'
+            + ''.join(item(r) for r in roots if r in keptset) + '</Item>')
     blobs = {}
     for i in sorted(used): blobs.setdefault(sskeys[i], shared[i][1])
     ss = ''.join(f'<SharedString md5="{k}">{base64.b64encode(b).decode()}</SharedString>' for k, b in blobs.items())

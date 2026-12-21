@@ -5,7 +5,11 @@
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
       "Shared": { "$path": "src/shared" },
-      "Assets": { "$path": "assets/zone-pbr" }
+      "Assets": {
+        "$className": "Folder",
+        "ZonePbrModels": { "$path": "assets/zone-pbr/ZonePbrModels.rbxmx" },
+        "ZoneModels": { "$path": "assets/zone-models" }
+      }
     },
     "ServerStorage": {
       "$className": "ServerStorage",
