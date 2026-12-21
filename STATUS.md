@@ -13,6 +13,7 @@ PR: https://github.com/Bwesthacks100/SpitaBrainrot/pull/3 (open, reported to Pam
 - 2fd4a31 Audit (`docs/ZONE-ASSET-AUDIT.md` T-054), `state/TESTS.md` T-054, `state/CURRENT.md`.
 - 3515a0d / f68b094 Review fixes: snow spreads only across the alley (SpreadAngle (0, 50), no acceleration/drag/wind) so it cannot drift into the next zone, with Node and Studio regressions; tuning moved to `Config.ZoneDressing` and `Config.ZoneSnow`; CURRENT.md condensed.
 - f6a4a6e Config standing entries one `Key = value,` per line.
+- 32fc079 agent_reco Play-test fixes: skins on both faces of each wall, floating recipe copies removed, Ice props grounded, small crystals and snow lining inside outside a 16-stud centre lane; spec checks lane, heights, rays, skins (290 parts).
 - 75764fd / 2ef3794 Snow follow-up (agent_reco via Pam): cleaned 16164235601, 15353654638, 16069327423; mounds outside the walls, ground patches and drifts, flat patches/drifts on the chase floor edges (Height); old flat recipe copies removed; spec checks flatness in the path (277 parts).
 
 ## Findings to know
@@ -20,8 +21,7 @@ PR: https://github.com/Bwesthacks100/SpitaBrainrot/pull/3 (open, reported to Pam
 - The snow names agent_reco listed are separate assets (16069327423, 15508125361, 16164235601, 15353654638), not in 11687409605. At agent_reco's follow-up the three snow assets were added on top of the floor and outside the walls.
 
 ## In progress
-- agent_reco Play-test changes (via Pam, 2026-12-21): (1) small Ice Crystals and snow lining inside the hallway along both walls, with a clear centre lane, noninteractive, spec updated; (2) walls should show the Ice Wall texture from inside and outside, and nothing should float. Diagnosis: the skins only cover the alley-facing side (the mesh is one-sided), so from outside the plain wall shows; the floating slabs are the old recipe copies of 11687409605/5533397292 at y = 23 and the raised Ice scenery props; the brown walls in the screenshot are Golden Kingdom's (zone 5). Fix: outward skins, remove the floating copies, ground the Ice props.
-- Still pending: merge main into PR #3 after PR #2 (trial merge conflicts in docs/ZONE-ASSET-AUDIT.md, state/CURRENT.md, state/TESTS.md, tests/node/run.js).
+- Waiting for PR #2 (shops) to merge; main is still 8921102. Pam will ping. A trial merge still conflicts in docs/ZONE-ASSET-AUDIT.md, state/CURRENT.md, state/TESTS.md and tests/node/run.js (all append-at-end); WorldBuilder.luau and Config.luau merge cleanly.
 
 ## Exact next step
 - After PR #2 merges, as agreed with Pam: `git fetch origin && git merge origin/main` into this branch (no force push). Keep both sides in the four conflicted files and write a fresh <200-word CURRENT.md handoff covering both. Re-run `npm test` and the Studio specs (both the zone and shop specs), rebuild `build/SpitABrainrot.rbxlx`, push, and report the new path and SHA-256 to Pam.
@@ -33,6 +33,7 @@ PR: https://github.com/Bwesthacks100/SpitaBrainrot/pull/3 (open, reported to Pam
 
 ## How to test
 - `npm test` (expect 311 passed).
-- `python3 tools/build_place.py`, open `build/SpitABrainrot.rbxlx` in a separate Studio copy, start Play. Server: `require(game.ServerScriptService.ZoneAssetPartsSpec)` -> 277; `require(game.ServerScriptService.<Chase|Launch|Economy|Interface|Progression|Social|Events|Store>Spec)()` -> 0 each. Client: paste `tests/studio/ZoneEffects.spec.luau` into eval_client_runtime.
-- Latest place SHA-256: 4ab2b750ba105493d2d78d6d23368976e3329372bb6293d457d539c2f924742b.
+- `python3 tools/build_place.py`, open `build/SpitABrainrot.rbxlx` in a separate Studio copy, start Play. Server: `require(game.ServerScriptService.ZoneAssetPartsSpec)` -> 290; `require(game.ServerScriptService.<Chase|Launch|Economy|Interface|Progression|Social|Events|Store>Spec)()` -> 0 each. Client: paste `tests/studio/ZoneEffects.spec.luau` into eval_client_runtime.
+- Latest place SHA-256: 9163882d02f8359163236478fc03523a9e755b08f50a03cbcfe9a85bbe383399.
+- Gotcha: if a Studio launch of build/SpitABrainrot.rbxlx shows old code (no Config.ZoneDressing), Studio opened a recovered autosave; build to another name (`python3 tools/build_place.py build/Check.rbxlx`) and launch that.
 - Nothing published, uploaded or bought; no access changes.
