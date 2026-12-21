@@ -339,9 +339,11 @@ Config.Reveal = { PopSeconds = 0.55, HoldSeconds = 3, CardWidth = 220, CardHeigh
 -- Supplied by agent_reco; rights and access for the eventual experience remain unverified.
 Config.BackgroundMusic = { AssetId = "rbxassetid://1837465295", Volume = 0.4 }
 -- Zone dressing from cleaned Creator Store models (src/server/ZoneAssetParts, docs/ZONE-ASSET-AUDIT.md).
--- Standing copies sit on the ground outside the chase walls: Size is the largest dimension, Side -1 west /
--- 1 east, Gap the studs from the alley edge to the visible centre, At the fraction along the zone from its
--- start, Yaw in degrees. WallModel skins the zone's chase walls; FloorModel becomes its floor overlay.
+-- Standing copies sit on the ground: Size is the largest dimension, Side -1 west / 1 east, Gap the studs
+-- from the alley edge to the visible centre (negative is inside the chase path), At the fraction along the
+-- zone from its start, Yaw in degrees, and optional Height flattens the copy to at most that many studs.
+-- Anything inside the chase path must be flat (Height) and, like everything here, noninteractive.
+-- WallModel skins the zone's chase walls; FloorModel becomes its floor overlay.
 Config.ZoneDressing = {
 	["Frozen Wasteland"] = {
 		Standing = {
@@ -400,6 +402,140 @@ Config.ZoneDressing = {
 				Gap = 15,
 				At = 0.9,
 				Yaw = 230,
+			},
+			{
+				Id = "15353654638",
+				Size = 14,
+				Side = -1,
+				Gap = 9,
+				At = 0.12,
+				Yaw = 0,
+			},
+			{
+				Id = "15353654638",
+				Size = 14,
+				Side = 1,
+				Gap = 9,
+				At = 0.3,
+				Yaw = 90,
+			},
+			{
+				Id = "15353654638",
+				Size = 14,
+				Side = -1,
+				Gap = 9,
+				At = 0.5,
+				Yaw = 200,
+			},
+			{
+				Id = "15353654638",
+				Size = 14,
+				Side = 1,
+				Gap = 9,
+				At = 0.7,
+				Yaw = 300,
+			},
+			{
+				Id = "15353654638",
+				Size = 14,
+				Side = -1,
+				Gap = 9,
+				At = 0.92,
+				Yaw = 45,
+			},
+			{
+				Id = "16164235601",
+				Size = 20,
+				Side = -1,
+				Gap = 30,
+				At = 0.15,
+				Yaw = 0,
+			},
+			{
+				Id = "16164235601",
+				Size = 20,
+				Side = 1,
+				Gap = 30,
+				At = 0.45,
+				Yaw = 30,
+			},
+			{
+				Id = "16164235601",
+				Size = 20,
+				Side = -1,
+				Gap = 30,
+				At = 0.85,
+				Yaw = 60,
+			},
+			{
+				Id = "16164235601",
+				Size = 7,
+				Side = -1,
+				Gap = -3.5,
+				At = 0.25,
+				Yaw = 15,
+				Height = 0.15,
+			},
+			{
+				Id = "16164235601",
+				Size = 7,
+				Side = 1,
+				Gap = -3.5,
+				At = 0.6,
+				Yaw = 40,
+				Height = 0.15,
+			},
+			{
+				Id = "16164235601",
+				Size = 7,
+				Side = -1,
+				Gap = -3.5,
+				At = 0.8,
+				Yaw = 75,
+				Height = 0.15,
+			},
+			{
+				Id = "16069327423",
+				Size = 10,
+				Side = 1,
+				Gap = 8,
+				At = 0.42,
+				Yaw = 0,
+			},
+			{
+				Id = "16069327423",
+				Size = 10,
+				Side = -1,
+				Gap = 8,
+				At = 0.72,
+				Yaw = 90,
+			},
+			{
+				Id = "16069327423",
+				Size = 6,
+				Side = 1,
+				Gap = -3,
+				At = 0.15,
+				Yaw = 0,
+				Height = 0.25,
+			},
+			{
+				Id = "16069327423",
+				Size = 6,
+				Side = -1,
+				Gap = -3,
+				At = 0.45,
+				Yaw = 180,
+				Height = 0.25,
+			},
+			{
+				Id = "16069327423",
+				Size = 6,
+				Side = 1,
+				Gap = -3,
+				At = 0.88,
+				Yaw = 0,
+				Height = 0.25,
 			},
 		},
 		WallModel = "5533397292",

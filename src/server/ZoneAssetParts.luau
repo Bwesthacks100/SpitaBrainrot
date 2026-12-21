@@ -9,7 +9,7 @@ local data = HttpService:JSONDecode([==[{"1211457946":[{"color":[0.9294117689132
 local assetIds = {
  ["Lava Canyon"] = {"11687389472", "12656184355", "3108354047"},
  ["Crystal Caves"] = {"11687409605", "5533397292", "16069327423", "16164235601"},
- ["Frozen Wasteland"] = {"11687409605", "5533397292", "16069327423", "16164235601", "15353654638"},
+ ["Frozen Wasteland"] = {"11687409605", "5533397292"},
  ["Black Hole"] = {"101651862787665"},
  ["Outer Space"] = {"105836608538550"},
  ["Golden Kingdom"] = {"8654579793"},
@@ -26,9 +26,6 @@ local fullModels = {
  ["Outer Space"] = {id = "11399290832", size = 28, y = 50},
  ["Dimensional Rift"] = {id = "10947935377", size = 18},
 }
--- The ZonePbrModels templates have no InitialSize, so a native copy renders at Size times its mesh units:
--- Realistic snow becomes a 600-stud sheet over the chase floor. Restyled zones keep the SpecialMesh copy.
-local specialMeshOnly = {["Frozen Wasteland"] = true}
 local modelClasses = {Model = true, Folder = true, Part = true, WedgePart = true, CornerWedgePart = true, MeshPart = true, UnionOperation = true, SpecialMesh = true, BlockMesh = true, CylinderMesh = true, Decal = true, Texture = true, SurfaceAppearance = true}
 local materials = {}
 for _, value in Enum.Material:GetEnumItems() do materials[value.Value] = value end
@@ -36,7 +33,7 @@ local shapes = {}
 for _, value in Enum.PartType:GetEnumItems() do shapes[value.Value] = value end
 local faces = {}
 for _, value in Enum.NormalId:GetEnumItems() do faces[value.Value] = value end
-local function createPart(parent, item, cf, size, keepSpecialMesh)
+local function createPart(parent, item, cf, size)
  local p = Instance.new(if item.class == "MeshPart" then "Part" else item.class)
  p.Name = item.name
  p.Size = Vector3.new(math.max(size.X, 0.05), math.max(size.Y, 0.05), math.max(size.Z, 0.05))
@@ -85,7 +82,7 @@ local function createPart(parent, item, cf, size, keepSpecialMesh)
  end
  p.Parent = parent
  -- Serialized native MeshParts retain PBR maps, which runtime scripts cannot write.
- if item.class == "MeshPart" and not keepSpecialMesh then
+ if item.class == "MeshPart" then
   local assets = ReplicatedStorage:FindFirstChild("Assets")
   local templates = assets and assets:FindFirstChild("ZonePbrModels")
   local id = string.match(item.mesh, "(%d+)$")
@@ -179,7 +176,8 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
   floor.Name = "SuppliedFloor"
  end
  -- Config.ZoneDressing: standing models, a chase-wall skin and a floor overlay, all from cleaned models.
- -- The Snow tree used to be a recipe whose PBR template has no InitialSize, so it rendered ~1000 studs tall.
+ -- The ZonePbrModels templates have no InitialSize, so recipe copies of the Snow tree and Realistic snow
+ -- rendered about 1000 and 600 studs across; the cleaned models keep their size.
  local dressing = Config.ZoneDressing[theme]
  local floorSource = dressing and dressing.FloorModel and cloneModel(dressing.FloorModel)
  local floorPart = floorSource and onlyPart(floorSource)
@@ -220,7 +218,20 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
    model:ScaleTo(spec.Size / math.max(raw.X, raw.Y, raw.Z))
    model:PivotTo(CFrame.Angles(0, math.rad(spec.Yaw), 0) * model:GetPivot())
    local center, size = visibleBounds(model)
-   local target = Vector3.new(spec.Side * (halfWidth + spec.Gap), 1 + size.Y / 2, zMid + span / 2 - spec.At * span)
+   if spec.Height and size.Y > spec.Height then
+    -- Squash toward the bottom; these parts are only turned about Y, so their local Y is world Y.
+    local k, bottom = spec.Height / size.Y, center.Y - size.Y / 2
+    for _, p in model:GetDescendants() do
+     if p:IsA("BasePart") then
+      local at = p.Position
+      p.Size = Vector3.new(p.Size.X, p.Size.Y * k, p.Size.Z)
+      p.Position = Vector3.new(at.X, bottom + (at.Y - bottom) * k, at.Z)
+     end
+    end
+    center, size = visibleBounds(model)
+   end
+   -- Just above the 1.055-stud floor overlay, so patches on the chase floor never sink into it.
+   local target = Vector3.new(spec.Side * (halfWidth + spec.Gap), 1.08 + size.Y / 2, zMid + span / 2 - spec.At * span)
    model:PivotTo(CFrame.new(target - center) * model:GetPivot())
   end
  end
@@ -250,7 +261,7 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
     local original = CFrame.new(table.unpack(item.cf))
     local offset = (original.Position - center) * scale
     local size = Vector3.new(item.size[1], item.size[2], item.size[3]) * scale
-    createPart(model, item, CFrame.new(target + offset) * original.Rotation, size, specialMeshOnly[theme])
+    createPart(model, item, CFrame.new(target + offset) * original.Rotation, size)
    end
   end
  end
