@@ -20,8 +20,8 @@ PR: https://github.com/Bwesthacks100/SpitaBrainrot/pull/3 (open, reported to Pam
 - The snow names agent_reco listed are separate assets (16069327423, 15508125361, 16164235601, 15353654638), not in 11687409605. At agent_reco's follow-up the three snow assets were added on top of the floor and outside the walls.
 
 ## In progress
-- Waiting for PR #2 (shops, branch agent-office-ask-34-replace-spit-a-brainrot-shops-with) to merge; main is still 8921102. Pam will ping.
-- A trial merge (`git merge-tree`) of PR #2 into this branch conflicts in docs/ZONE-ASSET-AUDIT.md, state/CURRENT.md, state/TESTS.md and tests/node/run.js (both PRs append at the end). src/shared/Config.luau merges cleanly.
+- agent_reco Play-test changes (via Pam, 2026-12-21): (1) small Ice Crystals and snow lining inside the hallway along both walls, with a clear centre lane, noninteractive, spec updated; (2) walls should show the Ice Wall texture from inside and outside, and nothing should float. Diagnosis: the skins only cover the alley-facing side (the mesh is one-sided), so from outside the plain wall shows; the floating slabs are the old recipe copies of 11687409605/5533397292 at y = 23 and the raised Ice scenery props; the brown walls in the screenshot are Golden Kingdom's (zone 5). Fix: outward skins, remove the floating copies, ground the Ice props.
+- Still pending: merge main into PR #3 after PR #2 (trial merge conflicts in docs/ZONE-ASSET-AUDIT.md, state/CURRENT.md, state/TESTS.md, tests/node/run.js).
 
 ## Exact next step
 - After PR #2 merges, as agreed with Pam: `git fetch origin && git merge origin/main` into this branch (no force push). Keep both sides in the four conflicted files and write a fresh <200-word CURRENT.md handoff covering both. Re-run `npm test` and the Studio specs (both the zone and shop specs), rebuild `build/SpitABrainrot.rbxlx`, push, and report the new path and SHA-256 to Pam.
