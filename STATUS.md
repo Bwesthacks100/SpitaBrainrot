@@ -22,7 +22,8 @@ PR: https://github.com/Bwesthacks100/SpitaBrainrot/pull/3 (open, reported to Pam
 - The snow names agent_reco listed are separate assets (16069327423, 15508125361, 16164235601, 15353654638), not in 11687409605. At agent_reco's follow-up the three snow assets were added on top of the floor and outside the walls.
 
 ## In progress
-- Waiting for PR #2 (shops) to merge; main is still 8921102. Pam will ping. Trial merge conflicts in docs/ZONE-ASSET-AUDIT.md, state/CURRENT.md, state/TESTS.md and tests/node/run.js (append-at-end); WorldBuilder.luau and Config.luau merge cleanly.
+- agent_reco changes (via Pam): (1) outside Snow trees at the asset's own published size (42.7 studs tall, part Size 30.1 x 42.7 x 26.9), moved out to fit; (2) three walk-through trees at 1/4 size (10.7) inside the hallway, all flags off; (3) a full Realistic snow layer (16164235601) over the walking floor, low and noninteractive. Spec: walk-through trees allowed in the lane, overlap query of the lane finds nothing, floor snow under a height cap. No pathfinding in the game; the only gameplay raycast (tutorial ground probe) cannot hit CanQuery-off parts.
+- Waiting for PR #2 (shops) to merge; main is still 8921102. Trial merge conflicts in docs/ZONE-ASSET-AUDIT.md, state/CURRENT.md, state/TESTS.md and tests/node/run.js (append-at-end).
 
 ## Exact next step
 - After PR #2 merges, as agreed with Pam: `git fetch origin && git merge origin/main` into this branch (no force push). Keep both sides in the four conflicted files and write a fresh <200-word CURRENT.md handoff covering both. Re-run `npm test` and the Studio specs (both the zone and shop specs), rebuild `build/SpitABrainrot.rbxlx`, push, and report the new path and SHA-256 to Pam.
