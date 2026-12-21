@@ -20,10 +20,11 @@ PR: https://github.com/Bwesthacks100/SpitaBrainrot/pull/3 (open, reported to Pam
 - The snow names agent_reco listed are separate assets (16069327423, 15508125361, 16164235601, 15353654638), not in 11687409605. At agent_reco's follow-up the three snow assets were added on top of the floor and outside the walls.
 
 ## In progress
-- Waiting for the office review re-check of PR #3 after the snow follow-up.
+- Waiting for PR #2 (shops, branch agent-office-ask-34-replace-spit-a-brainrot-shops-with) to merge; main is still 8921102. Pam will ping.
+- A trial merge (`git merge-tree`) of PR #2 into this branch conflicts in docs/ZONE-ASSET-AUDIT.md, state/CURRENT.md, state/TESTS.md and tests/node/run.js (both PRs append at the end). src/shared/Config.luau merges cleanly.
 
 ## Exact next step
-- Answer any review comments on PR #3; after merge, ask agent_reco whether Crystal Caves should get the same Realistic snow fix.
+- After PR #2 merges, as agreed with Pam: `git fetch origin && git merge origin/main` into this branch (no force push). Keep both sides in the four conflicted files and write a fresh <200-word CURRENT.md handoff covering both. Re-run `npm test` and the Studio specs (both the zone and shop specs), rebuild `build/SpitABrainrot.rbxlx`, push, and report the new path and SHA-256 to Pam.
 
 ## Open decisions (agent_reco)
 - Tree size: 30 studs chosen; change `Size` in `Config.ZoneDressing` if wanted.
