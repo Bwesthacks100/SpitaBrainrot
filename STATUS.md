@@ -13,13 +13,14 @@ PR: https://github.com/Bwesthacks100/SpitaBrainrot/pull/3 (open, reported to Pam
 - 2fd4a31 Audit (`docs/ZONE-ASSET-AUDIT.md` T-054), `state/TESTS.md` T-054, `state/CURRENT.md`.
 - 3515a0d / f68b094 Review fixes: snow spreads only across the alley (SpreadAngle (0, 50), no acceleration/drag/wind) so it cannot drift into the next zone, with Node and Studio regressions; tuning moved to `Config.ZoneDressing` and `Config.ZoneSnow`; CURRENT.md condensed.
 - f6a4a6e Config standing entries one `Key = value,` per line.
+- 75764fd / 2ef3794 Snow follow-up (agent_reco via Pam): cleaned 16164235601, 15353654638, 16069327423; mounds outside the walls, ground patches and drifts, flat patches/drifts on the chase floor edges (Height); old flat recipe copies removed; spec checks flatness in the path (277 parts).
 
 ## Findings to know
 - The "giant tree" was a PBR template in `assets/zone-pbr/ZonePbrModels.rbxmx` with no InitialSize (rendered ~1000 studs tall). Trees now come from the cleaned `.rbxmx`, 30 studs tall (a literal third of the giant would be 300+ studs).
-- The snow names agent_reco listed are separate assets (16069327423, 15508125361, 16164235601, 15353654638), not in 11687409605, so no snow mounds were added.
+- The snow names agent_reco listed are separate assets (16069327423, 15508125361, 16164235601, 15353654638), not in 11687409605. At agent_reco's follow-up the three snow assets were added on top of the floor and outside the walls.
 
 ## In progress
-- Waiting for the office review re-check of PR #3 (last READY_FOR_REVIEW: f6a4a6e).
+- Waiting for the office review re-check of PR #3 after the snow follow-up.
 
 ## Exact next step
 - Answer any review comments on PR #3; after merge, ask agent_reco whether Crystal Caves should get the same Realistic snow fix.
@@ -27,10 +28,10 @@ PR: https://github.com/Bwesthacks100/SpitaBrainrot/pull/3 (open, reported to Pam
 ## Open decisions (agent_reco)
 - Tree size: 30 studs chosen; change `Size` in `Config.ZoneDressing` if wanted.
 - Crystal Caves still shows the ~600-stud Realistic snow sheet (same template bug); left alone as out of scope.
-- With that sheet gone in Frozen Wasteland, the ground around the zone is grass; a proper snow ground would be new work.
+- Ground around the zone is grass apart from the snow patches; a full snow ground would be new work.
 
 ## How to test
 - `npm test` (expect 311 passed).
-- `python3 tools/build_place.py`, open `build/SpitABrainrot.rbxlx` in a separate Studio copy, start Play. Server: `require(game.ServerScriptService.ZoneAssetPartsSpec)` -> 264; `require(game.ServerScriptService.<Chase|Launch|Economy|Interface|Progression|Social|Events|Store>Spec)()` -> 0 each. Client: paste `tests/studio/ZoneEffects.spec.luau` into eval_client_runtime.
-- Latest place SHA-256: 15ee838fb407b4b7dddc8cc630db323beb5012ffceee1bd85649360edc17b2cf.
+- `python3 tools/build_place.py`, open `build/SpitABrainrot.rbxlx` in a separate Studio copy, start Play. Server: `require(game.ServerScriptService.ZoneAssetPartsSpec)` -> 277; `require(game.ServerScriptService.<Chase|Launch|Economy|Interface|Progression|Social|Events|Store>Spec)()` -> 0 each. Client: paste `tests/studio/ZoneEffects.spec.luau` into eval_client_runtime.
+- Latest place SHA-256: 4ab2b750ba105493d2d78d6d23368976e3329372bb6293d457d539c2f924742b.
 - Nothing published, uploaded or bought; no access changes.
