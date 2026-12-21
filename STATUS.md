@@ -1,20 +1,36 @@
-# ASK-31 / task #6 status (2026-12-20)
+# ASK-35 status (2026-12-21)
 
-Worktree: /home/bbs/git/worktrees/spit-a-brainrot/agent-office-ask-31-polishing-roblox-game-title-fix
-Branch: agent-office-ask-31-polishing-roblox-game-title-fix (the office's mission branch for task #6).
-It contains the title fix (T-051) and the merged agent-office-ask-31-polish-release work (b422378).
+Task: restyle the Frozen Wasteland ("Avalanche") zone of the alley with Creator Store models, for agent_reco.
+Requested: 3 one-third-size copies of tree 15508125361, Ice Crystals 132757970707421 outside the chase path, zone-only snow recreated from 243533538 (cheap, graphics-scaled, off with reduced motion), wall look from 5533397292 without changing the walls, floor from 11687409605 (plus snow mounds only if the listed snow names were inside that asset).
 
-## Done
-- Title: "Spit a Brainrot" on the project and both plaza sign faces, including older plazas (T-051).
-- Converter `tools/rbxm_to_rbxmx.py` and cleaned models in `assets/zone-models` (T-052).
-- Build embeds them as ReplicatedStorage.Assets.ZoneModels and hoists their SharedStrings to the root.
-- `ZoneAssetParts` places Ice Cave Entrance (Crystal Caves), Golden Of The Void (Outer Space) and
-  Glitch Effect (Dimensional Rift) outside the chase walls; ZoneAssetPartsSpec PASS (254 parts).
-- Moving water verified in Studio, including the reduced-motion stop (T-050).
-- Live-server spec failures: pre-existing on ask-30, caused by spec isolation; fixed (T-053).
-- Screenshots of the three changed zones shared; place rebuilt (SHA-256 4e39cbc806436b39d8e147d6647e5455d9da1ffc1a87ea47e96ec8ec3bcaa29a).
+Worktree: /home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-35-restyle-frozen-wasteland-zone-with
+Branch: agent-office-ask-35-restyle-frozen-wasteland-zone-with (from main; no shop code touched, so no conflict with PR #2)
+PR: https://github.com/Bwesthacks100/SpitaBrainrot/pull/3 (open, reported to Pam)
 
-## Not done / obstacles
-- Celestial Body: only invisible emitter carriers, so nothing static to place.
-- Neon Dimension Skybox: one Sky per client; no faithful zone-local form.
-- Long-return replay (T-037) not repeated. Scary Wall unplaced. No publishing, uploads, purchases or access changes.
+## Done (commits)
+- e247a76 Four cleaned models in `assets/zone-models/` (15508125361, 132757970707421, 5533397292, 11687409605), exported from an isolated Studio copy through `tools/rbxm_to_rbxmx.py`.
+- 50da438 / dd55bdf `src/server/ZoneAssetParts.luau`: three 30-stud Snow trees, four grounded Ice Crystals, ice-wall skins on the six chase walls (collision walls unchanged), Ice Wall floor overlay, Realistic snow kept at its intended 12x12 in this zone. `src/client/ZoneEffects.luau`: one zone-only snow emitter. Specs updated.
+- 2fd4a31 Audit (`docs/ZONE-ASSET-AUDIT.md` T-054), `state/TESTS.md` T-054, `state/CURRENT.md`.
+- 3515a0d / f68b094 Review fixes: snow spreads only across the alley (SpreadAngle (0, 50), no acceleration/drag/wind) so it cannot drift into the next zone, with Node and Studio regressions; tuning moved to `Config.ZoneDressing` and `Config.ZoneSnow`; CURRENT.md condensed.
+- f6a4a6e Config standing entries one `Key = value,` per line.
+
+## Findings to know
+- The "giant tree" was a PBR template in `assets/zone-pbr/ZonePbrModels.rbxmx` with no InitialSize (rendered ~1000 studs tall). Trees now come from the cleaned `.rbxmx`, 30 studs tall (a literal third of the giant would be 300+ studs).
+- The snow names agent_reco listed are separate assets (16069327423, 15508125361, 16164235601, 15353654638), not in 11687409605, so no snow mounds were added.
+
+## In progress
+- Waiting for the office review re-check of PR #3 (last READY_FOR_REVIEW: f6a4a6e).
+
+## Exact next step
+- Answer any review comments on PR #3; after merge, ask agent_reco whether Crystal Caves should get the same Realistic snow fix.
+
+## Open decisions (agent_reco)
+- Tree size: 30 studs chosen; change `Size` in `Config.ZoneDressing` if wanted.
+- Crystal Caves still shows the ~600-stud Realistic snow sheet (same template bug); left alone as out of scope.
+- With that sheet gone in Frozen Wasteland, the ground around the zone is grass; a proper snow ground would be new work.
+
+## How to test
+- `npm test` (expect 311 passed).
+- `python3 tools/build_place.py`, open `build/SpitABrainrot.rbxlx` in a separate Studio copy, start Play. Server: `require(game.ServerScriptService.ZoneAssetPartsSpec)` -> 264; `require(game.ServerScriptService.<Chase|Launch|Economy|Interface|Progression|Social|Events|Store>Spec)()` -> 0 each. Client: paste `tests/studio/ZoneEffects.spec.luau` into eval_client_runtime.
+- Latest place SHA-256: 15ee838fb407b4b7dddc8cc630db323beb5012ffceee1bd85649360edc17b2cf.
+- Nothing published, uploaded or bought; no access changes.
