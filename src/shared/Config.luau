@@ -1,0 +1,667 @@
+--!strict
+-- All tuning lives here (balance.md). Keep one `Key = value,` per line:
+-- tests/node/mirror.js parses this file to detect drift.
+
+local Config = {}
+
+Config.Balance = {
+	StartPower = 10,
+	StartSpeedLevel = 0,
+	BaseDistance = 40,
+	PowerReference = 10,
+	PowerExponent = 1.15,
+	WallBase = 12,
+	WallPerDistance = 0.08,
+	RunnerBase = 20,
+	RunnerPerLevel = 2,
+	LeadMin = 25,
+	LeadFraction = 0.12,
+}
+
+-- Charge multiplier per tier; Meter is the minimum meter value (0..1) for the tier.
+Config.Tiers = {
+	Order = { "Weak", "Good", "Great", "Perfect", "SuperPerfect" },
+	Weak = { Multiplier = 0.70, Meter = 0.00, Label = "Weak", Color = Color3.fromRGB(235, 64, 52) },
+	Good = { Multiplier = 0.90, Meter = 0.55, Label = "Good", Color = Color3.fromRGB(245, 150, 40) },
+	Great = { Multiplier = 1.00, Meter = 0.78, Label = "Great", Color = Color3.fromRGB(245, 220, 50) },
+	Perfect = { Multiplier = 1.20, Meter = 0.90, Label = "Perfect", Color = Color3.fromRGB(70, 210, 90) },
+	SuperPerfect = { Multiplier = 1.35, Meter = 0.96, Label = "Super Perfect", Color = Color3.fromRGB(200, 120, 255) },
+}
+
+-- Predicted spare seconds thresholds.
+Config.Risk = {
+	ComfortableSpare = 4,
+	CloseSpare = 1.5,
+	DangerousSpare = 0,
+}
+
+-- Rarity upper bounds in logical studs; first matching inclusive bound wins.
+Config.Rarity = {
+	{ Bound = 100, Name = "Common" },
+	{ Bound = 250, Name = "Uncommon" },
+	{ Bound = 500, Name = "Rare" },
+	{ Bound = 1000, Name = "Epic" },
+	{ Bound = 2000, Name = "Legendary" },
+	{ Bound = 4000, Name = "Mythic" },
+	{ Bound = 7500, Name = "Godly" },
+	{ Bound = 12500, Name = "Secret" },
+	{ Bound = 20000, Name = "Divine" },
+	{ Bound = 35000, Name = "Cosmic" },
+	{ Bound = 50000, Name = "Eternal" },
+	{ Bound = math.huge, Name = "Transcendent" },
+}
+
+Config.Shot = {
+	MeterPeriod = 2.0, -- seconds for meter to go 0 -> 1 -> 0
+	MinHoldSeconds = 0.12, -- shorter holds are treated as accidental taps
+	MaxChargeSeconds = 10,
+	TimestampTolerance = 1.0, -- allowed |client claim - server measurement|
+	CooldownSeconds = 1.0, -- after flight lands
+	MaxDistance = 100000, -- clamps launch distance (logical studs; WorldData.localDistance maps it onto the alley)
+	PadRadius = 6,
+	PadSlack = 3, -- extra studs of lag tolerance for the server check
+	RateLimitCount = 12,
+	RateLimitWindow = 2,
+}
+
+Config.Flight = {
+	MinTime = 1.2,
+	MaxTime = 4.0,
+	TimePerStud = 0.01, -- flightTime = clamp(MinTime + D * this)
+	ApexFraction = 0.25, -- apex height as a fraction of distance
+	ApexMin = 8,
+	ApexMax = 120,
+	BallSize = 3,
+	StretchMax = 2.2,
+	FieldOfView = 70,
+	FovBoost = 16,
+}
+
+Config.World = {
+	AlleyLength = 1200,
+	AlleyWidth = 24,
+	MarkerEvery = 25,
+	PadPosition = Vector3.new(0, 1, 0),
+	SafeLineZ = 12, -- the visible safe line (lobby side of the pad): the one finish line for runner and wall
+	SpawnSlots = 8,
+	MaxPlayers = 8,
+	PadColumns = 8, -- pads per row on a base; rows = ceil(slots / PadColumns) (configurable)
+	PadSpacing = 7,
+	IdleAnimateDistance = 140, -- creatures farther than this from the camera are not animated
+	PlazaCenter = Vector3.new(0, 0, 260), -- lobby plaza with the spit fountain; bases ring around it
+	PlazaRadius = 60,
+	BaseRingRadius = 175,
+	BaseRingOffsetDegrees = 22.5,
+	Forward = Vector3.new(0, 0, -1), -- alley direction away from home (server and client agree)
+}
+
+Config.Chase = {
+	CountdownSeconds = 3,
+	RevealSeconds = 2.5,
+	CinematicSeconds = 1.2, -- client camera move to the impact point (inside RevealSeconds)
+	WallSpawnOffset = 0, -- extra studs behind the balance lead (LaunchMath.lead); 0 keeps balance.md exact
+	WallWidth = 24, -- equals World.AlleyWidth
+	WallHeight = 30,
+	WallThickness = 4,
+	TieEpsilon = 0.0167, -- one frame at 60 Hz; a tie goes to the runner
+	ProgressSlack = 4, -- flat jitter allowance (studs) added to the bank cap
+	MaxStallSeconds = 1.0, -- longest replication stall an honest runner may catch up after (bank cap = slack + speed * this)
+	SpeedTolerance = 1.0, -- budget refills at exactly the authorised WalkSpeed; extra speed is never funded
+	RegionHalfWidth = 60, -- accepted |x| from home (the safe line is 120 wide)
+	RegionMaxY = 60, -- accepted height above the floor
+	PlaceRateCount = 4,
+	PlaceRateWindow = 2,
+	CaptureSeconds = 1.8, -- squash time before the retry teleport
+	SyncInterval = 0.1, -- RunSync cadence to the runner
+	ProximityDistance = 60, -- wall gap (studs) where the proximity sound starts
+	ShakeDistance = 25, -- wall gap (studs) where optional shake starts
+	ClaimRateCount = 6,
+	ClaimRateWindow = 2,
+	DissolveSeconds = 1.0,
+	ResultSeconds = 6,
+	DefaultWalkSpeed = 16, -- restored when the saved value is unavailable
+}
+
+-- Fixed creature list per rarity; the server picks one at random on impact (collection.md).
+-- Nine per tier (108 total). WorldData derives the roster and the model recipes from these names.
+Config.Creatures = {
+	Common = { "Toasty Toado", "Banana Bandito", "Waffle Walrus", "Pickle Pigeon", "Muffin Mole", "Cheddar Chinchilla", "Noodle Newt", "Biscuit Badger", "Radish Raccoon" },
+	Uncommon = { "Espresso Gecko", "Burrito Burrito", "Microwave Moose", "Pretzel Penguin", "Kettle Koala", "Sprinkle Sloth", "Dumpling Dingo", "Cocoa Cassowary", "Mango Mantis" },
+	Rare = { "Turbo Turtello", "Croissant Commander", "Flamingo Fridge", "Waffle Wombat", "Skateboard Salmon", "Ramen Rhino", "Blender Beagle", "Cupcake Cobra", "Hoverboard Hamster" },
+	Epic = { "Pancake Panther", "Blender Bison", "Taco Tortoise", "Toaster Tiger", "Sushi Stallion", "Pizza Pelican", "Doughnut Dolphin", "Fridge Ferret", "Lemon Locomotive" },
+	Legendary = { "Sir Splattington", "Lasagna Lynx", "Jukebox Jaguar", "Gelato Gorilla", "Pepper Pterodactyl", "Waffle Warthog", "Truffle Triceratops", "Oven Otter", "Samosa Stegosaurus" },
+	Mythic = { "Frostbite Fridgeon", "Popsicle Pangolin", "Igloo Iguana", "Snowcone Sealion", "Glacier Gazelle", "Sorbet Salamander", "Yeti Yogurt", "Icicle Ibis", "Frozen Forklift" },
+	Godly = { "Nimbus Noodle", "Thunder Toaster", "Cumulus Cobra", "Zeus Zebra", "Stormcloud Stroopwafel", "Rainbow Radiator", "Lightning Llama", "Skyscraper Squid", "Breeze Biscuit" },
+	Secret = { "Astro Avocado", "Meteor Macaron", "Orbit Octopus", "Comet Cheeseburger", "Rocket Raccoon Roll", "Satellite Shrimp", "Lunar Lasagna", "Moonbase Mule", "Void Vending Machine" },
+	Divine = { "Halo Hotdog", "Seraph Sundae", "Angel Anchovy", "Cherub Cheesecake", "Aura Antelope", "Heaven Hamburger", "Blessed Blender", "Sunbeam Sparrow", "Temple Tuna" },
+	Cosmic = { "Galactic Guacamole", "Nebula Nacho", "Quasar Quokka", "Supernova Spaghetti", "Pulsar Pizza", "Eclipse Eel", "Starfall Stapler", "Cosmo Croissant", "Black Hole Burrito" },
+	Eternal = { "Chrono Chowder", "Epoch Eclair", "Forever Falafel", "Timeless Toastmaster", "Hourglass Hippo", "Perpetual Pancake", "Ageless Armadillo", "Dimension Donut", "Glitch Gnocchi" },
+	Transcendent = { "The Infinite Pickle", "Omega Omelette", "Paradox Pretzel", "Infinity Iguana", "Singularity Soup", "Eternity Espresso", "Boundless Burrito", "Apex Avocado Toast", "Final Form Fridge" },
+}
+
+-- Income per second example per rarity (balance.md).
+Config.Income = {
+	Common = 1,
+	Uncommon = 5,
+	Rare = 25,
+	Epic = 125,
+	Legendary = 625,
+	Mythic = 3125,
+	Godly = 15625,
+	Secret = 78125,
+	Divine = 390625,
+	Cosmic = 1953125,
+	Eternal = 9765625,
+	Transcendent = 48828125,
+}
+
+-- Wall name per rarity (balance.md) and the colour used for reveal and wall.
+Config.RarityStyle = {
+	Common = { Wall = "Angry Slime", Color = Color3.fromRGB(120, 220, 90) },
+	Uncommon = { Wall = "Foam Roller", Color = Color3.fromRGB(255, 150, 200) },
+	Rare = { Wall = "Tsunami", Color = Color3.fromRGB(80, 200, 255) },
+	Epic = { Wall = "Lava", Color = Color3.fromRGB(255, 110, 40) },
+	Legendary = { Wall = "Golden Crusher", Color = Color3.fromRGB(255, 205, 60) },
+	Mythic = { Wall = "Avalanche", Color = Color3.fromRGB(190, 235, 255) },
+	Godly = { Wall = "Lightning", Color = Color3.fromRGB(255, 245, 120) },
+	Secret = { Wall = "Shadow Monster", Color = Color3.fromRGB(90, 60, 140) },
+	Divine = { Wall = "Celestial Wave", Color = Color3.fromRGB(255, 240, 220) },
+	Cosmic = { Wall = "Gravity Wall", Color = Color3.fromRGB(170, 110, 255) },
+	Eternal = { Wall = "Reality Glitch", Color = Color3.fromRGB(60, 255, 200) },
+	Transcendent = { Wall = "Dimensional Collapse", Color = Color3.fromRGB(255, 255, 255) },
+}
+
+-- Zone segments: logical distance bounds live in Config.Rarity; each zone also owns a local
+-- stretch of the physical alley (Local studs; the sum equals World.AlleyLength). The first three
+-- are 1:1 with logical distance; later zones are compressed (WorldData.localDistance).
+Config.Zones = {
+	{ Name = "Common", Theme = "Grassland", Local = 100 },
+	{ Name = "Uncommon", Theme = "Candy Valley", Local = 150 },
+	{ Name = "Rare", Theme = "Crystal Caves", Local = 250 },
+	{ Name = "Epic", Theme = "Lava Canyon", Local = 90 },
+	{ Name = "Legendary", Theme = "Golden Kingdom", Local = 80 },
+	{ Name = "Mythic", Theme = "Frozen Wasteland", Local = 80 },
+	{ Name = "Godly", Theme = "Cloud Kingdom", Local = 70 },
+	{ Name = "Secret", Theme = "Outer Space", Local = 70 },
+	{ Name = "Divine", Theme = "Celestial Realm", Local = 70 },
+	{ Name = "Cosmic", Theme = "Black Hole", Local = 70 },
+	{ Name = "Eternal", Theme = "Dimensional Rift", Local = 70 },
+	{ Name = "Transcendent", Theme = "Infinity Realm", Local = 100 },
+}
+
+-- Mutation income factors (collection.md).
+Config.Mutations = {
+	Normal = 1,
+	Golden = 2,
+	Diamond = 3,
+	Frozen = 4,
+	Toxic = 5,
+	Electric = 6,
+	Lava = 8,
+	Rainbow = 10,
+	Galaxy = 15,
+	Glitched = 25,
+	Celestial = 50,
+}
+
+Config.Economy = {
+	Slots = { 8, 12, 16, 24, 32, 48, 64 }, -- display slots per base level (level 1 = 8)
+	OfflineRate = 0.25, -- fraction of the rate earned while away (before the offline upgrade)
+	OfflineCapHours = 12,
+	PadStoreSeconds = 600, -- a pad stores at most this many seconds of its income until collected
+	MaxTickSeconds = 10, -- longest span one accrual tick may credit
+	StartStorage = 20,
+	LuckCap = 0.5, -- most a Luck upgrade can lift the chance of a one-tier rarity jackpot
+	BaseMutationChance = 0.02, -- chance a creature is born mutated (before the Mutation upgrade)
+	MutationCap = 0.5,
+	PowerCurve = 0.1, -- quadratic part of the Power effect; max Power 4410 shoots past 50,000 logical studs
+	SpeedCurve = 0.1, -- quadratic part of the Speed effect; max speed level 2400 outruns the late-game walls
+	ShopRange = 30, -- studs from a stand to buy an upgrade
+	StationRange = 60,
+	WalkRateCount = 4, -- walk-over collections allowed per player ...
+	WalkRateWindow = 1, -- ... per this many seconds -- studs from a base station to use it
+	RateLimitCount = 12,
+	RateLimitWindow = 2,
+	BulkSteps = { 1, 5, 10, 25 }, -- "MAX" is the fifth option
+	Sell = {
+		Common = 5,
+		Uncommon = 25,
+		Rare = 125,
+		Epic = 625,
+		Legendary = 3125,
+		Mythic = 15625,
+		Godly = 78125,
+		Secret = 390625,
+		Divine = 1953125,
+		Cosmic = 9765625,
+		Eternal = 48828125,
+		Transcendent = 244140625,
+	},
+}
+
+-- Upgrade kinds: cost(level) = floor(Base * Growth ^ level); Step is the effect per level.
+-- Power: +Step spit power plus PowerCurve * level^2 (so max level reaches Transcendent distances).
+-- Speed: +Step speed level plus SpeedCurve * level^2 (runner 20 + 2 * speed level studs/s). Luck/Mutation: +Step chance. Offline: +Step of
+-- the offline rate. Storage: +Step inventory slots. Base: base level (cost indexed by level - 1).
+-- Luck: +Step chance that a find is one rarity higher. Mutation: +Step chance of a mutated creature.
+-- Assist: +Step added to the charge meter before the tier is chosen (charge forgiveness). Income: +Step multiplier on the base total.
+Config.Upgrades = {
+	Power = { Base = 50, Growth = 1.1, MaxLevel = 200, Step = 2 },
+	Speed = { Base = 50, Growth = 1.12, MaxLevel = 150, Step = 1 },
+	Luck = { Base = 500, Growth = 1.6, MaxLevel = 25, Step = 0.02 },
+	Offline = { Base = 1000, Growth = 1.8, MaxLevel = 15, Step = 0.05 },
+	Storage = { Base = 300, Growth = 1.5, MaxLevel = 40, Step = 5 },
+	Base = { Base = 5000, Growth = 4, MaxLevel = 6, Step = 1 },
+	Mutation = { Base = 2000, Growth = 1.7, MaxLevel = 40, Step = 0.005 },
+	Assist = { Base = 800, Growth = 1.7, MaxLevel = 20, Step = 0.005 },
+	Income = { Base = 1500, Growth = 1.9, MaxLevel = 60, Step = 0.1 },
+}
+
+-- Progression (08). Rebirth n (0-based count already done) needs RebirthMoneyBase * RebirthMoneyGrowth^n
+-- cash AND a creature of rarity RebirthRarityGoals[n+1] (the last entry repeats). tests/node/run.js
+-- simulates retained income against these numbers; change them together with that simulation.
+Config.Progression = {
+	RebirthMoneyBase = 500000,
+	RebirthMoneyGrowth = 6,
+	RebirthMaxCount = 30,
+	RebirthPaceSeconds = 900, -- the cash goal is never less than this many seconds of the income your best creatures could earn (pacing floor for retained high income)
+	IncomePerRebirth = 0.25, -- permanent income multiplier: 1 + this * rebirths
+	LuckLevelsPerRebirth = 1, -- permanent Luck levels (same scale as the Luck upgrade)
+	ShardsBase = 2, -- rebirth currency granted: ShardsBase + ShardsPerRebirth * rebirths done
+	ShardsPerRebirth = 1,
+	ConfirmSeconds = 60, -- a preview stays confirmable this long
+	FuseCount = 3, -- identical creatures consumed by one fusion
+	MachineCostFactor = 4, -- mutation machine price = factor * the creature's sale price
+	MachineMinCost = 250,
+	MachineFailChance = 0.25, -- chance the machine does nothing (the price is still paid)
+	PrestigeEnabled = 1, -- 0 turns advanced prestige off
+	PrestigeRebirths = 10, -- rebirths needed to ascend
+	PrestigeIncomePerLevel = 0.5, -- permanent income multiplier per prestige level
+	PrestigeShardBonus = 10, -- shards you hold right after ascending (they replace the old balance)
+	PlazaRange = 60, -- studs from a plaza station to use the mutation machine or fusion
+	RequestRateCount = 10,
+	RequestRateWindow = 3,
+	RebirthRarityGoals = { "Epic", "Legendary", "Mythic", "Godly", "Secret", "Divine", "Cosmic", "Eternal", "Transcendent" },
+}
+
+-- Rebirth shop: bought with shards, kept through every rebirth. cost(level) = floor(Cost * Growth^level).
+Config.Perks = {
+	StartCash = { Cost = 2, Growth = 2, MaxLevel = 6, Step = 250000 },
+	Lucky = { Cost = 3, Growth = 2, MaxLevel = 5, Step = 2 },
+}
+
+-- Titles, special effects and exclusive creatures unlock from the best rebirth count ever reached and
+-- the prestige level (both are kept when you ascend).
+Config.Titles = {
+	{ Name = "Rookie Spitter", Rebirths = 0, Prestige = 0 },
+	{ Name = "Reborn", Rebirths = 1, Prestige = 0 },
+	{ Name = "Wall Dodger", Rebirths = 3, Prestige = 0 },
+	{ Name = "Brainrot Baron", Rebirths = 6, Prestige = 0 },
+	{ Name = "Spit Legend", Rebirths = 10, Prestige = 0 },
+	{ Name = "Ascendant", Rebirths = 0, Prestige = 1 },
+	{ Name = "Eternal Spitter", Rebirths = 0, Prestige = 3 },
+}
+Config.RebirthEffects = {
+	{ Id = "Sparks", Rebirths = 1, Prestige = 0 },
+	{ Id = "Flames", Rebirths = 3, Prestige = 0 },
+	{ Id = "Galaxy", Rebirths = 6, Prestige = 0 },
+	{ Id = "Halo", Rebirths = 0, Prestige = 1 },
+}
+-- Particle look of each rebirth effect (client/RebirthEffects); Id matches Config.RebirthEffects.
+Config.RebirthEffectLooks = {
+	Sparks = { Color = Color3.fromRGB(255, 240, 120), Rate = 6, Speed = 4, LifeMin = 0.8, LifeMax = 1.4, Size = 0.5 },
+	Flames = { Color = Color3.fromRGB(255, 120, 40), Rate = 14, Speed = 6, LifeMin = 0.8, LifeMax = 1.4, Size = 0.6 },
+	Galaxy = { Color = Color3.fromRGB(170, 110, 255), Rate = 16, Speed = 5, LifeMin = 0.8, LifeMax = 1.4, Size = 0.5 },
+	Halo = { Color = Color3.fromRGB(255, 250, 220), Rate = 10, Speed = 3, LifeMin = 1, LifeMax = 1.6, Size = 0.5 },
+}
+Config.RebirthEffectTuning = {
+	ReducedMotionRate = 0.4, -- fraction of the emission rate with reduced motion
+	TitleHeight = 2.6, -- studs above the head
+	TitleDistance = 60, -- studs the title tag stays visible
+}
+-- A mutation's look (collection.md: each mutation looks distinct): the creature's colours blend toward
+-- Color by Mix, its parts take Material, and Rate > 0 adds a particle shimmer. Normal has no entry.
+Config.MutationLooks = {
+	Golden = { Color = Color3.fromRGB(255, 200, 40), Mix = 0.75, Material = Enum.Material.Metal, Rate = 0 },
+	Diamond = { Color = Color3.fromRGB(140, 230, 255), Mix = 0.7, Material = Enum.Material.Glass, Rate = 3 },
+	Frozen = { Color = Color3.fromRGB(190, 235, 255), Mix = 0.7, Material = Enum.Material.Ice, Rate = 2 },
+	Toxic = { Color = Color3.fromRGB(120, 255, 60), Mix = 0.65, Material = Enum.Material.Slate, Rate = 4 },
+	Electric = { Color = Color3.fromRGB(255, 245, 90), Mix = 0.6, Material = Enum.Material.Neon, Rate = 5 },
+	Lava = { Color = Color3.fromRGB(255, 90, 20), Mix = 0.75, Material = Enum.Material.CrackedLava, Rate = 6 },
+	Rainbow = { Color = Color3.fromRGB(255, 120, 200), Mix = 0.6, Material = Enum.Material.Neon, Rate = 6 },
+	Galaxy = { Color = Color3.fromRGB(110, 60, 200), Mix = 0.8, Material = Enum.Material.Foil, Rate = 8 },
+	Glitched = { Color = Color3.fromRGB(0, 255, 200), Mix = 0.8, Material = Enum.Material.ForceField, Rate = 10 },
+	Celestial = { Color = Color3.fromRGB(255, 250, 230), Mix = 0.85, Material = Enum.Material.Neon, Rate = 12 },
+}
+Config.MutationShimmer = { LifeMin = 0.6, LifeMax = 1.2, SpeedMin = 1, SpeedMax = 3, Size = 0.35 }
+-- Fusion reveal card and mutation machine spin (client/ProgressionClient).
+Config.Reveal = { PopSeconds = 0.55, HoldSeconds = 3, CardWidth = 220, CardHeight = 240, SpinSteps = 12, SpinStep = 0.1 }
+-- Supplied by agent_reco; rights and access for the eventual experience remain unverified.
+Config.BackgroundMusic = { AssetId = "rbxassetid://1837465295", Volume = 0.4 }
+
+-- Interface sounds (built-in rbxasset sounds until the art pass); they play through the Effects volume.
+Config.Audio = {
+	Click = { Id = "rbxasset://sounds/clickfast.wav", Volume = 0.5, Pitch = 1 },
+	Open = { Id = "rbxasset://sounds/switch.wav", Volume = 0.5, Pitch = 1.1 },
+	Close = { Id = "rbxasset://sounds/switch.wav", Volume = 0.4, Pitch = 0.85 },
+	Purchase = { Id = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.6, Pitch = 1.4 },
+	Rebirth = { Id = "rbxasset://sounds/victory.wav", Volume = 0.7, Pitch = 1 },
+	Fusion = { Id = "rbxasset://sounds/snap.mp3", Volume = 0.7, Pitch = 0.8 },
+	Mutation = { Id = "rbxasset://sounds/action_jump.mp3", Volume = 0.7, Pitch = 1.6 },
+	Denied = { Id = "rbxasset://sounds/uuhhh.mp3", Volume = 0.4, Pitch = 1.2 },
+}
+-- Exclusive creatures: granted once, never rolled from a zone (WorldData.exclusive, not the roster).
+Config.Exclusive = {
+	{ Name = "Rebirth Rooster", Rarity = "Legendary", Rebirths = 1, Prestige = 0 },
+	{ Name = "Phoenix Pancake", Rarity = "Godly", Rebirths = 3, Prestige = 0 },
+	{ Name = "Cosmic Cheddar", Rarity = "Cosmic", Rebirths = 6, Prestige = 0 },
+	{ Name = "Ascended Avocado", Rarity = "Transcendent", Rebirths = 0, Prestige = 1 },
+	{ Name = "Calendar Cupcake", Rarity = "Mythic", Rebirths = 9999, Prestige = 0 }, -- granted only by the event calendar (day 21); no rebirth count reaches 9999
+}
+
+-- Interface (07). Layout is computed in "design pixels" (a 1280x720 canvas scaled to the viewport);
+-- shared/UiLayout is the one place that turns these into rectangles, tests/node/uimirror.js mirrors it.
+Config.Ui = {
+	DesignWidth = 1280,
+	DesignHeight = 720,
+	ScaleMin = 0.6,
+	ScaleMax = 1.25,
+	PhoneBoost = 1.15, -- phones are viewed close up: scale the canvas up a little
+	PhoneShortSide = 500, -- touch devices with a shorter side (px) than this are phones, the rest tablets
+	TouchMinPixels = 44, -- smallest button side after scaling (touch target)
+	TextMinPixels = 12, -- smallest label text after scaling (readable on phones)
+	MarginDesktop = 12,
+	MarginTouch = 16,
+	MarginConsole = 48, -- TV safe area
+	RailButton = 56, -- design px; grows on small screens so it stays >= TouchMinPixels after scaling
+	RailGap = 8,
+	StatsWidth = 300,
+	StatsHeight = 112,
+	StatsCompactHeight = 36, -- touch devices: a one-line strip at the top instead of a bottom-left panel
+	BannerHeight = 56,
+	BannerMaxWidth = 480,
+	BottomReserve = 150, -- kept free at the bottom: charge meter, hotbar, touch thumbstick and jump button
+	CenterReserve = 360, -- width kept free at the bottom centre for the charge meter and hotbar
+	ChatReserveTop = 190, -- kept free at the top-left of keyboard devices (chat window)
+	LeaderboardReserve = 300, -- kept free at the top-right of keyboard devices (player list)
+	IndexCellWidth = 140, -- Index cells are wide enough for the longest creature name at the readable minimum
+	IndexCellHeight = 150,
+	HeaderMinHeight = 52, -- menu header (title + close button); grows with the scaled close button
+	PanelMaxWidth = 560,
+	PanelMaxHeight = 640,
+	NoticeSeconds = 4,
+}
+
+-- First-run guide (07): the steps are TutorialLogic.steps; arrows are drawn by client/TutorialClient.
+Config.Tutorial = {
+	ArrowBobHeight = 2.5,
+	MarchRate = 2, -- chevrons travel this many spacings per second
+	HighlightRate = 4, -- lit chevron steps per second
+	BobRate = 4, -- radians per second of the marker bob
+	ArrowSpacing = 9, -- studs between the chevrons that lead the way
+	ArrowCount = 6,
+	ArrowHeight = 0.4,
+	StepRateCount = 6,
+	StepRateWindow = 5,
+	AdvancePollSeconds = 0.5, -- how often the guide checks whether to ask for the next stage (<= StepRetrySeconds)
+	PadPollSeconds = 0.2, -- how often it checks whether you stand on the launch pad
+	StepRetrySeconds = 2, -- a stage request without an answer is repeated after this long
+}
+
+-- Player settings (07): defaults and limits; SettingsLogic validates every write.
+Config.Settings = {
+	MusicDefault = 0.6,
+	EffectsDefault = 0.8,
+	GraphicsDefault = 3,
+	GraphicsMin = 1,
+	GraphicsMax = 3,
+	WriteRateCount = 12,
+	WriteRateWindow = 2,
+}
+
+-- Social (09). Trades need two opt-ins, two approvals on the same revision and a final countdown; a
+-- transfer is written as a recovery record on both profiles before anything moves (SocialLogic).
+-- Every Boards entry is ranked by SocialMath.boardScore(Stat); keep one `Key = value,` per line.
+Config.Social = {
+	SocialRateCount = 14, -- requests per player ...
+	SocialRateWindow = 3, -- ... per this many seconds
+	InviteSeconds = 30, -- an invitation is answered within this long
+	TradeIdleSeconds = 180, -- an open trade nobody touches closes
+	TradeCountdownSeconds = 5, -- both approved: the last chance to cancel
+	MaxOffer = 5, -- creatures one side can put in a trade
+	TransferTimeoutSeconds = 300, -- a recovery record older than this may be rolled back when the partner never committed
+	MailboxMax = 50,
+	GiftCooldownSeconds = 8,
+	TradeLogMax = 40, -- finished trades kept for display
+	DoneKeepSeconds = 7776000, -- applied transaction ids are kept this long (90 days): a partner still holding a prepared record needs them as proof; nothing else evicts them
+	VisitCooldownSeconds = 20,
+	VisitStandoff = 18, -- studs in front of the visited base the visitor arrives
+	FriendsLuckPerFriend = 0.01, -- extra chance of a one-rarity jackpot per friend in the server
+	FriendsLuckCap = 0.05,
+	AlertServerRarity = "Legendary", -- finds at or above this are announced to the server
+	AlertGlobalRarity = "Divine", -- ... and at or above this to every server (MessagingService)
+	AnnounceSeconds = 6,
+	AnnounceMax = 20, -- lines the alert list remembers
+	GlobalTopic = "SpitRareFinds",
+	SessionPollSeconds = 0.5, -- how often open trades are ticked (countdown, expiry, commit)
+	SweepSeconds = 15, -- how often transfers are reconciled and achievements checked
+	BoardTop = 10,
+	BoardRefreshSeconds = 60,
+	BoardStoreName = "SpitBrainrotBoards",
+	BoardScoreMax = 9007199254740991, -- OrderedDataStore values are integers
+	Boards = {
+		{ Id = "power", Name = "Power", Stat = "power" },
+		{ Id = "speed", Name = "Speed", Stat = "speed" },
+		{ Id = "spit", Name = "Longest spit", Stat = "longestSpit" },
+		{ Id = "money", Name = "Lifetime money", Stat = "lifetimeMoney" },
+		{ Id = "income", Name = "Income / s", Stat = "income" },
+		{ Id = "rebirths", Name = "Rebirths", Stat = "rebirths" },
+		{ Id = "discoveries", Name = "Discoveries", Stat = "discoveries" },
+		{ Id = "escapes", Name = "Escapes", Stat = "escapes" },
+		{ Id = "streak", Name = "Win streak", Stat = "bestStreak" },
+	},
+}
+
+-- Achievements unlock once from a records stat reaching Goal; Reward is cash, Title (optional) becomes selectable.
+Config.Achievements = {
+	{ Id = "first_escape", Name = "First Escape", Stat = "escapes", Goal = 1, Reward = 250 },
+	{ Id = "ten_escapes", Name = "Wall Dodger", Stat = "escapes", Goal = 10, Reward = 2500, Title = "Escape Artist" },
+	{ Id = "hundred_escapes", Name = "Unstoppable", Stat = "escapes", Goal = 100, Reward = 50000, Title = "Unstoppable" },
+	{ Id = "streak_5", Name = "On a Roll", Stat = "bestStreak", Goal = 5, Reward = 5000 },
+	{ Id = "streak_20", Name = "Untouchable", Stat = "bestStreak", Goal = 20, Reward = 100000, Title = "Untouchable" },
+	{ Id = "found_10", Name = "Collector", Stat = "discoveries", Goal = 10, Reward = 2000 },
+	{ Id = "found_50", Name = "Curator", Stat = "discoveries", Goal = 50, Reward = 75000, Title = "Curator" },
+	{ Id = "spit_1000", Name = "Long Hauler", Stat = "longestSpit", Goal = 1000, Reward = 10000 },
+	{ Id = "rich_1m", Name = "Millionaire", Stat = "lifetimeMoney", Goal = 1000000, Reward = 25000, Title = "Millionaire" },
+	{ Id = "trader", Name = "Fair Trader", Stat = "trades", Goal = 1, Reward = 1000, Title = "Trader" },
+	{ Id = "generous", Name = "Generous", Stat = "gifts", Goal = 3, Reward = 1500 },
+	{ Id = "host", Name = "Good Host", Stat = "visitsReceived", Goal = 5, Reward = 1500 },
+}
+
+-- Events (10). Everything runs on SERVER time (os.time, UTC days). Rewards are `Money` (a floor) or
+-- `Seconds` of the player's own income, whichever is larger, plus optional Shards, Pack, Cosmetic,
+-- Creature (+Mutation) and Exclusive. Nothing here is random and nothing is for sale.
+Config.Events = {
+	EventsRateCount = 12,
+	EventsRateWindow = 3,
+	DaySeconds = 86400,
+	ChestSeconds = 14400, -- free chest every 4 hours
+	ChestMoney = 500,
+	ChestIncomeSeconds = 300,
+	PlaytimeCreditMax = 30, -- most seconds one tick may add to the playtime clock
+	CalendarDays = 21,
+	CalendarRecoveryDays = 7, -- a missed day can be claimed this many days later
+	ReturnDays = 7, -- away this long: a welcome-back reward
+	ReturnMoney = 5000,
+	ReturnIncomeSeconds = 1800,
+	ReturnShards = 1,
+	MissionDailyCount = 3,
+	MissionWeeklyCount = 3,
+	WorldPeriod = 1800, -- one scheduled event per slot of this many seconds
+	WorldDuration = 300,
+	WorldWarnSeconds = 60, -- "starting soon" announcement
+	WorldMinSeconds = 30, -- time you must be present to earn the final reward
+	WorldClaimedKeep = 20,
+	TickSeconds = 1, -- world-event schedule and playtime tick
+	SyncSeconds = 20, -- how often every player's Events snapshot is refreshed
+	ExclusiveRepeatShards = 5, -- an exclusive already owned pays shards instead
+}
+
+Config.LoginRewards = {
+	{ Day = 1, Money = 500, Seconds = 120 },
+	{ Day = 2, Money = 800, Seconds = 180 },
+	{ Day = 3, Money = 1200, Seconds = 300 },
+	{ Day = 4, Money = 2000, Seconds = 420 },
+	{ Day = 5, Money = 3000, Seconds = 600 },
+	{ Day = 6, Money = 4500, Seconds = 900 },
+	{ Day = 7, Money = 8000, Seconds = 1800, Shards = 2 },
+}
+
+Config.PlaytimeRewards = {
+	{ Id = "p5", Minutes = 5, Money = 300, Seconds = 60 },
+	{ Id = "p15", Minutes = 15, Money = 900, Seconds = 180 },
+	{ Id = "p30", Minutes = 30, Money = 2000, Seconds = 400 },
+	{ Id = "p60", Minutes = 60, Money = 5000, Seconds = 900, Shards = 1 },
+}
+
+-- Missions read the same records the leaderboards use (SocialMath.stats); progress is the gain since the mission was dealt.
+Config.DailyMissions = {
+	{ Id = "d_runs", Name = "Take 5 spits", Stat = "runs", Goal = 5, Money = 400, Seconds = 120 },
+	{ Id = "d_escapes", Name = "Escape 3 times", Stat = "escapes", Goal = 3, Money = 600, Seconds = 180 },
+	{ Id = "d_earn", Name = "Earn money", Stat = "lifetimeMoney", Goal = 5000, Money = 500, Seconds = 150 },
+	{ Id = "d_find", Name = "Discover a new creature", Stat = "discoveries", Goal = 1, Money = 800, Seconds = 240 },
+	{ Id = "d_visit", Name = "Visit a base", Stat = "visitsMade", Goal = 1, Money = 300, Seconds = 100 },
+}
+
+Config.WeeklyMissions = {
+	{ Id = "w_runs", Name = "Take 50 spits", Stat = "runs", Goal = 50, Money = 5000, Seconds = 1200, Shards = 1 },
+	{ Id = "w_escapes", Name = "Escape 25 times", Stat = "escapes", Goal = 25, Money = 6000, Seconds = 1500 },
+	{ Id = "w_earn", Name = "Earn a fortune", Stat = "lifetimeMoney", Goal = 200000, Money = 8000, Seconds = 1800 },
+	{ Id = "w_find", Name = "Discover 5 creatures", Stat = "discoveries", Goal = 5, Money = 7000, Seconds = 1500, Shards = 1 },
+	{ Id = "w_trade", Name = "Trade or gift 3 times", Stat = "tradeActions", Goal = 3, Money = 4000, Seconds = 1000 },
+}
+
+-- Fixed contents, never random. Day 5 pack, day 7 cosmetic, day 14 mutated creature, day 21 exclusive creature.
+Config.Packs = {
+	{ Id = "starter", Name = "Brainrot Pack", Money = 2500, Seconds = 600, Shards = 3 },
+}
+
+Config.CalendarRewards = {
+	{ Day = 1, Money = 300, Seconds = 60 },
+	{ Day = 2, Money = 400, Seconds = 80 },
+	{ Day = 3, Money = 600, Seconds = 120 },
+	{ Day = 4, Money = 800, Seconds = 160 },
+	{ Day = 5, Pack = "starter", Label = "Brainrot Pack" },
+	{ Day = 6, Money = 1200, Seconds = 240 },
+	{ Day = 7, Cosmetic = "bubblegum", Label = "Bubblegum spit style" },
+	{ Day = 8, Money = 1500, Seconds = 300 },
+	{ Day = 9, Money = 1800, Seconds = 360 },
+	{ Day = 10, Money = 2200, Seconds = 420, Shards = 1 },
+	{ Day = 11, Money = 2600, Seconds = 480 },
+	{ Day = 12, Money = 3000, Seconds = 540 },
+	{ Day = 13, Money = 3500, Seconds = 600 },
+	{ Day = 14, Creature = "Pancake Panther", Mutation = "Golden", Label = "Golden Pancake Panther" },
+	{ Day = 15, Money = 4000, Seconds = 700 },
+	{ Day = 16, Money = 4500, Seconds = 800 },
+	{ Day = 17, Money = 5000, Seconds = 900, Shards = 1 },
+	{ Day = 18, Money = 6000, Seconds = 1000 },
+	{ Day = 19, Money = 7000, Seconds = 1200 },
+	{ Day = 20, Money = 8000, Seconds = 1400, Shards = 2 },
+	{ Day = 21, Exclusive = "Calendar Cupcake", Label = "Calendar Cupcake (exclusive)" },
+}
+
+-- Seasons by date ("MM-DD", a window may wrap the new year). Easter moves every year: it is computed.
+-- Income/Luck/Mutation are extra fractions while the season runs. The anniversary dates are a placeholder until launch.
+Config.Seasons = {
+	{ Id = "newyear", Name = "New Year", From = "12-31", To = "01-03", Income = 0.15, Luck = 0.01, Mutation = 0 },
+	{ Id = "christmas", Name = "Christmas", From = "12-01", To = "12-30", Income = 0.1, Luck = 0.02, Mutation = 0 },
+	{ Id = "valentine", Name = "Valentine", From = "02-10", To = "02-16", Income = 0.1, Luck = 0.02, Mutation = 0 },
+	{ Id = "easter", Name = "Easter", Easter = 1, Before = 7, After = 1, Income = 0.1, Luck = 0, Mutation = 0.02 },
+	{ Id = "anniversary", Name = "Anniversary", From = "04-01", To = "04-07", Income = 0.2, Luck = 0.02, Mutation = 0.02 },
+	{ Id = "summer", Name = "Summer", From = "06-21", To = "08-31", Income = 0.05, Luck = 0, Mutation = 0.01 },
+	{ Id = "halloween", Name = "Halloween", From = "10-24", To = "11-01", Income = 0.1, Luck = 0, Mutation = 0.03 },
+}
+
+-- On Saturday and Sunday one of these runs; it changes every week.
+Config.WeekendRotation = {
+	{ Id = "weekend_income", Name = "Weekend Cash", Income = 0.25, Luck = 0, Mutation = 0 },
+	{ Id = "weekend_luck", Name = "Weekend Luck", Income = 0, Luck = 0.03, Mutation = 0 },
+	{ Id = "weekend_mutation", Name = "Weekend Mutations", Income = 0, Luck = 0, Mutation = 0.03 },
+}
+
+-- Scheduled world events: Income multiplies pad income, Luck / Mutation add a chance while it lasts. Reward is paid once at the end.
+Config.WorldEvents = {
+	{ Id = "meteor", Name = "Meteor Shower", Income = 1, Luck = 0, Mutation = 0.05, Money = 1000, Seconds = 300, Shards = 0 },
+	{ Id = "aurora", Name = "Aurora", Income = 1, Luck = 0.08, Mutation = 0, Money = 1000, Seconds = 300, Shards = 0 },
+	{ Id = "goldenrain", Name = "Golden Rain", Income = 1.5, Luck = 0, Mutation = 0, Money = 1500, Seconds = 400, Shards = 0 },
+	{ Id = "lightning", Name = "Lightning Storm", Income = 1.25, Luck = 0.02, Mutation = 0.02, Money = 1200, Seconds = 300, Shards = 0 },
+	{ Id = "rainbow", Name = "Rainbow", Income = 1, Luck = 0.05, Mutation = 0.03, Money = 1200, Seconds = 300, Shards = 0 },
+	{ Id = "alien", Name = "Alien Visit", Income = 1.25, Luck = 0.04, Mutation = 0, Money = 1500, Seconds = 400, Shards = 1 },
+	{ Id = "volcano", Name = "Volcano", Income = 1, Luck = 0, Mutation = 0.1, Money = 1500, Seconds = 400, Shards = 0 },
+	{ Id = "luck", Name = "Luck Hour", Income = 1, Luck = 0.15, Mutation = 0, Money = 1000, Seconds = 300, Shards = 0 },
+	{ Id = "mutation", Name = "Mutation Hour", Income = 1, Luck = 0, Mutation = 0.15, Money = 1000, Seconds = 300, Shards = 0 },
+	{ Id = "doubleincome", Name = "Double Income", Income = 2, Luck = 0, Mutation = 0, Money = 2000, Seconds = 600, Shards = 1 },
+}
+
+-- Client looks for the world events (tint of the sky and a particle shower); the server only sends the event id.
+Config.WorldEventLooks = {
+	meteor = { Tint = Color3.fromRGB(255, 190, 150), Particle = Color3.fromRGB(255, 140, 60), Rate = 14, Fall = 60 },
+	aurora = { Tint = Color3.fromRGB(150, 255, 200), Particle = Color3.fromRGB(120, 255, 190), Rate = 8, Fall = 4 },
+	goldenrain = { Tint = Color3.fromRGB(255, 235, 150), Particle = Color3.fromRGB(255, 215, 60), Rate = 30, Fall = 40 },
+	lightning = { Tint = Color3.fromRGB(190, 200, 255), Particle = Color3.fromRGB(255, 255, 160), Rate = 6, Fall = 80 },
+	rainbow = { Tint = Color3.fromRGB(255, 210, 255), Particle = Color3.fromRGB(255, 120, 200), Rate = 20, Fall = 20 },
+	alien = { Tint = Color3.fromRGB(170, 255, 170), Particle = Color3.fromRGB(120, 255, 120), Rate = 10, Fall = -6 },
+	volcano = { Tint = Color3.fromRGB(255, 150, 110), Particle = Color3.fromRGB(255, 90, 20), Rate = 18, Fall = -12 },
+	luck = { Tint = Color3.fromRGB(190, 255, 190), Particle = Color3.fromRGB(80, 255, 120), Rate = 16, Fall = 10 },
+	mutation = { Tint = Color3.fromRGB(230, 170, 255), Particle = Color3.fromRGB(190, 90, 255), Rate = 16, Fall = 10 },
+	doubleincome = { Tint = Color3.fromRGB(255, 240, 160), Particle = Color3.fromRGB(255, 230, 80), Rate = 24, Fall = 30 },
+}
+
+-- Store (11). EVERY product ships disabled with Id = nil: no invented IDs, no live spend. A product becomes
+-- purchasable only when ALL of these hold: RulesVerified = 1 (the owner checked it against the current
+-- platform rules, including indirect paid randomness and eligibility), Enabled = true and Id is a real
+-- Roblox id. Core progression stays free; nothing here is random, timed against the player or discounted.
+-- Kind "pass" = game pass (ownership is re-read from Roblox on the server); "product" = developer product (ProcessReceipt).
+-- Effects: vip (income + title), money / power / speed (multiplier Value), autocollect, storage (+Value slots), slots (+Value pads),
+-- offline (+Value of the offline rate), cosmetic (Value = spit style id), timedIncome / timedSpeed (Value x for Seconds), cash (Money).
+Config.Store = {
+	StoreRateCount = 6,
+	StoreRateWindow = 5,
+	PromptCooldownSeconds = 5,
+	RulesVerified = 0, -- 0 until the owner has verified the catalog against current platform rules
+	VipIncome = 0.1, -- extra income fraction for VIP
+	TimedBoostMaxSeconds = 86400, -- stacked timed boosts never run past this far ahead
+}
+
+Config.Products = {
+	{ Key = "vip", Name = "VIP", Kind = "pass", Enabled = false, Id = nil, Effect = "vip", Value = 0.1, Desc = "A VIP title and +10% income." },
+	{ Key = "double_money", Name = "Double Money", Kind = "pass", Enabled = false, Id = nil, Effect = "money", Value = 2, Desc = "Pads earn twice as much." },
+	{ Key = "double_power", Name = "Double Power", Kind = "pass", Enabled = false, Id = nil, Effect = "power", Value = 2, Desc = "Your spits travel with twice the power." },
+	{ Key = "double_speed", Name = "Double Speed", Kind = "pass", Enabled = false, Id = nil, Effect = "speed", Value = 2, Desc = "Your runner moves with twice the speed level." },
+	{ Key = "auto_collect", Name = "Auto Collect", Kind = "pass", Enabled = false, Id = nil, Effect = "autocollect", Value = 1, Desc = "Pad cash is collected for you." },
+	{ Key = "storage", Name = "Extra Storage", Kind = "pass", Enabled = false, Id = nil, Effect = "storage", Value = 25, Desc = "Room for 25 more creatures." },
+	{ Key = "base_slots", Name = "Extra Pads", Kind = "pass", Enabled = false, Id = nil, Effect = "slots", Value = 4, Desc = "Four more display pads in your base." },
+	{ Key = "galaxy_spit", Name = "Galaxy Spit", Kind = "pass", Enabled = false, Id = nil, Effect = "cosmetic", Value = "galaxy", Desc = "The Galaxy spit style." },
+	{ Key = "offline_boost", Name = "Offline Boost", Kind = "pass", Enabled = false, Id = nil, Effect = "offline", Value = 0.25, Desc = "Earn 25% more while you are away." },
+	{ Key = "income_hour", Name = "Income Hour", Kind = "product", Enabled = false, Id = nil, Effect = "timedIncome", Value = 2, Seconds = 3600, Desc = "Double income for one hour." },
+	{ Key = "speed_hour", Name = "Speed Hour", Kind = "product", Enabled = false, Id = nil, Effect = "timedSpeed", Value = 2, Seconds = 3600, Desc = "Double speed level for one hour." },
+	{ Key = "cash_pack", Name = "Cash Pack", Kind = "product", Enabled = false, Id = nil, Effect = "cash", Money = 25000, Desc = "A fixed $25,000. Always the same amount." },
+}
+
+Config.Data = {
+	Version = 7,
+	StoreName = "SpitBrainrotProfiles",
+	DevSuffix = "_Dev", -- Studio and unpublished places never touch production keys
+	KeyPrefix = "player_",
+	LoadRetries = 3,
+	RetryDelay = 1,
+	AutosaveSeconds = 60,
+	LockSeconds = 120,
+}
+
+Config.Input = {
+	ToggleReducedMotionKey = Enum.KeyCode.R,
+	CancelKey = Enum.KeyCode.X,
+}
+
+return Config

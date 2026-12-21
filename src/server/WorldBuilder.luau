@@ -1,0 +1,678 @@
+--!strict
+-- Builds the graybox world by script: lobby, safe line, launch pad, marked alley, personal spawns.
+-- Idempotent: rebuilds only parts that are missing, never deletes foreign instances.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Types = require(Shared:WaitForChild("Types"))
+local WorldData = require(Shared:WaitForChild("WorldData"))
+
+local Lighting = game:GetService("Lighting")
+
+local WorldBuilder = {}
+
+-- Alley runs along -Z from the pad. Forward is exported so server and client agree.
+WorldBuilder.Forward = Config.World.Forward
+
+local function folder(name: string): Folder
+	local f = workspace:FindFirstChild(name)
+	if not f then
+		f = Instance.new("Folder")
+		f.Name = name
+		f.Parent = workspace
+	end
+	return f :: Folder
+end
+
+local function part(parent: Instance, name: string, size: Vector3, pos: Vector3, color: Color3): Part
+	local existing = parent:FindFirstChild(name)
+	if existing then
+		return existing :: Part
+	end
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.Size = size
+	p.Position = pos
+	p.Color = color
+	p.Material = Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+function WorldBuilder.padSpec(): Types.PadSpec
+	return { position = Config.World.PadPosition, radius = Config.Shot.PadRadius }
+end
+
+function WorldBuilder.build()
+	local W = Config.World
+	local pad = W.PadPosition
+	local lobby, alley, safe, bases =
+		folder("Lobby"), folder("Alley"), folder("SafeLine"), folder("Bases")
+	folder("Shops")
+	folder("Events")
+
+	-- Lobby floor: pad sits at its front edge.
+	part(lobby, "Floor", Vector3.new(120, 2, 90), Vector3.new(0, 0, 25), Color3.fromRGB(190, 190, 200))
+
+	local padPart = part(lobby, "LaunchPad", Vector3.new(Config.Shot.PadRadius * 2, 0.4, Config.Shot.PadRadius * 2), pad, Color3.fromRGB(150, 70, 210))
+	padPart.Shape = Enum.PartType.Cylinder
+	padPart.Size = Vector3.new(0.4, Config.Shot.PadRadius * 2, Config.Shot.PadRadius * 2)
+	padPart.Orientation = Vector3.new(0, 0, 90)
+
+	-- Safe line: bright strip on the lobby side of the pad (runners must cross back over it).
+	part(safe, "SafeLine", Vector3.new(120, 0.2, 2), Vector3.new(0, 1.05, Config.World.SafeLineZ), Color3.fromRGB(80, 220, 120))
+
+	-- Straight alley along -Z with distance markers.
+	local mid = pad + WorldBuilder.Forward * (W.AlleyLength / 2)
+	part(alley, "Floor", Vector3.new(W.AlleyWidth, 2, W.AlleyLength), Vector3.new(mid.X, 0, mid.Z), Color3.fromRGB(110, 110, 120))
+	for d = W.MarkerEvery, W.AlleyLength, W.MarkerEvery do
+		local major = d % (W.MarkerEvery * 4) == 0
+		local pos = pad + WorldBuilder.Forward * d
+		local stripe = part(alley, "Marker_" .. d, Vector3.new(W.AlleyWidth, 0.1, major and 1.2 or 0.5), Vector3.new(pos.X, 1.05, pos.Z), major and Color3.fromRGB(255, 220, 60) or Color3.fromRGB(230, 230, 230))
+		if major and not stripe:FindFirstChild("Label") then
+			local gui = Instance.new("SurfaceGui")
+			gui.Name = "Label"
+			gui.Face = Enum.NormalId.Top
+			gui.Parent = stripe
+			local t = Instance.new("TextLabel")
+			t.Size = UDim2.fromScale(1, 1)
+			t.BackgroundTransparency = 1
+			t.TextScaled = true
+			t.Text = tostring(d)
+			t.Parent = gui
+		end
+	end
+
+	WorldBuilder.buildZones(alley)
+	WorldBuilder.buildPlaza(lobby)
+	for slot = 1, W.SpawnSlots do
+		WorldBuilder.buildBase(bases, slot)
+	end
+	WorldBuilder.buildShops(folder("Shops"))
+	WorldBuilder.buildSky()
+	WorldBuilder.buildBoundary()
+end
+
+
+-- ---------------------------------------------------------------------------------------------
+-- World (06): zones, plaza, bases, shops, stations. Everything is anchored; scenery is
+-- non-colliding and non-queryable so distant goals cost nothing at runtime.
+
+local function cpart(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?): Part
+	local existing = parent:FindFirstChild(name)
+	if existing then
+		return existing :: Part
+	end
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	if shape then
+		p.Shape = shape
+	end
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+-- A continuous, collidable grass underlay and perimeter enclose every base and the whole
+-- compressed chase, including the wall's maximum lead behind the furthest landing. Existing
+-- floors sit above the grass to avoid changing their collision surfaces.
+function WorldBuilder.buildBoundary()
+	local W = Config.World
+	local halfWidth = W.BaseRingRadius + 125
+	local north = W.PlazaCenter.Z + W.BaseRingRadius + 115
+	local lead = math.max(Config.Balance.LeadMin, W.AlleyLength * Config.Balance.LeadFraction)
+	local south = W.SafeLineZ - W.AlleyLength - lead - 60
+	local length = north - south
+	local center = (north + south) / 2
+	local enclosure = folder("WorldBoundary")
+	local ground = part(enclosure, "Grass", Vector3.new(halfWidth * 2, 2, length), Vector3.new(0, -0.1, center), Color3.fromRGB(93, 187, 66))
+	ground.Material = Enum.Material.Grass
+	local height, thickness = 32, 4
+	for _, side in { -1, 1 } do
+		local wall = part(enclosure, if side < 0 then "WestWall" else "EastWall", Vector3.new(thickness, height, length + thickness), Vector3.new(side * halfWidth, 0.9 + height / 2, center), Color3.fromRGB(154, 114, 74))
+		wall.Material = Enum.Material.Brick
+	end
+	for _, edge in { { name = "NorthWall", z = north }, { name = "SouthWall", z = south } } do
+		local wall = part(enclosure, edge.name, Vector3.new(halfWidth * 2 + thickness, height, thickness), Vector3.new(0, 0.9 + height / 2, edge.z), Color3.fromRGB(154, 114, 74))
+		wall.Material = Enum.Material.Brick
+	end
+end
+
+local function scenery(p: Part): Part
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.CastShadow = false
+	return p
+end
+
+local function surfaceText(p: Part, face: Enum.NormalId, text: string, name: string?, color: Color3?): TextLabel
+	local gui = p:FindFirstChild("Gui" .. (name or "")) :: SurfaceGui?
+	if not gui then
+		gui = Instance.new("SurfaceGui")
+		gui.Name = "Gui" .. (name or "")
+		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 30
+		gui.Parent = p
+	end
+	local l = (gui :: SurfaceGui):FindFirstChild("Text") :: TextLabel?
+	if not l then
+		l = Instance.new("TextLabel")
+		l.Name = "Text"
+		l.Size = UDim2.fromScale(1, 1)
+		l.BackgroundTransparency = 1
+		l.TextScaled = true
+		l.Font = Enum.Font.FredokaOne
+		l.TextColor3 = color or Color3.new(1, 1, 1)
+		l.TextStrokeTransparency = 0
+		l.Parent = gui
+	end
+	(l :: TextLabel).Text = text
+	return l :: TextLabel
+end
+
+local function billboard(p: Part, text: string, y: number, width: number?): TextLabel
+	local gui = p:FindFirstChild("Billboard") :: BillboardGui?
+	if not gui then
+		gui = Instance.new("BillboardGui")
+		gui.Name = "Billboard"
+		gui.Size = UDim2.fromOffset(width or 220, 50)
+		gui.StudsOffset = Vector3.new(0, y, 0)
+		gui.AlwaysOnTop = false
+		gui.MaxDistance = 45 -- near labels only: eight bases of labels must not pile up from the lobby
+		gui.Parent = p
+		local l = Instance.new("TextLabel")
+		l.Name = "Text"
+		l.Size = UDim2.fromScale(1, 1)
+		l.BackgroundTransparency = 1
+		l.TextScaled = true
+		l.Font = Enum.Font.FredokaOne
+		l.TextColor3 = Color3.new(1, 1, 1)
+		l.TextStrokeTransparency = 0
+		l.Parent = gui
+	end
+	local l = (gui :: BillboardGui):FindFirstChild("Text") :: TextLabel
+	l.Text = text
+	return l
+end
+
+local function prompt(p: Part, action: string, object: string, attrs: { [string]: any }): ProximityPrompt
+	local pr = p:FindFirstChildOfClass("ProximityPrompt")
+	if not pr then
+		pr = Instance.new("ProximityPrompt")
+		pr.ActionText = action
+		pr.ObjectText = object
+		pr.MaxActivationDistance = 12
+		pr.RequiresLineOfSight = false
+		pr.HoldDuration = 0
+		pr.Parent = p
+	end
+	for k, v in attrs do
+		(pr :: ProximityPrompt):SetAttribute(k, v)
+	end
+	return pr :: ProximityPrompt
+end
+
+-- 12 themed zone segments along the alley: floor overlay, checkerboard walls, grass rim, a zone
+-- gate with the theme and wall names, a few cheap props and a tall beacon that stays visible.
+-- Explicit palettes keep every named biome distinct without external assets or animated effects.
+local THEME_LOOK = {
+	["Grassland"] = { Color3.fromRGB(102, 190, 75), Color3.fromRGB(130, 207, 90), Color3.fromRGB(73, 148, 62), Enum.Material.Grass, "Tree" },
+	["Candy Valley"] = { Color3.fromRGB(255, 172, 210), Color3.fromRGB(255, 210, 228), Color3.fromRGB(221, 106, 165), Enum.Material.SmoothPlastic, "Candy" },
+	["Crystal Caves"] = { Color3.fromRGB(87, 76, 142), Color3.fromRGB(114, 105, 170), Color3.fromRGB(53, 48, 95), Enum.Material.Slate, "Crystal" },
+	["Lava Canyon"] = { Color3.fromRGB(196, 40, 28), Color3.fromRGB(107, 61, 48), Color3.fromRGB(47, 38, 37), Enum.Material.Basalt, "Lava" },
+	["Golden Kingdom"] = { Color3.fromRGB(218, 185, 103), Color3.fromRGB(255, 221, 132), Color3.fromRGB(181, 135, 52), Enum.Material.Sandstone, "Pillar" },
+	["Frozen Wasteland"] = { Color3.fromRGB(185, 226, 247), Color3.fromRGB(224, 247, 255), Color3.fromRGB(125, 192, 224), Enum.Material.Ice, "Ice" },
+	["Cloud Kingdom"] = { Color3.fromRGB(201, 223, 255), Color3.fromRGB(244, 246, 255), Color3.fromRGB(168, 194, 239), Enum.Material.SmoothPlastic, "Cloud" },
+	["Outer Space"] = { Color3.fromRGB(39, 43, 82), Color3.fromRGB(71, 66, 126), Color3.fromRGB(25, 28, 58), Enum.Material.Slate, "Star" },
+	["Celestial Realm"] = { Color3.fromRGB(225, 205, 246), Color3.fromRGB(255, 240, 255), Color3.fromRGB(172, 143, 220), Enum.Material.Marble, "Pillar" },
+	["Black Hole"] = { Color3.fromRGB(39, 29, 60), Color3.fromRGB(27, 42, 53), Color3.fromRGB(17, 15, 26), Enum.Material.Brick, "Rift" },
+	["Dimensional Rift"] = { Color3.fromRGB(138, 76, 180), Color3.fromRGB(213, 142, 241), Color3.fromRGB(82, 49, 135), Enum.Material.SmoothPlastic, "Rift" },
+	["Infinity Realm"] = { Color3.fromRGB(128, 205, 207), Color3.fromRGB(221, 255, 244), Color3.fromRGB(100, 141, 214), Enum.Material.Marble, "Crystal" },
+}
+
+local ZoneAssetParts = require(script.Parent:WaitForChild("ZoneAssetParts"))
+
+function WorldBuilder.buildZones(alley: Folder)
+	local W = Config.World
+	local home = W.SafeLineZ
+	local folderZ = alley:FindFirstChild("Zones")
+	if folderZ then
+		return
+	end
+	local zonesF = Instance.new("Folder")
+	zonesF.Name = "Zones"
+	zonesF.Parent = alley
+	local halfW = W.AlleyWidth / 2
+	for _, zone in WorldData.zones do
+		local look = THEME_LOOK[zone.theme]
+		assert(look, "Missing world theme: " .. zone.theme)
+		local f = Instance.new("Folder")
+		f.Name = ("Zone%02d_%s"):format(zone.index, zone.rarity)
+		f:SetAttribute("Theme", zone.theme)
+		f:SetAttribute("Wall", zone.wall)
+		f:SetAttribute("LocalLo", zone.localLo)
+		f:SetAttribute("LocalHi", zone.localHi)
+		f:SetAttribute("LogicalUpper", if zone.upper == math.huge then -1 else zone.upper)
+		f.Parent = zonesF
+		local span = zone.localHi - zone.localLo
+		local zMid = home - (zone.localLo + zone.localHi) / 2
+		-- Floor appearances use built-in materials from the inspected Lava Wall (11687402067)
+		-- and Ice Wall (11687409605); the collision surface beneath remains unchanged.
+		local floorMaterial = if zone.theme == "Lava Canyon" then Enum.Material.CrackedLava else look[4]
+		local fl = cpart(f, "Floor", Vector3.new(W.AlleyWidth, 0.04, span), CFrame.new(0, 1.02, zMid), look[1], floorMaterial)
+		fl.CanCollide = false
+		-- Checkerboard walls: alternating blocks, 24 studs each side.
+		local blocks = math.max(1, math.floor(span / 24))
+		local bl = span / blocks
+		for b = 0, blocks - 1 do
+			local z = home - zone.localLo - (b + 0.5) * bl
+			local col = if (b + zone.index) % 2 == 0 then look[2] else look[3]
+			for _, sx in { -1, 1 } do
+				cpart(f, ("Wall%d_%d"):format(b, sx), Vector3.new(2, 14, bl), CFrame.new(sx * (halfW + 1), 7, z), col, look[4])
+				scenery(cpart(f, ("Rim%d_%d"):format(b, sx), Vector3.new(6, 0.6, bl), CFrame.new(sx * (halfW + 5), 14.3, z), look[2], look[4]))
+			end
+		end
+		-- Gate with theme and wall names at the zone start.
+		local zStart = home - zone.localLo
+		for _, sx in { -1, 1 } do
+			scenery(cpart(f, "Post" .. sx, Vector3.new(2, 20, 2), CFrame.new(sx * (halfW + 1), 10, zStart), zone.color, Enum.Material.Neon))
+		end
+		local beam = scenery(cpart(f, "Gate", Vector3.new(W.AlleyWidth + 6, 5, 2), CFrame.new(0, 19, zStart), zone.color:Lerp(Color3.new(0, 0, 0), 0.4)))
+		surfaceText(beam, Enum.NormalId.Front, ("%s  |  %s"):format(zone.theme, zone.wall), nil)
+		surfaceText(beam, Enum.NormalId.Back, ("%s  |  %s"):format(zone.theme, zone.wall), "B")
+		-- Six bounded, static props per zone, outside the chase walls and never queryable.
+		local props = Instance.new("Folder")
+		props.Name = "Scenery"
+		props.Parent = f
+		for n = 1, 3 do
+			local z = home - zone.localLo - span * (n / 4)
+			for _, sx in { -1, 1 } do
+				local x = sx * (halfW + 18)
+				local kind = look[5]
+				local name = ("Prop%d_%d"):format(n, sx)
+				if kind == "Tree" or kind == "Candy" or kind == "Cloud" then
+					local stem = scenery(cpart(props, name .. "Stem", Vector3.new(2, 9, 2), CFrame.new(x, 5.5, z), if kind == "Tree" then Color3.fromRGB(115, 78, 51) else look[2], Enum.Material.Wood))
+					if kind == "Cloud" then stem.Transparency = 1 end
+					scenery(cpart(props, name .. kind, Vector3.new(9, 9, 9), CFrame.new(x, 12, z), look[2], if kind == "Tree" then Enum.Material.Grass else Enum.Material.SmoothPlastic, Enum.PartType.Ball))
+				elseif kind == "Lava" then
+					scenery(cpart(props, name .. "Basalt", Vector3.new(9, 8, 9), CFrame.new(x, 5, z), look[3], Enum.Material.Basalt))
+					scenery(cpart(props, name .. "Lava", Vector3.new(7, 0.3, 7), CFrame.new(x, 9.1, z), Color3.fromRGB(255, 107, 32), Enum.Material.Neon))
+				elseif kind == "Pillar" then
+					scenery(cpart(props, name .. "Pillar", Vector3.new(5, 14, 5), CFrame.new(x, 8, z), look[2], look[4]))
+					scenery(cpart(props, name .. "Cap", Vector3.new(7, 1, 7), CFrame.new(x, 15.5, z), look[3], look[4]))
+				else
+					local c = if kind == "Ice" then Color3.fromRGB(183, 237, 255) elseif kind == "Star" then Color3.fromRGB(255, 240, 154) else zone.color
+					local shape = if kind == "Star" then Enum.PartType.Ball else Enum.PartType.Block
+					scenery(cpart(props, name .. kind, Vector3.new(4, 14, 4), CFrame.new(x, 8, z) * CFrame.Angles(0, math.rad(n * 35), math.rad(12 * sx)), c, if kind == "Ice" then Enum.Material.Ice else Enum.Material.Neon, shape))
+				end
+			end
+		end
+		-- Raise the scenery above the fourteen-stud alley walls so runners can see it.
+		for _, prop in props:GetChildren() do
+			(prop :: BasePart).CFrame += Vector3.new(0, 9, 0)
+		end
+		ZoneAssetParts.build(f, zone.theme, halfW, zMid, span)
+		-- Distant goal: one tall translucent beacon per zone, visible from the launch pad.
+		local beacon = scenery(cpart(f, "Beacon", Vector3.new(10, 220, 10), CFrame.new((if zone.index % 2 == 0 then 1 else -1) * 90, 110, zMid), zone.color, Enum.Material.Neon))
+		beacon.Transparency = 0.55
+	end
+	local endGate = scenery(cpart(zonesF, "InfinityGate", Vector3.new(60, 80, 4), CFrame.new(0, 40, home - W.AlleyLength - 24), Color3.fromRGB(255, 255, 255), Enum.Material.Neon))
+	endGate.Transparency = 0.5
+	surfaceText(endGate, Enum.NormalId.Front, "INFINITY", nil, Color3.fromRGB(60, 20, 120))
+end
+
+function WorldBuilder.buildSky()
+	Lighting.ClockTime = 17.5
+	Lighting.Brightness = 3
+	Lighting.Ambient = Color3.fromRGB(150, 139, 180)
+	Lighting.OutdoorAmbient = Color3.fromRGB(175, 170, 205)
+	Lighting.ColorShift_Top = Color3.fromRGB(220, 200, 255)
+	local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
+	sky.StarCount = 3000
+	sky.Parent = Lighting
+	-- Static distant stars remain visible against a bright sky, without particles or animation.
+	local stars = folder("WorldStars")
+	for i = 1, 24 do
+		local x = if i % 2 == 0 then 125 else -125
+		local z = Config.World.SafeLineZ - (i - 1) * Config.World.AlleyLength / 24
+		local star = scenery(cpart(stars, "Star" .. i, Vector3.new(2, 2, 2), CFrame.new(x, 150 + (i % 3) * 16, z), Color3.fromRGB(255, 245, 209), Enum.Material.Neon, Enum.PartType.Ball))
+		star.Transparency = 0.1
+	end
+	if not Lighting:FindFirstChildOfClass("Atmosphere") then
+		local a = Instance.new("Atmosphere")
+		a.Density = 0.25
+		a.Haze = 1.2
+		a.Color = Color3.fromRGB(212, 200, 255)
+		a.Parent = Lighting
+	end
+	local terrain = workspace.Terrain
+	if not terrain:FindFirstChildOfClass("Clouds") then
+		local c = Instance.new("Clouds")
+		c.Cover = 0.55
+		c.Density = 0.6
+		c.Parent = terrain
+	end
+end
+
+-- Lobby plaza with the giant spit fountain; the stations stand on a ring inside it.
+local STATIONS = {
+	{ name = "Index", screen = true, color = Color3.fromRGB(255, 200, 80) }, { name = "Store", color = Color3.fromRGB(80, 220, 120) },
+	{ name = "Rebirth", screen = true, color = Color3.fromRGB(255, 120, 200) }, { name = "Trade", color = Color3.fromRGB(100, 180, 255) },
+	{ name = "Mutation", screen = true, color = Color3.fromRGB(180, 255, 80) }, { name = "Fusion", screen = true, color = Color3.fromRGB(255, 130, 60) },
+	{ name = "Mailbox", color = Color3.fromRGB(240, 240, 240) }, { name = "Events", color = Color3.fromRGB(255, 90, 90) },
+	{ name = "Passes", color = Color3.fromRGB(200, 120, 255) }, { name = "Rankings", color = Color3.fromRGB(255, 220, 60) },
+	{ name = "VIP", color = Color3.fromRGB(255, 205, 60) }, { name = "Tutorial", screen = true, color = Color3.fromRGB(120, 255, 220) },
+}
+WorldBuilder.StationNames = STATIONS
+
+WorldBuilder.GameTitle = "Spit a Brainrot"
+
+-- Writes the game title on both faces; reuses existing labels, so an older plaza gets the current title too.
+local function titleSign(sign: Part)
+	surfaceText(sign, Enum.NormalId.Front, WorldBuilder.GameTitle, nil, Color3.fromRGB(150, 255, 120))
+	surfaceText(sign, Enum.NormalId.Back, WorldBuilder.GameTitle, "B", Color3.fromRGB(150, 255, 120))
+end
+
+function WorldBuilder.buildPlaza(lobby: Folder)
+	local W = Config.World
+	local c = W.PlazaCenter
+	local existing = lobby:FindFirstChild("Plaza")
+	if existing then
+		local sign = existing:FindFirstChild("FountainSign")
+		if sign and sign:IsA("Part") then
+			titleSign(sign)
+		end
+		return
+	end
+	local plaza = Instance.new("Model")
+	plaza.Name = "Plaza"
+	plaza.Parent = lobby
+	local floor = cpart(plaza, "Floor", Vector3.new(2, W.PlazaRadius * 2, W.PlazaRadius * 2), CFrame.new(c.X, 0, c.Z) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(210, 210, 225), Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
+	floor.TopSurface = Enum.SurfaceType.Smooth
+	-- Walkway from the launch lobby to the plaza.
+	cpart(plaza, "Walkway", Vector3.new(24, 2, c.Z - W.PlazaRadius - 70 + 2), CFrame.new(0, 0, (70 + c.Z - W.PlazaRadius) / 2), Color3.fromRGB(190, 190, 200))
+	-- Fountain: basin, rising spit column, blob, particles.
+	cpart(plaza, "Basin", Vector3.new(3, 30, 30), CFrame.new(c.X, 2, c.Z) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(150, 150, 170), Enum.Material.Concrete, Enum.PartType.Cylinder)
+	local water = cpart(plaza, "SpitPool", Vector3.new(0.6, 26, 26), CFrame.new(c.X, 3.4, c.Z) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(120, 220, 90), Enum.Material.Neon, Enum.PartType.Cylinder)
+	water.Transparency = 0.25
+	scenery(cpart(plaza, "Column", Vector3.new(26, 6, 6), CFrame.new(c.X, 16, c.Z) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(140, 235, 110), Enum.Material.Neon, Enum.PartType.Cylinder))
+	local blob = scenery(cpart(plaza, "SpitBlob", Vector3.new(16, 16, 16), CFrame.new(c.X, 34, c.Z), Color3.fromRGB(150, 245, 120), Enum.Material.Neon, Enum.PartType.Ball))
+	blob.Transparency = 0.15
+	if not blob:FindFirstChildOfClass("ParticleEmitter") then
+		local e = Instance.new("ParticleEmitter")
+		e.Rate = 25
+		e.Lifetime = NumberRange.new(1.5, 2.5)
+		e.Speed = NumberRange.new(10, 18)
+		e.SpreadAngle = Vector2.new(40, 40)
+		e.Acceleration = Vector3.new(0, -30, 0)
+		e.Color = ColorSequence.new(Color3.fromRGB(150, 255, 120))
+		e.Size = NumberSequence.new(1.5, 0.2)
+		e.Parent = blob
+	end
+	local sign = scenery(cpart(plaza, "FountainSign", Vector3.new(28, 6, 1), CFrame.new(c.X, 50, c.Z), Color3.fromRGB(30, 30, 50)))
+	titleSign(sign)
+	-- Station pads on the ring (marked, with labels; the features behind them come in later tasks).
+	local stations = Instance.new("Folder")
+	stations.Name = "Stations"
+	stations.Parent = lobby
+	for i, st in STATIONS do
+		local a = math.rad((i - 1) * 360 / #STATIONS)
+		local pos = Vector3.new(c.X + math.sin(a) * 46, 1.4, c.Z - math.cos(a) * 46)
+		local pad = cpart(stations, st.name, Vector3.new(0.6, 10, 10), CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90)), st.color, Enum.Material.Neon, Enum.PartType.Cylinder)
+		pad.Transparency = 0.2
+		pad.CanCollide = false
+		pad:SetAttribute("Station", st.name)
+		if st.screen then -- stations with a screen of their own open it from a prompt (ProgressionService)
+			prompt(pad, "Open", st.name, { Kind = "Station", Station = st.name })
+		end
+		local tag = scenery(cpart(stations, st.name .. "_Tag", Vector3.new(1, 1, 1), CFrame.new(pos + Vector3.new(0, 6, 0)), st.color, Enum.Material.Neon, Enum.PartType.Ball))
+		tag.Transparency = 0.4
+		billboard(tag, st.name:upper(), 2.5, 200)
+	end
+end
+
+local function baseFrame(slot: number): CFrame
+	local c, a = WorldData.baseCenter(slot)
+	local toward = Vector3.new(-math.sin(a), 0, math.cos(a)) -- toward the plaza
+	return CFrame.lookAt(c, c + toward)
+end
+
+function WorldBuilder.baseModel(slot: number): Model?
+	local b = workspace:FindFirstChild("Bases")
+	return b and b:FindFirstChild("Base" .. slot) :: Model?
+end
+
+function WorldBuilder.padPart(slot: number, index: number): Part?
+	local m = WorldBuilder.baseModel(slot)
+	local pads = m and m:FindFirstChild("Pads")
+	return pads and pads:FindFirstChild("Pad_" .. index) :: Part?
+end
+
+-- Level at which pad `index` becomes available.
+function WorldBuilder.padLevel(index: number): number
+	for level, n in Config.Economy.Slots do
+		if index <= n then
+			return level
+		end
+	end
+	return #Config.Economy.Slots
+end
+
+function WorldBuilder.buildBase(bases: Folder, slot: number)
+	if bases:FindFirstChild("Base" .. slot) then
+		return
+	end
+	local maxSlots = Config.Economy.Slots[#Config.Economy.Slots]
+	local frame = baseFrame(slot)
+	local model = Instance.new("Model")
+	model.Name = "Base" .. slot
+	model:SetAttribute("Slot", slot)
+	model.Parent = bases
+	local function at(x: number, y: number, z: number): CFrame
+		return frame * CFrame.new(x, y, z)
+	end
+	local cols = Config.World.PadColumns
+	local width = cols * Config.World.PadSpacing + 10
+	local rows = WorldData.baseRows(maxSlots)
+	local z0 = WorldData.padLocal(1, maxSlots).Z - 17.5 -- front edge (toward the plaza)
+	local z1 = WorldData.padLocal(maxSlots, maxSlots).Z + 6
+	-- Decorated floor: a base slab plus one coloured band per pad row; the colour steps with the
+	-- base level that unlocks the row, so expansion reads on the floor.
+	-- The entrance apron is always there; every pad row has its own floor tile and colour band, which
+	-- EconomyService reveals as the base level unlocks the row (expandable decorated floor).
+	local rowZ = function(row: number): number
+		return WorldData.padLocal(row * cols + 1, maxSlots).Z
+	end
+	local apronEnd = rowZ(0) - Config.World.PadSpacing / 2
+	cpart(model, "Floor", Vector3.new(width, 2, apronEnd - z0), at(0, 0, (z0 + apronEnd) / 2), Color3.fromRGB(200, 200, 215))
+	for row = 0, rows - 1 do
+		local last = row == rows - 1
+		local depth = Config.World.PadSpacing + (if last then z1 - (rowZ(row) + Config.World.PadSpacing / 2) else 0)
+		local tile = cpart(model, "Floor_Row" .. row, Vector3.new(width, 2, depth), at(0, 0, rowZ(row) - Config.World.PadSpacing / 2 + depth / 2), Color3.fromRGB(200, 200, 215))
+		tile:SetAttribute("Row", row)
+		tile:SetAttribute("Level", WorldBuilder.padLevel(row * cols + 1))
+		local band = cpart(model, "Band" .. row, Vector3.new(width - 4, 0.15, Config.World.PadSpacing - 0.5), at(0, 1.05, rowZ(row)), Color3.fromHSV((WorldBuilder.padLevel(row * cols + 1) - 1) / 8, 0.35, 0.95))
+		band.CanCollide = false
+		band:SetAttribute("Row", row)
+		band:SetAttribute("Level", WorldBuilder.padLevel(row * cols + 1))
+		-- Decoration on the band that appears with the row: a lamp at each end.
+		for _, sx in { -1, 1 } do
+			local lamp = scenery(cpart(model, ("Lamp%d_%d"):format(row, sx), Vector3.new(0.8, 3, 0.8), at(sx * (width / 2 - 1), 3, rowZ(row)), Color3.fromHSV((WorldBuilder.padLevel(row * cols + 1) - 1) / 8, 0.6, 1), Enum.Material.Neon))
+			lamp:SetAttribute("Row", row)
+		end
+	end
+	-- Decorative fence surrounds the camp; the front has a wide entrance. Every piece
+	-- is non-colliding, non-touching and non-queryable, including its posts and rails.
+	local fence = Instance.new("Folder")
+	fence.Name = "DecorativeFence"
+	fence.Parent = model
+	local fenceColor = Color3.fromRGB(231, 210, 173)
+	local half = width / 2 + 1
+	local front, back = z0 - 1, z1 + 1
+	local function rail(name: string, x: number, z: number, w: number, depth: number)
+		for _, y in { 2.3, 4.2 } do
+			scenery(cpart(fence, name .. y, Vector3.new(w, 0.6, depth), at(x, y, z), fenceColor, Enum.Material.Wood))
+		end
+	end
+	local length = back - front
+	for _, sx in { -1, 1 } do
+		rail("Side" .. sx, sx * half, (front + back) / 2, 0.6, length)
+		rail("Front" .. sx, sx * (half + 10) / 2, front, half - 10, 0.6)
+		for n = 0, 4 do
+			scenery(cpart(fence, ("SidePost%d_%d"):format(sx, n), Vector3.new(1, 5, 1), at(sx * half, 3, front + length * n / 4), fenceColor, Enum.Material.Wood))
+		end
+		scenery(cpart(fence, "EntrancePost" .. sx, Vector3.new(1, 5, 1), at(sx * 10, 3, front), fenceColor, Enum.Material.Wood))
+	end
+	rail("Back", 0, back, width + 2, 0.6)
+	-- Path from the plaza ring to the base entrance.
+	local entranceZ = WorldData.padLocal(1, maxSlots).Z - 20
+	local pos, _ = WorldData.baseCenter(slot)
+	local plaza = Config.World.PlazaCenter
+	local dir = (Vector3.new(plaza.X, 0, plaza.Z) - pos).Unit
+	local entrance = (frame * CFrame.new(0, 0, entranceZ)).Position
+	local pathLen = (Vector3.new(plaza.X, 0, plaza.Z) - entrance).Magnitude - Config.World.PlazaRadius + 4
+	local pathMid = entrance + dir * (pathLen / 2)
+	cpart(model, "Path", Vector3.new(20, 2, pathLen), CFrame.lookAt(Vector3.new(pathMid.X, 0, pathMid.Z), Vector3.new(pathMid.X, 0, pathMid.Z) + dir), Color3.fromRGB(190, 190, 205))
+	-- Pads: all 64 exist; the ones above the current base level are dark until bought.
+	local pads = Instance.new("Folder")
+	pads.Name = "Pads"
+	pads.Parent = model
+	for i = 1, maxSlots do
+		local lp = WorldData.padLocal(i, maxSlots)
+		local pad = cpart(pads, "Pad_" .. i, Vector3.new(5, 0.5, 5), at(lp.X, 1.25, lp.Z), Color3.fromRGB(110, 110, 130))
+		pad:SetAttribute("Pad", i)
+		pad:SetAttribute("Slot", slot)
+		pad:SetAttribute("Level", WorldBuilder.padLevel(i))
+		pad.CanQuery = true
+	end
+	-- Stations at the front edge: sell, collect all, offline chest, storage.
+	local frontZ = WorldData.padLocal(1, maxSlots).Z - 9
+	local function station(name: string, x: number, color: Color3, label: string, action: string, kind: string?)
+		local p = cpart(model, name, Vector3.new(6, 4, 4), at(x, 3, frontZ), color, Enum.Material.SmoothPlastic)
+		billboard(p, label, 4, 200)
+		if kind then
+			prompt(p, action, label, { Kind = kind, Slot = slot })
+		end
+		return p
+	end
+	station("SellStation", -21, Color3.fromRGB(255, 120, 90), "SELL STATION", "Sell spare creatures", "Sell")
+	station("CollectAll", -7, Color3.fromRGB(90, 220, 120), "COLLECT ALL", "Collect all", "CollectAll")
+	local chest = station("Chest", 7, Color3.fromRGB(255, 205, 60), "OFFLINE CHEST", "Open", "Chest")
+	chest.Material = Enum.Material.Neon
+	station("Storage", 21, Color3.fromRGB(120, 160, 255), "STORAGE & UPGRADES", "Manage creatures", "Manage")
+	-- Avatar sign on posts at the entrance edge, facing the plaza.
+	local signZ = WorldData.padLocal(1, maxSlots).Z - 15
+	for _, sx in { -1, 1 } do
+		cpart(model, "SignPost" .. sx, Vector3.new(1, 12, 1), at(sx * 13, 6, signZ), Color3.fromRGB(70, 60, 80))
+	end
+	local sign = cpart(model, "Sign", Vector3.new(26, 8, 1), at(0, 14, signZ), Color3.fromRGB(35, 35, 60))
+	sign:SetAttribute("Slot", slot)
+	surfaceText(sign, Enum.NormalId.Front, ("BASE %d"):format(slot), "Title", Color3.fromRGB(255, 220, 90)).Size = UDim2.fromScale(0.6, 0.45)
+	surfaceText(sign, Enum.NormalId.Front, "Open base", "Owner", Color3.new(1, 1, 1))
+	local ownerGui = sign:FindFirstChild("GuiOwner") :: SurfaceGui
+	local ol = ownerGui:FindFirstChild("Text") :: TextLabel
+	ol.Size = UDim2.fromScale(0.6, 0.3)
+	ol.Position = UDim2.fromScale(0, 0.55)
+	local total = Instance.new("TextLabel")
+	total.Name = "Total"
+	total.BackgroundTransparency = 1
+	total.TextScaled = true
+	total.Font = Enum.Font.FredokaOne
+	total.TextColor3 = Color3.fromRGB(120, 255, 140)
+	total.TextStrokeTransparency = 0
+	total.Size = UDim2.fromScale(0.6, 0.25)
+	total.Position = UDim2.fromScale(0, 0.8)
+	total.Text = "$0 / sec"
+	total.Parent = ownerGui
+	local avatar = Instance.new("ImageLabel")
+	avatar.Name = "Avatar"
+	avatar.BackgroundTransparency = 1
+	avatar.Size = UDim2.fromScale(0.3, 0.9)
+	avatar.Position = UDim2.fromScale(0.68, 0.05)
+	avatar.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	avatar.Parent = ownerGui
+	-- Personal spawn at the entrance side.
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "Spawn" .. slot
+	spawn.Anchored = true
+	spawn.Neutral = true
+	spawn.Duration = 0
+	spawn.Size = Vector3.new(8, 1, 8)
+	spawn.CFrame = at(28, 1.5, WorldData.padLocal(1, maxSlots).Z - 10)
+	spawn.Color = Color3.fromRGB(90, 160, 230)
+	spawn.Parent = bases
+end
+
+-- Static procedural elf keepers avoid motion and use no external assets.
+local function keeper(parent: Model, x: number, z: number, color: Color3)
+	local skin = Color3.fromRGB(255, 218, 178)
+	local function piece(name: string, size: Vector3, cf: CFrame, c: Color3, shape: Enum.PartType?)
+		return scenery(cpart(parent, name, size, cf, c, Enum.Material.SmoothPlastic, shape))
+	end
+	local torso = piece("Torso", Vector3.new(2.4, 3, 1.4), CFrame.new(x, 5.5, z + 3), color)
+	torso:SetAttribute("Keeper", true)
+	torso:SetAttribute("Elf", true)
+	piece("Head", Vector3.new(2.2, 2.2, 2.2), CFrame.new(x, 8.2, z + 3), skin, Enum.PartType.Ball)
+	for _, sx in { -1, 1 } do
+		piece("Arm" .. sx, Vector3.new(0.8, 2.6, 0.8), CFrame.new(x + sx * 1.8, 5.5, z + 3), color)
+		piece("ElfEar" .. sx, Vector3.new(1.4, 0.55, 0.45), CFrame.new(x + sx * 1.45, 8.45, z + 3) * CFrame.Angles(0, 0, math.rad(sx * 25)), skin)
+		piece("Eye" .. sx, Vector3.new(0.24, 0.3, 0.15), CFrame.new(x + sx * 0.4, 8.35, z + 1.91), Color3.fromRGB(37, 33, 48))
+	end
+	piece("Legs", Vector3.new(2, 3, 1.2), CFrame.new(x, 2.5, z + 3), Color3.fromRGB(60, 60, 90))
+	piece("HatBrim", Vector3.new(2.8, 0.35, 2.8), CFrame.new(x, 9.25, z + 3), Color3.fromRGB(43, 119, 76))
+	piece("ElfHat", Vector3.new(1.5, 2, 1.5), CFrame.new(x, 10.3, z + 3) * CFrame.Angles(0, 0, math.rad(12)), Color3.fromRGB(52, 157, 91))
+end
+
+function WorldBuilder.buildShops(shops: Folder)
+	if shops:FindFirstChild("PowerShop") then
+		return
+	end
+	local defs = {
+		{ model = "PowerShop", kind = "Power", title = "SPIT POWER SHOP", x = -34, color = Color3.fromRGB(255, 120, 60) },
+		{ model = "SpeedShop", kind = "Speed", title = "RUNNING SPEED SHOP", x = 34, color = Color3.fromRGB(70, 190, 255) },
+	}
+	for _, d in defs do
+		local m = Instance.new("Model")
+		m.Name = d.model
+		m:SetAttribute("Kind", d.kind)
+		m.Parent = shops
+		local x, z = d.x, 42
+		local counter = cpart(m, "Counter", Vector3.new(14, 3.5, 4), CFrame.new(x, 2.75, z - 1), d.color)
+		counter:SetAttribute("Kind", d.kind)
+		prompt(counter, "Open shop", d.title, { Kind = "Shop", Shop = d.kind })
+		local sign = cpart(m, "Sign", Vector3.new(16, 4, 0.6), CFrame.new(x, 14, z + 3), Color3.fromRGB(35, 35, 60))
+		surfaceText(sign, Enum.NormalId.Front, d.title, nil, d.color)
+		surfaceText(sign, Enum.NormalId.Back, d.title, "B", d.color)
+		for _, sx in { -1, 1 } do
+			cpart(m, "Post" .. sx, Vector3.new(0.8, 12, 0.8), CFrame.new(x + sx * 7.5, 6, z + 3), Color3.fromRGB(70, 60, 80))
+		end
+		-- Colorful market awning and trim frame the existing counter and prompt.
+		for stripe = 0, 7 do
+			local awning = scenery(cpart(m, "Awning" .. stripe, Vector3.new(2, 0.7, 7), CFrame.new(x - 7 + stripe * 2, 12.4, z), if stripe % 2 == 0 then d.color else Color3.fromRGB(255, 239, 201), Enum.Material.Fabric))
+			awning.Orientation = Vector3.new(-8, 0, 0)
+		end
+		scenery(cpart(m, "CounterTrim", Vector3.new(14.5, 0.5, 4.5), CFrame.new(x, 4.6, z - 1), Color3.fromRGB(255, 220, 112), Enum.Material.Wood))
+		local glow = scenery(cpart(m, "Glow", Vector3.new(14, 0.4, 5), CFrame.new(x, 1.2, z - 1), d.color, Enum.Material.Neon))
+		glow.Transparency = 0.4
+		keeper(m, x, z, d.color)
+	end
+end
+
+function WorldBuilder.spawnFor(slot: number): SpawnLocation?
+	local s = workspace:FindFirstChild("Bases") and workspace.Bases:FindFirstChild("Spawn" .. slot)
+	return s :: SpawnLocation?
+end
+
+return WorldBuilder

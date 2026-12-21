@@ -1,0 +1,181 @@
+--!strict
+-- Studio only (npm run build:place adds it as StoreSpec): require(ServerScriptService.StoreSpec)().
+-- Runs the REAL StoreLogic / EconomyLogic / DataService. The shipped catalog is all disabled with no
+-- ids; the fixtures enable a COPY of it with test ids (never real ones) and put the catalog back,
+-- so nothing is bought and no Marketplace call is made. Returns the failure count.
+
+local RS = game:GetService("ReplicatedStorage")
+local SSS = game:GetService("ServerScriptService")
+local HttpService = game:GetService("HttpService")
+local Config = require(RS.Shared.Config)
+local DataService = require(SSS.Server.DataService)
+local EconomyLogic = require(SSS.Server.EconomyLogic)
+local StoreLogic = require(SSS.Server.StoreLogic)
+
+return function(): number
+	local failures = 0
+	local function check(name: string, cond: boolean)
+		if not cond then
+			failures += 1
+		end
+		print((cond and "PASS " or "FAIL ") .. name)
+	end
+	local function copy(t: any): any
+		return HttpService:JSONDecode(HttpService:JSONEncode(t))
+	end
+	local function same(a: any, b: any): boolean
+		if type(a) == "table" and type(b) == "table" then
+			for k, v in a do
+				if not same(v, b[k]) then
+					return false
+				end
+			end
+			for k in b do
+				if a[k] == nil then
+					return false
+				end
+			end
+			return true
+		end
+		return a == b
+	end
+	local function prof(): any
+		return DataService.defaultProfile()
+	end
+	local function withPads(p: any, n: number): any
+		for i = 1, n do
+			table.insert(p.inventory, { id = "p" .. i, creature = "Toasty Toado", rarity = "Rare", distance = 1, acquired = 1, placed = true })
+			p.placements[tostring(i)] = "p" .. i
+		end
+		return p
+	end
+
+	-- the shipped catalog
+	local allOff, noIds = true, true
+	for _, p in Config.Products do
+		allOff = allOff and p.Enabled == false and select(1, StoreLogic.availability(p)) == false
+		noIds = noIds and p.Id == nil
+	end
+	check("every shipped product is disabled with no id; the rules are unverified", allOff and noIds and Config.Store.RulesVerified == 0 and #Config.Products == 12)
+	local base = withPads(prof(), 2)
+	local rate = EconomyLogic.totalRate(base)
+	check("a default profile has neutral entitlements", StoreLogic.income(base) == 1 and StoreLogic.power(base) == 1 and StoreLogic.speed(base) == 1 and EconomyLogic.totalRate(base) == rate and not StoreLogic.autoCollect(base))
+	local live = prof()
+	local liveBefore = copy(live)
+	local liveRes = StoreLogic.processReceipt(live, { PurchaseId = "live1", ProductId = 201, PlayerId = 1 }, { now = 1, eligible = true })
+	check("with the shipped catalog a receipt grants nothing", liveRes.decision == "not_processed" and same(live, liveBefore))
+
+	-- fixtures on a temporary, numbered copy
+	local ids: { [string]: number } = { vip = 101, double_money = 102, double_power = 103, double_speed = 104, auto_collect = 105, storage = 106, base_slots = 107, galaxy_spit = 108, offline_boost = 109, income_hour = 201, speed_hour = 202, cash_pack = 203 }
+	local saved = {}
+	for i, p in Config.Products do
+		saved[i] = { Enabled = p.Enabled, Id = p.Id }
+		p.Enabled, p.Id = true, ids[p.Key]
+	end
+	Config.Store.RulesVerified = 1
+	local function receipt(key: string, pid: string): any
+		return { PurchaseId = pid, ProductId = ids[key], PlayerId = 1 }
+	end
+	local function ctx(extra: any?): any
+		local c: any = { now = 1000, eligible = true }
+		for k, v in extra or {} do
+			c[k] = v
+		end
+		return c
+	end
+
+	local c = prof()
+	local cBefore = copy(c)
+	local cancelled = StoreLogic.promptFinished(c, "cash_pack", false)
+	check("fixture cancellation: no receipt, nothing granted", cancelled.reason == "cancelled" and same(c, cBefore))
+
+	local r = prof()
+	local rBefore = copy(r)
+	local first = StoreLogic.processReceipt(r, receipt("cash_pack", "R1"), ctx({ fault = function()
+		error("boom")
+	end }))
+	check("fixture retry: a failed grant leaves the profile untouched and is retried", first.decision == "not_processed" and same(r, rBefore))
+	local second = StoreLogic.processReceipt(r, receipt("cash_pack", "R1"), ctx())
+	local third = StoreLogic.processReceipt(r, receipt("cash_pack", "R1"), ctx())
+	check("fixture retry then duplicate: granted once, redelivery acknowledged without paying", second.decision == "granted" and not second.duplicate and third.decision == "granted" and third.duplicate == true and r.money == 25000)
+
+	local m = prof()
+	local mBefore = copy(m)
+	local missing = true
+	for _, bad in { 0, 999999, -1 } do
+		missing = missing and StoreLogic.processReceipt(m, { PurchaseId = "M" .. bad, ProductId = bad, PlayerId = 1 }, ctx()).reason == "unknown_product"
+	end
+	check("fixture missing id: unknown and id-less products are never granted", missing and StoreLogic.processReceipt(m, { PurchaseId = "Mx" }, ctx()).reason == "unknown_product" and StoreLogic.processReceipt(m, { ProductId = 203 }, ctx()).reason == "bad_receipt" and StoreLogic.productById(nil) == nil and same(m, mBefore))
+
+	local e = prof()
+	local eBefore = copy(e)
+	check("fixture ineligible player: nothing granted or recorded", StoreLogic.processReceipt(nil, receipt("cash_pack", "I0"), ctx()).reason == "no_profile" and StoreLogic.processReceipt(e, receipt("cash_pack", "I1"), ctx({ eligible = false })).reason == "ineligible" and same(e, eBefore))
+
+	local d = prof()
+	StoreLogic.processReceipt(d, receipt("cash_pack", "D1"), ctx())
+	StoreLogic.processReceipt(d, receipt("cash_pack", "D1"), ctx())
+	local reloaded: any = DataService.migrate(copy(d))
+	check("fixture duplicate receipt: paid once, still remembered after a rejoin", d.money == 25000 and StoreLogic.processReceipt(reloaded, receipt("cash_pack", "D1"), ctx()).duplicate == true and reloaded.money == 25000)
+
+	local many = prof()
+	for i = 1, 600 do
+		StoreLogic.processReceipt(many, receipt("cash_pack", "B" .. i), ctx())
+	end
+	local replay = StoreLogic.processReceipt(many, receipt("cash_pack", "B1"), ctx())
+	check("a receipt is still recognised after 600 later purchases", replay.decision == "granted" and replay.duplicate == true and many.money == 600 * 25000)
+
+	-- entitlements
+	local en = withPads(prof(), 2)
+	StoreLogic.syncPass(en, "double_money", true)
+	check("double money doubles the pad rate", math.abs(EconomyLogic.totalRate(en) - 2 * rate) < 1e-6)
+	StoreLogic.syncPass(en, "vip", true)
+	check("VIP stacks", math.abs(EconomyLogic.totalRate(en) - 2.2 * rate) < 1e-6 and StoreLogic.isVip(en))
+	StoreLogic.syncPass(en, "double_power", true)
+	StoreLogic.syncPass(en, "double_speed", true)
+	StoreLogic.syncPass(en, "auto_collect", true)
+	check("power, speed and auto-collect entitlements", StoreLogic.power(en) == 2 and StoreLogic.speed(en) == 2 and StoreLogic.autoCollect(en))
+	local sl = prof()
+	table.insert(sl.inventory, { id = "z", creature = "Toasty Toado", rarity = "Common", distance = 1, acquired = 1 })
+	check("pads: 9 is not there until the pass", EconomyLogic.place(sl, "z", 9).reason == "bad_pad")
+	StoreLogic.syncPass(sl, "base_slots", true)
+	check("pads: the extra-pads pass opens pad 9", EconomyLogic.place(sl, "z", 9).ok)
+	local st = prof()
+	local cap = EconomyLogic.capacity(st)
+	StoreLogic.syncPass(st, "storage", true)
+	check("storage pass adds room", EconomyLogic.capacity(st) == cap + 25)
+	StoreLogic.syncPass(st, "galaxy_spit", true)
+	check("cosmetic pass unlocks its spit style", EconomyLogic.spitUnlocked(st, 10))
+	StoreLogic.syncPass(en, "vip", false)
+	check("losing a pass removes it", not StoreLogic.isVip(en))
+
+	-- timed boost against a fixed clock
+	local tb = withPads(prof(), 2)
+	StoreLogic.clock = function()
+		return 1000
+	end
+	StoreLogic.processReceipt(tb, receipt("income_hour", "T1"), ctx())
+	check("timed income is doubled until it expires", math.abs(EconomyLogic.totalRate(tb) - 2 * rate) < 1e-6 and tb.store.timed.income_hour == 4600)
+	StoreLogic.clock = function()
+		return 4600
+	end
+	check("and ends exactly on time", EconomyLogic.totalRate(tb) == rate)
+	StoreLogic.clock = function()
+		return os.time()
+	end
+
+	-- put the shipped catalog back
+	for i, p in Config.Products do
+		p.Enabled, p.Id = saved[i].Enabled, saved[i].Id
+	end
+	Config.Store.RulesVerified = 0
+	check("the shipped catalog is restored (still all disabled, no ids)", Config.Products[1].Enabled == false and Config.Products[1].Id == nil and Config.Store.RulesVerified == 0)
+
+	local v6 = copy(prof())
+	v6.version = 6
+	v6.store = nil
+	local mig: any = DataService.migrate(v6)
+	check("profile v7 migration adds the store block", mig ~= nil and mig.version == Config.Data.Version and next(mig.store.receipts) == nil)
+
+	print(failures == 0 and "ALL PASS" or (failures .. " FAILED"))
+	return failures
+end
