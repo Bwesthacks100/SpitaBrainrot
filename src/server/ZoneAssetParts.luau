@@ -186,6 +186,24 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
   floorPart:SetAttribute("SourceModelId", dressing.FloorModel)
   floorPart.Parent = group
  end
+ -- A low snow layer over the whole walking floor; players walk on the real floor beneath it.
+ if dressing and dressing.FloorSnow then
+  local layer = Instance.new("Folder")
+  layer.Name = "FloorSnow"
+  layer.Parent = group
+  local tiles, depth = dressing.FloorSnowTiles, dressing.FloorSnowHeight
+  for i = 1, tiles do
+   local source = cloneModel(dressing.FloorSnow)
+   local tile = source and onlyPart(source)
+   if tile then
+    tile.Name = "FloorSnow" .. i
+    tile.Size = Vector3.new(halfWidth * 2, depth, span / tiles)
+    tile.CFrame = CFrame.new(0, 1.08 + depth / 2, zMid + span / 2 - (i - 0.5) * span / tiles)
+    tile:SetAttribute("SourceModelId", dressing.FloorSnow)
+    tile.Parent = layer
+   end
+  end
+ end
  if dressing and dressing.WallModel then
   local walls = Instance.new("Folder")
   walls.Name = "WallSkins"
@@ -221,6 +239,7 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
   local model = cloneModel(spec.Id)
   if model then
    model.Name = "Standing_" .. spec.Id .. "_" .. tostring(index)
+   if spec.WalkThrough then model:SetAttribute("WalkThrough", true) end
    model.Parent = group
    local _, raw = visibleBounds(model)
    model:ScaleTo(spec.Size / math.max(raw.X, raw.Y, raw.Z))

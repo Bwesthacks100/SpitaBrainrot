@@ -342,35 +342,36 @@ Config.BackgroundMusic = { AssetId = "rbxassetid://1837465295", Volume = 0.4 }
 -- Standing copies sit on the ground: Size is the largest dimension, Side -1 west / 1 east, Gap the studs
 -- from the alley edge to the visible centre (negative is inside the chase path), At the fraction along the
 -- zone from its start, Yaw in degrees, and optional Height flattens the copy to at most that many studs.
--- Anything inside the hallway stays low and outside the clear centre lane, and like everything here is
--- noninteractive.
+-- Anything inside the hallway stays low and outside the clear centre lane, except WalkThrough copies, which
+-- stand in the path; like everything here they are noninteractive, so players walk straight through.
+-- FloorSnow lays FloorSnowTiles tiles of that model over the walking floor, FloorSnowHeight studs deep.
 -- WallModel skins the zone's chase walls; FloorModel becomes its floor overlay.
 Config.ZoneDressing = {
 	["Frozen Wasteland"] = {
 		Standing = {
-			-- Outside the walls: Snow trees, two large Ice Crystals, snow mounds, ground patches and drifts.
+			-- Outside the walls. Snow trees at the asset's own size (its part is 30.1 x 42.7 x 26.9 studs).
 			{
 				Id = "15508125361",
-				Size = 30,
+				Size = 42.7,
 				Side = -1,
-				Gap = 30,
-				At = 0.15,
+				Gap = 36,
+				At = 0.2,
 				Yaw = 20,
 			},
 			{
 				Id = "15508125361",
-				Size = 30,
+				Size = 42.7,
 				Side = 1,
-				Gap = 30,
-				At = 0.45,
+				Gap = 36,
+				At = 0.5,
 				Yaw = 140,
 			},
 			{
 				Id = "15508125361",
-				Size = 30,
+				Size = 42.7,
 				Side = -1,
-				Gap = 30,
-				At = 0.85,
+				Gap = 36,
+				At = 0.8,
 				Yaw = 250,
 			},
 			{
@@ -431,26 +432,26 @@ Config.ZoneDressing = {
 			},
 			{
 				Id = "16164235601",
-				Size = 20,
+				Size = 28,
 				Side = -1,
-				Gap = 30,
-				At = 0.15,
+				Gap = 36,
+				At = 0.2,
 				Yaw = 0,
 			},
 			{
 				Id = "16164235601",
-				Size = 20,
+				Size = 28,
 				Side = 1,
-				Gap = 30,
-				At = 0.45,
+				Gap = 36,
+				At = 0.5,
 				Yaw = 30,
 			},
 			{
 				Id = "16164235601",
-				Size = 20,
+				Size = 28,
 				Side = -1,
-				Gap = 30,
-				At = 0.85,
+				Gap = 36,
+				At = 0.8,
 				Yaw = 60,
 			},
 			{
@@ -469,7 +470,35 @@ Config.ZoneDressing = {
 				At = 0.72,
 				Yaw = 90,
 			},
-			-- Inside the hallway, along the base of both walls, outside the clear centre lane (|x| < LaneHalfWidth).
+			-- Inside the hallway: walk-through Snow trees at 1/4 of the outside size, in the walking path.
+			{
+				Id = "15508125361",
+				Size = 10.675,
+				Side = -1,
+				Gap = -7,
+				At = 0.25,
+				Yaw = 40,
+				WalkThrough = true,
+			},
+			{
+				Id = "15508125361",
+				Size = 10.675,
+				Side = 1,
+				Gap = -12,
+				At = 0.5,
+				Yaw = 160,
+				WalkThrough = true,
+			},
+			{
+				Id = "15508125361",
+				Size = 10.675,
+				Side = 1,
+				Gap = -7,
+				At = 0.75,
+				Yaw = 280,
+				WalkThrough = true,
+			},
+			-- Inside along the base of both walls, outside the clear centre lane (|x| < LaneHalfWidth).
 			{
 				Id = "132757970707421",
 				Size = 4.5,
@@ -509,7 +538,7 @@ Config.ZoneDressing = {
 				Gap = -1.5,
 				At = 0.08,
 				Yaw = 90,
-				Height = 0.25,
+				Height = 0.6,
 			},
 			{
 				Id = "16069327423",
@@ -518,7 +547,7 @@ Config.ZoneDressing = {
 				Gap = -1.5,
 				At = 0.5,
 				Yaw = 90,
-				Height = 0.25,
+				Height = 0.6,
 			},
 			{
 				Id = "16069327423",
@@ -527,7 +556,7 @@ Config.ZoneDressing = {
 				Gap = -1.5,
 				At = 0.92,
 				Yaw = 90,
-				Height = 0.25,
+				Height = 0.6,
 			},
 			{
 				Id = "16069327423",
@@ -536,7 +565,7 @@ Config.ZoneDressing = {
 				Gap = -1.5,
 				At = 0.15,
 				Yaw = 90,
-				Height = 0.25,
+				Height = 0.6,
 			},
 			{
 				Id = "16069327423",
@@ -545,7 +574,7 @@ Config.ZoneDressing = {
 				Gap = -1.5,
 				At = 0.55,
 				Yaw = 90,
-				Height = 0.25,
+				Height = 0.6,
 			},
 			{
 				Id = "16069327423",
@@ -554,66 +583,15 @@ Config.ZoneDressing = {
 				Gap = -1.5,
 				At = 0.75,
 				Yaw = 90,
-				Height = 0.25,
-			},
-			{
-				Id = "16164235601",
-				Size = 4,
-				Side = -1,
-				Gap = -1.8,
-				At = 0.2,
-				Yaw = 0,
-				Height = 0.15,
-			},
-			{
-				Id = "16164235601",
-				Size = 4,
-				Side = -1,
-				Gap = -1.8,
-				At = 0.62,
-				Yaw = 90,
-				Height = 0.15,
-			},
-			{
-				Id = "16164235601",
-				Size = 4,
-				Side = -1,
-				Gap = -1.8,
-				At = 0.8,
-				Yaw = 180,
-				Height = 0.15,
-			},
-			{
-				Id = "16164235601",
-				Size = 4,
-				Side = 1,
-				Gap = -1.8,
-				At = 0.3,
-				Yaw = 0,
-				Height = 0.15,
-			},
-			{
-				Id = "16164235601",
-				Size = 4,
-				Side = 1,
-				Gap = -1.8,
-				At = 0.68,
-				Yaw = 90,
-				Height = 0.15,
-			},
-			{
-				Id = "16164235601",
-				Size = 4,
-				Side = 1,
-				Gap = -1.8,
-				At = 0.95,
-				Yaw = 180,
-				Height = 0.15,
+				Height = 0.6,
 			},
 		},
 		LaneHalfWidth = 8, -- studs either side of the alley centre kept clear of decorations
 		WallModel = "5533397292",
 		FloorModel = "11687409605",
+		FloorSnow = "16164235601",
+		FloorSnowTiles = 3,
+		FloorSnowHeight = 0.4,
 	},
 }
 -- Zone-only snow recreated from Snow Particles (Realistic) 243533538 (client/ZoneEffects). One box over the

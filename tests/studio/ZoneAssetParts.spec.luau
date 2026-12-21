@@ -60,7 +60,8 @@ end
 -- Frozen Wasteland restyle: Snow trees, Ice Crystals, snow mounds, patches and drifts, Ice Wall
 -- (11687409605) as the floor, and ice wall (5533397292) skins on both faces of each collision wall, which
 -- keeps its size, position and collision. Inside the hallway, decorations stay low, along the walls and
--- out of the clear centre lane; nothing floats.
+-- out of the clear centre lane, except three walk-through Snow trees in the path; a low snow layer covers
+-- the walking floor; nothing floats and nothing in the lane can be hit or collided with.
 local frozen
 for _, z in workspace.Alley.Zones:GetChildren() do if z:GetAttribute("Theme") == "Frozen Wasteland" then frozen = z end end
 local visuals = frozen.ImportedStaticVisuals
@@ -72,14 +73,22 @@ assert(visuals.SuppliedFloor:GetAttribute("SourceModelId") == "11687409605" and 
 for _, id in {"15508125361", "132757970707421", "16069327423", "16164235601", "15353654638", "11687409605", "5533397292"} do
  assert(not visuals:FindFirstChild("Asset_" .. id .. "_1") and not visuals:FindFirstChild("Asset_" .. id .. "_-1"), "the old " .. id .. " recipe copies are gone")
 end
-local inside, insideCrystals, insideSides = 0, 0, {}
+local inside, insideCrystals, insideTrees, insideSides = 0, 0, 0, {}
 local counts = {}
 for _, model in visuals:GetChildren() do
  local id = model:IsA("Model") and string.match(model.Name, "^Standing_(%d+)_")
  if id then
   counts[id] = (counts[id] or 0) + 1
   local _, size = model:GetBoundingBox()
-  if id == "15508125361" then assert(math.abs(size.Y - 30) < 0.5, model.Name .. " height " .. size.Y) end
+  local walkThrough = model:GetAttribute("WalkThrough") == true
+  if id == "15508125361" then
+   -- Outside at the asset's own 42.7-stud height; walk-through copies inside at a quarter of that.
+   local want = if walkThrough then 42.7 / 4 else 42.7
+   assert(math.abs(size.Y - want) < 0.5, model.Name .. " height " .. size.Y)
+   if walkThrough then insideTrees += 1 end
+  else
+   assert(not walkThrough, model.Name .. " only Snow trees walk through")
+  end
   for _, p in model:GetDescendants() do
    if p:IsA("BasePart") then
     local r, h = p.CFrame, p.Size / 2
@@ -88,10 +97,15 @@ for _, model in visuals:GetChildren() do
     if math.abs(r.X) - reachX <= wallX then
      -- Inside the hallway: clear of the centre lane and low (crystals up to 5 studs, patches flat).
      inside += 1
-     insideSides[math.sign(r.X)] = true
-     assert(math.abs(r.X) - reachX >= laneHalf, p:GetFullName() .. " reaches into the centre lane")
-     assert(r.Y + reachY <= floorTop + 5.2, p:GetFullName() .. " is too tall inside the hallway")
-     if id == "132757970707421" then insideCrystals += 1 else assert(r.Y + reachY <= floorTop + 0.5, p:GetFullName() .. " is not flat") end
+     if walkThrough then
+      -- In the walking path; noninteractive like every part here, so players pass straight through.
+      assert(r.Y + reachY <= floorTop + 11, p:GetFullName() .. " is too tall for a hallway tree")
+     else
+      insideSides[math.sign(r.X)] = true
+      assert(math.abs(r.X) - reachX >= laneHalf, p:GetFullName() .. " reaches into the centre lane")
+      assert(r.Y + reachY <= floorTop + 5.2, p:GetFullName() .. " is too tall inside the hallway")
+      if id == "132757970707421" then insideCrystals += 1 else assert(r.Y + reachY <= floorTop + 0.8, p:GetFullName() .. " is not low") end
+     end
     end
     assert(r.Y - reachY < 1.5, p:GetFullName() .. " stands on the ground")
     assert(math.abs(p.Position.Z - (frozen.Floor.Position.Z)) < frozen.Floor.Size.Z / 2, p:GetFullName() .. " stays in the zone")
@@ -99,9 +113,27 @@ for _, model in visuals:GetChildren() do
   end
  end
 end
-assert(counts["15508125361"] == 3 and counts["132757970707421"] == 6, "three trees and six crystals")
-assert(counts["15353654638"] == 5 and counts["16164235601"] == 9 and counts["16069327423"] == 8, "snow mounds, patches and drifts")
-assert(insideCrystals == 4 and inside >= 20 and insideSides[-1] and insideSides[1], "crystals and snow lining both walls inside the hallway")
+assert(counts["15508125361"] == 6 and counts["132757970707421"] == 6, "six trees and six crystals")
+assert(counts["15353654638"] == 5 and counts["16164235601"] == 3 and counts["16069327423"] == 8, "snow mounds, patches and drifts")
+assert(insideCrystals == 4 and insideTrees == 3 and inside >= 15 and insideSides[-1] and insideSides[1], "crystals and snow lining both walls, three walk-through trees")
+-- Floor snow: tiles of Realistic snow covering the whole walking floor, low, noninteractive (checked above).
+local snowLength = 0
+for _, tile in visuals.FloorSnow:GetChildren() do
+ assert(tile:IsA("MeshPart") and tile:GetAttribute("SourceModelId") == "16164235601", tile:GetFullName())
+ assert(tile.Size.X >= frozen.Floor.Size.X - 0.01 and tile.Position.Y - tile.Size.Y / 2 >= floorTop - 0.01 and tile.Position.Y + tile.Size.Y / 2 <= floorTop + 0.6, tile.Name .. " covers the floor low")
+ snowLength += tile.Size.Z
+end
+assert(#visuals.FloorSnow:GetChildren() == 3 and math.abs(snowLength - frozen.Floor.Size.Z) < 0.01, "snow covers the walking floor")
+-- Nothing in the lane can be queried or collided with: an overlap query of the whole lane volume finds no
+-- part except players' characters (walk-through trees, snow and everything decorative are CanQuery off).
+local params = OverlapParams.new()
+params.RespectCanCollide = false
+local found = {}
+for _, part in workspace:GetPartBoundsInBox(CFrame.new(0, floorTop + 7, frozen.Floor.Position.Z), Vector3.new(laneHalf * 2, 13.5, frozen.Floor.Size.Z - 2), params) do
+ local model = part:FindFirstAncestorWhichIsA("Model")
+ if not (model and model:FindFirstChildOfClass("Humanoid")) then table.insert(found, part:GetFullName()) end
+end
+assert(#found == 0, "the lane holds queryable parts: " .. table.concat(found, ", "))
 -- The decorations are CanQuery off, so rays cannot see them; the lane check above is the geometric guarantee.
 -- These rays along the centre lane catch anything collidable or queryable added to the path.
 local zStart, zEnd = frozen.Floor.Position.Z + frozen.Floor.Size.Z / 2, frozen.Floor.Position.Z - frozen.Floor.Size.Z / 2
