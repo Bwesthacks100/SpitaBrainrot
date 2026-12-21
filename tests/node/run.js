@@ -2152,5 +2152,29 @@ test('zone visual recipes match the inspected source data and contain only allow
   }
 });
 
+test('cleaned zone models: allowlisted classes, static parts, provenance, and every placed id has a file', () => {
+  const allowed = ['Model', 'Folder', 'Part', 'WedgePart', 'CornerWedgePart', 'MeshPart', 'UnionOperation', 'SpecialMesh', 'BlockMesh', 'CylinderMesh', 'Decal', 'Texture', 'SurfaceAppearance'];
+  const parts = ['Part', 'WedgePart', 'CornerWedgePart', 'MeshPart', 'UnionOperation'];
+  const files = fs.readdirSync(path.join(root, 'assets/zone-models')).filter((f) => f.endsWith('.rbxmx'));
+  const placed = [...read('src/server/ZoneAssetParts.luau').matchAll(/\{id = "(\d+)", size = /g)].map((m) => m[1]);
+  assert.deepStrictEqual(placed.sort(), files.map((f) => f.replace('.rbxmx', '')).sort());
+  for (const f of files) {
+    const x = read('assets/zone-models/' + f);
+    assert.ok(x.startsWith(`<roblox version="4"><!-- Source: Roblox Creator Store asset ${f.replace('.rbxmx', '')} `), f + ': provenance comment');
+    assert.ok(!/name="(Tags|AttributesSerialize|UniqueId|HistoryId)"/.test(x), f + ': no tags, attributes or ids');
+    const items = [...x.matchAll(/<Item class="([^"]+)" referent="[^"]+"><Properties>([\s\S]*?)<\/Properties>/g)];
+    assert.ok(items.length > 1, f + ': has content');
+    assert.strictEqual(items[0][1], 'Model', f + ': one root Model');
+    for (const [, cls, props] of items) {
+      assert.ok(allowed.includes(cls), `${f}: ${cls} is not allowlisted`);
+      if (parts.includes(cls)) for (const flag of ['<bool name="Anchored">true', '<bool name="CanCollide">false', '<bool name="CanTouch">false', '<bool name="CanQuery">false'])
+        assert.ok(props.includes(flag), `${f}: ${cls} ${flag}`);
+    }
+    assert.ok(!/<ProtectedString|class="(Script|LocalScript|ModuleScript)"/.test(x), f + ': no scripts');
+  }
+  const build = read('tools/build_place.py');
+  assert.ok(/ZoneModels/.test(build) && /<SharedStrings>/.test(build), 'build embeds the models and hoists SharedStrings');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
