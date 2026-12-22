@@ -69,6 +69,36 @@ changed.reducedCameraMotion = false
 changed.graphics = 1
 settings.apply(changed)
 assert(not target.ZoneParticle.Enabled, "low graphics should disable effects")
+-- Gold stars above the Golden Kingdom walkway: 20, noninteractive, high, spinning only when allowed.
+local stars = workspace:WaitForChild("LocalZoneStars", 10)
+local gold
+for _, z in workspace.Alley.Zones:GetChildren() do if z:GetAttribute("Theme") == "Golden Kingdom" then gold = z end end
+assert(stars and #stars:GetChildren() == 20, "twenty stars")
+for _, star in stars:GetChildren() do
+	assert(star:IsA("BasePart") and star.Anchored and not star.CanCollide and not star.CanTouch and not star.CanQuery, star:GetFullName())
+	assert(star.Position.Y >= 19 and math.abs(star.Position.X) <= 10 and math.abs(star.Position.Z - gold.Floor.Position.Z) < gold.Floor.Size.Z / 2, star.Name .. " floats above the gold walkway")
+end
+local probe = stars:GetChildren()[1] :: BasePart
+root.CFrame = CFrame.new(gold.Floor.Position + Vector3.new(0, 4, 0))
+changed.graphics = 3
+changed.reducedCameraMotion = false
+settings.apply(changed)
+local spinFrom = probe.CFrame
+task.wait(0.4)
+assert(not probe.CFrame:FuzzyEq(spinFrom), "stars spin nearby")
+changed.reducedCameraMotion = true
+settings.apply(changed)
+task.wait(0.1)
+spinFrom = probe.CFrame
+task.wait(0.3)
+assert(probe.CFrame == spinFrom, "reduced motion stops the stars")
+changed.reducedCameraMotion = false
+changed.graphics = 1
+settings.apply(changed)
+task.wait(0.1)
+spinFrom = probe.CFrame
+task.wait(0.3)
+assert(probe.CFrame == spinFrom, "low graphics stops the stars")
 settings.apply(old)
 root.CFrame = prior
-print("ZoneEffects bounded geometry and motion/graphics PASS")
+print("ZoneEffects bounded geometry, stars and motion/graphics PASS")

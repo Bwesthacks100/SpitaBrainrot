@@ -2156,13 +2156,14 @@ test('cleaned zone models: allowlisted classes, static parts, provenance, and ev
   const allowed = ['Model', 'Folder', 'Part', 'WedgePart', 'CornerWedgePart', 'MeshPart', 'UnionOperation', 'SpecialMesh', 'BlockMesh', 'CylinderMesh', 'Decal', 'Texture', 'SurfaceAppearance'];
   const parts = ['Part', 'WedgePart', 'CornerWedgePart', 'MeshPart', 'UnionOperation'];
   const files = fs.readdirSync(path.join(root, 'assets/zone-models')).filter((f) => f.endsWith('.rbxmx'));
-  // Full models name their file as {id = "<id>"} in ZoneAssetParts; standing, wall and floor models live in
-  // Config.ZoneDressing (standing copies repeat ids).
+  // Full models name their file as {id = "<id>"} in ZoneAssetParts; standing, scatter, wall and floor models
+  // live in Config.ZoneDressing (copies repeat ids), and the client's stars in Config.ZoneStars.
   const cfg = read('src/shared/Config.luau');
   const dressing = cfg.slice(cfg.indexOf('Config.ZoneDressing = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.ZoneDressing = {')));
   const placed = [...new Set([
     ...[...read('src/server/ZoneAssetParts.luau').matchAll(/\{id = "(\d+)"/g)].map((m) => m[1]),
-    ...[...dressing.matchAll(/(?:\bId|WallModel|FloorModel) = "(\d+)"/g)].map((m) => m[1]),
+    ...[...dressing.matchAll(/(?:\bId|WallModel|FloorModel|FloorSnow) = "(\d+)"/g)].map((m) => m[1]),
+    ...[...cfg.slice(cfg.indexOf('Config.ZoneStars = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.ZoneStars = {'))).matchAll(/\bId = "(\d+)"/g)].map((m) => m[1]),
   ])];
   assert.deepStrictEqual(placed.sort(), files.map((f) => f.replace('.rbxmx', '')).sort());
   for (const f of files) {

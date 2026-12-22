@@ -3,6 +3,7 @@
 -- source IDs are recorded in ASSET-INVENTORY.md; rights and eventual access are unverified.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local SettingsApply = require(script.Parent:WaitForChild("SettingsApply"))
@@ -37,6 +38,66 @@ local EXTRA_EFFECTS = {
 -- 1000/s, life 5-10 s, speed 30, spread 50, size 0.33-0.40-0.33, fading out at the end, LightEmission 0.5.
 -- Recreated from Config.ZoneSnow as one box over its zone at a low rate per graphics level.
 local SNOW = Config.ZoneSnow
+local STARS = Config.ZoneStars
+-- Gold stars above a zone's walkway (Config.ZoneStars), each spinning about the vertical and slowly
+-- tilting; frozen in place under reduced motion, below graphics level 2 or when the player is far away.
+local function startStars(zones: Instance)
+	local assets = ReplicatedStorage:WaitForChild("Assets", 10)
+	local library = assets and assets:WaitForChild("ZoneModels", 10)
+	local model = library and library:WaitForChild(STARS.Id, 10)
+	local source = model and model:FindFirstChildWhichIsA("BasePart", true)
+	if not source then
+		warn("ZoneEffects: missing star model " .. STARS.Id)
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "LocalZoneStars"
+	folder.Parent = workspace
+	local stars = {}
+	for _, zone in zones:GetChildren() do
+		if zone:GetAttribute("Theme") == STARS.Theme then
+			local lo, hi = zone:GetAttribute("LocalLo"), zone:GetAttribute("LocalHi")
+			local zStart, span = Config.World.SafeLineZ - lo, hi - lo
+			local rng = Random.new(STARS.Seed)
+			for i = 1, STARS.Count do
+				local star = source:Clone()
+				star.Name = "Star" .. i
+				star.Size *= STARS.Size / math.max(source.Size.X, source.Size.Y, source.Size.Z)
+				star.Anchored, star.CanCollide, star.CanTouch, star.CanQuery = true, false, false, false
+				star.CastShadow = false
+				local base = Vector3.new(rng:NextNumber(-STARS.HalfWidth, STARS.HalfWidth), rng:NextNumber(STARS.HeightMin, STARS.HeightMax), zStart - (i - rng:NextNumber(0.2, 0.8)) / STARS.Count * span)
+				table.insert(stars, { part = star, base = base, phase = rng:NextNumber(0, 2 * math.pi), rate = rng:NextNumber(0.8, 1.2) })
+				star.Parent = folder
+			end
+		end
+	end
+	local centre = Vector3.zero
+	for _, s in stars do centre += s.base / #stars end
+	local t, pending = 0, 0
+	local function pose()
+		for _, s in stars do
+			-- Stand the flat star upright, spin it about the vertical and rock it gently.
+			local spin = math.rad(STARS.Spin) * s.rate * t + s.phase
+			local tilt = math.sin(t * 0.7 + s.phase) * math.rad(25)
+			s.part.CFrame = CFrame.new(s.base) * CFrame.Angles(0, spin, 0) * CFrame.Angles(math.rad(90) + tilt, 0, 0)
+		end
+	end
+	pose()
+	RunService.Heartbeat:Connect(function(dt)
+		local char = Players.LocalPlayer.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if ClientState.reducedMotion or ClientState.graphics < 2 or not root or (root.Position - centre).Magnitude > 180 then
+			pending = 0
+			return
+		end
+		pending += math.min(dt, 0.1)
+		if pending >= 1 / 30 then
+			t += pending
+			pending = 0
+			pose()
+		end
+	end)
+end
 local started = false
 function ZoneEffects.start()
 	if started then return end
@@ -132,6 +193,7 @@ function ZoneEffects.start()
 		end
 	end
 	SettingsApply.onChange(refresh)
+	task.spawn(startStars, zones)
 	task.spawn(function()
 		while effects.Parent do
 			refresh()

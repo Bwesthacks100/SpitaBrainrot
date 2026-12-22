@@ -203,6 +203,35 @@ for _, wall in gold:GetChildren() do
  end
 end
 assert(goldWalls == 6 and #gold.ImportedStaticVisuals.MovingWalls:GetChildren() == 6, "six gold wall shells")
-assert(partCount == 298, "Unexpected visual part count " .. partCount)
+-- Gold coin piles (25638529) scattered across the walking floor: walk-through, low enough not to hide a
+-- player, inside the walls and the zone, and nothing in the walkway can be queried or collided with.
+local goldTop = gold.ImportedStaticVisuals.SuppliedFloor.Position.Y + gold.ImportedStaticVisuals.SuppliedFloor.Size.Y / 2
+local piles = 0
+for _, model in gold.ImportedStaticVisuals:GetChildren() do
+ if model:IsA("Model") and model:GetAttribute("SourceModelId") == "25638529" then
+  piles += 1
+  assert(model:GetAttribute("WalkThrough"), model.Name .. " walks through")
+  for _, p in model:GetDescendants() do
+   if p:IsA("BasePart") then
+    local r, h = p.CFrame, p.Size / 2
+    local reachX = math.abs(r.XVector.X) * h.X + math.abs(r.YVector.X) * h.Y + math.abs(r.ZVector.X) * h.Z
+    local reachY = math.abs(r.XVector.Y) * h.X + math.abs(r.YVector.Y) * h.Y + math.abs(r.ZVector.Y) * h.Z
+    assert(math.abs(r.X) + reachX <= wallX, p:GetFullName() .. " leaves the walkway")
+    assert(r.Y + reachY <= goldTop + 2 and r.Y - reachY >= goldTop - 0.5, p:GetFullName() .. " is not a low pile on the floor")
+    assert(math.abs(r.Z - gold.Floor.Position.Z) < gold.Floor.Size.Z / 2, p:GetFullName() .. " stays in the zone")
+   end
+  end
+ end
+end
+assert(piles == 8, "eight coin piles, got " .. piles)
+local goldFound = {}
+local goldParams = OverlapParams.new()
+goldParams.RespectCanCollide = false
+for _, part in workspace:GetPartBoundsInBox(CFrame.new(0, goldTop + 7, gold.Floor.Position.Z), Vector3.new(23, 13, gold.Floor.Size.Z - 2), goldParams) do
+ local model = part:FindFirstAncestorWhichIsA("Model")
+ if not (model and model:FindFirstChildOfClass("Humanoid")) then table.insert(goldFound, part:GetFullName()) end
+end
+assert(#goldFound == 0, "the gold walkway holds queryable parts: " .. table.concat(goldFound, ", "))
+assert(partCount == 442, "Unexpected visual part count " .. partCount)
 print("ZoneAssetParts structural PASS: " .. partCount .. " anchored, noninteractive visual parts")
 return partCount

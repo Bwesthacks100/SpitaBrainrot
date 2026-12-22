@@ -618,9 +618,33 @@ Config.ZoneDressing = {
 	},
 	-- MovingWallRecipe: the zone's moving water/gold floor recipe (3049278531) shells both faces of each
 	-- chase wall; client/WaterMotion scrolls its texture like the floor's.
+	-- Scatter: Count copies spread along the zone and anywhere across the walking floor (seeded, so every
+	-- server builds the same layout); they are WalkThrough and noninteractive.
 	["Golden Kingdom"] = {
 		MovingWallRecipe = "3049278531",
+		Scatter = {
+			{
+				Id = "25638529",
+				Count = 8,
+				Size = 4.5,
+				Seed = 11,
+			},
+		},
 	},
+}
+-- Gold stars (gold star mesh 13600935004) floating above a zone's walkway, made and spun on the client
+-- (client/ZoneEffects): still under reduced motion or below graphics level 2, animated only nearby, and
+-- never collidable, touchable or queryable. Height is studs above the ground; Spin is degrees per second.
+Config.ZoneStars = {
+	Theme = "Golden Kingdom",
+	Id = "13600935004",
+	Count = 20,
+	Size = 3,
+	HeightMin = 20,
+	HeightMax = 28,
+	HalfWidth = 9, -- stars stay within this many studs of the alley centre
+	Spin = 90,
+	Seed = 5,
 }
 -- Zone-only snow recreated from Snow Particles (Realistic) 243533538 (client/ZoneEffects). One box over the
 -- zone; flakes spread only across the alley (SpreadAcross) and never along it, and nothing accelerates

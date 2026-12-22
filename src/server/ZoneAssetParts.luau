@@ -260,7 +260,16 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
    end
   end
  end
- for index, spec in dressing and dressing.Standing or {} do
+ local placements = table.clone(dressing and dressing.Standing or {})
+ for _, scatter in dressing and dressing.Scatter or {} do
+  -- Seeded, so every server builds the same layout: one copy per slice along the zone, anywhere across it.
+  local rng = Random.new(scatter.Seed)
+  for i = 1, scatter.Count do
+   local x = rng:NextNumber(-halfWidth + scatter.Size / 2, halfWidth - scatter.Size / 2)
+   table.insert(placements, {Id = scatter.Id, Size = scatter.Size, Side = 1, Gap = x - halfWidth, At = (i - rng:NextNumber(0.2, 0.8)) / scatter.Count, Yaw = rng:NextNumber(0, 360), WalkThrough = true})
+  end
+ end
+ for index, spec in placements do
   local model = cloneModel(spec.Id)
   if model then
    model.Name = "Standing_" .. spec.Id .. "_" .. tostring(index)
