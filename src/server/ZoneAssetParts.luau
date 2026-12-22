@@ -675,7 +675,7 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
   end
  end
  -- The skybox's image as a canopy high over this zone only (a Sky would change every zone's sky). The part is
- -- invisible; its textures face down to the hallway and up to a high camera.
+ -- invisible; its images face down to the hallway and up to a high camera.
  if dressing and dressing.SkyTexture then
   local sky = Instance.new("Part")
   sky.Name = "CandySky"
@@ -684,10 +684,10 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
   sky.Transparency = 1
   sky.CastShadow = false
   sky.Anchored, sky.CanCollide, sky.CanTouch, sky.CanQuery = true, false, false, false
+  -- One image per face: the skybox image is not seamless, so tiling it shows hard seams.
   for _, face in {Enum.NormalId.Bottom, Enum.NormalId.Top} do
-   local image = Instance.new("Texture")
+   local image = Instance.new("Decal")
    image.Texture, image.Face = dressing.SkyTexture, face
-   image.StudsPerTileU, image.StudsPerTileV = dressing.SkyTile, dressing.SkyTile
    image.Parent = sky
   end
   sky:SetAttribute("SourceModelId", dressing.SkySource)

@@ -403,12 +403,11 @@ Config.ZoneDressing = {
 		CloudX = { -3, 3, -3 },
 		CloudYaw = { 20, 200, 110 },
 		-- The Cotton Candy Clouds skybox's one image, as a canopy SkyHeight studs up over this zone only,
-		-- SkyWidth across and the zone's length, one image every SkyTile studs.
+		-- SkyWidth across and the zone's length, one image stretched over each face.
 		SkySource = "142465452",
 		SkyTexture = "rbxassetid://140877448",
 		SkyHeight = 150,
 		SkyWidth = 180,
-		SkyTile = 90,
 	},
 	["Cloud Kingdom"] = {
 		PanelModel = "9371680959",
