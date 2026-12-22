@@ -338,9 +338,9 @@ local function startCelestial(zones: Instance)
 			e.Name = name
 			e:SetAttribute("SourceModelId", CEL.Source)
 			e.Texture = CEL.Texture
-			e.Color = ColorSequence.new(Color3.new(1, 1, 1))
+			e.Color = ColorSequence.new(CEL.Color)
 			e.Transparency = numbers({ { 0, 1 }, { 0.52, 0.51 }, { 1, 1 } })
-			e.LightEmission, e.LightInfluence = 0, 1
+			e.LightEmission, e.LightInfluence = 0, 0
 			e.Orientation = Enum.ParticleOrientation.FacingCamera
 			e.Acceleration, e.Drag = Vector3.zero, 0
 			e.LockedToPart = false

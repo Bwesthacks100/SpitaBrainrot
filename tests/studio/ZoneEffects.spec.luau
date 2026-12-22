@@ -6,8 +6,9 @@ local settings = require(client.SettingsApply)
 local state = require(client.ClientState)
 local old = table.clone(state.settings)
 local fx = workspace:WaitForChild("LocalZoneEffects")
--- 30 zone effect boxes, plus one flame box on each of Grassland's 18 tiki torches and the black hole's flow box.
-assert(#fx:GetChildren() == 49, "bounded source-derived zone emitters")
+-- 28 zone effect boxes, plus one flame box on each of Grassland's 18 tiki torches and the black hole's flow box.
+-- (Celestial Realm's two outside boxes became the flying stars in LocalCelestialStars, checked below.)
+assert(#fx:GetChildren() == 47, "bounded source-derived zone emitters")
 local snow = fx:FindFirstChild("Frozen WastelandSnow") :: BasePart
 local totalRate = 0
 for _, part in fx:GetChildren() do
@@ -23,7 +24,7 @@ for _, part in fx:GetChildren() do
 		totalRate += emitter.Rate
 	end
 end
--- The other 14 emitters stay within their earlier budget; the zone snow and fire are capped separately.
+-- The other 12 emitters stay within their earlier budget; the zone snow and fire are capped separately.
 assert(totalRate <= 80, "aggregate rate")
 -- Snow Particles (Realistic) 243533538: one box over the Frozen Wasteland zone only, source texture and size.
 local frozen
@@ -359,4 +360,97 @@ task.wait(0.4)
 assert(disc.CFrame == farFrom, "a far-off black hole holds still")
 settings.apply(old)
 root.CFrame = prior
+-- Celestial Realm: the three circles turn slowly about the vertical (neighbours in opposite directions) and stay
+-- flat in place; the flying stars keep inside their bounds (above head height, below the wall top, inside the
+-- white walls and the zone, emitter reach included), scale with graphics and hold still with their emitters off
+-- under reduced motion or far away. Everything is local and noninteractive.
+local cel = Config.ZoneCelestial
+local depth = Config.ZoneDressing["Celestial Realm"].LightDepth
+local celZone
+for _, z in workspace.Alley.Zones:GetChildren() do if z:GetAttribute("Theme") == cel.Theme then celZone = z end end
+local cLo, cHi = celZone:GetAttribute("LocalLo"), celZone:GetAttribute("LocalHi")
+local cMid, cSpan = Config.World.SafeLineZ - (cLo + cHi) / 2, cHi - cLo
+local ZoneEffects = require(client.ZoneEffects)
+local paths = ZoneEffects.celestialPaths()
+assert(#paths == cel.Counts[3] and cel.Counts[1] < cel.Counts[2] and cel.Counts[2] < cel.Counts[3], "star counts scale with graphics")
+local reach = math.max(1.69 * cel.Scale / 2, cel.TrailSpeed * 1 + 0.37 * cel.Scale / 2, cel.BallSize / 2)
+local yLo, yHi = math.huge, -math.huge
+for _, path in paths do
+	for t = 0, 600, 0.2 do
+		local q = ZoneEffects.celestialPoint(path, t, cMid, cSpan)
+		yLo, yHi = math.min(yLo, q.Y), math.max(yHi, q.Y)
+		assert(q.Y - reach > cel.HeadHeight and q.Y + reach < cel.WallTop and cel.WallTop == 14, ("star height %.2f at t=%.1f"):format(q.Y, t))
+		assert(math.abs(q.X) + reach < 12 - depth, ("star across %.2f"):format(q.X))
+		assert(q.Z + reach < cMid + cSpan / 2 and q.Z - reach > cMid - cSpan / 2, ("star along %.2f"):format(q.Z))
+	end
+end
+local starFolder = workspace:WaitForChild("LocalCelestialStars")
+local stars = starFolder:GetChildren()
+assert(#stars == cel.Counts[3], "one ball per star")
+local budget = 0
+for _, star in stars do
+	assert(star:IsA("Part") and star.Anchored and not star.CanCollide and not star.CanTouch and not star.CanQuery and not star.CastShadow and star.Material == Enum.Material.Neon and star.Size.X <= cel.BallSize, star.Name .. " is a small noninteractive glow")
+	local glow, trail = star:FindFirstChild("StarGlow") :: ParticleEmitter, star:FindFirstChild("StarTrail") :: ParticleEmitter
+	assert(glow and trail and #star:GetChildren() == 2, star.Name .. " emitters")
+	for _, e in { glow, trail } do
+		assert(e.Texture == cel.Texture and e:GetAttribute("SourceModelId") == cel.Source and e.Acceleration == Vector3.zero and e.LightInfluence == 0, e:GetFullName() .. " source")
+	end
+	assert(glow.Speed.Max == 0 and glow.Lifetime.Max == 0.25 and glow.Size.Keypoints[#glow.Size.Keypoints].Value <= 1.69 * cel.Scale + 1e-3, "glow matches the source")
+	assert(trail.Speed.Max == cel.TrailSpeed and trail.Lifetime.Max == 1 and trail.Size.Keypoints[1].Value <= 0.37 * cel.Scale + 1e-3, "trail matches the source")
+end
+for g = 1, 3 do budget = math.max(budget, cel.Counts[g] * (cel.CoreRates[g] * 0.25 + cel.TrailRates[g] * 1)) end
+assert(budget <= 135, "live star particles within budget")
+local circles = {}
+for i = 1, 3 do table.insert(circles, celZone.ImportedStaticVisuals.CelestialCircles:WaitForChild("CelestialCircle" .. i) :: BasePart) end
+local circleBase = {}
+for i, c in circles do circleBase[i] = c.Position end
+root.CFrame = CFrame.new(0, 4, cMid)
+local function yawOf(c: BasePart): number
+	return math.atan2(c.CFrame.XVector.Z, c.CFrame.XVector.X)
+end
+local function look(graphics: number, reduced: boolean)
+	changed.graphics = graphics
+	changed.reducedCameraMotion = reduced
+	settings.apply(changed)
+	task.wait(0.2)
+	local from, at = {}, {}
+	for i, c in circles do from[i] = yawOf(c) end
+	for i, s in stars do at[i] = s.Position end
+	task.wait(0.6)
+	local turned, moved, shown, enabled = {}, 0, 0, 0
+	for i, c in circles do
+		local d = yawOf(c) - from[i]
+		if d > math.pi then d -= 2 * math.pi elseif d < -math.pi then d += 2 * math.pi end
+		turned[i] = math.deg(d)
+		assert(math.abs(c.CFrame.ZVector.Y) > 0.99999 and (c.Position - circleBase[i]).Magnitude < 1e-3, c.Name .. " stays flat and in place")
+		assert(c.Anchored and not c.CanCollide and not c.CanTouch and not c.CanQuery, c.Name .. " stays noninteractive")
+	end
+	for i, s in stars do
+		if s.Transparency < 1 then shown += 1 end
+		if (s.Position - at[i]).Magnitude > 0.01 then moved += 1 end
+		for _, e in s:GetChildren() do if (e :: ParticleEmitter).Enabled then enabled += 1 end end
+		assert(s.Position.Y - reach > cel.HeadHeight and s.Position.Y + reach < cel.WallTop and math.abs(s.Position.X) + reach < 12 - depth, s.Name .. " in bounds live")
+	end
+	return turned, moved, shown, enabled
+end
+local turned, moved, shown, enabled = look(3, false)
+-- 0.6 s at CircleSpin degrees per second, allowing for frame timing.
+assert(math.abs(turned[1]) > 0.3 * 0.6 * cel.CircleSpin and math.abs(turned[1]) < 3 * 0.6 * cel.CircleSpin and turned[1] * turned[2] < 0 and turned[1] * turned[3] > 0, ("circles turn slowly, neighbours opposite (%.2f, %.2f, %.2f)"):format(turned[1], turned[2], turned[3]))
+assert(shown == cel.Counts[3] and moved == shown and enabled == 2 * shown, ("graphics 3: %d shown, %d moving, %d emitters"):format(shown, moved, enabled))
+local _, moved1, shown1, enabled1 = look(1, false)
+assert(shown1 == cel.Counts[1] and moved1 == shown1 and enabled1 == shown1 and (stars[1] :: any).StarTrail.Rate == cel.TrailRates[1], ("graphics 1: %d shown, %d emitters"):format(shown1, enabled1))
+local _, _, shown2, enabled2 = look(2, false)
+assert(shown2 == cel.Counts[2] and enabled2 == 2 * shown2, ("graphics 2: %d shown, %d emitters"):format(shown2, enabled2))
+turned, moved, shown, enabled = look(3, true)
+assert(math.abs(turned[1]) < 1e-3 and math.abs(turned[2]) < 1e-3 and moved == 0 and enabled == 0 and shown == cel.Counts[3], "reduced motion: circles and stars hold still, emitters off, static stars stay")
+changed.reducedCameraMotion = false
+settings.apply(changed)
+root.CFrame = CFrame.new(0, 4, cMid + cel.Distance + 40)
+task.wait(0.3)
+local farCircle, farStar = circles[1].CFrame, stars[1].Position
+task.wait(0.4)
+assert(circles[1].CFrame == farCircle and stars[1].Position == farStar and not (stars[1] :: any).StarGlow.Enabled, "far away the zone holds still")
+settings.apply(old)
+root.CFrame = prior
+print(("Celestial Realm: stars %.2f-%.2f (reach %.2f, head %d, wall top %d), budget %d live particles"):format(yLo, yHi, reach, cel.HeadHeight, cel.WallTop, budget))
 print("ZoneEffects bounded geometry, stars and motion/graphics PASS")
