@@ -780,8 +780,9 @@ Config.ZoneSnow = {
 -- emitters the converter drops; the source settings were read in Studio (docs/ZONE-ASSET-AUDIT.md).
 -- Rates are per box at graphics level 1, 2, 3; reduced motion turns every emitter off and clears it. Boxes
 -- are unrotated and emit up: Columns boxes stand over each side's chase walls (that many per side), the
--- rest is one box over the walkway kept Inset studs from both zone ends. Nothing spreads or accelerates
--- along the alley (SpreadAngle.X is world Z here), so particles keep the Z they spawned at. Life, Speed,
+-- rest is one box over the walkway kept Inset studs from both zone ends (0: the box spans the zone exactly).
+-- Nothing spreads or accelerates along the alley (SpreadAngle.X is world Z here), so particles keep the Z
+-- they spawned at, inside the zone; only a sprite's own edge (at most half its size) passes the end. Life, Speed,
 -- Rotation and RotSpeed are {min, max}; Size, Transparency and Color are {time, value} keypoints. Purely
 -- visual: no damage, touch or collision.
 Config.ZoneFire = {
@@ -871,7 +872,7 @@ Config.ZoneFire = {
 			Width = 24,
 			Height = 0.5,
 			Bottom = 1.1,
-			Inset = 3,
+			Inset = 0, -- the whole walking floor, end to end
 			Distance = 180,
 			Life = { 0.5, 0.8 }, -- source 0.5
 			Speed = { 0, 1 },
@@ -896,7 +897,7 @@ Config.ZoneFire = {
 			Width = 24,
 			Height = 0.5,
 			Bottom = 1.1,
-			Inset = 3,
+			Inset = 0, -- the whole walking floor, end to end
 			Distance = 180,
 			Life = { 1, 2 },
 			Speed = { -10, 10 },

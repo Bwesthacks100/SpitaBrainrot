@@ -77,7 +77,7 @@ for _, spec in FIRE.Emitters do
 			-- No spread or acceleration along the alley (SpreadAngle.X is world Z here), so particles keep their Z.
 			assert(e.SpreadAngle.X == 0 and e.Acceleration.X == 0 and e.Acceleration.Z == 0 and e.Drag >= 0 and not e.WindAffectsDrag, part.Name .. " drifts along the alley")
 			assert(e.ZOffset == 0, part.Name .. " is drawn in front of players")
-			assert(math.abs(part.Position.Z - lavaFloor.Position.Z) + part.Size.Z / 2 <= lavaFloor.Size.Z / 2, part.Name .. " stays in the zone")
+			assert(math.abs(part.Position.Z - lavaFloor.Position.Z) + part.Size.Z / 2 <= lavaFloor.Size.Z / 2 + 0.01, part.Name .. " stays in the zone")
 			if spec.Columns then
 				-- Columns over the chase walls, starting above the rock and rising out of sight.
 				assert(math.abs(part.Position.X) == 13 and part.Position.Y - part.Size.Y / 2 >= 15, part.Name .. " stands over a wall")
@@ -86,8 +86,12 @@ for _, spec in FIRE.Emitters do
 				-- Dense layer high over the walkway: above players and the chase camera (about 13 studs up).
 				assert(part.Position.Y - part.Size.Y / 2 >= lavaTop + 22 and part.Size.X <= 24, part.Name .. " is too low")
 			else
-				-- Floor flames and embers cover the whole walkway; the flames stay at most 20 % opaque.
-				assert(part.Size.X >= 24 and part.Size.Z >= lavaFloor.Size.Z - 2 * spec.Inset - 0.01 and math.abs(part.Position.Y - part.Size.Y / 2 - lavaTop) < 0.2, part.Name .. " covers the walkway")
+				-- Floor flames and embers cover the whole walking floor, measured against the floor's own bounds (not
+				-- Config): its full width and both ends, sitting on it. The flames stay at most 20 % opaque.
+				local walkLo, walkHi = lavaFloor.Position - lavaFloor.Size / 2, lavaFloor.Position + lavaFloor.Size / 2
+				local boxLo, boxHi = part.Position - part.Size / 2, part.Position + part.Size / 2
+				assert(boxLo.X <= walkLo.X + 0.01 and boxHi.X >= walkHi.X - 0.01 and math.abs(boxLo.Z - walkLo.Z) < 0.01 and math.abs(boxHi.Z - walkHi.Z) < 0.01, part.Name .. " covers the whole walkway")
+				assert(math.abs(boxLo.Y - lavaTop) < 0.2, part.Name .. " sits on the floor")
 				if spec.Name == "FloorFire" then
 					for _, k in e.Transparency.Keypoints do assert(k.Value >= 0.8, part.Name .. " is too opaque") end
 				end

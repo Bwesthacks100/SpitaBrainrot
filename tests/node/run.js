@@ -2221,7 +2221,7 @@ test('Lava Canyon fire: three sources, rates per graphics level within a particl
     const boxes = e.columns ? 2 * e.columns : 1;
     perSecond += boxes * e.rates[2];
     alive += boxes * e.rates[2] * e.life[1];
-    if (!e.columns) assert.ok(e.inset >= 1, e.name + ': kept off the zone ends');
+    if (!e.columns) assert.ok(e.inset >= 0, e.name + ': inside the zone');
   }
   // Budget at graphics 3 (most particles alive at once, using the longest lifetime).
   assert.ok(perSecond <= 350 && alive <= 900, `fire budget ${perSecond}/s, ${alive} alive`);
@@ -2230,7 +2230,9 @@ test('Lava Canyon fire: three sources, rates per graphics level within a particl
   assert.ok(byName.SkyFire.columns >= 2 && byName.SkyFire.bottom >= 15 && byName.SkyFire.speed[1] * byName.SkyFire.life[1] >= 150, 'tall sky columns');
   assert.ok(byName.OverFire.bottom >= 24 && byName.OverFire.width <= 24, 'dense fire high over the walkway');
   // The floor flames cover the walkway at low opacity: never more than 20 % opaque.
-  assert.ok(byName.FloorFire.width >= 24 && Math.min(...byName.FloorFire.transparency) >= 0.8, 'faint floor flames over the whole walkway');
+  // The fire effect covers the entire walking area: the full 24-stud width and the zone's whole length (no inset).
+  assert.ok(byName.FloorFire.width >= 24 && byName.FloorFire.inset === 0 && Math.min(...byName.FloorFire.transparency) >= 0.8, 'faint floor flames over the whole walkway');
+  assert.ok(byName.FloorEmbers.width >= 24 && byName.FloorEmbers.inset === 0, 'embers over the whole walkway');
   const fx = read('src/client/ZoneEffects.luau');
   assert.ok(/e\.SpreadAngle = Vector2\.new\(0, spec\.SpreadAcross\)/.test(fx) && /e\.Acceleration = Vector3\.new\(0, spec\.Rise, 0\)/.test(fx), 'no spread or acceleration along the alley');
   assert.ok(/e\.ZOffset = 0/.test(fx) && /e\.EmissionDirection = Enum\.NormalId\.Top/.test(fx), 'flames never drawn in front of players');
