@@ -616,6 +616,11 @@ Config.ZoneDressing = {
 		FloorSnowTiles = 3,
 		FloorSnowHeight = 0.4,
 	},
+	-- MovingWallRecipe: the zone's moving water/gold floor recipe (3049278531) shells both faces of each
+	-- chase wall; client/WaterMotion scrolls its texture like the floor's.
+	["Golden Kingdom"] = {
+		MovingWallRecipe = "3049278531",
+	},
 }
 -- Zone-only snow recreated from Snow Particles (Realistic) 243533538 (client/ZoneEffects). One box over the
 -- zone; flakes spread only across the alley (SpreadAcross) and never along it, and nothing accelerates

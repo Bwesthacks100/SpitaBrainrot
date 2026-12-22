@@ -1,5 +1,6 @@
 --!strict
--- The supplied Golden Kingdom water texture scrolls locally; no physics or server writes.
+-- The supplied Golden Kingdom water texture scrolls locally on the floor and the wall shells; no physics
+-- or server writes.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
@@ -23,6 +24,16 @@ function WaterMotion.start()
  end
  local texture = floor:FindFirstChildOfClass("Texture")
  if not texture then return end
+ -- The chase walls wear shells of the same source part (MovingTexture); their textures scroll too.
+ local textures = { texture }
+ local walls = floor.Parent and floor.Parent:WaitForChild("MovingWalls", 5)
+ for _, shell in if walls then walls:GetChildren() else {} do
+  if shell:GetAttribute("MovingTexture") then
+   for _, t in shell:GetChildren() do
+    if t:IsA("Texture") then table.insert(textures, t) end
+   end
+  end
+ end
  local elapsed = 0
  RunService.Heartbeat:Connect(function(dt)
   if not floor.Parent or not texture.Parent then return end
@@ -35,7 +46,9 @@ function WaterMotion.start()
   end
   elapsed += math.min(dt, 0.1)
   if elapsed >= 1 / 20 then
-   texture.OffsetStudsU = (texture.OffsetStudsU + elapsed * 1.5) % math.max(texture.StudsPerTileU, 0.1)
+   for _, t in textures do
+    t.OffsetStudsU = (t.OffsetStudsU + elapsed * 1.5) % math.max(t.StudsPerTileU, 0.1)
+   end
    elapsed = 0
   end
  end)

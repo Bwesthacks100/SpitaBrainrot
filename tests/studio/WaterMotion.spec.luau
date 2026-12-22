@@ -19,23 +19,28 @@ local test = table.clone(old)
 test.graphics = 3
 test.reducedCameraMotion = false
 settings.apply(test)
-local before = texture.OffsetStudsU
+local wallTexture = zone.ImportedStaticVisuals.MovingWalls:GetChildren()[1]:FindFirstChildOfClass("Texture")
+assert(wallTexture and wallTexture.Texture == texture.Texture, "wall shells use the floor texture")
+local before, wallBefore = texture.OffsetStudsU, wallTexture.OffsetStudsU
 task.wait(0.45)
 local moving = texture.OffsetStudsU
 assert(math.abs(moving - before) > 0.05, "water texture did not move nearby")
+assert(math.abs(wallTexture.OffsetStudsU - wallBefore) > 0.05, "wall texture did not move nearby")
 test.reducedCameraMotion = true
 settings.apply(test)
 task.wait(0.1)
-local stopped = texture.OffsetStudsU
+local stopped, wallStopped = texture.OffsetStudsU, wallTexture.OffsetStudsU
 task.wait(0.3)
 assert(texture.OffsetStudsU == stopped, "reduced motion should stop water")
+assert(wallTexture.OffsetStudsU == wallStopped, "reduced motion should stop the wall texture")
 test.reducedCameraMotion = false
 test.graphics = 1
 settings.apply(test)
 task.wait(0.1)
-stopped = texture.OffsetStudsU
+stopped, wallStopped = texture.OffsetStudsU, wallTexture.OffsetStudsU
 task.wait(0.3)
 assert(texture.OffsetStudsU == stopped, "low graphics should stop water")
+assert(wallTexture.OffsetStudsU == wallStopped, "low graphics should stop the wall texture")
 settings.apply(old)
 root.CFrame = prior
-print("WaterMotion actual texture offset and settings PASS")
+print("WaterMotion floor and wall texture offsets and settings PASS")

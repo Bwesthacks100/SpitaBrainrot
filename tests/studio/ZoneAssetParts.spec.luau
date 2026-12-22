@@ -179,6 +179,30 @@ for _, wall in frozen:GetChildren() do
  end
 end
 assert(walls == 6 and #visuals.WallSkins:GetChildren() == 12, "six walls skinned on both faces")
-assert(partCount == 292, "Unexpected visual part count " .. partCount)
+-- Golden Kingdom: a translucent shell of the moving floor's source part (3049278531) over each chase wall,
+-- its texture on both long faces, covering the wall from below the ground; the walls keep their collision.
+local gold
+for _, z in workspace.Alley.Zones:GetChildren() do if z:GetAttribute("Theme") == "Golden Kingdom" then gold = z end end
+local floorTexture = gold.ImportedStaticVisuals.SuppliedFloor:FindFirstChildOfClass("Texture")
+local goldWalls = 0
+for _, wall in gold:GetChildren() do
+ if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
+  goldWalls += 1
+  assert(wall.CanCollide and wall.CanQuery and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == 13, wall.Name .. " is unchanged")
+  local shell = gold.ImportedStaticVisuals.MovingWalls:FindFirstChild(wall.Name .. "Gold")
+  assert(shell and shell:GetAttribute("SourceModelId") == "3049278531" and shell:GetAttribute("MovingTexture"), wall.Name .. " gold shell")
+  assert(shell.Position == wall.Position and shell.Size.X > wall.Size.X and shell.Size.Y > wall.Size.Y and shell.Size.Z > wall.Size.Z and shell.Position.Y - shell.Size.Y / 2 <= 0, wall.Name .. " shell covers the wall")
+  local faces = {}
+  for _, t in shell:GetChildren() do
+   if t:IsA("Texture") then
+    assert(t.Texture == floorTexture.Texture, shell.Name .. " uses the floor's texture")
+    faces[t.Face] = true
+   end
+  end
+  assert(faces[Enum.NormalId.Left] and faces[Enum.NormalId.Right], shell.Name .. " textures both faces")
+ end
+end
+assert(goldWalls == 6 and #gold.ImportedStaticVisuals.MovingWalls:GetChildren() == 6, "six gold wall shells")
+assert(partCount == 298, "Unexpected visual part count " .. partCount)
 print("ZoneAssetParts structural PASS: " .. partCount .. " anchored, noninteractive visual parts")
 return partCount

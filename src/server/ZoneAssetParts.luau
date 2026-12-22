@@ -235,6 +235,31 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
    end
   end
  end
+ -- A translucent shell of the moving floor's source part over each chase wall, its texture on both long
+ -- faces; slightly larger than the wall, from below the ground to above the top. Collision stays with
+ -- the unchanged wall; client/WaterMotion scrolls the textures (MovingTexture).
+ local movingRecipe = dressing and dressing.MovingWallRecipe
+ if movingRecipe and data[movingRecipe] then
+  local shells = Instance.new("Folder")
+  shells.Name = "MovingWalls"
+  shells.Parent = group
+  for _, wall in zoneFolder:GetChildren() do
+   if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
+    local shell = createPart(shells, data[movingRecipe][1], CFrame.new(wall.Position), wall.Size + Vector3.new(0.2, 0.2, 0.1))
+    shell.Name = wall.Name .. "Gold"
+    shell.Transparency = 0.55
+    local texture = shell:FindFirstChildOfClass("Texture")
+    if texture then
+     texture.Face = Enum.NormalId.Right
+     local other = texture:Clone()
+     other.Face = Enum.NormalId.Left
+     other.Parent = shell
+    end
+    shell:SetAttribute("SourceModelId", movingRecipe)
+    shell:SetAttribute("MovingTexture", true)
+   end
+  end
+ end
  for index, spec in dressing and dressing.Standing or {} do
   local model = cloneModel(spec.Id)
   if model then
