@@ -132,7 +132,10 @@ local storm = require(game.ReplicatedStorage.Shared.Config).ZoneLightning
 local cloud = workspace:WaitForChild("LocalCloudLightning", 5)
 local mist, fog = cloud.Mist, cloud.Drift.ParticleEmitter
 assert(mist.Size.X == 24 and mist.Size.Z == 70 and mist.Texture.Texture == storm.FogTexture)
-assert(mist.Position.Y < 1.2 and cloud.Drift.Position.Y < 1.6 and fog.Squash.Keypoints[1].Value > 1)
+assert(mist.Position.Y < 1.2 and cloud.Drift.Position.Y < 1.6)
+for _, key in fog.Squash.Keypoints do
+	assert(key.Value + key.Envelope < 0, "fog must stay wider than it is tall throughout its lifetime")
+end
 local bolts, surfaces = {}, 0
 for _, item in cloud:GetDescendants() do
 	if item:IsA("BasePart") then

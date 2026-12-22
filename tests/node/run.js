@@ -2258,6 +2258,12 @@ test('Cloud Kingdom: two panel faces per wall, one floor and local-only effects 
   assert.ok(!/\["Cloud Kingdom"\]/.test(read('src/client/ZoneEffects.luau')), 'no old off-lane emitters');
 });
 
+test('Cloud Kingdom: drifting fog is squashed vertically along the ground', () => {
+  const fx = read('src/client/CloudLightning.luau');
+  const squash = Number(fx.match(/fog\.Squash = NumberSequence\.new\(([-\d.]+)\)/)[1]);
+  assert.ok(squash < 0, `expected negative vertical squash, got ${squash}`);
+});
+
 test('Cloud Kingdom: bound all lightning together, including after stalls, and budget the five surfaces plus impact and fog', () => {
   const storm = read('src/shared/Config.luau').split('Config.ZoneLightning = {')[1].split('\n}')[0];
   const levels = key => storm.split(key + ' = {')[1].split('}')[0].split(',').map(Number);

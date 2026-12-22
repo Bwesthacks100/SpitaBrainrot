@@ -74,7 +74,7 @@ function CloudLightning.start(zone: Instance)
 	veil.Transparency, veil.Parent = 0.64, mist
 	local air = carrier(folder, "Drift", centre + Vector3.yAxis * 0.4, Vector3.new(2 * half - 8, 0.2, span - 8))
 	local fog = emitter(air, storm.Fog, storm.FogTexture, 5, 3)
-	fog.Squash = NumberSequence.new(1.5)
+	fog.Squash = NumberSequence.new(-1.5) -- Widen the wisps and compress their height.
 	fog.Transparency = fade(0.88)
 	fog.LightEmission = 0
 	fog.Acceleration = Vector3.new(0.18, 0, 0)
