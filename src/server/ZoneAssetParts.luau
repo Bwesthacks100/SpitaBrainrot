@@ -807,6 +807,39 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
    end
   end
  end
+ -- Black Hole zone: the swirl disc lies flat in the middle of the walkway (alley centre, zone middle), its
+ -- underside BlackHoleBottom studs up, just over the floor; a grey see-through cylinder of the same diameter
+ -- stands on it and runs straight up PillarHeight studs. The client spins the disc and adds a faint rising
+ -- stream (Config.ZoneBlackHole). Both are anchored with collision, touch and query off: players walk through.
+ local holeModel = dressing and dressing.BlackHoleModel
+ if holeModel then
+  local source = cloneModel(holeModel)
+  local disc = source and onlyPart(source)
+  if disc then
+   -- The published part is 9 x 0.2 x 9; the disc keeps that thickness and takes the configured diameter.
+   local thickness, diameter = disc.Size.Y, dressing.BlackHoleDiameter
+   disc.Name = "BlackHole"
+   disc.Size = Vector3.new(diameter, thickness, diameter)
+   disc.CFrame = CFrame.new(0, dressing.BlackHoleBottom + thickness / 2, zMid)
+   disc.CastShadow = false
+   disc:SetAttribute("SourceModelId", holeModel)
+   disc.Parent = group
+   local top = dressing.BlackHoleBottom + thickness
+   local pillar = Instance.new("Part")
+   pillar.Name = "BlackHolePillar"
+   pillar.Shape = Enum.PartType.Cylinder
+   -- A Cylinder part's axis runs along its X size; turned a quarter about Z it stands upright.
+   pillar.Size = Vector3.new(dressing.PillarHeight, diameter, diameter)
+   pillar.CFrame = CFrame.new(0, top + dressing.PillarHeight / 2, zMid) * CFrame.Angles(0, 0, math.pi / 2)
+   pillar.Color = dressing.PillarColor
+   pillar.Material = dressing.PillarMaterial
+   pillar.Transparency = dressing.PillarTransparency
+   pillar.CastShadow = false
+   pillar.Anchored, pillar.CanCollide, pillar.CanTouch, pillar.CanQuery = true, false, false, false
+   pillar:SetAttribute("SourceModelId", "built-in")
+   pillar.Parent = group
+  end
+ end
  -- Palms outside the walls and in front of the gate, their nearest point Inner studs from the centre, standing
  -- on the ground. A Variant keeps one tree of a multi-tree pack. A palm beside the zone stays within its length
  -- (clear of the gate and the next zone); one in front of the gate stays PalmFrontClear studs past it, off the
