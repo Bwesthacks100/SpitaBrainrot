@@ -10,7 +10,7 @@ Branch: agent-office-ask-36-lava-canyon-zone-restyle-pr (from main ef359d0)
 - 07786ce Six assets exported from an isolated baseplate Studio copy (no permission errors). Cleaned `assets/zone-models/11687402067.rbxmx`, `3108354047.rbxmx`, `144047304.rbxmx`. The three fire assets were read in Studio; no `.rbxmx` for them (only invisible carriers or a burner plate would remain).
 - cae2b41 `Config.ZoneDressing["Lava Canyon"]` (FloorModel, RockWallModel, 8 trees), `Config.ZoneFire` (5 emitters), `ZoneAssetParts` rock rows, `ZoneEffects` fire boxes; old Lava generic emitters, recipe floor and floating 3108354047 copies removed. Node fire test.
 - 5728725 Studio specs (ZoneAssetParts Lava section, ZoneEffects Lava fire section).
-- (final commit) Rock slabs grounded in source space before fitting; trees at x = +/-7.2; audit T-057, TESTS T-057, CURRENT.md, this file.
+- 0ba22ef Rock slabs grounded in source space before fitting; trees at x = +/-7.2; audit T-057, TESTS T-057, CURRENT.md, this file.
 
 ## Findings to know
 - Lava Wall 11687402067 is a plain CrackedLava Part with no Texture: nothing scrolls, WaterMotion is not used.
