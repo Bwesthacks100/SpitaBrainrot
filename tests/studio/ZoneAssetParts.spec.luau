@@ -1048,8 +1048,9 @@ for _, wall in celestial:GetChildren() do
  end
 end
 assert(#cWalls == 4, "four wall blocks")
+-- Neutral Neon at the Play-tuned level (floor 124, walls 130 of 255; Config.ZoneDressing["Celestial Realm"] explains it).
 local function white(p: BasePart): boolean
- return p.Material == Enum.Material.Neon and math.abs(p.Color.R - p.Color.G) < 0.03 and math.abs(p.Color.G - p.Color.B) < 0.03 and p.Color.R > 0.5
+ return p.Material == Enum.Material.Neon and math.abs(p.Color.R - p.Color.G) < 0.03 and math.abs(p.Color.G - p.Color.B) < 0.03 and p.Color.R > 0.45
 end
 -- The floor: one Light block over the whole walking floor, end to end and wall to wall, thin, just over the real floor.
 local light = celV:FindFirstChild("CelestialLight")
