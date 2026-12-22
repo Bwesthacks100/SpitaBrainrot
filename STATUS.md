@@ -23,7 +23,8 @@ PR: https://github.com/Bwesthacks100/SpitaBrainrot/pull/3 (open, reported to Pam
 - The snow names agent_reco listed are separate assets (16069327423, 15508125361, 16164235601, 15353654638), not in 11687409605. At agent_reco's follow-up the three snow assets were added on top of the floor and outside the walls.
 
 ## In progress
-- Waiting for PR #2 (shops) to merge; main is still 8921102. Pam will ping. Trial merge conflicts in docs/ZONE-ASSET-AUDIT.md, state/CURRENT.md, state/TESTS.md and tests/node/run.js (append-at-end); WorldBuilder.luau and Config.luau merge cleanly.
+- agent_reco edits (via Pam): (1) middle hallway tree to the left wall (left when running in = -X), still walk-through; (2) four huge outside trees (2 per side) replacing the three, much larger than 42.7 (plan: 120 studs, turned so the narrower side faces the hallway, trunks ~47 studs out so the widest low branches stop at the ice walls). A cone-shaped tree cannot roof the hallway without filling it at running height, so the trees frame the sky rather than closing it; report this. Spec: Overhang flag for giant trees (trunks outside, canopy may hang over, noninteractive).
+- Waiting for PR #2 (shops) to merge; main is still 8921102. Trial merge conflicts in docs/ZONE-ASSET-AUDIT.md, state/CURRENT.md, state/TESTS.md and tests/node/run.js (append-at-end).
 
 ## Exact next step
 - After PR #2 merges, as agreed with Pam: `git fetch origin && git merge origin/main` into this branch (no force push). Keep both sides in the four conflicted files and write a fresh <200-word CURRENT.md handoff covering both. Re-run `npm test` and the Studio specs (both the zone and shop specs), rebuild `build/SpitABrainrot.rbxlx`, push, and report the new path and SHA-256 to Pam.
