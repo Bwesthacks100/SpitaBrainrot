@@ -7,11 +7,9 @@ Task for agent_reco on agent-office-ask-39-candy-valley-zone-restyle-pr-7 from m
 - 599c8d6 Sky image stretched once per face (tiling showed seams). Candy Valley Studio spec (bounds, overlap query, lane rays, floor rays, spit arcs, flags, counts) and Node test. npm test 324/324.
 - Docs commit: all 21 Studio specs passed in Play on the build of 599c8d6 (ZoneAssetParts 1741, ShopModels 55952, eight gameplay specs 0 failures, two world and nine client specs). Five Play captures in docs/screenshots/ask-39, shared. Audit entry, state/TESTS.md T-060, state/CURRENT.md.
 
-## In progress
-- Waiting for the office review (READY_FOR_REVIEW printed).
-
-## Next step
-After the review passes: open the PR against main, then report to Pam with the PR link, the build path and the SHA-256 below.
+## Review and next step
+- The office review passed for d9f0516. PR #7 opened against main; Pam gets the PR link, the build path and the SHA-256 below.
+- Await merge or PR feedback. No implementation work outstanding.
 
 ## Decisions
 - 142465452 is a Sky object (one image, 140877448, on all six faces), not a model. A Sky would change every zone's sky, so it is drawn as a zone-only canopy 150 studs up (above the 120-stud spit apex cap). agent_reco can ask for a real sky swap instead.
