@@ -2242,6 +2242,41 @@ test('Lava Canyon fire: three sources, rates per graphics level within a particl
   assert.ok(/table\.insert\(entries, \{ part = p, emitter = e, rates = spec\.Rates, distance = spec\.Distance \}\)/.test(fx));
 });
 
+test('Cloud Kingdom: two panel faces per wall, one floor and local-only effects from the supplied IDs', () => {
+  const config = read('src/shared/Config.luau');
+  const panel = read('assets/zone-models/9371680959.rbxmx');
+  assert.ok(/\["Cloud Kingdom"\] = \{\s*PanelModel = "9371680959",\s*FloorModel = "101651862787665"/.test(config));
+  assert.strictEqual((panel.match(/rbxassetid:\/\/186398247/g) || []).length, 6);
+  assert.ok(panel.includes('3077394377') && panel.includes('3077361528'));
+  const zone = M.zones.find(z => z.theme === 'Cloud Kingdom');
+  assert.strictEqual(zone.localHi - zone.localLo, 70);
+  const storm = config.split('Config.ZoneLightning = {')[1].split('\n}')[0];
+  for (const id of ['8306030089', '569507523', '16138018021', '11492870634', '243660373', '12833834270', '6956634044'])
+    assert.ok(storm.includes(id));
+  const fx = read('src/client/CloudLightning.luau');
+  assert.ok(!/FireServer|\.Touched|:TakeDamage|Lighting|PointLight|ScreenGui|CurrentCamera/.test(fx));
+  assert.ok(!/\["Cloud Kingdom"\]/.test(read('src/client/ZoneEffects.luau')), 'no old off-lane emitters');
+});
+
+test('Cloud Kingdom: bound all lightning together, including after stalls, and budget the five surfaces plus impact and fog', () => {
+  const storm = read('src/shared/Config.luau').split('Config.ZoneLightning = {')[1].split('\n}')[0];
+  const levels = key => storm.split(key + ' = {')[1].split('}')[0].split(',').map(Number);
+  const min = Number(storm.match(/MinInterval = ([\d.]+)/)[1]);
+  assert.ok(min > 1 / 3);
+  const fx = read('src/client/CloudLightning.luau');
+  assert.ok(fx.includes('nextPulse = now + math.max(storm.MinInterval, storm.Intervals[level])'));
+  assert.ok(fx.includes('not ClientState.reducedMotion') && fx.includes('if not active then return end'));
+  assert.ok(fx.includes('for _, e in surfaces do e:Clear() end') && fx.includes('fog:Clear()'));
+  for (let i = 0; i < 3; ++i) {
+    const gap = levels('Intervals')[i], drift = levels('FogRates')[i];
+    const burst = 5 * levels('SurfaceCounts')[i] + 2;
+    assert.ok(gap >= min && drift > 0 && burst > 2);
+    assert.ok(Math.ceil(1 / gap) <= 2, 'two pulses at most in any rolling second');
+    assert.ok(Math.ceil(1 / gap) * burst + drift <= [21, 72, 116][i], 'emissions per second');
+    assert.ok(Math.ceil(1 / gap) * (burst - 2) + 2 + 3 * drift <= [29, 86, 138][i], 'live particle budget');
+  }
+});
+
 test('Crystal Caves tunnel: tuning in Config, the cave model only, and hidden walls keep their collision', () => {
   const cfg = read('src/shared/Config.luau');
   const start = cfg.indexOf('\t["Crystal Caves"] = {', cfg.indexOf('Config.ZoneDressing = {'));

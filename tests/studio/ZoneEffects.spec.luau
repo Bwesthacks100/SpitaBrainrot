@@ -6,7 +6,7 @@ local settings = require(client.SettingsApply)
 local state = require(client.ClientState)
 local old = table.clone(state.settings)
 local fx = workspace:WaitForChild("LocalZoneEffects")
-assert(#fx:GetChildren() == 36, "bounded source-derived zone emitters")
+assert(#fx:GetChildren() == 30, "bounded source-derived zone emitters")
 local snow = fx:FindFirstChild("Frozen WastelandSnow") :: BasePart
 local totalRate = 0
 for _, part in fx:GetChildren() do
@@ -22,7 +22,7 @@ for _, part in fx:GetChildren() do
 		totalRate += emitter.Rate
 	end
 end
--- The other 20 emitters stay within their earlier budget; the zone snow and fire are capped separately.
+-- The other 14 emitters stay within their earlier budget; the zone snow and fire are capped separately.
 assert(totalRate <= 80, "aggregate rate")
 -- Snow Particles (Realistic) 243533538: one box over the Frozen Wasteland zone only, source texture and size.
 local frozen
@@ -127,6 +127,87 @@ graded.graphics = 3
 root.CFrame = CFrame.new(floorFire.Position + Vector3.new(0, 3, 250))
 settings.apply(graded)
 assert(fx["Lava CanyonSkyFire1"].ZoneParticle.Enabled and not floorFire.ZoneParticle.Enabled, "sky fire shows from farther away")
+-- Cloud Kingdom: the three old pairs of distant emitters are replaced by one local storm.
+local storm = require(game.ReplicatedStorage.Shared.Config).ZoneLightning
+local cloud = workspace:WaitForChild("LocalCloudLightning", 5)
+local mist, fog = cloud.Mist, cloud.Drift.ParticleEmitter
+assert(mist.Size.X == 24 and mist.Size.Z == 70 and mist.Texture.Texture == storm.FogTexture)
+assert(mist.Position.Y < 1.2 and cloud.Drift.Position.Y < 1.6 and fog.Squash.Keypoints[1].Value > 1)
+local bolts, surfaces = {}, 0
+for _, item in cloud:GetDescendants() do
+	if item:IsA("BasePart") then
+		assert(item.Anchored and not item.CanCollide and not item.CanTouch and not item.CanQuery)
+		assert(math.abs(item.Position.Z - mist.Position.Z) + item.Size.Z / 2 <= 35)
+	elseif item:IsA("Beam") then
+		assert(item.Segments == 1 and item.Brightness <= 1 and item.Width0 <= 0.5)
+		table.insert(bolts, item)
+	elseif item:IsA("ParticleEmitter") and item ~= fog then
+		assert(not item.Enabled and item.Rate == 0 and item.Lifetime.Max <= 1 and item.Brightness <= 1)
+		if item:GetAttribute("SourceModelId") == storm.Surface then
+			assert(item.Texture == storm.ArcTexture and item.Parent.Size.Z == 66)
+			surfaces += 1
+		else
+			assert(item:GetAttribute("SourceModelId") == storm.Strike and item.Lifetime.Max < storm.MinInterval)
+		end
+	end
+	assert(not item:IsA("Light"))
+end
+assert(#bolts == 48 and surfaces == 5 and storm.MinInterval > 1 / 3)
+local onlyCloud = OverlapParams.new()
+onlyCloud.FilterType, onlyCloud.FilterDescendantsInstances = Enum.RaycastFilterType.Include, {cloud}
+assert(#workspace:GetPartBoundsInBox(mist.CFrame, Vector3.new(30, 150, 70), onlyCloud) == 0)
+local cloudRays = RaycastParams.new()
+cloudRays.FilterType, cloudRays.FilterDescendantsInstances = Enum.RaycastFilterType.Include, {cloud}
+for _, x in {-11, 0, 11} do
+	assert(not workspace:Raycast(mist.Position + Vector3.new(x, 0, 34), -68 * Vector3.zAxis, cloudRays))
+	assert(not workspace:Raycast(mist.Position + Vector3.new(x, 70, 0), -72 * Vector3.yAxis, cloudRays))
+end
+root.CFrame = CFrame.new(mist.Position + 3 * Vector3.yAxis)
+graded.reducedCameraMotion = false
+local flashes = {}
+local connection = bolts[1]:GetPropertyChangedSignal("Enabled"):Connect(function()
+	if bolts[1].Enabled then table.insert(flashes, os.clock()) end
+end)
+for level, rate in {4, 8, 12} do
+	graded.graphics = level
+	settings.apply(graded)
+	assert(fog.Enabled and fog.Rate == rate and fog.Lifetime.Max == 3)
+	assert(storm.SurfaceCounts[level] == ({3, 6, 10})[level] and storm.Intervals[level] >= storm.MinInterval)
+end
+task.wait(3.2)
+connection:Disconnect()
+assert(#flashes >= 2, "storm should strike repeatedly")
+for i = 3, #flashes do assert(flashes[i] - flashes[i - 2] > 1, "too many flashes") end
+local bottom, top = math.huge, -math.huge
+for _, b in bolts do
+	for _, point in {b.Attachment0, b.Attachment1} do
+		local pos = point.WorldPosition
+		assert(math.abs(pos.Z - mist.Position.Z) <= 35 and math.abs(pos.X) < 12)
+		bottom, top = math.min(bottom, pos.Y), math.max(top, pos.Y)
+	end
+end
+assert(top > 60 and math.abs(bottom - 1.075) < 0.01, "sky to floor")
+-- Interrupt a fresh pulse. Restoring motion must not replay the cancelled flash.
+local deadline = os.clock() + 3
+repeat task.wait() until not bolts[1].Enabled or os.clock() >= deadline
+repeat task.wait() until bolts[1].Enabled or os.clock() >= deadline
+assert(bolts[1].Enabled, "missing pulse")
+graded.reducedCameraMotion = true
+settings.apply(graded)
+task.wait(0.07)
+graded.reducedCameraMotion = false
+settings.apply(graded)
+task.wait(0.07)
+assert(not bolts[1].Enabled, "old flash replayed on settings toggle")
+graded.reducedCameraMotion = true
+settings.apply(graded)
+assert(not fog.Enabled and fog.Rate == 0 and mist.Texture.Transparency < 1)
+task.wait(1)
+for _, b in bolts do assert(not b.Enabled, "reduced motion stops lightning") end
+root.CFrame = CFrame.new(mist.Position + Vector3.zAxis * 200)
+graded.reducedCameraMotion = false
+settings.apply(graded)
+assert(not fog.Enabled and not bolts[1].Enabled, "far storm disabled")
 local target = fx:FindFirstChild("Crystal CavesEffect") :: BasePart
 root.CFrame = CFrame.new(target.Position + Vector3.new(0, -16, 0))
 local changed = table.clone(old)

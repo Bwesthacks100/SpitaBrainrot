@@ -225,6 +225,10 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
       panel.Size = Vector3.new(wall.Size.Z, wall.Size.Y, panel.Size.Z)
       panel.CFrame = CFrame.lookAlong(at, outward)
       panel:SetAttribute("SourceModelId", dressing.PanelModel)
+      -- Cool the white brick and weathering together so the sunlit face retains contrast.
+      for _, layer in panel:GetChildren() do
+       if layer:IsA("Decal") then layer.Color3 = Color3.fromRGB(74, 108, 158) end
+      end
       panel.Parent = panels
      end
     end
