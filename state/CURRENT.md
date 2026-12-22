@@ -1,7 +1,7 @@
 # Current handoff
 
-Main holds the shops (PR #2), Frozen Wasteland / Golden Kingdom (PR #3) and Lava Canyon (PR #4). This branch (ASK-37, PR #5) restyles Crystal Caves only: 11 overlapping copies of Ice Cave Entrance 108938727946471 form one ice cave tunnel over the whole walkway, from behind the start sign to the zone end, over a flat Ice wall (5533397292) floor surface. The walkway is clear to 15 studs, every part is non-interactive, and the zone's collision walls render invisible with their collision unchanged (`TunnelHidesWalls`). Spits pass through the roof unchanged, and a spit crossing it blows a 9-stud hole with a burst that heals after 12 s (at most 4 open; `server/TunnelBreach`, `client/TunnelBreachFx`, `Config.TunnelBreach`). Tuning: `Config.ZoneDressing["Crystal Caves"]`.
+Main aeb8c57 includes the shops and the Frozen Wasteland, Golden Kingdom, Lava Canyon and Crystal Caves restyles. ASK-38 changes Cloud Kingdom only. Each wall has two grounded, tinted Scary Wall panels. A single Black Brick Wall overlay covers the floor. The storm uses local beams and particles, and reduced motion leaves static mist.
 
-Evidence: TESTS.md T-058, screenshots in docs/screenshots/ask-37. Audit: docs/ZONE-ASSET-AUDIT.md T-058 (rights unverified). The oversized Realistic snow sheet is removed from Crystal Caves (agent_reco's decision).
+Tuning lives in `Config.ZoneDressing["Cloud Kingdom"]` and `Config.ZoneLightning`. See `state/TESTS.md` T-059, the five Play captures in `docs/screenshots/ask-38`, and the ASK-38 asset audit in `docs/ZONE-ASSET-AUDIT.md`. Rights remain unverified, particularly the fog texture.
 
-Next action: get PR #5 reviewed and merged (agent_reco to confirm invisible collision walls), then ask agent_reco which zone is next. Not done: published DataStore rejoin, durable trade recovery, device checks. No publishing, purchases or access changes without approval.
+Await office review before the final push and PR against main. Give Pam the PR URL, local build path and SHA-256. No publication, upload, purchase or access changes.
