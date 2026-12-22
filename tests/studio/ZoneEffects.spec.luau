@@ -13,13 +13,14 @@ for _, part in fx:GetChildren() do
 	assert(part:IsA("BasePart") and not part.CanCollide and not part.CanTouch and not part.CanQuery)
 	local emitter = part:FindFirstChildOfClass("ParticleEmitter")
 	if part == snow then
-		assert(emitter and emitter.Rate <= 16 and emitter.Lifetime.Max <= 10, "capped snow")
+		assert(emitter and emitter.Rate <= 48 and emitter.Lifetime.Max <= 10, "capped snow")
 	else
 		assert(emitter and emitter.Rate <= 8 and emitter.Lifetime.Max <= 1.5 and part.Position.Y > 14)
+		totalRate += emitter.Rate
 	end
-	totalRate += emitter.Rate
 end
-assert(totalRate <= 96, "aggregate rate")
+-- The other 26 emitters stay within their earlier budget; the zone snow is capped separately above.
+assert(totalRate <= 80, "aggregate rate")
 -- Snow Particles (Realistic) 243533538: one box over the Frozen Wasteland zone only, source texture and size.
 local frozen
 for _, z in workspace.Alley.Zones:GetChildren() do if z:GetAttribute("Theme") == "Frozen Wasteland" then frozen = z end end
@@ -43,7 +44,7 @@ local prior = root.CFrame
 root.CFrame = CFrame.new(snow.Position)
 local graded = table.clone(old)
 graded.reducedCameraMotion = false
-for level, rate in { 4, 8, 16 } do
+for level, rate in { 12, 24, 48 } do
 	graded.graphics = level
 	settings.apply(graded)
 	assert(flakes.Rate == rate and flakes.Enabled, "snow rate at graphics " .. level)

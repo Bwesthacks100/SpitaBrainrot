@@ -24,6 +24,7 @@ PR: https://github.com/Bwesthacks100/SpitaBrainrot/pull/3 (open, reported to Pam
 - The snow names agent_reco listed are separate assets (16069327423, 15508125361, 16164235601, 15353654638), not in 11687409605. At agent_reco's follow-up the three snow assets were added on top of the floor and outside the walls.
 
 ## In progress
+- Snow rate tripled to 12/24/48 per second by graphics level (agent_reco via Pam); spec and Node test updated.
 - Waiting for PR #2 (shops) to merge; main is still 8921102. Pam will ping. Trial merge conflicts in docs/ZONE-ASSET-AUDIT.md, state/CURRENT.md, state/TESTS.md and tests/node/run.js (append-at-end); WorldBuilder.luau and Config.luau merge cleanly.
 
 ## Exact next step

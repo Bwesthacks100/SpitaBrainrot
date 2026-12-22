@@ -2189,7 +2189,8 @@ test('zone snow: rate per graphics level, and no spread or acceleration along th
   const num = (k) => Number(block.match(new RegExp(`\\b${k} = ([\\d.]+),`))[1]);
   const rates = block.match(/Rates = \{ ([\d, ]+) \}/)[1].split(',').map(Number);
   assert.strictEqual(rates.length, 3, 'one rate per graphics level');
-  assert.ok(rates.every((r, i) => r > 0 && r <= 16 && (i === 0 || r >= rates[i - 1])), 'low, rising with graphics');
+  assert.deepStrictEqual(rates, [12, 24, 48], 'tripled rates per graphics level (agent_reco)');
+  assert.ok(rates.every((r, i) => r > 0 && r <= 48 && (i === 0 || r >= rates[i - 1])), 'bounded, rising with graphics');
   assert.ok(num('LifeMax') <= 10 && num('SpeedMax') <= 4 && num('SpreadAcross') <= 50, 'bounded flakes');
   const fx = read('src/client/ZoneEffects.luau');
   assert.ok(/e\.SpreadAngle = Vector2\.new\(0, SNOW\.SpreadAcross\)/.test(fx), 'no spread along the alley (SpreadAngle.X is world Z for a downward emitter)');
