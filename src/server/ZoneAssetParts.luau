@@ -425,6 +425,37 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
    end
   end
  end
+ -- Ice wall tiles as the walking floor. Mesh X runs along the alley and Z across; only its -Y face is
+ -- modelled, so it faces up, squashed to FloorTileRelief just above the zone floor. Non-colliding: players
+ -- walk on the flat real floor beneath, and the relief is too low to hide their feet.
+ local tileModel = dressing and dressing.FloorTileModel
+ if tileModel then
+  local tiles = Instance.new("Folder")
+  tiles.Name = "FloorTiles"
+  tiles.Parent = group
+  local floor = zoneFolder:FindFirstChild("Floor")
+  local floorTop = if floor and floor:IsA("BasePart") then floor.Position.Y + floor.Size.Y / 2 else 1.04
+  local probe = cloneModel(tileModel)
+  local sample = probe and onlyPart(probe)
+  if sample and sample:IsA("MeshPart") then
+   local width, relief = dressing.FloorTileWidth, dressing.FloorTileRelief
+   local count = math.max(1, math.floor(span / (width * sample.MeshSize.X / sample.MeshSize.Z) + 0.5))
+   local length = span / count
+   for i = 1, count do
+    local source = if i == 1 then probe else cloneModel(tileModel)
+    local tile = source and onlyPart(source)
+    if tile then
+     tile.Name = "FloorTile" .. i
+     tile.Size = Vector3.new(length, relief, width)
+     -- Mesh X along the alley, mesh -Y (the modelled face) up; just above the zone floor so they never fight.
+     local at = Vector3.new(0, floorTop + 0.005 + relief / 2, zMid + span / 2 - (i - 0.5) * length)
+     tile.CFrame = CFrame.fromMatrix(at, Vector3.zAxis, -Vector3.yAxis)
+     tile:SetAttribute("SourceModelId", tileModel)
+     tile.Parent = tiles
+    end
+   end
+  end
+ end
  -- A translucent shell of the moving floor's source part over each chase wall, its texture on both long
  -- faces; slightly larger than the wall, from below the ground to above the top. Collision stays with
  -- the unchanged wall; client/WaterMotion scrolls the textures (MovingTexture).

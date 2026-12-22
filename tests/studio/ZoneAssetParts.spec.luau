@@ -450,8 +450,34 @@ for _, wall in crystal:GetChildren() do
  end
 end
 assert(caveWalls == 20, "twenty crystal walls")
+-- Ice wall (5533397292) floor tiles over the whole walking floor: modelled face up, low relief on the floor,
+-- wider than the walkway, end to end; players walk on the flat real floor beneath (collidable rays find it).
+local tileLength = 0
+for _, tile in caveVisuals.FloorTiles:GetChildren() do
+ assert(tile:IsA("MeshPart") and tile:GetAttribute("SourceModelId") == cave.FloorTileModel, tile:GetFullName())
+ assert(tile.CFrame.UpVector.Y < -0.999 and math.abs(tile.CFrame.LookVector.X) > 0.999, tile.Name .. " lies flat, modelled face up, along the alley")
+ assert(tile.Size.Z >= halfWalk * 2 and math.abs(tile.Position.X) < 0.01, tile.Name .. " spans the walkway")
+ assert(tile.Position.Y - tile.Size.Y / 2 >= caveTop and tile.Position.Y + tile.Size.Y / 2 <= caveTop + cave.FloorTileRelief + 0.01 and cave.FloorTileRelief <= 0.5, tile.Name .. " is low on the floor")
+ assert(math.abs(tile.Position.Z - caveZ) + tile.Size.X / 2 <= caveLen / 2 + 0.01, tile.Name .. " stays in the zone")
+ tileLength += tile.Size.X
+end
+assert(#caveVisuals.FloorTiles:GetChildren() >= 1 and math.abs(tileLength - caveLen) < 0.01, "ice tiles cover the walking floor end to end")
+local solid = RaycastParams.new()
+solid.RespectCanCollide = true
+solid.FilterType = Enum.RaycastFilterType.Exclude
+local bodies = {}
+for _, plr in game.Players:GetPlayers() do if plr.Character then table.insert(bodies, plr.Character) end end
+solid.FilterDescendantsInstances = bodies
+for z = caveStart - 1, caveEnd + 1, -7 do
+ for _, x in {-11.5, -6, 0, 6, 11.5} do
+  local hit = workspace:Raycast(Vector3.new(x, 10, z), Vector3.new(0, -20, 0), solid)
+  -- The alley's own floor (or a distance marker strip on it), never anything from the zone.
+  local flat = hit and (hit.Instance == workspace.Alley.Floor and math.abs(hit.Position.Y - 1) < 0.01 or string.match(hit.Instance.Name, "^Marker_") and hit.Instance.Parent == workspace.Alley and hit.Position.Y <= 1.11)
+  assert(flat, ("the walking surface at x=%.1f z=%.1f is %s"):format(x, z, hit and hit.Instance:GetFullName() or "missing"))
+ end
+end
 -- The start sign stays in front of the cave mouth.
 assert(crystal.Gate.Position.Z - crystal.Gate.Size.Z / 2 >= caveStart - 1, "the sign stands at the zone start")
-assert(partCount == 1402, "Unexpected visual part count " .. partCount)
+assert(partCount == 1406, "Unexpected visual part count " .. partCount)
 print("ZoneAssetParts structural PASS: " .. partCount .. " anchored, noninteractive visual parts (" .. tunnelParts .. " in the ice tunnel)")
 return partCount

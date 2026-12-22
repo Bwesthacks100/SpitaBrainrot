@@ -761,6 +761,12 @@ Config.ZoneDressing = {
 		TunnelOverlap = 0.15, -- at least this fraction of the walls' and roof's shared length overlaps the next copy
 		TunnelGap = 1.5, -- studs from the start sign to the first copy, and from the last copy to the zone end
 		TunnelClearHeight = 15, -- studs above the floor kept clear across the walkway (running and jumping)
+		-- Ice wall (FloorTileModel) tiles over the whole walking floor, modelled face up: its relief squashed to
+		-- FloorTileRelief studs on the zone floor, FloorTileWidth across (its jagged edge under the ice walls),
+		-- whole tiles end to end in the mesh's own length-to-width ratio. Players walk on the real floor beneath.
+		FloorTileModel = "5533397292",
+		FloorTileWidth = 28,
+		FloorTileRelief = 0.3,
 	},
 }
 -- Gold stars (gold star mesh 13600935004) floating above a zone's walkway, made and spun on the client

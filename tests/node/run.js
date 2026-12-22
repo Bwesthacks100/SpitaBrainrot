@@ -2162,7 +2162,7 @@ test('cleaned zone models: allowlisted classes, static parts, provenance, and ev
   const dressing = cfg.slice(cfg.indexOf('Config.ZoneDressing = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.ZoneDressing = {')));
   const placed = [...new Set([
     ...[...read('src/server/ZoneAssetParts.luau').matchAll(/\{id = "(\d+)"/g)].map((m) => m[1]),
-    ...[...dressing.matchAll(/(?:\bId|\bWallModel|RockWallModel|FloorModel|FloorSnow|TunnelModel) = "(\d+)"/g)].map((m) => m[1]),
+    ...[...dressing.matchAll(/(?:\bId|\bWallModel|RockWallModel|FloorModel|FloorSnow|TunnelModel|FloorTileModel) = "(\d+)"/g)].map((m) => m[1]),
     ...[...cfg.slice(cfg.indexOf('Config.ZoneStars = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.ZoneStars = {'))).matchAll(/\bId = "(\d+)"/g)].map((m) => m[1]),
   ])];
   assert.deepStrictEqual(placed.sort(), files.map((f) => f.replace('.rbxmx', '')).sort());
@@ -2251,6 +2251,8 @@ test('Crystal Caves tunnel: tuning in Config, the cave model only, and hidden wa
   const skip = [...block.match(/TunnelSkip = \{ ([^}]*) \}/)[1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
   assert.ok(skip.includes('CavernBack') && skip.includes('CaveFloor'), 'the closed back wall and the floor never go into the tunnel');
   assert.ok(num('TunnelInset') >= 0 && num('TunnelOverlap') > 0 && num('TunnelOverlap') < 1 && num('TunnelGap') >= 1 && num('TunnelClearHeight') >= 13, 'bounded tuning');
+  // The Ice wall floor: low relief only (players walk on the real floor), at least the walkway's width.
+  assert.ok(/\n\t\tFloorTileModel = "5533397292",/.test(block) && num('FloorTileRelief') > 0 && num('FloorTileRelief') <= 0.5 && num('FloorTileWidth') >= 24, 'ice wall floor tuning');
   // The hidden walls change their look only: nothing in the hide step writes collision, query, size or position.
   const src = read('src/server/ZoneAssetParts.luau');
   const hide = src.match(/if dressing\.TunnelHidesWalls then([\s\S]*?)\n   end\n/)[1];
