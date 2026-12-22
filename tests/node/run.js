@@ -2162,7 +2162,7 @@ test('cleaned zone models: allowlisted classes, static parts, provenance, and ev
   const dressing = cfg.slice(cfg.indexOf('Config.ZoneDressing = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.ZoneDressing = {')));
   const placed = [...new Set([
     ...[...read('src/server/ZoneAssetParts.luau').matchAll(/\{id = "(\d+)"/g)].map((m) => m[1]),
-    ...[...dressing.matchAll(/(?:\bId|\bWallModel|RockWallModel|PanelModel|FloorModel|FloorSnow|TunnelModel|FloorTileModel) = "(\d+)"/g)].map((m) => m[1]),
+    ...[...dressing.matchAll(/(?:\bId|\bWallModel|RockWallModel|PanelModel|FloorModel|FloorSnow|TunnelModel|FloorTileModel|StandModel|WallTopModel|BrickFloorModel|WallSkinModel|CloudModel) = "(\d+)"/g)].map((m) => m[1]),
     ...[...cfg.slice(cfg.indexOf('Config.ZoneStars = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.ZoneStars = {'))).matchAll(/\bId = "(\d+)"/g)].map((m) => m[1]),
   ])];
   assert.deepStrictEqual(placed.sort(), files.map((f) => f.replace('.rbxmx', '')).sort());
@@ -2256,6 +2256,41 @@ test('Cloud Kingdom: two panel faces per wall, one floor and local-only effects 
   const fx = read('src/client/CloudLightning.luau');
   assert.ok(!/FireServer|\.Touched|:TakeDamage|Lighting|PointLight|ScreenGui|CurrentCamera/.test(fx));
   assert.ok(!/\["Cloud Kingdom"\]/.test(read('src/client/ZoneEffects.luau')), 'no old off-lane emitters');
+});
+
+test('Candy Valley: the six supplied IDs, bounded tuning, static models and no particles', () => {
+  const cfg = read('src/shared/Config.luau');
+  const start = cfg.indexOf('\t["Candy Valley"] = {', cfg.indexOf('Config.ZoneDressing = {'));
+  const block = cfg.slice(start, cfg.indexOf('\n\t},', start));
+  const num = (k) => Number(block.match(new RegExp(`\\n\\t\\t${k} = ([\\d.]+),`))[1]);
+  const id = (k) => block.match(new RegExp(`\\n\\t\\t${k} = "(\\d+)",`))[1];
+  assert.deepStrictEqual(['StandModel', 'WallTopModel', 'BrickFloorModel', 'WallSkinModel', 'CloudModel', 'SkySource'].map(id),
+    ['1912827351', '5665068710', '423398288', '1262979664', '14450337905', '142465452']);
+  assert.ok(/\n\t\tSkyTexture = "rbxassetid:\/\/140877448",/.test(block), 'the skybox image');
+  // Big pads that barely overhang the walkway; stands outside the 30-stud sign and the pads' outer edge
+  // (12 - reach + 6.82 * scale); clouds over the sign (top 21.5) and the camera; the canopy above every spit.
+  const flight = cfg.slice(cfg.indexOf('Config.Flight = {'), cfg.indexOf('\n}', cfg.indexOf('Config.Flight = {')));
+  const apex = Number(flight.match(/ApexMax = (\d+)/)[1]), ball = Number(flight.match(/BallSize = (\d+)/)[1]);
+  assert.ok(num('WallTopScale') >= 1.5 && num('WallTopReach') <= 2 && num('WallTopBase') >= 14.6, 'big pads on the rim');
+  assert.ok(num('StandInner') > 15 && num('StandInner') > 12 - num('WallTopReach') + 6.82 * num('WallTopScale'), 'stands clear of the sign and pads');
+  assert.ok(num('StandHeight') > 14 && num('StandAt') >= 1, 'stands rise above the walls just past the gate');
+  assert.ok(num('CloudBottom') >= 31.5 && num('SkyHeight') - 0.5 > apex + ball, 'clouds and sky stay high');
+  assert.ok(num('BrickFloorScale') > 0 && num('WallSkinTile') > 0);
+  // The cleaned files: stand meshes keep a saved InitialSize; the cloud is a file mesh on a plain part.
+  const stand = read('assets/zone-models/1912827351.rbxmx');
+  assert.strictEqual((stand.match(/<Item class="MeshPart"/g) || []).length, 12);
+  assert.strictEqual((stand.match(/<Vector3 name="InitialSize">/g) || []).length, 14, 'twelve meshes and two unions keep their size');
+  assert.strictEqual((read('assets/zone-models/423398288.rbxmx').match(/<Item class="Part"/g) || []).length, 600);
+  assert.ok(read('assets/zone-models/1262979664.rbxmx').includes('22598391'));
+  const cloud = read('assets/zone-models/14450337905.rbxmx');
+  assert.ok(cloud.includes('8598110459') && cloud.includes('8598110514') && !/Accessory|Weld|Attachment/.test(cloud.split('-->')[1]));
+  // None of the sources has emitters, so the zone adds none, and the decor never touches gameplay.
+  assert.ok(!/Candy Valley/.test(read('src/client/ZoneEffects.luau')));
+  const src = read('src/server/ZoneAssetParts.luau');
+  const candy = src.slice(src.indexOf('local brickModel'), src.indexOf('local placements'));
+  assert.ok(!/Can(?:Collide|Query|Touch) = true(?!,)|Touched|Humanoid|ChaseService/.test(candy));
+  assert.ok(/sky\.Anchored, sky\.CanCollide, sky\.CanTouch, sky\.CanQuery = true, false, false, false/.test(candy));
+  assert.ok(!/Lighting|Instance\.new\("Sky"\)/.test(candy), 'the game sky is unchanged');
 });
 
 test('Cloud Kingdom: drifting fog is squashed vertically along the ground', () => {

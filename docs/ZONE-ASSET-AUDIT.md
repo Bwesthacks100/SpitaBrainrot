@@ -248,3 +248,28 @@ The two geometry containers were exported as RBXM and cleaned with `tools/rbxm_t
 | High | 0.60 s | 10 × 5 | 2 | 12 | 116 | 138 |
 
 One shared pulse, at most two in any second. No catch-up bursts. Peak alive uses one second of sparks, one impact pair and three seconds of mist at a steady level. Reduced motion or distance over 140 studs leaves only the static veil. All added parts are anchored with collision, touch and query disabled. These measures limit flashing and do not establish medical safety.
+
+## ASK-39 · Candy Valley restyle (2026-12-22)
+
+All six numeric IDs loaded in a separate, managed Studio baseplate on 2026-12-22, each into its own empty Model. No permission errors, zero scripts reported or removed, no particle emitters, no lights or sounds. Rights, provenance, dependency access and permission for redistribution or publication remain unverified for all six and every mesh, texture and decal they use. No purchase, upload, publication or Security change. `AssetService:CreateEditableMeshAsync` was refused ("no permission to load asset") for the stand's cone mesh and the cloud mesh, so their triangle counts come from the Creator Store summaries where one exists.
+
+| Creator Store asset | Creator and notes | Inspected contents and use |
+|---|---|---|
+| 1912827351 COTTON CANDY STAND | visionpsyche7, "A simple cotton candy stand!" | 5.0 × 14.3 × 4.9 model: 22 Parts, 12 MeshParts (EnhancedCone 785967755, saved InitialSize), 2 unions (112 + 188 triangles), 9 Sphere meshes, 65 decals (1912245387, 1912246578 "COTTON CANDY" sign on four sides, 1912247354), three 0.6-transparent Ice panes. Two copies scaled to 26 studs tall, inner edge 23 studs from the centre and 2 studs past the gate, outside the walls, the pads and the 30-stud sign. |
+| 5665068710 Cotton Candy Pads Obby Stage | fisxchlx, an obby stage of "pads designed to look like cotton candy", "Original model!" | Five 6.82 × 1.94 × 5.94 Head-mesh pads, pink 255/152/220 and blue 128/187/219, 4,230 triangles per the store summary (846 per pad). Scaled evenly by 1.8 (12.3 × 3.5 × 10.7), 11 per wall top in the source colour order, bottoms on the rim at y = 14.6, inner edge 2 studs over the walkway. |
+| 423398288 Candy floor | tile127, "Colorful Candy Floor" | 600 Slate blocks (40 models), 70 × 2.2 × 54, five colours, 99.4 % coverage. Scaled evenly by 2, flattened to 0.04 at the 1.055 overlay level, two copies along the zone cut to the 24 × 150 floor: 206 bricks. |
+| 1262979664 candy land with shop | birthday_dash, "come in there alot of things in here" (only the plate is in the asset) | One 512 × 0.4 × 512 pink Plastic plate (232/186/200), sprinkle decal 22598391 on Top. 24 skins, one per face of the 12 unchanged collision walls, 0.4 thick, full height from y = 0, decal re-applied as a 14-stud tiled Texture so the sprinkles stay round. Flat source, so no 3D depth to keep. |
+| 14450337905 Candy cloud | Anafaburro, "candy" | Hat Accessory: a 1-stud Handle with FileMesh 8598110459 and texture 8598110514, mesh 2.544 × 3.788 × 2.317 when inserted, 5,582 triangles per the store summary. The Handle was moved into a plain Model before export (Accessory, Weld, Attachment and values dropped). Three copies 22 studs tall over the walkway, bottoms at y = 34 (12.5 studs above the sign). |
+| 142465452 Cotton Candy Clouds Skybox/Backround | H3llXFIRE, "Yes, Cotton Candy Can Be In The Sky" | A Sky object with image 140877448 on all six faces, celestial bodies hidden, 3,000 stars. A Sky would change every zone's sky, so the image is a 180 × 150 canopy 150 studs above this zone only (above the 120-stud spit apex cap): an invisible part with the image stretched on its bottom and top faces. The image is not seamless, so it is not tiled. |
+
+The five geometry containers were exported as RBXM and cleaned with `tools/rbxm_to_rbxmx.py` into `assets/zone-models`. The floor file is 1.5 MB (600 parts) and the stand 0.29 MB. Every added part is anchored with collision, touch and query off, and nothing enters the walkway between y = 1.1 and 14.5 except the floor bricks at y ≤ 1.075.
+
+| Added in Candy Valley | Parts | Triangles |
+|---|---|---|
+| Floor bricks | 206 | 2,472 |
+| Wall skins | 24 | 288 |
+| Wall-top pads | 22 | about 18,600 (store summary) |
+| Stands (2) | 72 | 1,128 for blocks and unions, plus 24 cone meshes and 18 sphere meshes not readable |
+| Candy clouds (3) | 3 | 16,746 (store summary) |
+| Sky canopy | 1 | 12 (part invisible; two decals) |
+| Total | 328 (visual parts 1,413 → 1,741) | about 39,000 plus the stand meshes |

@@ -1,29 +1,27 @@
-# ASK-38 · Cloud Kingdom | Lightning · PR #6
+# ASK-39 · Candy Valley restyle · PR #7
 
-Task for agent_reco on agent-office-ask-38-pr-6-restyle-cloud-kingdom-lightning from verified main aeb8c57. Only Cloud Kingdom. No publication, purchase, upload or access changes.
+Task for agent_reco on agent-office-ask-39-candy-valley-zone-restyle-pr-7 from main 050b2ba. Only Candy Valley. No publication, purchase, upload or access changes.
 
 ## Done
-- d464698 Inspected all five IDs in an isolated Studio baseplate. Exported and converted both models, placed eight 0.3-stud panels and one uninterrupted floor, added server geometry and spit checks. npm test 320 passed.
-- c475786 Client-only shared pulse and mist, contrast tint and graphics tests. 322 Node tests passed. First Studio run passed server, gameplay and zone client specs. Added a regression for rapid motion toggles after reproducing a replay, fixed by cancelling the pulse envelope.
-- e2eb9fc Asset audit with source settings and budgets.
-- fd986fb Final checks passed, 322 Node tests and all 21 Studio specs. Five Play images shared and confirmed in browser Preview. See state/TESTS.md T-059.
-- 21d0a21 Wren review. Corrected the fog squash sign to -1.5, tested all keypoints and added a Node regression. Reproduced the original failure, then npm test passed 323/323.
-- 02b7881 Pushed the reviewed commits and the fog fix together. All 21 Studio specs passed on the rebuilt copy, including eight gameplay specs. Shared and browser-checked captures 6 and 7. See state/TESTS.md T-059 re-check.
-- No permission errors. Store titles for lightning reversed in brief, following numeric IDs. Fog explicitly uses someone else's texture. Rights unverified.
+- f9578c2 Inspected all six IDs in an isolated Studio baseplate (no permission errors, no scripts, no emitters). Exported five models through tools/rbxm_to_rbxmx.py. Config.ZoneDressing["Candy Valley"] plus runtime placement in src/server/ZoneAssetParts.luau: 2 stands, wall-top pads, brick floor, sprinkle wall skins, 3 candy clouds, sky canopy.
+- 599c8d6 Sky image stretched once per face (tiling showed seams). Candy Valley Studio spec (bounds, overlap query, lane rays, floor rays, spit arcs, flags, counts) and Node test. npm test 324/324.
+- Docs commit: all 21 Studio specs passed in Play on the build of 599c8d6 (ZoneAssetParts 1741, ShopModels 55952, eight gameplay specs 0 failures, two world and nine client specs). Five Play captures in docs/screenshots/ask-39, shared. Audit entry, state/TESTS.md T-060, state/CURRENT.md.
 
 ## Review and next step
-- 8b08eba Added fresh Play evidence. Wren approved the office re-check and the reviewed commit was pushed.
-- [PR #6](https://github.com/Bwesthacks100/SpitaBrainrot/pull/6) is open against main. Pam received the PR link, full build path and SHA-256.
-- Await merge or further PR feedback. No implementation work outstanding.
+- The office review passed for d9f0516. PR #7 opened against main; Pam gets the PR link, the build path and the SHA-256 below.
+- Await merge or PR feedback. No implementation work outstanding.
 
 ## Decisions
-No pending decisions. Use IDs as supplied, reduced motion disables lightning and keeps static mist.
+- 142465452 is a Sky object (one image, 140877448, on all six faces), not a model. A Sky would change every zone's sky, so it is drawn as a zone-only canopy 150 studs up (above the 120-stud spit apex cap). agent_reco can ask for a real sky swap instead.
+- 14450337905 is a hat accessory (FileMesh on a 1-stud handle). The handle was moved into a plain Model before export; the published mesh size (2.544 × 3.788 × 2.317) is in Config.
+- 1262979664 is a flat 512 × 0.4 × 512 plate with one decal, so the wall skins keep its 0.4 thickness; the decal becomes a 14-stud tiled Texture so the sprinkles aren't squashed.
+- None of the assets has particles, so no emitters were added.
 
 ## How to test
-Run npm test and python3 tools/build_place.py. Launch build/SpitABrainrot.rbxlx in a separate managed Studio. Play, require ZoneAssetPartsSpec and ShopModelsSpec on server, then require and call Chase, Launch, Economy, Interface, Progression, Social, Events and Store specs. Run ZoneEffects, WaterMotion, ShopIdle and TunnelBreachFx client specs verbatim. Check entrance, interior, sky, low graphics and reduced motion, share captures and inspect in browser.
+Run npm test and python3 tools/build_place.py. Launch build/SpitABrainrot.rbxlx in a separate managed Studio. Play, require ZoneAssetPartsSpec and ShopModelsSpec on server, then require and call Chase, Launch, Economy, Interface, Progression, Social, Events and Store specs. Run ZoneEffects, WaterMotion, ShopIdle and TunnelBreachFx client specs. Check the Candy Valley entrance, interior, end and sky.
 
 ## Verified build
 
-`/home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-38-pr-6-restyle-cloud-kingdom-lightning/build/SpitABrainrot.rbxlx`
+`/home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-39-candy-valley-zone-restyle-pr-7/build/SpitABrainrot.rbxlx`
 
-SHA-256 `2c3560403dbe2a43316b2286aed32053fd749ee3b242247a56c10216d8bb351f`
+SHA-256 `8f8e26654c0d41f4066f765bb71fdc6f325dd7662a4352e928e6551ae5e259e6` (5,009,414 bytes, identical to the tested copy)

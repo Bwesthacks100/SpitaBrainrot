@@ -2,6 +2,7 @@
 -- Run after the world is built (live server, or WorldBuilder.build() in edit):
 -- require(game.ServerScriptService.ZoneAssetPartsSpec) -> part count, or an error naming the first failure.
 local required = {
+ ["Candy Valley"] = {"1912827351", "5665068710", "423398288", "1262979664", "14450337905", "142465452"},
  ["Cloud Kingdom"] = {"9371680959", "101651862787665"},
  ["Lava Canyon"] = {"11687389472", "12656184355", "3108354047", "11687402067", "144047304"},
  ["Crystal Caves"] = {"11687409605", "5533397292", "16069327423", "108938727946471"},
@@ -605,6 +606,139 @@ for _, z in {centre, centre - length} do
  end
  assert((previous - target).Magnitude < 0.001)
 end
-assert(partCount == 1413, "Unexpected visual part count " .. partCount)
+-- Candy Valley: two entrance stands, wall-top pads, a brick floor, sprinkle skins on unchanged walls, candy
+-- clouds and a sky canopy. The walkway stays clear, the collision floor flat, and spits meet nothing.
+local candy
+for _, zone in workspace.Alley.Zones:GetChildren() do
+ if zone:GetAttribute("Theme") == "Candy Valley" then candy = zone end
+end
+local sweets = require(game.ReplicatedStorage.Shared.Config).ZoneDressing["Candy Valley"]
+local flight = require(game.ReplicatedStorage.Shared.Config).Flight
+local cv = candy.ImportedStaticVisuals
+local cLen, cMid = candy.Floor.Size.Z, candy.Floor.Position.Z
+local cStart, cEnd = cMid + cLen / 2, cMid - cLen / 2
+assert(cLen == 150 and math.abs(candy.Gate.Position.Z - cStart) < 0.01, "candy zone and sign")
+-- Twelve unchanged collision walls, each with a sprinkle skin on both faces: full height from below the
+-- ground, the plate's 0.4-stud thickness, its image tiled on the face turned away from the wall.
+local cWalls = 0
+for _, wall in candy:GetChildren() do
+ if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
+  cWalls += 1
+  assert(wall.CanCollide and wall.CanQuery and wall.Anchored and wall.Transparency == 0 and (wall.Size - Vector3.new(2, 14, 25)).Magnitude < 1e-3 and math.abs(wall.Position.X) == 13 and wall.Position.Y == 7, wall.Name .. " is unchanged")
+  for _, normal in {-1, 1} do
+   local skin = cv.CandyWalls[wall.Name .. (if normal == 1 then "Right" else "Left")]
+   assert(skin.CFrame.UpVector:Dot(Vector3.xAxis * normal) > 0.999 and math.abs(skin.CFrame.RightVector.Z) > 0.999, skin.Name .. " faces away from the wall, along it")
+   assert((skin.Size - Vector3.new(wall.Size.Z, 0.4, 14)).Magnitude < 1e-3 and math.abs(skin.Position.Z - wall.Position.Z) < 1e-3, skin.Name .. " covers the wall")
+   assert(math.abs(skin.Position.Y - 7) < 1e-3, skin.Name .. " stands from y = 0 (below the floor) to the wall top")
+   assert(math.abs(skin.Position.X) - 0.2 >= 11.59 and math.abs(skin.Position.X) + 0.2 <= 14.41, skin.Name .. " hugs the wall, centre lane clear")
+   local tex = skin:FindFirstChildOfClass("Texture")
+   assert(tex and tex.Face == Enum.NormalId.Top and tex.Texture == "rbxassetid://22598391" and tex.StudsPerTileU == sweets.WallSkinTile and not skin:FindFirstChildOfClass("Decal"), skin.Name .. " tiled sprinkles")
+  end
+ end
+end
+assert(cWalls == 12 and #cv.CandyWalls:GetChildren() == 24, "twenty-four skins on twelve walls")
+-- Brick floor: flat at the overlay level, inside the walking floor, wall to wall and end to end.
+local bricks = cv.CandyFloor:GetChildren()
+local bLo, bHi = Vector3.new(math.huge, 0, math.huge), Vector3.new(-math.huge, 0, -math.huge)
+for _, b in bricks do
+ assert(b:IsA("Part") and math.abs(b.Size.Y - 0.04) < 1e-4 and math.abs(b.Position.Y - 1.055) < 1e-4 and b.CFrame.UpVector.Y > 0.9999, b:GetFullName() .. " lies flat")
+ assert(math.abs(b.Position.X) + b.Size.X / 2 <= 12.001 and math.abs(b.Position.Z - cMid) + b.Size.Z / 2 <= cLen / 2 + 0.001, b:GetFullName() .. " stays on the walking floor")
+ bLo = bLo:Min(b.Position - b.Size / 2)
+ bHi = bHi:Max(b.Position + b.Size / 2)
+end
+assert(math.abs(bLo.X + 12) < 1e-3 and math.abs(bHi.X - 12) < 1e-3 and math.abs(bLo.Z - cEnd) < 1e-3 and math.abs(bHi.Z - cStart) < 1e-3, "bricks reach both walls and both ends")
+local covered, samples = 0, 0
+for z = cEnd + 0.25, cStart - 0.25, 0.5 do
+ for x = -11.75, 11.75, 0.5 do
+  samples += 1
+  for _, b in bricks do
+   local d = Vector3.new(x, 1.055, z) - b.Position
+   if math.abs(d.X) <= b.Size.X / 2 and math.abs(d.Z) <= b.Size.Z / 2 then covered += 1 break end
+  end
+ end
+end
+assert(covered / samples >= 0.99, ("bricks cover %.1f%% of the floor"):format(100 * covered / samples))
+-- Wall-top pads: big, on the rim above head height, at most WallTopReach over the walkway, end to end on both
+-- sides and at least a stud clear of the gate posts at either end.
+local padZ, padOuter = {[-1] = {}, [1] = {}}, 0
+for _, pad in cv.WallTopPads:GetChildren() do
+ local inner = math.abs(pad.Position.X) - pad.Size.X / 2
+ assert(pad:FindFirstChildOfClass("SpecialMesh") and pad.Size.X >= 12 and pad.Size.Y >= 3.4, pad.Name .. " is big")
+ assert(inner >= 12 - sweets.WallTopReach - 1e-3 and inner < 12 and sweets.WallTopReach <= 2, pad.Name .. " barely overhangs the walkway")
+ assert(pad.Position.Y - pad.Size.Y / 2 >= 14.6 - 1e-3, pad.Name .. " sits on the rim")
+ assert(math.abs(pad.Position.Z - cMid) + pad.Size.Z / 2 <= cLen / 2 - 1, pad.Name .. " clears the gate posts")
+ padOuter = math.max(padOuter, inner + pad.Size.X)
+ table.insert(padZ[math.sign(pad.Position.X)], pad.Position.Z)
+end
+for _, side in {-1, 1} do
+ table.sort(padZ[side])
+ assert(#padZ[side] == 11 and padZ[side][1] - cEnd < 7 and cStart - padZ[side][11] < 7, "pads line the whole wall top")
+end
+-- Entrance stands: full height on the ground just past the gate, outside the walls, the pads and the sign.
+local gateHalf = candy.Gate.Size.X / 2
+assert(padOuter < sweets.StandInner and gateHalf < sweets.StandInner, "pads and sign end before the stands")
+for _, side in {-1, 1} do
+ local stand = cv["CandyStand_" .. side]
+ local _, size = stand:GetBoundingBox()
+ assert(math.abs(size.Y - sweets.StandHeight) < 0.01, "stand height")
+ local lo, hi = cornerExtent(partsOf(stand))
+ assert(math.sign(lo.X + hi.X) == side and math.min(math.abs(lo.X), math.abs(hi.X)) >= sweets.StandInner - 0.01, "stand " .. side .. " is outside the lane, pads and sign")
+ assert(hi.Z <= cStart - sweets.StandAt + 0.01 and lo.Z >= cStart - 15, "stand " .. side .. " is just past the gate")
+ assert(math.abs(lo.Y - 1) < 0.05, "stand " .. side .. " stands on the ground")
+end
+-- Candy clouds above the walkway, high over players, the sign and the usual camera; the sky canopy above the
+-- highest any spit flies, over this zone only.
+for i, cloud in cv.CandyClouds:GetChildren() do
+ local mesh = cloud:FindFirstChildOfClass("SpecialMesh")
+ assert(mesh and (mesh.Scale * sweets.CloudMeshSize - cloud.Size).Magnitude < 1e-3, cloud.Name .. " part matches the drawn mesh")
+ assert(cloud.Position.Y - cloud.Size.Y / 2 >= sweets.CloudBottom - 0.01 and sweets.CloudBottom >= candy.Gate.Position.Y + candy.Gate.Size.Y / 2 + 10, cloud.Name .. " floats high")
+ assert(math.abs(cloud.Position.X) <= 12 and math.abs(cloud.Position.Z - cMid) < cLen / 2, cloud.Name .. " is over the walkway")
+end
+assert(#cv.CandyClouds:GetChildren() == #sweets.CloudAt, "candy clouds")
+local canopy = cv.CandySky
+assert(canopy.Transparency == 1 and canopy.Position.Y - canopy.Size.Y / 2 > flight.ApexMax + flight.BallSize and canopy.Size.Z == cLen and canopy.Position.Z == cMid, "sky canopy over the zone, above every spit")
+local images = 0
+for _, d in canopy:GetChildren() do
+ if d:IsA("Decal") and d.Texture == sweets.SkyTexture then images += 1 end
+end
+assert(images == 2, "sky image on both faces")
+-- Decor is invisible to queries, so prove the walkway by bounds: nothing but the floor bricks enters the space
+-- players and the chase use (across the lane, from just above the floor to above the walls).
+for _, p in cv:GetDescendants() do
+ if p:IsA("BasePart") and not p:IsDescendantOf(cv.CandyFloor) then
+  local lo, hi = cornerExtent({p})
+  local inside = hi.X > -11.5 and lo.X < 11.5 and hi.Y > 1.1 and lo.Y < 14.5 and hi.Z > cEnd and lo.Z < cStart
+  assert(not inside, p:GetFullName() .. " enters the candy walkway")
+ end
+end
+local cOverlap = OverlapParams.new()
+cOverlap.FilterDescendantsInstances = bodies
+assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, cMid), Vector3.new(23, 12.5, cLen - 0.2), cOverlap) == 0, "candy walkway blocked")
+local cRays = RaycastParams.new()
+cRays.FilterDescendantsInstances = bodies
+for _, x in {-11.5, -6, 0, 6, 11.5} do
+ for _, y in {1.25, 2, 4, 8, 12} do
+  local hit = workspace:Raycast(Vector3.new(x, y, cStart - 0.1), Vector3.new(0, 0, 0.2 - cLen), cRays)
+  assert(not hit, ("candy lane ray at x=%.1f y=%.2f hits %s"):format(x, y, hit and hit.Instance:GetFullName() or ""))
+ end
+ for z = cEnd + 1, cStart - 1, 2 do
+  local hit = workspace:Raycast(Vector3.new(x, 10, z), -20 * Vector3.yAxis, solid)
+  assert(hit and hit.Instance.Parent == workspace.Alley and hit.Position.Y <= 1.11 and hit.Position.Y >= 0.99, "flat candy collision floor")
+ end
+end
+-- Spits landing in the zone and flying beyond it: no ray or spit-sized overlap meets any candy decor.
+local sweetRays, sweetLane = RaycastParams.new(), OverlapParams.new()
+sweetRays.FilterType, sweetLane.FilterType = Enum.RaycastFilterType.Include, Enum.RaycastFilterType.Include
+sweetRays.FilterDescendantsInstances, sweetLane.FilterDescendantsInstances = {cv}, {cv}
+for _, z in {cMid, cEnd - 200} do
+ local target, previous = Vector3.new(2, 1, z), spitFrom
+ for step = 1, 500 do
+  local point = LaunchMath.arcPoint(spitFrom, target, LaunchMath.apexHeight(-z), step / 500)
+  assert(not workspace:Raycast(previous, point - previous, sweetRays), "candy spit ray")
+  assert(#workspace:GetPartBoundsInRadius(point, ballSize, sweetLane) == 0, "candy spit overlap")
+  previous = point
+ end
+end
+assert(partCount == 1741, "Unexpected visual part count " .. partCount)
 print("ZoneAssetParts structural PASS: " .. partCount .. " anchored, noninteractive visual parts (" .. tunnelParts .. " in the ice tunnel)")
 return partCount
