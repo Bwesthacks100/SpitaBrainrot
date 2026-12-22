@@ -176,3 +176,39 @@ Screenshots (HUD hidden): `docs/screenshots/ask-37/1-entrance-sign.png`, `2-insi
 **Ice wall floor (agent_reco via Pam, 2026-12-21).** Ice wall 5533397292 (EnzoHorizon; the cleaned `.rbxmx` already used for Frozen Wasteland's wall skins; one Ice MeshPart, mesh 5533245667, 50 x 6.1 x 23.9 mesh units, only its -Y face modelled, jagged edge at -Z; nothing re-exported) is now the walking floor surface through the whole Crystal Caves tunnel (`FloorTiles`, `FloorTileModel`). There are 4 tiles, each 62.5 x 28 studs, modelled face up, mesh X along the alley. They keep the mesh's own length-to-width ratio and are stretched only along the alley (x 1.07) so whole tiles cover the 250-stud floor end to end. They are 28 wide so the jagged edge tucks under the ice walls, outside the 24-stud walkway. The relief is squashed to 0.3 studs, from 0.005 above the zone floor (y 1.045 to 1.345), so it reads as flat, smooth ice. The tiles are anchored with CanCollide/CanTouch/CanQuery off; players walk on the unchanged, flat alley floor (y 1.0), and their feet sink at most about 0.35 studs into the ice. Side effects: the zone's distance marker strips (y 1.0-1.1) sit mostly under the ice and show only as faint lines in its dips (Frozen Wasteland's 0.4-stud snow layer already covers its markers the same way). The tiles also hide most of the oversized snow sheet inside the tunnel (removed afterwards, below). Measured render cost, camera inside the tunnel: the 4 tiles about 2,000 triangles and 1 draw call; the tunnel about 16,800 triangles and 57 draw calls of a 54,200-triangle, 98-draw-call frame. Screenshots: `6-ice-floor-inside.png`, `7-ice-floor-low-angle.jpg`, `8-ice-floor-entrance.png`.
 
 **Snow sheet removed (agent_reco via Pam, 2026-12-21).** Realistic snow 16164235601 is dropped from Crystal Caves' recipe list (`assetIds["Crystal Caves"]` in `src/server/ZoneAssetParts.luau`), so its two 12-stud copies at x = ±30, each drawing a sheet hundreds of studs wide (mesh 8886220386 without InitialSize), are gone. The Ice Wall floor shows through the whole tunnel and the ground around the zone is the plain grass again. With one fewer recipe, the three remaining Crystal Caves recipe copies (Ice Wall 11687409605, ice wall 5533397292, Snow 16069327423, outside the walls) sit a few studs further apart along the zone. Frozen Wasteland's properly sized FloorSnow and patches from the cleaned `16164235601.rbxmx` are unchanged. Screenshots: `9-no-snow-sheet-inside.png`, `10-no-snow-sheet-overview.png`.
+
+**Spits through the roof and the roof breach (agent_reco via Pam, 2026-12-21).**
+
+*Spits pass through.* A spit's flight is computed, not simulated. The server works out distance, landing and flight time (`ShotLogic`, `LaunchMath`), and every client draws an anchored, non-colliding, non-queryable, non-touching ball along `LaunchMath.arcPoint`. Nothing on the spit path raycasts, uses Touched or runs spatial queries, and every cave part is CanCollide/CanQuery/CanTouch off. So the roof cannot stop, deflect or shorten a spit, and distance, landing and scoring are unchanged (`ShotLogic` and `LaunchMath` are untouched; `ShotService` only gains a hook after the result is sent).
+
+*Effect asset.* Three candidates were inspected in a separate baseplate copy (insert sanitizer: 0, 0 and 1 scripts removed; no package links):
+
+| ID | Name (creator) | Contents | Verdict |
+| --- | --- | --- | --- |
+| 10248927232 | Explosion (BuriedInASoupCan, 27 up / 3 down) | an invisible 1-stud Part with ParticleEmitters Blast (texture 275750829, yellow-orange, LightEmission 1, speed 100, life 0.75), ShockwaveBlast (275750829, orange ring, speed 200, life 0.25), Shockwave (688705835, grey ring, size 10), Smoke (688705835, dark grey, life 1-2), Shrapnel (7250560778, spinning debris) and a PointLight (10, range 60) | **chosen**: the only real, animated explosion of the three |
+| 12849539195 | explosion effect (nndmmsjwjjwnsnns) | three translucent white cloud-dome meshes (mesh 20329976) welded into a static puff; no particles | static, reads as a cloud, not a blast |
+| 36885457 | Explosion Mesh (ka24e, 2010) | one 45-stud orange blob mesh (1290033, texture 8988106) plus an invisible part; its animating script was removed at insert | static, dated, and far too big |
+
+Like the Lava fire assets, the chosen one is only an invisible carrier with emitters (dropped by the converter), so no `.rbxmx` is kept. Its emitters are recreated in `Config.TunnelBreach` and `src/client/TunnelBreachFx.luau`, each bursting once with the source textures:
+- Blast: speed scaled to 30-40 so the fireball stays about 15 studs across.
+- Shockwave rings: kept.
+- Smoke and the grey ring: recoloured pale ice dust, since dark smoke would darken the cave.
+- Shrapnel: tinted as ice chunks that fall back into the tunnel.
+- Light: a 0.35 s glow.
+
+*The hole.* `src/server/TunnelBreach.luau` decides. When a shot is sent, it samples the same arc every 0.5 studs and narrows down where the arc first enters a roof piece. The roof is every tunnel piece above the walkway's 15-stud clear height: the vault, roof snow, icicles and wall snow caps, 462 pieces in all. A crossing takes about 2.4 ms on the server. When the spit gets there (`t × flightTime`), the pieces within 9 studs hide (Transparency 1; no runtime CSG), which leaves a jagged opening edged by the wedges and icicles. Every client then plays the burst through the display-only remote `TunnelBreach`. Hidden pieces replicate, so everyone sees the same hole, late joiners included.
+
+*Timing and limits:*
+
+| | Value |
+| --- | --- |
+| Crossing point | 0.89-0.94 of the flight, 3.55-3.74 s after release, for spits landing 300-510 studs out, about 33 studs before landing, at the roof top (y ≈ 30.5) |
+| Spits that don't break the roof | under about 270 studs (they fly in through the open entrance), or past the zone (they pass over) |
+| Hole size | 23-29 pieces hidden |
+| Healing | after 12 s |
+| Cap | at most 4 holes at once; a fifth heals the oldest early |
+| Burst size | 15 / 42 / 72 particles at graphics 1 / 2 / 3; the light only from graphics 2 |
+| Reduced motion | a quiet 11-particle puff of ice dust and slow-spinning chunks; no fire, shockwave or light |
+| Other | no shake or sound; clients farther than 800 studs skip the burst; each burst is cleaned up within 2.5 s |
+
+Purely visual: no damage, no physics push and no effect on players, the chase or any shot value. Screenshots: `11-roof-breach-burst.png`, `12-roof-hole-outside.png`, `13-roof-hole-inside.png`, `14-reduced-motion-puff.png`.

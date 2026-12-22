@@ -1,6 +1,6 @@
 # ASK-37 status (2026-12-21)
 
-Task (plus Pam's addition: Ice wall 5533397292 as the floor surface through the tunnel): restyle the Crystal Caves zone of the alley for agent_reco (PR #5). Duplicate Ice Cave Entrance 108938727946471 and overlap the copies along the whole Crystal Caves walking zone, so the hallway becomes one continuous ice cave tunnel: walls and roof enclosed, only the walkway open. Walkway unobstructed, every decorative part non-interactive, collision walls unchanged. Check the camera, sign, lighting and performance. Report the oversized snow sheet to Pam instead of changing it (later: agent_reco decided to remove it). One zone only.
+Task (plus Pam's additions: spits pass through the roof and blow a healing hole in it; Ice wall 5533397292 as the floor surface through the tunnel): restyle the Crystal Caves zone of the alley for agent_reco (PR #5). Duplicate Ice Cave Entrance 108938727946471 and overlap the copies along the whole Crystal Caves walking zone, so the hallway becomes one continuous ice cave tunnel: walls and roof enclosed, only the walkway open. Walkway unobstructed, every decorative part non-interactive, collision walls unchanged. Check the camera, sign, lighting and performance. Report the oversized snow sheet to Pam instead of changing it (later: agent_reco decided to remove it). One zone only.
 
 Worktree: /home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-37-crystal-caves-ice-tunnel-restyle-pr
 Branch: agent-office-ask-37-crystal-caves-ice-tunnel-restyle-pr (from main 8ddf95a)
@@ -25,6 +25,8 @@ PR: not opened yet (waiting for the office's review pass)
 
 - 5f2dd04 agent_reco's decision (via Pam): Realistic snow 16164235601 removed from Crystal Caves' recipe list; spec 1404; screenshots 9-10; place rebuilt and retested.
 
+- cddcaad, 57ad47d agent_reco (via Pam): spits pass through the roof unchanged (spec and Node proof), and a spit crossing the roof blows a hole: server/TunnelBreach (crossing, 9-stud hole, 12 s heal, max 4), client/TunnelBreachFx (Explosion 10248927232 rebuilt: 15/42/72 particles, reduced 11, no shake), Config.TunnelBreach, remote TunnelBreach; screenshots 11-14; place rebuilt and retested.
+
 ## In progress
 - Nothing. Waiting for the office's review, then push the PR.
 
@@ -37,7 +39,7 @@ PR: not opened yet (waiting for the office's review pass)
 - The snow sheet: decided, removed (5f2dd04).
 
 ## How to test
-- `npm test` (319 passed).
-- `python3 tools/build_place.py`, open a copy of `build/SpitABrainrot.rbxlx` in a separate Studio, Play. Server: `require(game.ServerScriptService.ZoneAssetPartsSpec)` -> 1404; `ShopModelsSpec` -> 55952; `require(game.ServerScriptService.<Chase|Launch|Economy|Interface|Progression|Social|Events|Store>Spec)()` -> 0 each. Client: paste `tests/studio/ZoneEffects.spec.luau`, `WaterMotion.spec.luau` and `ShopIdle.spec.luau` into eval_client_runtime.
-- Place SHA-256: fb5c75fd3a9609e7b2755b1825ea59c5d98e453d996d18bc4e98377bd9fe41d6 (`build/SpitABrainrot.rbxlx`).
+- `npm test` (320 passed).
+- `python3 tools/build_place.py`, open a copy of `build/SpitABrainrot.rbxlx` in a separate Studio, Play. Server: `require(game.ServerScriptService.ZoneAssetPartsSpec)` -> 1404; `ShopModelsSpec` -> 55952; `require(game.ServerScriptService.<Chase|Launch|Economy|Interface|Progression|Social|Events|Store>Spec)()` -> 0 each. Client: paste `tests/studio/ZoneEffects.spec.luau`, `WaterMotion.spec.luau`, `ShopIdle.spec.luau` and `TunnelBreachFx.spec.luau` into eval_client_runtime. Roof breach by hand: `require(game.ServerScriptService.Server.TunnelBreach).breach(Vector3.new(2, 30.3, -368))`.
+- Place SHA-256: 8636d46d0d0dfe08186a6eab65b1aff528314275de2a028e922378ca18aac71e (`build/SpitABrainrot.rbxlx`).
 - Nothing published, uploaded or bought; no access changes.
