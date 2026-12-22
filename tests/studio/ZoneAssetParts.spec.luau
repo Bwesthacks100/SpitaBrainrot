@@ -881,10 +881,12 @@ for _, x in {-11.5, -lane, 0, lane, 11.5} do
   local hit = workspace:Raycast(Vector3.new(x, y, gStart - 0.1), Vector3.new(0, 0, 0.2 - gLen), gRays)
   assert(not hit, ("grassland lane ray at x=%.1f y=%.2f hits %s"):format(x, y, hit and hit.Instance:GetFullName() or ""))
  end
- -- The collision floor stays flat: the alley floor, its marker strips, or the lobby floor and launch pad it meets.
+ -- The collision floor stays flat: the alley floor, its marker strips, or the lobby floor, launch pad and safe
+ -- line strip it meets (all unchanged, at most 0.21 studs above the floor).
  for z = gEnd + 1, gStart - 1, 2 do
   local hit = workspace:Raycast(Vector3.new(x, 10, z), -20 * Vector3.yAxis, solid)
-  local ok = hit and (hit.Instance.Parent == workspace.Alley or hit.Instance.Parent == workspace.Lobby) and hit.Position.Y >= 0.99 and hit.Position.Y <= 1.21
+  local owner = hit and hit.Instance.Parent
+  local ok = hit and (owner == workspace.Alley or owner == workspace.Lobby or owner == workspace.SafeLine) and hit.Position.Y >= 0.99 and hit.Position.Y <= 1.21
   assert(ok, ("grassland floor at x=%.1f z=%.1f is %s"):format(x, z, hit and hit.Instance:GetFullName() or "missing"))
  end
 end
