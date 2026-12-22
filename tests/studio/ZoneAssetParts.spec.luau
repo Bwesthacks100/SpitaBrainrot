@@ -2,7 +2,7 @@
 -- Run after the world is built (live server, or WorldBuilder.build() in edit):
 -- require(game.ServerScriptService.ZoneAssetPartsSpec) -> part count, or an error naming the first failure.
 local required = {
- ["Lava Canyon"] = {"11687389472", "12656184355", "3108354047", "11687402067"},
+ ["Lava Canyon"] = {"11687389472", "12656184355", "3108354047", "11687402067", "144047304"},
  ["Crystal Caves"] = {"11687409605", "5533397292", "16069327423", "16164235601"},
  ["Frozen Wasteland"] = {"11687409605", "5533397292", "16069327423", "16164235601", "132757970707421", "15508125361", "15353654638"},
  ["Black Hole"] = {"101651862787665"},
@@ -232,6 +232,108 @@ for _, part in workspace:GetPartBoundsInBox(CFrame.new(0, goldTop + 7, gold.Floo
  if not (model and model:FindFirstChildOfClass("Humanoid")) then table.insert(goldFound, part:GetFullName()) end
 end
 assert(#goldFound == 0, "the gold walkway holds queryable parts: " .. table.concat(goldFound, ", "))
-assert(partCount == 478, "Unexpected visual part count " .. partCount)
+-- Lava Canyon restyle: Lava Wall (11687402067) as the walking floor, rows of rock wall (3108354047) that
+-- enclose both faces of each side's unchanged collision walls with real depth, eight walk-through Lava
+-- Trees (144047304) either side of a clear centre, and nothing in the walkway that can be hit.
+local lava
+for _, z in workspace.Alley.Zones:GetChildren() do if z:GetAttribute("Theme") == "Lava Canyon" then lava = z end end
+local lavaVisuals = lava.ImportedStaticVisuals
+local lavaDressing = require(game.ReplicatedStorage.Shared.Config).ZoneDressing["Lava Canyon"]
+local lavaTop = lava.Floor.Position.Y + lava.Floor.Size.Y / 2
+local lavaZ, lavaLen = lava.Floor.Position.Z, lava.Floor.Size.Z
+local lavaFloor = lavaVisuals.SuppliedFloor
+assert(lavaFloor:GetAttribute("SourceModelId") == "11687402067" and lavaFloor.Material == Enum.Material.CrackedLava, "lava floor")
+assert(lavaFloor.Size.X >= lava.Floor.Size.X - 0.01 and math.abs(lavaFloor.Size.Z - lavaLen) < 0.01 and lavaFloor.Position.Z == lavaZ, "lava floor covers the walkway")
+assert(not lavaVisuals:FindFirstChild("Asset_3108354047_1") and not lavaVisuals:FindFirstChild("Asset_3108354047_-1"), "the floating rock-wall recipe copies are gone")
+-- World-axis extent of a set of parts.
+local function extent(parts)
+ local lo, hi = Vector3.new(math.huge, math.huge, math.huge), -Vector3.new(math.huge, math.huge, math.huge)
+ for _, p in parts do
+  local r, h = p.CFrame, p.Size / 2
+  local reach = Vector3.new(
+   math.abs(r.XVector.X) * h.X + math.abs(r.YVector.X) * h.Y + math.abs(r.ZVector.X) * h.Z,
+   math.abs(r.XVector.Y) * h.X + math.abs(r.YVector.Y) * h.Y + math.abs(r.ZVector.Y) * h.Z,
+   math.abs(r.XVector.Z) * h.X + math.abs(r.YVector.Z) * h.Y + math.abs(r.ZVector.Z) * h.Z)
+  lo, hi = lo:Min(r.Position - reach), hi:Max(r.Position + reach)
+ end
+ return lo, hi
+end
+local function partsOf(model)
+ local list = {}
+ for _, p in model:GetDescendants() do if p:IsA("BasePart") then table.insert(list, p) end end
+ return list
+end
+-- The source row runs along X with its depth along Z; placed, it runs along the alley with its depth across.
+local srcLo, srcHi = extent(partsOf(game.ReplicatedStorage.Assets.ZoneModels["3108354047"]))
+local srcRatio = (srcHi.Z - srcLo.Z) / (srcHi.Y - srcLo.Y)
+local lavaWalls = 0
+for _, side in {-1, 1} do
+ local wallTop, zLo, zHi = 0, math.huge, -math.huge
+ for _, wall in lava:GetChildren() do
+  if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") and math.sign(wall.Position.X) == side then
+   lavaWalls += 1
+   assert(wall.CanCollide and wall.CanQuery and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == 13 and wall.Position.Y == 7, wall.Name .. " is unchanged")
+   wallTop = math.max(wallTop, wall.Position.Y + wall.Size.Y / 2)
+   zLo, zHi = math.min(zLo, wall.Position.Z - wall.Size.Z / 2), math.max(zHi, wall.Position.Z + wall.Size.Z / 2)
+  end
+ end
+ local rows, covered = 0, 0
+ for _, row in lavaVisuals.RockWalls:GetChildren() do
+  local parts = partsOf(row)
+  local lo, hi = extent(parts)
+  if math.sign(lo.X + hi.X) == side then
+   rows += 1
+   assert(row:GetAttribute("SourceModelId") == "3108354047" and #parts == 12, row.Name .. " is a whole rock-wall copy")
+   -- The model's own depth-to-height ratio (scaled evenly), not flattened to the wall's thickness.
+   assert(math.abs((hi.X - lo.X) / (hi.Y - lo.Y) - srcRatio) < 0.02, row.Name .. " depth ratio " .. (hi.X - lo.X) / (hi.Y - lo.Y) .. " vs " .. srcRatio)
+   -- Grounded below the floor, full height (every slab top above the wall top), proud of both faces, and
+   -- clear of the centre lane.
+   assert(lo.Y <= 0, row.Name .. " is grounded")
+   for _, p in parts do
+    local plo, phi = extent({p})
+    assert(phi.Y >= wallTop, p:GetFullName() .. " is below the wall top")
+    assert(plo.Y <= lavaTop, p:GetFullName() .. " floats")
+   end
+   assert(math.min(math.abs(lo.X), math.abs(hi.X)) <= 12 - 1 and math.max(math.abs(lo.X), math.abs(hi.X)) >= 14 + 1, row.Name .. " covers both faces with depth")
+   assert(math.min(math.abs(lo.X), math.abs(hi.X)) >= lavaDressing.LaneHalfWidth, row.Name .. " reaches into the centre lane")
+   assert(lo.Z >= zLo - 0.05 and hi.Z <= zHi + 0.05, row.Name .. " stays in the zone")
+   covered += hi.Z - lo.Z
+  end
+ end
+ assert(rows >= 1 and math.abs(covered - (zHi - zLo)) < 0.1, "rock rows cover side " .. side .. " end to end (" .. covered .. " of " .. (zHi - zLo) .. ")")
+end
+assert(lavaWalls == 6, "six lava walls")
+-- Walk-through Lava Trees: eight, four per side, medium, grounded, inside the walls and the zone, and every
+-- part outside the clear centre (|x| < TreeLaneHalfWidth).
+local trees, treeSides = 0, {[-1] = 0, [1] = 0}
+for _, model in lavaVisuals:GetChildren() do
+ if model:IsA("Model") and string.match(model.Name, "^Standing_144047304_") then
+  trees += 1
+  assert(model:GetAttribute("WalkThrough") and model:GetAttribute("SourceModelId") == "144047304", model.Name .. " walks through")
+  local lo, hi = extent(partsOf(model))
+  treeSides[math.sign(lo.X + hi.X)] += 1
+  assert(hi.Y - lo.Y >= 8 and hi.Y - lo.Y <= 11, model.Name .. " is medium: " .. (hi.Y - lo.Y))
+  assert(lo.Y >= lavaTop - 0.1 and lo.Y < 1.5, model.Name .. " stands on the floor")
+  assert(math.min(math.abs(lo.X), math.abs(hi.X)) >= lavaDressing.TreeLaneHalfWidth and lo.X * hi.X > 0, model.Name .. " reaches the centre")
+  assert(math.max(math.abs(lo.X), math.abs(hi.X)) <= 12, model.Name .. " leaves the walkway")
+  assert(lo.Z >= lavaZ - lavaLen / 2 and hi.Z <= lavaZ + lavaLen / 2, model.Name .. " stays in the zone")
+ end
+end
+assert(trees == 8 and treeSides[-1] == 4 and treeSides[1] == 4, "eight trees, four per side")
+-- Nothing in the walkway can be queried or collided with: an overlap query of the whole walkway (trees,
+-- rock relief and all) finds only players' characters, and rays along it hit nothing.
+local lavaFound = {}
+for _, part in workspace:GetPartBoundsInBox(CFrame.new(0, lavaTop + 7, lavaZ), Vector3.new(23.5, 13.5, lavaLen - 2), goldParams) do
+ local model = part:FindFirstAncestorWhichIsA("Model")
+ if not (model and model:FindFirstChildOfClass("Humanoid")) then table.insert(lavaFound, part:GetFullName()) end
+end
+assert(#lavaFound == 0, "the lava walkway holds queryable parts: " .. table.concat(lavaFound, ", "))
+for _, x in {-11, -7, -lavaDressing.LaneHalfWidth + 0.5, 0, lavaDressing.LaneHalfWidth - 0.5, 7, 11} do
+ for _, y in {lavaTop + 0.25, 2, 4, 8, 12} do
+  local hit = workspace:Raycast(Vector3.new(x, y, lavaZ + lavaLen / 2 - 1), Vector3.new(0, 0, -(lavaLen - 2)))
+  assert(not hit, ("lava ray at x=%.1f y=%.2f hits %s"):format(x, y, hit and hit.Instance:GetFullName() or ""))
+ end
+end
+assert(partCount == 878, "Unexpected visual part count " .. partCount)
 print("ZoneAssetParts structural PASS: " .. partCount .. " anchored, noninteractive visual parts")
 return partCount

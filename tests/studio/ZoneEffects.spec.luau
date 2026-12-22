@@ -6,7 +6,7 @@ local settings = require(client.SettingsApply)
 local state = require(client.ClientState)
 local old = table.clone(state.settings)
 local fx = workspace:WaitForChild("LocalZoneEffects")
-assert(#fx:GetChildren() == 27, "bounded source-derived zone emitters")
+assert(#fx:GetChildren() == 36, "bounded source-derived zone emitters")
 local snow = fx:FindFirstChild("Frozen WastelandSnow") :: BasePart
 local totalRate = 0
 for _, part in fx:GetChildren() do
@@ -14,12 +14,15 @@ for _, part in fx:GetChildren() do
 	local emitter = part:FindFirstChildOfClass("ParticleEmitter")
 	if part == snow then
 		assert(emitter and emitter.Rate <= 48 and emitter.Lifetime.Max <= 10, "capped snow")
+	elseif string.match(part.Name, "^Lava Canyon") then
+		-- The Lava Canyon fire has its own budget (below).
+		assert(emitter)
 	else
 		assert(emitter and emitter.Rate <= 8 and emitter.Lifetime.Max <= 1.5 and part.Position.Y > 14)
 		totalRate += emitter.Rate
 	end
 end
--- The other 26 emitters stay within their earlier budget; the zone snow is capped separately above.
+-- The other 20 emitters stay within their earlier budget; the zone snow and fire are capped separately.
 assert(totalRate <= 80, "aggregate rate")
 -- Snow Particles (Realistic) 243533538: one box over the Frozen Wasteland zone only, source texture and size.
 local frozen
@@ -52,9 +55,75 @@ end
 graded.reducedCameraMotion = true
 settings.apply(graded)
 assert(not flakes.Enabled, "reduced motion stops the snow")
-local target = fx:FindFirstChild("Lava CanyonEffect") :: BasePart
-assert(target.ZoneParticle.LightEmission == 1, "lava fire uses additive emission")
-assert(target.ZoneParticle.Transparency.Keypoints[1].Value >= 0.4, "lava brightness is reduced")
+-- Lava Canyon fire (Config.ZoneFire): zone-only boxes from the three fire sources, rated per graphics level,
+-- off with reduced motion, never in front of players, and nothing drifting along the alley.
+local FIRE = require(game.ReplicatedStorage.Shared.Config).ZoneFire
+local lava
+for _, z in workspace.Alley.Zones:GetChildren() do if z:GetAttribute("Theme") == "Lava Canyon" then lava = z end end
+local lavaFloor = lava.Floor :: BasePart
+local lavaTop = lavaFloor.Position.Y + lavaFloor.Size.Y / 2
+local fires, sources = {}, {}
+local alive, perSecond = { 0, 0, 0 }, { 0, 0, 0 }
+for _, spec in FIRE.Emitters do
+	local boxes = 0
+	for _, part in fx:GetChildren() do
+		if string.match(part.Name, "^Lava Canyon" .. spec.Name .. "%d*$") then
+			boxes += 1
+			local e = part.ZoneParticle :: ParticleEmitter
+			sources[e:GetAttribute("SourceModelId")] = true
+			table.insert(fires, { part = part, emitter = e, spec = spec })
+			assert(e:GetAttribute("SourceModelId") == spec.Source and e.Texture == spec.Texture, part.Name .. " source")
+			assert(part.Transparency == 1 and part.Orientation == Vector3.zero and e.EmissionDirection == Enum.NormalId.Top and not e.LockedToPart, part.Name .. " frame")
+			-- No spread or acceleration along the alley (SpreadAngle.X is world Z here), so particles keep their Z.
+			assert(e.SpreadAngle.X == 0 and e.Acceleration.X == 0 and e.Acceleration.Z == 0 and e.Drag >= 0 and not e.WindAffectsDrag, part.Name .. " drifts along the alley")
+			assert(e.ZOffset == 0, part.Name .. " is drawn in front of players")
+			assert(math.abs(part.Position.Z - lavaFloor.Position.Z) + part.Size.Z / 2 <= lavaFloor.Size.Z / 2, part.Name .. " stays in the zone")
+			if spec.Columns then
+				-- Columns over the chase walls, starting above the rock and rising out of sight.
+				assert(math.abs(part.Position.X) == 13 and part.Position.Y - part.Size.Y / 2 >= 15, part.Name .. " stands over a wall")
+				assert(e.Speed.Max * e.Lifetime.Max >= 150, part.Name .. " climbs into the sky")
+			elseif spec.Name == "OverFire" then
+				-- Dense layer high over the walkway: above players and the chase camera (about 13 studs up).
+				assert(part.Position.Y - part.Size.Y / 2 >= lavaTop + 22 and part.Size.X <= 24, part.Name .. " is too low")
+			else
+				-- Floor flames and embers cover the whole walkway; the flames stay at most 20 % opaque.
+				assert(part.Size.X >= 24 and part.Size.Z >= lavaFloor.Size.Z - 2 * spec.Inset - 0.01 and math.abs(part.Position.Y - part.Size.Y / 2 - lavaTop) < 0.2, part.Name .. " covers the walkway")
+				if spec.Name == "FloorFire" then
+					for _, k in e.Transparency.Keypoints do assert(k.Value >= 0.8, part.Name .. " is too opaque") end
+				end
+			end
+		end
+	end
+	assert(boxes == (if spec.Columns then 2 * spec.Columns else 1), spec.Name .. " boxes")
+	for level = 1, 3 do
+		perSecond[level] += boxes * spec.Rates[level]
+		alive[level] += boxes * spec.Rates[level] * spec.Life[2]
+	end
+end
+assert(sources["10383034781"] and sources["8615444063"] and sources["6888930318"] and #fires == 15, "three fire sources, fifteen boxes")
+assert(perSecond[3] <= 350 and alive[3] <= 900, "fire budget")
+print(("Lava fire budget per graphics level: %d / %d / %d particles per second, at most %d / %d / %d alive"):format(perSecond[1], perSecond[2], perSecond[3], alive[1], alive[2], alive[3]))
+local floorFire = fx:FindFirstChild("Lava CanyonFloorFire") :: BasePart
+root.CFrame = CFrame.new(floorFire.Position + Vector3.new(0, 3, 0))
+for level = 1, 3 do
+	graded.graphics = level
+	graded.reducedCameraMotion = false
+	settings.apply(graded)
+	for _, f in fires do
+		local rate = f.spec.Rates[level]
+		assert(f.emitter.Rate == rate and f.emitter.Enabled == (rate > 0), f.part.Name .. " at graphics " .. level)
+	end
+end
+graded.reducedCameraMotion = true
+settings.apply(graded)
+for _, f in fires do assert(not f.emitter.Enabled, f.part.Name .. " keeps burning with reduced motion") end
+-- From 250 studs away the sky columns still burn; the walkway effects (180 studs) are off.
+graded.reducedCameraMotion = false
+graded.graphics = 3
+root.CFrame = CFrame.new(floorFire.Position + Vector3.new(0, 3, 250))
+settings.apply(graded)
+assert(fx["Lava CanyonSkyFire1"].ZoneParticle.Enabled and not floorFire.ZoneParticle.Enabled, "sky fire shows from farther away")
+local target = fx:FindFirstChild("Crystal CavesEffect") :: BasePart
 root.CFrame = CFrame.new(target.Position + Vector3.new(0, -16, 0))
 local changed = table.clone(old)
 changed.graphics = 3
