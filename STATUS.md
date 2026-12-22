@@ -8,10 +8,11 @@ Task for agent_reco on agent-office-ask-38-pr-6-restyle-cloud-kingdom-lightning 
 - e2eb9fc Asset audit with source settings and budgets.
 - fd986fb Final checks passed, 322 Node tests and all 21 Studio specs. Five Play images shared and confirmed in browser Preview. See state/TESTS.md T-059.
 - 21d0a21 Wren review. Corrected the fog squash sign to -1.5, tested all keypoints and added a Node regression. Reproduced the original failure, then npm test passed 323/323.
+- 02b7881 Pushed the reviewed commits and the fog fix together. All 21 Studio specs passed on the rebuilt copy, including eight gameplay specs. Shared and browser-checked captures 6 and 7. See state/TESTS.md T-059 re-check.
 - No permission errors. Store titles for lightning reversed in brief, following numeric IDs. Fog explicitly uses someone else's texture. Rights unverified.
 
 ## In progress and next step
-Rebuilt for Wren. Rerun all Studio specs and capture the corrected fog in Play, then request re-check. After approval push HEAD, open the Cloud Kingdom PR against main with the required office footer and report the URL, path and SHA-256 to Pam.
+Awaiting Wren’s re-check. After approval push HEAD, open the Cloud Kingdom PR against main with the required office footer and report the URL, path and SHA-256 to Pam.
 
 ## Decisions
 No pending decisions. Use IDs as supplied, reduced motion disables lightning and keeps static mist.

@@ -535,3 +535,11 @@ Expected both faces of four existing wall blocks covered from the ground up, ful
 - Low, medium, high have estimated steady-setting peaks of 29, 86, 138 live particles, including fog at 4, 8, 12 per second. The shared cooldown permits at most two pulses in a rolling second. Reduced motion leaves a still floor texture. See ASK-38 in `docs/ZONE-ASSET-AUDIT.md`.
 - Five 1581 × 776 Play captures in `docs/screenshots/ask-38` shared and opened in browser Preview. Checked entrance, wall contrast and floor, feet and arrows on low graphics, elevated strike and reduced motion. Static mist repetition is easiest to see from overhead.
 - Local unpublished session only. Live DataStore unavailable. No physical mobile hardware, multiplayer or clinical photosensitivity checks.
+
+### T-059 · Wren re-check · 21d0a21
+
+The first mist used positive Squash, stretching the drifting wisps vertically. A new Node regression failed on +1.5 and passed after changing it to -1.5. The Studio spec checks every squash keypoint including the envelope. In the rebuilt place the live emitter read -1.5 at both endpoints with zero envelope and zero vertical acceleration. Particle budgets and lightning timing are unchanged.
+
+`npm test` passed 323/323. Repeated all 21 specs in isolated Studio Play. ZoneAssetParts returned 1413, ShopModels 55952, each of the eight gameplay suites returned zero failures, and the two world and nine client specs passed. Screenshots `docs/screenshots/ask-38/6-fog-low.jpg` and `docs/screenshots/ask-38/7-fog-high.jpg` show the corrected mist with feet and path visible. Temporarily hid the world event tint locally for these comparisons and restored it. Both captures shared and verified in browser Preview at 1581 × 776.
+
+Rebuilt place SHA-256 `2c3560403dbe2a43316b2286aed32053fd749ee3b242247a56c10216d8bb351f`.
