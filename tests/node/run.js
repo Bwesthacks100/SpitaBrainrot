@@ -2162,7 +2162,7 @@ test('cleaned zone models: allowlisted classes, static parts, provenance, and ev
   const dressing = cfg.slice(cfg.indexOf('Config.ZoneDressing = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.ZoneDressing = {')));
   const placed = [...new Set([
     ...[...read('src/server/ZoneAssetParts.luau').matchAll(/\{id = "(\d+)"/g)].map((m) => m[1]),
-    ...[...dressing.matchAll(/(?:\bId|\bWallModel|RockWallModel|PanelModel|FloorModel|FloorSnow|TunnelModel|FloorTileModel|StandModel|WallTopModel|BrickFloorModel|WallSkinModel|CloudModel|VineModel|GrassFloorModel|TikiModel|TorchModel|BlackHoleModel) = "(\d+)"/g)].map((m) => m[1]),
+    ...[...dressing.matchAll(/(?:\bId|\bWallModel|RockWallModel|PanelModel|FloorModel|FloorSnow|TunnelModel|FloorTileModel|StandModel|WallTopModel|BrickFloorModel|WallSkinModel|CloudModel|VineModel|GrassFloorModel|TikiModel|TorchModel|BlackHoleModel|LightModel|CircleModel) = "(\d+)"/g)].map((m) => m[1]),
     ...[...cfg.slice(cfg.indexOf('Config.ZoneStars = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.ZoneStars = {'))).matchAll(/\bId = "(\d+)"/g)].map((m) => m[1]),
   ])];
   assert.deepStrictEqual(placed.sort(), files.map((f) => f.replace('.rbxmx', '')).sort());
@@ -2441,6 +2441,39 @@ test('spits pass through the Crystal Caves roof: no hit detection on the spit pa
   assert.ok(/if reduced then spec\.Reduced else spec\.Counts\[level\]/.test(fx) && /if not reduced and level >= 2 then/.test(fx), 'reduced motion and graphics level');
   assert.ok(!/CameraOffset|CurrentCamera\.CFrame =|cam\.CFrame =|Sound/.test(fx), 'no shake or sound');
   assert.ok(/TunnelBreachFx\.start\(\)/.test(read('src/client/Bootstrap.client.luau')));
+});
+
+test('Celestial Realm: white Light skins, circles 1 stud over the floor, stars between head height and the wall top, bounded budget', () => {
+  assert.strictEqual(M.zones[8].theme, 'Celestial Realm');
+  assert.strictEqual(M.zones[8].wall, 'Celestial Wave');
+  const cfg = read('src/shared/Config.luau');
+  const start = cfg.indexOf('\t["Celestial Realm"] = {', cfg.indexOf('Config.ZoneDressing = {'));
+  const dressing = cfg.slice(start, cfg.indexOf('\n\t},', start));
+  assert.ok(/LightModel = "1211457946",/.test(dressing) && /CircleModel = "137388531247424",/.test(dressing));
+  const dnum = (k) => Number(dressing.match(new RegExp(`\\n\\t\\t${k} = ([\\d.]+),`))[1]);
+  assert.strictEqual(dnum('CircleCount'), 3);
+  assert.strictEqual(dnum('CircleLift'), 1);
+  assert.ok(dnum('CircleDiameter') <= 24 - 2 * dnum('LightDepth'), 'the circles fit between the white wall faces');
+  const cs = cfg.indexOf('Config.ZoneCelestial = {');
+  const block = cfg.slice(cs, cfg.indexOf('\n}\n', cs));
+  const num = (k) => Number(block.match(new RegExp(`\\n\\t${k} = ([\\d.]+),`))[1]);
+  const list = (k) => block.match(new RegExp(`\\n\\t${k} = \\{ ([\\d., ]+) \\}`))[1].split(',').map(Number);
+  assert.ok(/Source = "10208390271",/.test(block) && /Texture = "rbxassetid:\/\/10195338040",/.test(block));
+  // Glow reach (published end size 1.69 x Scale, half of it) and trail reach (speed x 1 s life + sparkle radius).
+  const reach = Math.max(1.69 * num('Scale') / 2, num('TrailSpeed') * 1 + 0.37 * num('Scale') / 2, num('BallSize') / 2);
+  assert.ok(num('Bottom') - reach > num('HeadHeight') && num('HeadHeight') >= 6.5, 'stars stay above heads');
+  assert.ok(num('Top') + reach < num('WallTop') && num('WallTop') === 14, 'stars stay below the wall top');
+  assert.ok(num('HalfWidth') + reach < 12 - dnum('LightDepth'), 'stars stay inside the white walls');
+  const counts = list('Counts'), glow = list('CoreRates'), trail = list('TrailRates');
+  const budget = counts.map((c, i) => c * (glow[i] * 0.25 + trail[i] * 1));
+  assert.deepStrictEqual(budget, [12, 60, 135], 'live particle budget per graphics level');
+  assert.ok(counts[0] < counts[1] && counts[1] < counts[2] && num('CircleSpin') > 0 && num('CircleSpin') <= 15, 'scaled by graphics, slow spin');
+  // The old outside copies of the Light and the circle are gone, and the client stops everything under reduced motion.
+  assert.ok(!/\["Celestial Realm"\] = \{"/.test(read('src/server/ZoneAssetParts.luau')));
+  const fx = read('src/client/ZoneEffects.luau');
+  const cel = fx.slice(fx.indexOf('local function startCelestial'), fx.indexOf('local started = false'));
+  assert.ok(/not ClientState\.reducedMotion/.test(cel) && /ball\.Anchored, ball\.CanCollide, ball\.CanTouch, ball\.CanQuery = true, false, false, false/.test(cel));
+  assert.ok(!/Remotes|FireServer|\bHumanoid\b|Velocity|Touched/.test(cel), 'local and visual only');
 });
 
 console.log('Shop models and workers (ASK-33)');

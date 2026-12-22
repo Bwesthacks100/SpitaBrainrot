@@ -874,6 +874,26 @@ Config.ZoneDressing = {
 		FloorTileWidth = 28,
 		FloorTileRelief = 0.3,
 	},
+	-- The Celestial Realm zone (Divine, wall Celestial Wave): all white. Light (wall) 1211457946, a white Neon
+	-- block (its PointLight is dropped), covers the whole walking floor (a thin overlay over the real floor, like
+	-- SuppliedFloor) and both faces and the top of every chase wall, full height from the ground, LightDepth
+	-- (the published 0.59) thick. LightFloorColor / LightWallColor tint the Neon so the white stays readable.
+	-- Three Celestial Circles 137388531247424 lie flat on the walkway, spread evenly along the zone, their
+	-- underside CircleLift studs over the floor overlay's top (1.075). CircleSize is the published part size
+	-- (the drawing in X-Y, Z the thickness); each copy scales evenly to CircleDiameter. All of it is anchored with
+	-- collision, touch and query off: collision stays with the unchanged walls and floor. The client spins the
+	-- circles and adds the flying stars (Config.ZoneCelestial). Visual only.
+	["Celestial Realm"] = {
+		LightModel = "1211457946",
+		LightDepth = 0.59,
+		LightFloorColor = Color3.fromRGB(237, 234, 234),
+		LightWallColor = Color3.fromRGB(237, 234, 234),
+		CircleModel = "137388531247424",
+		CircleSize = Vector3.new(50.067, 50.080, 0.356),
+		CircleCount = 3,
+		CircleDiameter = 20,
+		CircleLift = 1,
+	},
 	-- The Black Hole zone (Cosmic): a swirling black hole lying flat in the middle of the walkway (the middle of the
 	-- zone lengthwise, the alley centre across) with a grey, see-through pillar of the same diameter straight up
 	-- from it. The model is a 9 x 0.2 x 9 part carrying the swirl as a decal on its top face (a SpawnLocation in
@@ -938,6 +958,41 @@ Config.ZoneBlackHole = {
 	FlowLife = 8,
 	FlowSize = 1.6,
 	FlowTransparency = 0.35,
+}
+-- Celestial Realm motion, made on the client (client/ZoneEffects). The circles (Config.ZoneDressing["Celestial
+-- Realm"]) turn about the vertical at CircleSpin degrees per second, neighbours in opposite directions.
+-- Flying stars recreated from Celestial Body 10208390271, read in Studio: its 4 star carriers (invisible, on
+-- motor constraints at 1.2 and 2.4 rad/s) each carry a glow (texture 10195338040, rate 25, life 0.25 s, speed 0,
+-- size 0 -> 1.69, transparency 1 -> 0.51 -> 1, white) and a sparkle trail (same texture, rate 5, life 1 s,
+-- speed 2, size 0.37 -> 0, spread 360, rotation and spin 0-360). Its halo ring (7142136429) sits under the
+-- wearer's feet and is not used. Here each star is a small white Neon ball with those two emitters (sizes x
+-- Scale, trail speed TrailSpeed), flying a closed oval over the walkway: across within HalfWidth of the centre,
+-- along within EndMargin of the zone's ends, up and down between Bottom and Top (ball centres). With the
+-- emitters' reach (Scale x 1.69 / 2 for the glow, TrailSpeed x 1 s + the sparkle's radius for the trail)
+-- everything stays above HeadHeight and below WallTop. Counts and rates per graphics level 1, 2, 3; live
+-- particles at most Counts x (CoreRates x 0.25 + TrailRates x 1): 12 / 60 / 135. Reduced motion: the stars hold
+-- still, emitters off and cleared, circles stop. Beyond Distance studs everything pauses. Noninteractive.
+Config.ZoneCelestial = {
+	Theme = "Celestial Realm",
+	Distance = 220,
+	CircleSpin = 6,
+	Source = "10208390271",
+	Texture = "rbxassetid://10195338040",
+	Counts = { 4, 8, 12 },
+	CoreRates = { 12, 18, 25 },
+	TrailRates = { 0, 3, 5 },
+	Scale = 1.5,
+	TrailSpeed = 1,
+	BallSize = 0.5,
+	BallColor = Color3.fromRGB(235, 242, 255),
+	HeadHeight = 7,
+	WallTop = 14,
+	Bottom = 8.5,
+	Top = 11.5,
+	HalfWidth = 8,
+	EndMargin = 4,
+	Speed = { 6, 10 }, -- studs per second along the oval
+	Seed = 9,
 }
 -- Zone-only snow recreated from Snow Particles (Realistic) 243533538 (client/ZoneEffects). One box over the
 -- zone; flakes spread only across the alley (SpreadAcross) and never along it, and nothing accelerates

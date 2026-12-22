@@ -15,7 +15,7 @@ local assetIds = {
  ["Black Hole"] = {"101651862787665"},
  ["Outer Space"] = {"105836608538550"},
  ["Golden Kingdom"] = {"8654579793"},
- ["Celestial Realm"] = {"1211457946", "137388531247424"},
+ -- Celestial Realm's Light and Celestial Circle now come from cleaned models (Config.ZoneDressing).
 }
 local floors = {["Golden Kingdom"]="3049278531"}
 -- Complete source models, cleaned by tools/rbxm_to_rbxmx.py into assets/zone-models and embedded as
@@ -838,6 +838,56 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
    pillar.Anchored, pillar.CanCollide, pillar.CanTouch, pillar.CanQuery = true, false, false, false
    pillar:SetAttribute("SourceModelId", "built-in")
    pillar.Parent = group
+  end
+ end
+ -- Celestial Realm: the white Light block over the whole walking floor and on both faces and the top of every
+ -- chase wall (unrotated boxes: X across, Y up, Z along), each face full wall height from the wall's base on the
+ -- ground. Collision stays with the unchanged walls and floor underneath.
+ local lightModel = dressing and dressing.LightModel
+ if lightModel then
+  local light = Instance.new("Folder")
+  light.Name = "CelestialLight"
+  light.Parent = group
+  local function lightPart(name, size, at, colour)
+   local source = cloneModel(lightModel)
+   local p = source and onlyPart(source)
+   if p then
+    p.Name, p.Size, p.CFrame, p.Color = name, size, CFrame.new(at), colour
+    p.CastShadow = false
+    p:SetAttribute("SourceModelId", lightModel)
+    p.Parent = light
+   end
+  end
+  lightPart("LightFloor", Vector3.new(halfWidth * 2, 0.04, span), Vector3.new(0, 1.055, zMid), dressing.LightFloorColor)
+  local depth = dressing.LightDepth
+  for _, wall in zoneFolder:GetChildren() do
+   if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
+    for _, normal in {-1, 1} do
+     lightPart(wall.Name .. (if normal == 1 then "Right" else "Left"), Vector3.new(depth, wall.Size.Y, wall.Size.Z), wall.Position + Vector3.xAxis * normal * ((wall.Size.X + depth) / 2 - 0.01), dressing.LightWallColor)
+    end
+    lightPart(wall.Name .. "Top", Vector3.new(wall.Size.X + 2 * depth, depth, wall.Size.Z), wall.Position + Vector3.yAxis * ((wall.Size.Y + depth) / 2 - 0.01), dressing.LightWallColor)
+   end
+  end
+ end
+ -- Celestial Circles flat on the walkway, evenly spread along the zone, the drawing (local X-Y) turned to face
+ -- up. Sized from the published part size, so a template without a saved size cannot change the scale.
+ local circleModel = dressing and dressing.CircleModel
+ if circleModel then
+  local circles = Instance.new("Folder")
+  circles.Name = "CelestialCircles"
+  circles.Parent = group
+  local size = dressing.CircleSize * (dressing.CircleDiameter / math.max(dressing.CircleSize.X, dressing.CircleSize.Y))
+  for i = 1, dressing.CircleCount do
+   local source = cloneModel(circleModel)
+   local disc = source and onlyPart(source)
+   if disc then
+    disc.Name = "CelestialCircle" .. i
+    disc.Size = size
+    disc.CFrame = CFrame.new(0, 1.075 + dressing.CircleLift + size.Z / 2, zMid + span / 2 - (i - 0.5) * span / dressing.CircleCount) * CFrame.Angles(-math.pi / 2, 0, 0)
+    disc.CastShadow = false
+    disc:SetAttribute("SourceModelId", circleModel)
+    disc.Parent = circles
+   end
   end
  end
  -- Palms outside the walls and in front of the gate, their nearest point Inner studs from the centre, standing
