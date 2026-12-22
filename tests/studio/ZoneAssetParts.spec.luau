@@ -3,7 +3,7 @@
 -- require(game.ServerScriptService.ZoneAssetPartsSpec) -> part count, or an error naming the first failure.
 local required = {
  ["Lava Canyon"] = {"11687389472", "12656184355", "3108354047", "11687402067", "144047304"},
- ["Crystal Caves"] = {"11687409605", "5533397292", "16069327423", "16164235601"},
+ ["Crystal Caves"] = {"11687409605", "5533397292", "16069327423", "16164235601", "108938727946471"},
  ["Frozen Wasteland"] = {"11687409605", "5533397292", "16069327423", "16164235601", "132757970707421", "15508125361", "15353654638"},
  ["Black Hole"] = {"101651862787665"},
  ["Outer Space"] = {"105836608538550", "11399290832"},
@@ -39,7 +39,7 @@ local golden
 for _, z in workspace.Alley.Zones:GetChildren() do if z:GetAttribute("Theme") == "Golden Kingdom" then golden = z end end
 assert(golden and golden.ImportedStaticVisuals.SuppliedFloor.Transparency >= 0.5, "golden floor is softened")
 -- Complete cleaned models: two per zone, every part outside the chase walls.
-local fullModels = {["Crystal Caves"] = "108938727946471", ["Outer Space"] = "11399290832", ["Dimensional Rift"] = "10947935377"}
+local fullModels = {["Outer Space"] = "11399290832", ["Dimensional Rift"] = "10947935377"}
 local wallX = workspace.Alley.Zones:GetAttribute("WallX") or 14
 for _, zone in workspace.Alley.Zones:GetChildren() do
  local id = zone:IsA("Folder") and fullModels[zone:GetAttribute("Theme")]
@@ -334,6 +334,124 @@ for _, x in {-11, -7, -lavaDressing.LaneHalfWidth + 0.5, 0, lavaDressing.LaneHal
   assert(not hit, ("lava ray at x=%.1f y=%.2f hits %s"):format(x, y, hit and hit.Instance:GetFullName() or ""))
  end
 end
-assert(partCount == 878, "Unexpected visual part count " .. partCount)
-print("ZoneAssetParts structural PASS: " .. partCount .. " anchored, noninteractive visual parts")
+-- Crystal Caves: one continuous ice cave tunnel of overlapping Ice Cave Entrance (108938727946471) copies
+-- from just behind the start sign to the zone end. Ice walls and roof enclose the hallway with no gaps (rays
+-- against a queryable copy), the whole walkway stays clear to TunnelClearHeight (parts' bounds and rays),
+-- nothing in it can be hit in the live world, and the collision walls keep their size, position and collision.
+local crystal
+for _, z in workspace.Alley.Zones:GetChildren() do if z:GetAttribute("Theme") == "Crystal Caves" then crystal = z end end
+local cave = require(game.ReplicatedStorage.Shared.Config).ZoneDressing["Crystal Caves"]
+local caveVisuals = crystal.ImportedStaticVisuals
+local caveTop = crystal.Floor.Position.Y + crystal.Floor.Size.Y / 2
+local caveZ, caveLen = crystal.Floor.Position.Z, crystal.Floor.Size.Z
+local caveStart, caveEnd = caveZ + caveLen / 2, caveZ - caveLen / 2
+local halfWalk = crystal.Floor.Size.X / 2
+for _, side in {-1, 1} do assert(not caveVisuals:FindFirstChild("Model_108938727946471_" .. side), "the outside cave copies are gone") end
+-- World extent of parts from their corners (a wedge has none on its top front edge).
+local function cornerExtent(parts)
+ local lo, hi = Vector3.new(math.huge, math.huge, math.huge), -Vector3.new(math.huge, math.huge, math.huge)
+ for _, p in parts do
+  local h = p.Size / 2
+  for _, c in {Vector3.new(1, 1, 1), Vector3.new(1, 1, -1), Vector3.new(1, -1, 1), Vector3.new(1, -1, -1), Vector3.new(-1, 1, 1), Vector3.new(-1, 1, -1), Vector3.new(-1, -1, 1), Vector3.new(-1, -1, -1)} do
+   if not (p:IsA("WedgePart") and c.Y > 0 and c.Z < 0) then
+    local w = p.CFrame:PointToWorldSpace(h * c)
+    lo, hi = lo:Min(w), hi:Max(w)
+   end
+  end
+ end
+ return lo, hi
+end
+local tunnel = caveVisuals.IceTunnel
+local copies = tunnel:GetChildren()
+assert(#copies == tunnel:GetAttribute("Copies") and #copies >= 2, "tunnel copies")
+assert(tunnel:GetAttribute("ShellOverlap") >= cave.TunnelOverlap, "copies overlap by at least TunnelOverlap of the walls' and roof's length")
+table.sort(copies, function(a, b) return tonumber(string.match(a.Name, "%d+$")) < tonumber(string.match(b.Name, "%d+$")) end)
+local tunnelParts = 0
+local prevLo
+for i, copy in copies do
+ assert(copy:IsA("Model") and copy.Name == "IceTunnel_" .. i and copy:GetAttribute("SourceModelId") == "108938727946471", copy:GetFullName())
+ for _, name in cave.TunnelSkip do assert(not copy:FindFirstChild(name, true), copy.Name .. " still has " .. name) end
+ for _, name in {cave.TunnelWalls[1], cave.TunnelWalls[2], cave.TunnelRoof, "EntranceIcicles"} do assert(copy:FindFirstChild(name, true), copy.Name .. " lacks " .. name) end
+ local parts = partsOf(copy)
+ assert(#parts == 60, copy.Name .. " has " .. #parts .. " parts")
+ tunnelParts += #parts
+ local lo, hi = cornerExtent(parts)
+ -- Behind the start sign (the gate is 2 studs deep) and inside the zone; each copy overlaps the one before.
+ assert(hi.Z <= caveStart - 1 and lo.Z >= caveEnd, copy.Name .. " leaves the zone")
+ if i == 1 then assert(hi.Z >= caveStart - cave.TunnelGap - 0.05, "the tunnel starts at the sign") end
+ if i == #copies then assert(lo.Z <= caveEnd + cave.TunnelGap + 0.05, "the tunnel reaches the zone end") end
+ if prevLo then assert(hi.Z > prevLo, copy.Name .. " does not overlap the copy before") end
+ prevLo = lo.Z
+ -- Scaled to the hallway: ice from the walls' inner faces out past their outer faces, up over the walls.
+ assert(lo.X <= -14 and hi.X >= 14 and lo.Y <= caveTop and hi.Y >= 25, copy.Name .. " size")
+ for _, p in parts do
+  local plo, phi = cornerExtent({p})
+  -- Nothing across the walkway between the floor and the clear height: the whole width stays open.
+  local inWalk = plo.X < halfWalk - cave.TunnelInset - 0.01 and phi.X > -halfWalk + cave.TunnelInset + 0.01
+  assert(not (inWalk and plo.Y < caveTop + cave.TunnelClearHeight and phi.Y > caveTop), p:GetFullName() .. " reaches into the walkway")
+ end
+end
+-- Coverage and clearance with real geometry: a queryable copy of the tunnel, hit by rays, then removed.
+local probe = tunnel:Clone()
+for _, p in probe:GetDescendants() do if p:IsA("BasePart") then p.CanQuery = true end end
+probe.Parent = workspace
+local only = RaycastParams.new()
+only.FilterType = Enum.RaycastFilterType.Include
+only.FilterDescendantsInstances = {probe}
+local ok, err = pcall(function()
+ for z = caveStart - 3, caveEnd + 2, -1 do
+  -- Ice walls on both sides where the collision walls stand, from the floor to the clear height (icicles
+  -- hang below the roof above it; the roof rays cover that).
+  for _, side in {-1, 1} do
+   for _, y in {caveTop + 0.5, 7, 13.5, caveTop + cave.TunnelClearHeight - 0.5} do
+    local hit = workspace:Raycast(Vector3.new(0, y, z), Vector3.new(side * 30, 0, 0), only)
+    assert(hit and math.abs(hit.Position.X) >= halfWalk - cave.TunnelInset - 0.01 and math.abs(hit.Position.X) <= 14, ("wall gap at z=%.1f y=%.1f side %d"):format(z, y, side))
+   end
+  end
+  -- A roof over the whole width, above the clear height.
+  if z <= caveStart - 5 then
+   for _, x in {-11, -6, 0, 6, 11} do
+    local hit = workspace:Raycast(Vector3.new(x, caveTop + 1, z), Vector3.new(0, 60, 0), only)
+    assert(hit and hit.Position.Y >= caveTop + cave.TunnelClearHeight, ("roof gap at x=%.1f z=%.1f"):format(x, z))
+   end
+  end
+ end
+ -- Rays along the walkway hit no cave geometry anywhere up to the clear height.
+ for _, x in {-11.5, -8, -4, 0, 4, 8, 11.5} do
+  for _, y in {caveTop + 0.25, 2, 4, 8, 12, caveTop + cave.TunnelClearHeight - 0.5} do
+   local hit = workspace:Raycast(Vector3.new(x, y, caveStart + 2), Vector3.new(0, 0, -(caveLen + 4)), only)
+   assert(not hit, ("walkway ray at x=%.1f y=%.1f meets %s"):format(x, y, hit and hit.Instance:GetFullName() or ""))
+  end
+ end
+end)
+probe:Destroy()
+assert(ok, err)
+-- In the live world nothing in the walkway can be queried or collided with: an overlap query finds only
+-- players' characters, and rays along it hit nothing.
+local caveFound = {}
+for _, part in workspace:GetPartBoundsInBox(CFrame.new(0, caveTop + 0.25 + (cave.TunnelClearHeight - 0.25) / 2, caveZ), Vector3.new(halfWalk * 2 - 0.5, cave.TunnelClearHeight - 0.25, caveLen - 2), goldParams) do
+ local model = part:FindFirstAncestorWhichIsA("Model")
+ if not (model and model:FindFirstChildOfClass("Humanoid")) then table.insert(caveFound, part:GetFullName()) end
+end
+assert(#caveFound == 0, "the crystal walkway holds queryable parts: " .. table.concat(caveFound, ", "))
+for _, x in {-11.5, -6, 0, 6, 11.5} do
+ for _, y in {caveTop + 0.25, 2, 4, 8, 12} do
+  local hit = workspace:Raycast(Vector3.new(x, y, caveStart - 1), Vector3.new(0, 0, -(caveLen - 2)))
+  assert(not hit, ("crystal ray at x=%.1f y=%.2f hits %s"):format(x, y, hit and hit.Instance:GetFullName() or ""))
+ end
+end
+-- The collision walls keep their size, position and collision; only their look is hidden behind the ice.
+local caveWalls = 0
+for _, wall in crystal:GetChildren() do
+ if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
+  caveWalls += 1
+  assert(wall.CanCollide and wall.CanQuery and wall.Anchored and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == 13 and wall.Position.Y == 7, wall.Name .. " is unchanged")
+  assert(wall.Transparency == (if cave.TunnelHidesWalls then 1 else 0), wall.Name .. " look")
+ end
+end
+assert(caveWalls == 20, "twenty crystal walls")
+-- The start sign stays in front of the cave mouth.
+assert(crystal.Gate.Position.Z - crystal.Gate.Size.Z / 2 >= caveStart - 1, "the sign stands at the zone start")
+assert(partCount == 1402, "Unexpected visual part count " .. partCount)
+print("ZoneAssetParts structural PASS: " .. partCount .. " anchored, noninteractive visual parts (" .. tunnelParts .. " in the ice tunnel)")
 return partCount
