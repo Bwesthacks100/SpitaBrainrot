@@ -207,6 +207,34 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
    end
   end
  end
+ -- Scary Wall has a tiled base and two weathering decals on local Front (-Z).
+ -- Face that side out on both skins and retain the original 0.3-stud thickness.
+ if dressing and dressing.PanelModel then
+  local panels = Instance.new("Folder")
+  panels.Name = "WallPanels"
+  panels.Parent = group
+  for _, wall in zoneFolder:GetChildren() do
+   if wall:IsA("BasePart") and wall.Name:match("^Wall%d+_%-?1$") then
+    for _, normal in {-1, 1} do
+     local source = cloneModel(dressing.PanelModel)
+     local panel = source and onlyPart(source)
+     if panel then
+      local outward = Vector3.xAxis * normal
+      local at = wall.Position + outward * ((wall.Size.X + panel.Size.Z) / 2 - 0.01)
+      panel.Name = wall.Name .. (if normal == 1 then "Right" else "Left")
+      panel.Size = Vector3.new(wall.Size.Z, wall.Size.Y, panel.Size.Z)
+      panel.CFrame = CFrame.lookAlong(at, outward)
+      panel:SetAttribute("SourceModelId", dressing.PanelModel)
+      -- Cool the white brick and weathering together so the sunlit face retains contrast.
+      for _, layer in panel:GetChildren() do
+       if layer:IsA("Decal") then layer.Color3 = Color3.fromRGB(74, 108, 158) end
+      end
+      panel.Parent = panels
+     end
+    end
+   end
+  end
+ end
  if dressing and dressing.WallModel then
   local walls = Instance.new("Folder")
   walls.Name = "WallSkins"

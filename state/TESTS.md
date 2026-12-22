@@ -523,3 +523,23 @@ Actual:
     - at 42 s, 0 hidden everywhere.
 - Screenshots 15 (entrance, sign readable) and 16 (zone end).
 Place SHA-256 `8ae8f768ba9df2a70fd7cf06569e60e853bcd47d2544c997a8c2be26de9e5b31`.
+
+## T-059 | 2026-12-21 | ASK-38 Cloud Kingdom | c475786 runtime
+
+Expected both faces of four existing wall blocks covered from the ground up, full flat walking floor, no visual affecting a chase or shot, and local effects bounded by graphics, distance and motion settings.
+
+- Node 22.22.1, `npm test` passed 322/322. Built with `python3 tools/build_place.py`. A second build compared byte-for-byte equal. SHA-256 `0b35bcd6b75e70f6609ff55e40a28c4743a9ba9f6787fa17d7d84bbdcceaf035`.
+- Managed local Roblox Studio copy, solo Play. Embedded ZoneAssetPartsSpec returned 1413 and ShopModelsSpec 55952. Checked unchanged wall geometry and collision, eight patterned panels with a 23.42-stud clear lane, one 24 × 70 floor, walking volume overlap, lengthwise rays and downward collision probes. Spit arcs ending inside and beyond the zone passed 500 ray and overlap samples each and reached their targets.
+- On the server, WorldBoundary and WorldVisuals passed. Chase, Launch, Economy, Interface, Progression, Social, Events and Store each returned zero failures.
+- Ran all nine client files in Play. ZoneEffects, WaterMotion, ShopIdle, TunnelBreachFx, Animator, BackgroundMusic, CreatureMotion, RebirthEffects and SpitAudio passed. ZoneEffects checks the local carriers with overlap and ray queries, 48 beam links, floor and sky endpoints, three graphics levels, distance, reduced motion and the live pulse cap. An initial quick off/on toggle replayed a cancelled flash. Clearing its timestamp while retaining the next allowed strike fixed the regression in the rebuilt copy.
+- Low, medium, high have estimated steady-setting peaks of 29, 86, 138 live particles, including fog at 4, 8, 12 per second. The shared cooldown permits at most two pulses in a rolling second. Reduced motion leaves a still floor texture. See ASK-38 in `docs/ZONE-ASSET-AUDIT.md`.
+- Five 1581 × 776 Play captures in `docs/screenshots/ask-38` shared and opened in browser Preview. Checked entrance, wall contrast and floor, feet and arrows on low graphics, elevated strike and reduced motion. Static mist repetition is easiest to see from overhead.
+- Local unpublished session only. Live DataStore unavailable. No physical mobile hardware, multiplayer or clinical photosensitivity checks.
+
+### T-059 · Wren re-check · 21d0a21
+
+The first mist used positive Squash, stretching the drifting wisps vertically. A new Node regression failed on +1.5 and passed after changing it to -1.5. The Studio spec checks every squash keypoint including the envelope. In the rebuilt place the live emitter read -1.5 at both endpoints with zero envelope and zero vertical acceleration. Particle budgets and lightning timing are unchanged.
+
+`npm test` passed 323/323. Repeated all 21 specs in isolated Studio Play. ZoneAssetParts returned 1413, ShopModels 55952, each of the eight gameplay suites returned zero failures, and the two world and nine client specs passed. Screenshots `docs/screenshots/ask-38/6-fog-low.jpg` and `docs/screenshots/ask-38/7-fog-high.jpg` show the corrected mist with feet and path visible. Temporarily hid the world event tint locally for these comparisons and restored it. Both captures shared and verified in browser Preview at 1581 × 776.
+
+Rebuilt place SHA-256 `2c3560403dbe2a43316b2286aed32053fd749ee3b242247a56c10216d8bb351f`.

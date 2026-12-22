@@ -8,10 +8,10 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local SettingsApply = require(script.Parent:WaitForChild("SettingsApply"))
 
+local CloudLightning = require(script.Parent:WaitForChild("CloudLightning"))
 local ZoneEffects = {}
 local EFFECTS = {
 	["Crystal Caves"] = { texture = "rbxassetid://99851851", source = "243533538", color = Color3.fromRGB(188, 229, 255), rate = 6, speed = 2 },
-	["Cloud Kingdom"] = { texture = "rbxassetid://569507523", source = "8306030089", color = Color3.fromRGB(255, 250, 170), rate = 3, speed = 1 },
 	["Dimensional Rift"] = { texture = "rbxassetid://5352896021", source = "13435646872", color = Color3.fromRGB(224, 130, 255), rate = 4, speed = 3 },
 	["Infinity Realm"] = { texture = "rbxassetid://11620040569", source = "96144751629641", color = Color3.fromRGB(210, 245, 255), rate = 3, speed = 1 },
 }
@@ -19,10 +19,6 @@ local EFFECTS = {
 -- emitters, audio, lights, constraints and scripts are deliberately not copied.
 local EXTRA_EFFECTS = {
  ["Outer Space"] = {{ texture = "rbxassetid://74697410", source = "11399290832", color = Color3.fromRGB(255, 202, 75), rate = 2, speed = 1 }},
- ["Cloud Kingdom"] = {
-  { texture = "rbxassetid://11492870634", source = "16138018021", color = Color3.fromRGB(240, 242, 255), rate = 2, speed = 1 },
-  { texture = "rbxassetid://6956634044", source = "12833834270", color = Color3.fromRGB(230, 235, 255), rate = 2, speed = 1 },
- },
  ["Celestial Realm"] = {{ texture = "rbxassetid://10195338040", source = "10208390271", color = Color3.fromRGB(240, 215, 255), rate = 2, speed = 1 }},
  ["Dimensional Rift"] = {
   { texture = "rbxassetid://6214195404", source = "13233898728", color = Color3.fromRGB(225, 160, 255), rate = 2, speed = 1 },
@@ -207,6 +203,7 @@ function ZoneEffects.start()
 			e.Parent = p
 			table.insert(entries, { part = p, emitter = e, rates = SNOW.Rates })
 		end
+		if theme == Config.ZoneLightning.Theme then CloudLightning.start(zone) end
 		if theme == FIRE.Theme then addFire(effects, zone, entries) end
 		local specs = {}
 		if EFFECTS[theme] then table.insert(specs, EFFECTS[theme]) end

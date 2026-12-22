@@ -30,7 +30,7 @@
 | 243533538 | Snow Particles (Realistic) | jbjgang2 | 0 |  |
 | 105836608538550 | Black Fade Wall Big | Markolo5G | 0 |  |
 | 101651862787665 | Black Brick Wall | JujuMoi11 | 0 |  |
-| 9371680959 | Scary Wall | RainerSembir5 | 0 | Scary Wall: no earlier zone assignment |
+| 9371680959 | Scary Wall | RainerSembir5 | 0 | Cloud Kingdom (ASK-38) |
 | 5533397292 | ice wall | EnzoHorizon | 0 |  |
 | 12656184355 | Rock wall | Sashathepolicedog | 0 |  |
 | 3108354047 | rock wall | charmandercool361 | 0 |  |
@@ -50,11 +50,10 @@ Status "integrated" below means the specifically described **portion** is presen
 - **Black Hole:** Black Brick Wall 101651862787665  - **integrated**: static source part geometry/material/color, scaled as outside scenery.
 - **Outer Space:** Black Fade Wall Big 105836608538550  - **integrated**: seven static parts, scaled as outside scenery, without its light. Golden Of The Void 11399290832  - **integrated, partial**: one bounded source flame texture only. The full model is **unsafe to copy wholesale**: it contained 11 scripts, humanoid/body movers, oversized meshes and other active objects; safe reconstruction of its recognizable full form remains undone.
 - **Golden Kingdom:** Gold Wall 8654579793  - **integrated**: static part and six source decals, scaled as outside scenery. moving water 3049278531  - **integrated, partial**: resized, softened static floor and source texture; no moving beam, emitter or light. It is not claimed to animate.
-- **Cloud Kingdom:** lightning part 8306030089 and Lightning Particles 16138018021  - **integrated, partial**: one capped texture-derived emitter from each. Cloud/Fog 12833834270  - **integrated, partial**: one capped texture-derived emitter, not the complete source effect; source explicitly says  "Texture not mine, " so permission is especially unresolved.
+- **Cloud Kingdom** uses Scary Wall, Black Brick Wall and three local effects. See ASK-38 below.
 - **Celestial Realm:** Light 1211457946  - **integrated, partial**: static wall part, without its light. Celestial Circle 137388531247424  - **integrated, partial**: source mesh rendered as SpecialMesh. Celestial Body 10208390271  - **integrated, partial**: one source particle texture only; original constrained moving assembly is not copied.
 - **Dimensional Rift:** ERROR_GLITCH 13233898728, Glitch Effect 10947935377 and Glitch Particles 13435646872  - **integrated, partial**: one bounded source texture-derived emitter per item. The Glitch Effect's animated bodies, audio, 18 motors and 36 original emitters were not copied; the complete model is not integrated.
 - **Infinity Realm:** Dimensional Eye 96144751629641  - **integrated, partial**: bounded emitter using its source texture. Neon Dimension Skybox 122988610792524  - **unsafe as a global sky replacement / not integrated**: a Sky changes every zone and user requested zone-local appearance; the current source builder has no vetted zone-local skybox representation. Its third-party rights also remain unverified.
-- **Unassigned:** Scary Wall 9371680959  - **ambiguous**: no zone assignment supplied; left unplaced as instructed.
 
 All 32 assigned IDs inserted successfully into an isolated Studio copy for inspection; this does not establish that their dependencies will be accessible in a published universe. The versioned allowlist retains no executable scripts, remotes, constraints, sound, body movers or arbitrary behaviors. Some assets are only represented by extracted textures and therefore **the complete requested model work remains open**. The Ice Cave union geometry and safe reconstruction of the large active models need an explicit source-compatible model serialization pipeline and visual review; replacing those with generic parts would not meet the request.
 
@@ -67,7 +66,6 @@ All 32 assigned IDs inserted successfully into an isolated Studio copy for inspe
 - **Glitch Effect 10947935377 (Dimensional Rift): integrated, static only.** The three glitch-textured bodies (18 MeshParts, 72 Textures); its 6 animations, 3 AnimationControllers, 18 Motor6D, 36 emitters, 9 lights and 3 sounds are dropped, so it does not animate or glow. The T-049 partial recipe is replaced; the bounded emitter remains.
 - **Celestial Body 10208390271 (Celestial Realm): not integrated.** All 10 parts are fully transparent carriers for its 10 emitters, 2 CylindricalConstraints and welds; with those dropped nothing visible remains. The bounded texture-derived emitter from T-049 remains its only representation.
 - **Neon Dimension Skybox 122988610792524: not integrated.** Roblox renders one Sky per client from Lighting, so a skybox cannot be zone-local; textured panels would show seams and parallax and would not represent it faithfully.
-- **Scary Wall 9371680959:** still unplaced.
 
 Rights, dependencies and access in an eventual published experience remain unverified for every source.
 
@@ -228,3 +226,25 @@ Purely visual: no damage, no physics push and no effect on players, the chase or
 3. Spits pass through the roof unchanged, and a spit crossing it blows a healing hole with an explosion effect.
 
 *Multiplayer.* Checked in a Studio server with two clients: overlapping holes look the same on every client and heal correctly, and each client's burst follows its own settings (`state/TESTS.md` T-058 review round 1).
+
+## ASK-38 · Cloud Kingdom | Lightning
+
+All five numeric IDs loaded in a separate, managed Studio baseplate on 2026-12-21. Zero scripts reported or removed, no permission errors. Rights, provenance, dependency access and permission for redistribution or publication remain unverified for all five and every texture. No purchase, upload, publication or Security change. The two lightning titles in the brief were reversed relative to the store. Placement follows the requested IDs.
+
+| Creator Store asset | Creator and notes | Inspected contents and use |
+|---|---|---|
+| 9371680959 Scary Wall | RainerSembir5, no description | One 58.94 × 16.94 × 0.30 SmoothPlastic block. Texture 186398247 on all six sides, 4 × 4 studs per tile, front Rust 3077394377 and Dirty edge3 3077361528 decals. Two full-height copies per wall, front facing out on each side. Cool blue tint preserves the pattern in direct light. |
+| 101651862787665 Black Brick Wall | JujuMoi11, “Black wall.” | Model containing one 1 × 10 × 10 Brick part, RGB 27/42/53, no images. Single 24 × 0.04 × 70 overlay. Existing Black Hole recipe unchanged. |
+| 8306030089 lightning part (particle) | Phex_dev, no description | Invisible 0.5 cube, attachment and one white emitter. Texture 569507523, 20/s, 1 s, size 2 to 0, transparency 1 to 0 to 1, speed 0.1, spread 360/360, rotation ±360°, spin ±50°/s, emission 0. Rebuilt in five thin boxes (four wall faces and floor), size 3 to 0, stationary with source spin and softer blue fade. |
+| 16138018021 Lightning Particles | PurpleTraker, no description | One 4 × 1 × 2 Part with two stationary emitters. Blue 0/89/255, 11492870634, Grid4x4 OneShot, 30/s, 0.75 s, size 2, brightness 5, emission 3, ZOffset 3, fades after 86%. Cyan glow 0/170/255, 243660373, 5/s, 2 s, size 8.125, transparency 0.9, brightness and emission 1. One of each at the bolt foot for 0.42 s, sizes 3.5 and 6, brightness 1, no Z offset. |
+| 12833834270 Cloud/Fog (Texture not mine) | IROP_Gamer describes a simple cloud for fog and explicitly disclaims ownership of the texture | Invisible 40 × 10 × 20 box, one white emitter 6956634044, 100/s, 3 s, size 30, transparency 0.99, speed 1, acceleration (1,0,2), rotation ±10°, spin ±15°/s. Rebuilt as size-5 wisps with `Squash = -1.5` to compress their height with gentle X drift plus a static tiled veil across the full floor. |
+
+The two geometry containers were exported as RBXM and cleaned with `tools/rbxm_to_rbxmx.py` into `assets/zone-models`. No effect source contained a Beam or segment settings. The converter discards emitters, so only the recorded textures and custom local effects are used. Each client reuses 48 single-segment beams (16 links from 68 studs up, two four-link forks, three eight-link surface traces). No added lights or screen effects.
+
+| Graphics | Minimum gap + 0–0.25 s | Sparks per face × 5 | Impact + glow | Fog/s | Peak emissions in 1 s | Estimated peak alive |
+|---|---|---|---|---|---|---|
+| Low | 1.25 s | 3 × 5 | 2 | 4 | 21 | 29 |
+| Medium | 0.85 s | 6 × 5 | 2 | 8 | 72 | 86 |
+| High | 0.60 s | 10 × 5 | 2 | 12 | 116 | 138 |
+
+One shared pulse, at most two in any second. No catch-up bursts. Peak alive uses one second of sparks, one impact pair and three seconds of mist at a steady level. Reduced motion or distance over 140 studs leaves only the static veil. All added parts are anchored with collision, touch and query disabled. These measures limit flashing and do not establish medical safety.

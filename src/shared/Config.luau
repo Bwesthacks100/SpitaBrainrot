@@ -372,6 +372,10 @@ Config.BackgroundMusic = { AssetId = "rbxassetid://1837465295", Volume = 0.4 }
 -- FloorSnow lays FloorSnowTiles tiles of that model over the walking floor, FloorSnowHeight studs deep.
 -- WallModel skins the zone's chase walls; FloorModel becomes its floor overlay.
 Config.ZoneDressing = {
+	["Cloud Kingdom"] = {
+		PanelModel = "9371680959",
+		FloorModel = "101651862787665",
+	},
 	["Frozen Wasteland"] = {
 		Standing = {
 			-- Outside the walls: four giant Snow trees, turned so their narrower side faces the hallway; the
@@ -769,6 +773,24 @@ Config.ZoneDressing = {
 		FloorTileWidth = 28,
 		FloorTileRelief = 0.3,
 	},
+}
+-- Cloud Kingdom only. One shared pulse drives every lightning surface and the sky bolt.
+-- Rates are low, medium, high. Never catch up missed pulses or flash the camera.
+Config.ZoneLightning = {
+	Theme = "Cloud Kingdom",
+	Surface = "8306030089",
+	ArcTexture = "rbxassetid://569507523",
+	Strike = "16138018021",
+	ImpactTexture = "rbxassetid://11492870634",
+	GlowTexture = "rbxassetid://243660373",
+	Fog = "12833834270",
+	FogTexture = "rbxassetid://6956634044",
+	FogRates = { 4, 8, 12 },
+	SurfaceCounts = { 3, 6, 10 }, -- per face, per pulse
+	Intervals = { 1.25, 0.85, 0.6 }, -- minimum seconds, plus up to 0.25 s jitter
+	MinInterval = 0.6,
+	Height = 68,
+	Distance = 140,
 }
 -- Gold stars (gold star mesh 13600935004) floating above a zone's walkway, made and spun on the client
 -- (client/ZoneEffects): still under reduced motion or below graphics level 2, animated only nearby, and
