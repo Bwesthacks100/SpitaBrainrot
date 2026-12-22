@@ -1,33 +1,28 @@
-# ASK-40 · First zone restyle (Common / Grassland) · PR #8
+# ASK-41 · Black Hole zone · PR #9
 
-Task for agent_reco on agent-office-ask-40-restyle-first-alley-zone-common from main bc2985c. Only the first alley zone: `Config.Zones[1]` is `Common`, theme `Grassland` (z 12 to -88; its gate sits on the safe line). ZoneDressing is keyed by theme, so the entry is `Config.ZoneDressing["Grassland"]`. No publication, purchase, upload or access changes.
+Task for agent_reco on agent-office-ask-41-black-hole-added-to-alley-hallway-zone from main 155bc95. Only the Black Hole zone: `Config.Zones[10]` is `Cosmic`, theme `Black Hole` (sign "Black Hole | Gravity Wall", z -948 to -1018). ZoneDressing is keyed by theme, so the entry is `Config.ZoneDressing["Black Hole"]`. No publication, purchase, upload or access changes.
 
-Requested: Big Palm Tree 94670173895645, Palm Trees 99808919561383, Tiki Face 134817609305868, Tiki Torch 660798597, Vine Walls 92105242, floor 90969435372168.
+Requested: black hole 118326031 flat in the dead centre of the walkway, swirling (slow client spin, off with reduced motion), non-colliding; a grey see-through pillar of the same diameter straight up from it to the sky; walls and floor untouched; visual only.
 
 ## Done
-- 2fea7f5 Inspected all six IDs in an isolated Studio baseplate (no permission errors; the sanitizer removed 3 + 1 + 1 scripts). Exported and cleaned with tools/rbxm_to_rbxmx.py. Palm Trees is a 10-tree pack: three trees kept ("Palm tree 7", "Trimmed Palm Tree 8", "Palm tree 3"). Texture Pack: only its baseplate kept.
-- 8374545 Placement in src/server/ZoneAssetParts.luau: 8 big palms (4 per side) and 6 mixed palms outside the walls (2 in front of the gate), 2 tiki idols at the front, 18 torches behind them, 48 vine panels on both faces of the 8 walls, grass floor; Scenery blob trees cleared. Torch flames, smoke and up to 6 PointLights in src/client/ZoneEffects.luau from Config.ZoneTorchFire.
-- 4168480, f03e69b Studio specs (ZoneAssetParts Grassland section, ZoneEffects torches, WorldVisuals), Node test, grass tiled at the walkway width, palms clamped to the zone and off the safe line.
-- Docs commit: audit (docs/ZONE-ASSET-AUDIT.md ASK-40), state/TESTS.md T-061, state/CURRENT.md, five Play captures in docs/screenshots/ask-40.
-- All passed on the build of f03e69b: npm test 325/325; ZoneAssetParts 3971, ShopModels 55952, eight gameplay specs 0 failures, WorldBoundary, WorldVisuals and nine client specs.
-
-- Roots: agent_reco asked for the Realistic Palm Trees' roots to go under the ground. Each kept tree now sinks `PalmRootSink` of its height (0.22 / 0.23 / 0.16). All 21 specs passed again on the new build (T-061a).
-
-## Counts
-- Parts 2,230 added (visual parts 1,741 → 3,971). Triangles: about 207,700 more rendered from the lobby (measured), mostly palms. Lights: 0 / 4 / 6 PointLights at graphics 1 / 2 / 3, no shadows. Torch particles at most 216 / 594 / 954 alive.
+- 9f44b90 Inspected 118326031 in an isolated Studio baseplate: a SpawnLocation (9 × 0.2 × 9, Transparency inf) with one Decal 43997508 on top. The cleaner drops SpawnLocation, so the decal moved onto a plain Part before export; cleaned with tools/rbxm_to_rbxmx.py. Decal image preview hit the Security-setting permission error twice; reported to Pam, no setting changed.
+- 7579ed7 Server placement (`src/server/ZoneAssetParts.luau`): disc 12 studs across, underside y 1.1, at x 0 and the zone's middle; Cylinder pillar 1,500 studs up, grey, Neon, Transparency 0.85. Client (`src/client/ZoneEffects.luau`): disc spin 8 / 16 / 28 deg/s by graphics level, stopped by reduced motion and beyond 220 studs; faint rising motes (2 / 6 / 12 per second), same gates. Config: `Config.ZoneDressing["Black Hole"]`, `Config.ZoneBlackHole`.
+- cc046d6, 4f13637, 6008cdc, 74f58f1 Specs (ZoneAssetParts Black Hole section with overlap queries and rays; ZoneEffects spin/flow checks), the motes' round texture, spec fixes.
+- Docs commit: audit (docs/ZONE-ASSET-AUDIT.md ASK-41), state/TESTS.md T-062, state/CURRENT.md, four Play captures in docs/screenshots/ask-41.
+- All passed: npm test 325/325; ZoneAssetParts 3973, ShopModels 55952, eight gameplay specs 0 failures on the built file; WorldBoundary, WorldVisuals and the nine client specs on a scratch copy from the same sources.
 
 ## Review and next step
-- The office review (Mo) passed for b003bed. [PR #8](https://github.com/Bwesthacks100/SpitaBrainrot/pull/8) is open against main. Pam has the PR link, the build path and the SHA-256 below.
-- The roots change is pushed to PR #8; the office re-checks it, then Pam gets the new checksum. No other work outstanding.
+- Waiting for the office review of the final commit. After it passes: open the PR against main (end with the Created by line), then report to Pam with the PR link, the build path and the SHA-256 below.
 
 ## Open decisions
-- Floor: the Texture Pack holds several textures; its baseplate grass top was used. agent_reco can pick rock, leaves or wood instead.
-- Performance: the palms cost the most triangles; fewer mixed palms would cut it.
+- Diameter: agent_reco gave none, so the disc is 12 studs (published 9), the pillar the same. `BlackHoleDiameter` in Config changes both.
+- Pillar look: Neon, Transparency 0.85. A lower value is more visible; a higher one fainter.
+- The router skill (gamedev-skills) is not installed in this project and the house rule against installing packages without asking won out, so it was not installed.
 
 ## How to test
-npm test; python3 tools/build_place.py; open build/SpitABrainrot.rbxlx in a separate Studio (or a copy under another name, lesson 28), Play, require ZoneAssetPartsSpec and ShopModelsSpec on the server, then require and call the eight gameplay specs; run WorldBoundary, WorldVisuals and the nine client specs. Look at the entrance from the lobby, the pad with the tutorial, and the sky above the walkway.
+npm test; python3 tools/build_place.py; open build/SpitABrainrot.rbxlx in a separate Studio, check `require(game.ReplicatedStorage.Shared.Config).ZoneBlackHole` exists (Studio can open a stale copy), Play, require ZoneAssetPartsSpec and ShopModelsSpec on the server, then require and call the eight gameplay specs; WorldBoundary, WorldVisuals and the nine client specs from a scratch build. Walk to z about -983 (the Black Hole zone) and look at the middle of the walkway and straight up.
 
 ## Verified build
-`/home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-40-restyle-first-alley-zone-common/build/SpitABrainrot.rbxlx`
+`/home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-41-black-hole-added-to-alley-hallway-zone/build/SpitABrainrot.rbxlx`
 
-SHA-256 `0e42ff1e3f2ddf18d5b2907dfcd73851aa710ad94628c73d21d8810379f52420` (6,814,969 bytes, identical to the tested copy build/Ask40Final2.rbxlx)
+SHA-256 `bfbb0662b410b45e411db2b5750e7b347a44551aa9420641fcefe538fe300846` (6,835,423 bytes)
