@@ -655,6 +655,93 @@ Config.ZoneDressing = {
 			},
 		},
 	},
+	-- RockWallModel: rows of that model, scaled evenly (its own depth-to-height ratio) and centred on each
+	-- side's chase walls, so the 3D rock covers both faces, reaches below the ground and above the wall
+	-- top, and stands a few studs into the hallway; collision stays with the unchanged walls.
+	-- TreeLaneHalfWidth: walk-through trees keep this many studs either side of the centre line clear.
+	["Lava Canyon"] = {
+		Standing = {
+			-- Inside the hallway: eight walk-through Lava Trees, alternating sides of the clear centre.
+			{
+				Id = "144047304",
+				Size = 10,
+				Side = -1,
+				Gap = -5,
+				At = 0.08,
+				Yaw = 0,
+				WalkThrough = true,
+			},
+			{
+				Id = "144047304",
+				Size = 10,
+				Side = 1,
+				Gap = -5,
+				At = 0.2,
+				Yaw = 45,
+				WalkThrough = true,
+			},
+			{
+				Id = "144047304",
+				Size = 10,
+				Side = -1,
+				Gap = -5,
+				At = 0.32,
+				Yaw = 90,
+				WalkThrough = true,
+			},
+			{
+				Id = "144047304",
+				Size = 10,
+				Side = 1,
+				Gap = -5,
+				At = 0.44,
+				Yaw = 135,
+				WalkThrough = true,
+			},
+			{
+				Id = "144047304",
+				Size = 10,
+				Side = -1,
+				Gap = -5,
+				At = 0.56,
+				Yaw = 180,
+				WalkThrough = true,
+			},
+			{
+				Id = "144047304",
+				Size = 10,
+				Side = 1,
+				Gap = -5,
+				At = 0.68,
+				Yaw = 225,
+				WalkThrough = true,
+			},
+			{
+				Id = "144047304",
+				Size = 10,
+				Side = -1,
+				Gap = -5,
+				At = 0.8,
+				Yaw = 270,
+				WalkThrough = true,
+			},
+			{
+				Id = "144047304",
+				Size = 10,
+				Side = 1,
+				Gap = -5,
+				At = 0.92,
+				Yaw = 315,
+				WalkThrough = true,
+			},
+		},
+		LaneHalfWidth = 8,
+		TreeLaneHalfWidth = 2,
+		RockWallModel = "3108354047",
+		RockSink = 0.5, -- studs the lowest rock reaches below the ground
+		RockAbove = 0.2, -- studs the lowest rock top stands above the wall top
+		FloorModel = "11687402067",
+	},
 }
 -- Gold stars (gold star mesh 13600935004) floating above a zone's walkway, made and spun on the client
 -- (client/ZoneEffects): still under reduced motion or below graphics level 2, animated only nearby, and
@@ -688,6 +775,144 @@ Config.ZoneSnow = {
 	SizeStart = 0.33,
 	SizeMid = 0.4,
 	LightEmission = 0.5,
+}
+-- Zone-only fire over Lava Canyon (client/ZoneEffects), rebuilt from three Creator Store fire assets whose
+-- emitters the converter drops; the source settings were read in Studio (docs/ZONE-ASSET-AUDIT.md).
+-- Rates are per box at graphics level 1, 2, 3; reduced motion turns every emitter off and clears it. Boxes
+-- are unrotated and emit up: Columns boxes stand over each side's chase walls (that many per side), the
+-- rest is one box over the walkway kept Inset studs from both zone ends. Nothing spreads or accelerates
+-- along the alley (SpreadAngle.X is world Z here), so particles keep the Z they spawned at. Life, Speed,
+-- Rotation and RotSpeed are {min, max}; Size, Transparency and Color are {time, value} keypoints. Purely
+-- visual: no damage, touch or collision.
+Config.ZoneFire = {
+	Theme = "Lava Canyon",
+	Emitters = {
+		-- fire 10383034781 "Particles": tall columns rising from above the walls into the sky.
+		{
+			Name = "SkyFire",
+			Source = "10383034781",
+			Texture = "rbxassetid://1038411245",
+			Rates = { 3, 7, 12 },
+			Columns = 3,
+			Width = 3,
+			Height = 1,
+			Bottom = 18,
+			Distance = 320, -- the columns show from farther away than the walkway effects
+			Life = { 4, 5 }, -- source 0-1 s at 5-7 studs/s: lengthened and sped up to climb ~200 studs
+			Speed = { 36, 44 },
+			SpreadAcross = 8, -- source 20 both ways; across the alley only
+			Rise = 0, -- source Acceleration (0, 0, 2) pushed along the alley
+			Drag = 0, -- source -0.1
+			Size = { { 0, 6.76 }, { 0.13, 8.76 }, { 0.18, 7 }, { 0.23, 5.48 }, { 0.27, 10.24 }, { 0.39, 8.24 }, { 0.58, 3 }, { 0.74, 7 }, { 0.9, 1.76 }, { 1, 0.48 } }, -- source x4
+			Transparency = { { 0, 0 }, { 0.13, 0.54 }, { 0.32, 0.74 }, { 0.39, 0 }, { 0.47, 0.73 }, { 0.52, 0.46 }, { 0.62, 0.64 }, { 0.64, 0 }, { 0.74, 0.52 }, { 1, 0 } },
+			Color = { { 0, Color3.fromRGB(161, 94, 0) }, { 1, Color3.fromRGB(63, 0, 0) } },
+			LightEmission = 0.86,
+			LightInfluence = 0,
+			Rotation = { 4, 12 },
+			RotSpeed = { 5, 13 },
+			Orientation = "FacingCamera",
+		},
+		-- fire 10383034781 "Smoke": a grey plume climbing with each column.
+		{
+			Name = "SkySmoke",
+			Source = "10383034781",
+			Texture = "rbxassetid://624634365",
+			Rates = { 0, 2, 4 },
+			Columns = 3,
+			Width = 3,
+			Height = 1,
+			Bottom = 18,
+			Distance = 320,
+			Life = { 5, 5 },
+			Speed = { 36, 44 }, -- source 5: matched to the flames so the plume rises with them
+			SpreadAcross = 10,
+			Rise = 0,
+			Drag = 0,
+			Size = { { 0, 4 }, { 1, 12 } }, -- source 1-3, x4
+			Transparency = { { 0, 0.4 }, { 0.16, 0.8 }, { 1, 1 } }, -- source 0, 0.75, 1: lighter
+			Color = { { 0, Color3.fromRGB(111, 111, 111) }, { 1, Color3.fromRGB(111, 111, 111) } },
+			LightEmission = 0,
+			LightInfluence = 1,
+			Rotation = { 0, 0 },
+			RotSpeed = { -30, 30 },
+			Orientation = "FacingCamera",
+		},
+		-- Realistic Fire 8615444063 "Fire": a dense layer high above the walkway, over players and the camera.
+		{
+			Name = "OverFire",
+			Source = "8615444063",
+			Texture = "rbxassetid://248625108",
+			Rates = { 15, 40, 80 },
+			Width = 20,
+			Height = 3,
+			Bottom = 26,
+			Inset = 3,
+			Distance = 180,
+			Life = { 1, 2.5 }, -- source 0-3
+			Speed = { 3, 5 },
+			SpreadAcross = 28,
+			Rise = 6, -- source Acceleration (8, 6, 6): the sideways parts dropped
+			Drag = 0,
+			Size = { { 0, 4.97 }, { 0.12, 4.22 }, { 0.18, 4.04 }, { 0.27, 3.84 }, { 0.43, 3.47 }, { 0.58, 3.29 }, { 0.74, 2.63 }, { 0.9, 0.66 }, { 1, 0.18 } }, -- source x1.5
+			Transparency = { { 0, 0 }, { 0.13, 0.54 }, { 0.32, 0.74 }, { 0.39, 0 }, { 0.47, 0.73 }, { 0.52, 0.46 }, { 0.62, 0.64 }, { 0.64, 0 }, { 0.74, 0.52 }, { 1, 0 } },
+			Color = { { 0, Color3.fromRGB(255, 85, 0) }, { 1, Color3.fromRGB(93, 0, 0) } },
+			LightEmission = 0.86,
+			LightInfluence = 0,
+			Rotation = { 4, 9 },
+			RotSpeed = { 5, 9 },
+			Orientation = "FacingCamera",
+		},
+		-- fire effect 6888930318 "ParticleEmitter": faint flames over the whole walking floor.
+		{
+			Name = "FloorFire",
+			Source = "6888930318",
+			Texture = "rbxassetid://2683896539",
+			Rates = { 30, 60, 120 }, -- source 999 on an 8 x 8 plate
+			Width = 24,
+			Height = 0.5,
+			Bottom = 1.1,
+			Inset = 3,
+			Distance = 180,
+			Life = { 0.5, 0.8 }, -- source 0.5
+			Speed = { 0, 1 },
+			SpreadAcross = 180,
+			Rise = 50,
+			Drag = 10,
+			Size = { { 0, 1.7 }, { 1, 5 } }, -- source 1-3
+			Transparency = { { 0, 1 }, { 0.2, 0.85 }, { 1, 1 } }, -- source 1, 0.5, 1: low opacity
+			Color = { { 0, Color3.fromRGB(255, 255, 255) }, { 0.25, Color3.fromRGB(255, 170, 127) }, { 1, Color3.fromRGB(255, 85, 0) } },
+			LightEmission = 1,
+			LightInfluence = 1,
+			Rotation = { 0, 360 },
+			RotSpeed = { -90, 90 },
+			Orientation = "VelocityParallel",
+		},
+		-- fire effect 6888930318 "ParticleEmitter3": embers rising from the floor flames.
+		{
+			Name = "FloorEmbers",
+			Source = "6888930318",
+			Texture = "rbxassetid://1233990104",
+			Rates = { 0, 10, 20 }, -- source 200
+			Width = 24,
+			Height = 0.5,
+			Bottom = 1.1,
+			Inset = 3,
+			Distance = 180,
+			Life = { 1, 2 },
+			Speed = { -10, 10 },
+			SpreadAcross = 180,
+			Rise = 10,
+			Drag = 1.5,
+			Size = { { 0, 0 }, { 0.25, 1 }, { 1, 0 } },
+			Transparency = { { 0, 1 }, { 0.5, 0.5 }, { 1, 1 } },
+			Color = { { 0, Color3.fromRGB(255, 170, 127) }, { 0.25, Color3.fromRGB(255, 85, 0) }, { 1, Color3.fromRGB(255, 0, 0) } },
+			LightEmission = 1,
+			LightInfluence = 1,
+			Rotation = { 0, 360 },
+			RotSpeed = { -360, 360 },
+			Orientation = "FacingCameraWorldUp",
+		},
+	},
 }
 
 -- Interface sounds (built-in rbxasset sounds until the art pass); they play through the Effects volume.
