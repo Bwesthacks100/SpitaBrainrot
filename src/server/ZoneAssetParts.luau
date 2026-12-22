@@ -535,6 +535,164 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
    end
   end
  end
+ -- Candy floor bricks (source X across the alley, Z along it), scaled evenly and flattened onto the walking
+ -- floor, repeated along the zone and cut to it, so the stripes run wall to wall and end to end. Players walk
+ -- on the flat real floor beneath.
+ local brickModel = dressing and dressing.BrickFloorModel
+ if brickModel then
+  local bricks = Instance.new("Folder")
+  bricks.Name = "CandyFloor"
+  bricks:SetAttribute("SourceModelId", brickModel)
+  bricks.Parent = group
+  local k, zHi, zLo = dressing.BrickFloorScale, zMid + span / 2, zMid - span / 2
+  local probe = cloneModel(brickModel)
+  if probe then
+   local centre, size = visibleBounds(probe)
+   local length = size.Z * k
+   for i = 1, math.ceil(span / length) do
+    local model = if i == 1 then probe else cloneModel(brickModel)
+    if model then
+     local tileZ = zHi - (i - 0.5) * length
+     for _, p in model:GetDescendants() do
+      if p:IsA("BasePart") then
+       -- The bricks are only turned about Y in half turns, so their local X and Z stay world X and Z.
+       local at, half = (p.Position - centre) * k, p.Size * k / 2
+       local x0, x1 = math.max(at.X - half.X, -halfWidth), math.min(at.X + half.X, halfWidth)
+       local z0, z1 = math.max(tileZ + at.Z - half.Z, zLo), math.min(tileZ + at.Z + half.Z, zHi)
+       if x1 - x0 > 0.01 and z1 - z0 > 0.01 then
+        p.Size = Vector3.new(x1 - x0, 0.04, z1 - z0)
+        p.CFrame = CFrame.new((x0 + x1) / 2, 1.055, (z0 + z1) / 2)
+        p.Parent = bricks
+       end
+      end
+     end
+     model:Destroy()
+    end
+   end
+  end
+ end
+ -- The sprinkle plate on both faces of every chase wall: its decal (local Top) turned away from the wall and
+ -- tiled, its thickness (local Y) kept, full wall height from below the ground. Collision stays with the wall.
+ local skinModel = dressing and dressing.WallSkinModel
+ if skinModel then
+  local skins = Instance.new("Folder")
+  skins.Name = "CandyWalls"
+  skins.Parent = group
+  for _, wall in zoneFolder:GetChildren() do
+   if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
+    for _, normal in {-1, 1} do
+     local source = cloneModel(skinModel)
+     local skin = source and onlyPart(source)
+     if skin then
+      local outward, depth = Vector3.xAxis * normal, skin.Size.Y
+      skin.Name = wall.Name .. (if normal == 1 then "Right" else "Left")
+      skin.Size = Vector3.new(wall.Size.Z, depth, wall.Size.Y)
+      skin.CFrame = CFrame.fromMatrix(wall.Position + outward * ((wall.Size.X + depth) / 2 - 0.01), Vector3.zAxis, outward)
+      for _, decal in skin:GetChildren() do
+       if decal:IsA("Decal") then
+        -- Stretched over a wall the 512-stud plate's image squashes; square tiles keep its sprinkles round.
+        local tiled = Instance.new("Texture")
+        tiled.Texture, tiled.Face, tiled.Color3, tiled.Transparency = decal.Texture, decal.Face, decal.Color3, decal.Transparency
+        tiled.StudsPerTileU, tiled.StudsPerTileV = dressing.WallSkinTile, dressing.WallSkinTile
+        tiled.Parent = skin
+        decal:Destroy()
+       end
+      end
+      skin:SetAttribute("SourceModelId", skinModel)
+      skin.Parent = skins
+     end
+    end
+   end
+  end
+ end
+ -- Cotton candy pads (source X across, Z along) on both wall tops, end to end, in the source's colour order.
+ -- Scaled evenly; each sits on the rim, its inner edge at most WallTopReach over the walkway.
+ local padModel = dressing and dressing.WallTopModel
+ if padModel then
+  local pads = Instance.new("Folder")
+  pads.Name = "WallTopPads"
+  pads.Parent = group
+  local probe = cloneModel(padModel)
+  local source = {}
+  for _, p in probe and probe:GetDescendants() or {} do
+   if p:IsA("BasePart") then table.insert(source, p) end
+  end
+  table.sort(source, function(a, b) return a.Position.Z < b.Position.Z end)
+  if #source > 1 then
+   local k = dressing.WallTopScale
+   local pitch = (source[#source].Position.Z - source[1].Position.Z) / (#source - 1) * k
+   local count = math.max(1, math.floor(span / pitch + 0.5))
+   local step = span / count
+   for _, side in {-1, 1} do
+    for i = 1, count do
+     local pad = source[(i - 1) % #source + 1]:Clone()
+     pad.Size *= k
+     pad.CFrame = CFrame.new(side * (halfWidth - dressing.WallTopReach + pad.Size.X / 2), dressing.WallTopBase + pad.Size.Y / 2, zMid + span / 2 - (i - 0.5) * step)
+     pad.Name = ("WallTop%d_%d"):format(i, side)
+     pad:SetAttribute("SourceModelId", padModel)
+     pad.Parent = pads
+    end
+   end
+  end
+ end
+ -- Two Cotton Candy Stands just past the gate, outside the walls, the pads and the sign's ends.
+ local standModel = dressing and dressing.StandModel
+ if standModel then
+  for _, side in {-1, 1} do
+   local model = cloneModel(standModel)
+   if model then
+    model.Name = "CandyStand_" .. side
+    model.Parent = group
+    local _, raw = visibleBounds(model)
+    model:ScaleTo(dressing.StandHeight / raw.Y)
+    local centre, size = visibleBounds(model)
+    local target = Vector3.new(side * (dressing.StandInner + size.X / 2), 1 + size.Y / 2, zMid + span / 2 - dressing.StandAt - size.Z / 2)
+    model:PivotTo(CFrame.new(target - centre) * model:GetPivot())
+   end
+  end
+ end
+ -- Candy clouds over the walkway. A file mesh draws at its own size times Scale, whatever the part's size,
+ -- so the part is sized to match what is drawn.
+ local cloudModel = dressing and dressing.CloudModel
+ if cloudModel then
+  local clouds = Instance.new("Folder")
+  clouds.Name = "CandyClouds"
+  clouds.Parent = group
+  local native = dressing.CloudMeshSize
+  local k = dressing.CloudSize / math.max(native.X, native.Y, native.Z)
+  for i, at in dressing.CloudAt do
+   local source = cloneModel(cloudModel)
+   local cloud = source and onlyPart(source)
+   local mesh = cloud and cloud:FindFirstChildOfClass("SpecialMesh")
+   if cloud and mesh then
+    mesh.Scale = Vector3.one * k
+    cloud.Size = native * k
+    cloud.CFrame = CFrame.new(dressing.CloudX[i], dressing.CloudBottom + cloud.Size.Y / 2, zMid + span / 2 - at * span) * CFrame.Angles(0, math.rad(dressing.CloudYaw[i]), 0)
+    cloud.Name = "CandyCloud" .. i
+    cloud:SetAttribute("SourceModelId", cloudModel)
+    cloud.Parent = clouds
+   end
+  end
+ end
+ -- The skybox's image as a canopy high over this zone only (a Sky would change every zone's sky). The part is
+ -- invisible; its textures face down to the hallway and up to a high camera.
+ if dressing and dressing.SkyTexture then
+  local sky = Instance.new("Part")
+  sky.Name = "CandySky"
+  sky.Size = Vector3.new(dressing.SkyWidth, 1, span)
+  sky.CFrame = CFrame.new(0, dressing.SkyHeight, zMid)
+  sky.Transparency = 1
+  sky.CastShadow = false
+  sky.Anchored, sky.CanCollide, sky.CanTouch, sky.CanQuery = true, false, false, false
+  for _, face in {Enum.NormalId.Bottom, Enum.NormalId.Top} do
+   local image = Instance.new("Texture")
+   image.Texture, image.Face = dressing.SkyTexture, face
+   image.StudsPerTileU, image.StudsPerTileV = dressing.SkyTile, dressing.SkyTile
+   image.Parent = sky
+  end
+  sky:SetAttribute("SourceModelId", dressing.SkySource)
+  sky.Parent = group
+ end
  local placements = table.clone(dressing and dressing.Standing or {})
  for _, scatter in dressing and dressing.Scatter or {} do
   -- Seeded, so every server builds the same layout: one copy per slice along the zone, anywhere across it.

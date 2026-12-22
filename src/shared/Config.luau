@@ -371,7 +371,45 @@ Config.BackgroundMusic = { AssetId = "rbxassetid://1837465295", Volume = 0.4 }
 -- the walls; like everything here they are noninteractive, so players walk straight through.
 -- FloorSnow lays FloorSnowTiles tiles of that model over the walking floor, FloorSnowHeight studs deep.
 -- WallModel skins the zone's chase walls; FloorModel becomes its floor overlay.
+-- Candy Valley's keys (Stand*, WallTop*, BrickFloor*, WallSkin*, Cloud*, Sky*) are described in its entry.
 Config.ZoneDressing = {
+	["Candy Valley"] = {
+		-- Two Cotton Candy Stands frame the entrance outside the walls, past the wall-top pads and the
+		-- sign's ends: StandHeight tall, inner edge StandInner studs from the centre, StandAt studs past the gate.
+		StandModel = "1912827351",
+		StandHeight = 26,
+		StandInner = 23,
+		StandAt = 2,
+		-- Cotton candy pads along both wall tops, scaled evenly by WallTopScale and sitting on the rim
+		-- (WallTopBase). Their inner edge reaches at most WallTopReach studs past the walls over the walkway.
+		WallTopModel = "5665068710",
+		WallTopScale = 1.8,
+		WallTopBase = 14.6,
+		WallTopReach = 2,
+		-- Candy floor bricks, scaled evenly by BrickFloorScale, flattened onto the walking floor and cut to it.
+		BrickFloorModel = "423398288",
+		BrickFloorScale = 2,
+		-- The sprinkle plate's decal as a WallSkinTile-stud tiled skin on both faces of every chase wall,
+		-- keeping the plate's own thickness.
+		WallSkinModel = "1262979664",
+		WallSkinTile = 14,
+		-- Candy clouds floating over the walkway: CloudSize studs at their largest, bottom at CloudBottom.
+		-- The source is an accessory mesh on a 1-stud handle; CloudMeshSize is its published mesh size.
+		CloudModel = "14450337905",
+		CloudMeshSize = Vector3.new(2.544, 3.788, 2.317),
+		CloudSize = 22,
+		CloudBottom = 34,
+		CloudAt = { 0.2, 0.5, 0.8 },
+		CloudX = { -3, 3, -3 },
+		CloudYaw = { 20, 200, 110 },
+		-- The Cotton Candy Clouds skybox's one image, as a canopy SkyHeight studs up over this zone only,
+		-- SkyWidth across and the zone's length, one image every SkyTile studs.
+		SkySource = "142465452",
+		SkyTexture = "rbxassetid://140877448",
+		SkyHeight = 150,
+		SkyWidth = 180,
+		SkyTile = 90,
+	},
 	["Cloud Kingdom"] = {
 		PanelModel = "9371680959",
 		FloorModel = "101651862787665",
