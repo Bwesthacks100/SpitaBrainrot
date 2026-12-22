@@ -362,6 +362,333 @@ Config.MutationShimmer = { LifeMin = 0.6, LifeMax = 1.2, SpeedMin = 1, SpeedMax 
 Config.Reveal = { PopSeconds = 0.55, HoldSeconds = 3, CardWidth = 220, CardHeight = 240, SpinSteps = 12, SpinStep = 0.1 }
 -- Supplied by agent_reco; rights and access for the eventual experience remain unverified.
 Config.BackgroundMusic = { AssetId = "rbxassetid://1837465295", Volume = 0.4 }
+-- Zone dressing from cleaned Creator Store models (src/server/ZoneAssetParts, docs/ZONE-ASSET-AUDIT.md).
+-- Standing copies sit on the ground: Size is the largest dimension, Side -1 west / 1 east, Gap the studs
+-- from the alley edge to the visible centre (negative is inside the chase path), At the fraction along the
+-- zone from its start, Yaw in degrees, and optional Height flattens the copy to at most that many studs.
+-- Anything inside the hallway stays low and outside the clear centre lane, except WalkThrough copies, which
+-- stand in the path, and Overhang copies, whose trunks stand outside but whose canopies may hang over
+-- the walls; like everything here they are noninteractive, so players walk straight through.
+-- FloorSnow lays FloorSnowTiles tiles of that model over the walking floor, FloorSnowHeight studs deep.
+-- WallModel skins the zone's chase walls; FloorModel becomes its floor overlay.
+Config.ZoneDressing = {
+	["Frozen Wasteland"] = {
+		Standing = {
+			-- Outside the walls: four giant Snow trees, turned so their narrower side faces the hallway; the
+			-- widest, lowest branches stop at the ice walls and the canopies may hang over the walls (Overhang).
+			{
+				Id = "15508125361",
+				Size = 120,
+				Side = -1,
+				Gap = 35.5,
+				At = 0.25,
+				Yaw = 90,
+				Overhang = true,
+			},
+			{
+				Id = "15508125361",
+				Size = 120,
+				Side = -1,
+				Gap = 35.5,
+				At = 0.75,
+				Yaw = 90,
+				Overhang = true,
+			},
+			{
+				Id = "15508125361",
+				Size = 120,
+				Side = 1,
+				Gap = 35.5,
+				At = 0.25,
+				Yaw = 270,
+				Overhang = true,
+			},
+			{
+				Id = "15508125361",
+				Size = 120,
+				Side = 1,
+				Gap = 35.5,
+				At = 0.75,
+				Yaw = 270,
+				Overhang = true,
+			},
+			-- Outside the walls: Ice Crystals, snow mounds, ground patches under the trees and drifts.
+			{
+				Id = "132757970707421",
+				Size = 20,
+				Side = 1,
+				Gap = 15,
+				At = 0.1,
+				Yaw = 0,
+			},
+			{
+				Id = "132757970707421",
+				Size = 20,
+				Side = -1,
+				Gap = 15,
+				At = 0.62,
+				Yaw = 160,
+			},
+			{
+				Id = "15353654638",
+				Size = 14,
+				Side = -1,
+				Gap = 12,
+				At = 0.12,
+				Yaw = 0,
+			},
+			{
+				Id = "15353654638",
+				Size = 14,
+				Side = 1,
+				Gap = 12,
+				At = 0.3,
+				Yaw = 90,
+			},
+			{
+				Id = "15353654638",
+				Size = 14,
+				Side = -1,
+				Gap = 12,
+				At = 0.5,
+				Yaw = 200,
+			},
+			{
+				Id = "15353654638",
+				Size = 14,
+				Side = 1,
+				Gap = 12,
+				At = 0.7,
+				Yaw = 300,
+			},
+			{
+				Id = "15353654638",
+				Size = 14,
+				Side = -1,
+				Gap = 12,
+				At = 0.92,
+				Yaw = 45,
+			},
+			{
+				Id = "16164235601",
+				Size = 40,
+				Side = -1,
+				Gap = 35.5,
+				At = 0.25,
+				Yaw = 0,
+			},
+			{
+				Id = "16164235601",
+				Size = 40,
+				Side = -1,
+				Gap = 35.5,
+				At = 0.75,
+				Yaw = 30,
+			},
+			{
+				Id = "16164235601",
+				Size = 40,
+				Side = 1,
+				Gap = 35.5,
+				At = 0.25,
+				Yaw = 60,
+			},
+			{
+				Id = "16164235601",
+				Size = 40,
+				Side = 1,
+				Gap = 35.5,
+				At = 0.75,
+				Yaw = 90,
+			},
+			{
+				Id = "16069327423",
+				Size = 10,
+				Side = 1,
+				Gap = 8,
+				At = 0.42,
+				Yaw = 0,
+			},
+			{
+				Id = "16069327423",
+				Size = 10,
+				Side = -1,
+				Gap = 8,
+				At = 0.72,
+				Yaw = 90,
+			},
+			-- Inside the hallway: walk-through Snow trees (a quarter of the asset's 42.7 studs) in the walking path.
+			{
+				Id = "15508125361",
+				Size = 10.675,
+				Side = -1,
+				Gap = -7,
+				At = 0.25,
+				Yaw = 40,
+				WalkThrough = true,
+			},
+			{
+				Id = "15508125361",
+				Size = 10.675,
+				Side = -1,
+				Gap = -5.5,
+				At = 0.5,
+				Yaw = 160,
+				WalkThrough = true,
+			},
+			{
+				Id = "15508125361",
+				Size = 10.675,
+				Side = 1,
+				Gap = -7,
+				At = 0.75,
+				Yaw = 280,
+				WalkThrough = true,
+			},
+			-- Inside along the base of both walls, outside the clear centre lane (|x| < LaneHalfWidth).
+			{
+				Id = "132757970707421",
+				Size = 4.5,
+				Side = -1,
+				Gap = -2.3,
+				At = 0.3,
+				Yaw = 0,
+			},
+			{
+				Id = "132757970707421",
+				Size = 4.5,
+				Side = 1,
+				Gap = -2.3,
+				At = 0.45,
+				Yaw = 120,
+			},
+			{
+				Id = "132757970707421",
+				Size = 4.5,
+				Side = -1,
+				Gap = -2.3,
+				At = 0.7,
+				Yaw = 240,
+			},
+			{
+				Id = "132757970707421",
+				Size = 4.5,
+				Side = 1,
+				Gap = -2.3,
+				At = 0.9,
+				Yaw = 60,
+			},
+			{
+				Id = "16069327423",
+				Size = 6,
+				Side = -1,
+				Gap = -1.5,
+				At = 0.08,
+				Yaw = 90,
+				Height = 0.6,
+			},
+			{
+				Id = "16069327423",
+				Size = 6,
+				Side = -1,
+				Gap = -1.5,
+				At = 0.5,
+				Yaw = 90,
+				Height = 0.6,
+			},
+			{
+				Id = "16069327423",
+				Size = 6,
+				Side = -1,
+				Gap = -1.5,
+				At = 0.92,
+				Yaw = 90,
+				Height = 0.6,
+			},
+			{
+				Id = "16069327423",
+				Size = 6,
+				Side = 1,
+				Gap = -1.5,
+				At = 0.15,
+				Yaw = 90,
+				Height = 0.6,
+			},
+			{
+				Id = "16069327423",
+				Size = 6,
+				Side = 1,
+				Gap = -1.5,
+				At = 0.55,
+				Yaw = 90,
+				Height = 0.6,
+			},
+			{
+				Id = "16069327423",
+				Size = 6,
+				Side = 1,
+				Gap = -1.5,
+				At = 0.75,
+				Yaw = 90,
+				Height = 0.6,
+			},
+		},
+		LaneHalfWidth = 8, -- studs either side of the alley centre kept clear of decorations
+		WallModel = "5533397292",
+		FloorModel = "11687409605",
+		FloorSnow = "16164235601",
+		FloorSnowTiles = 3,
+		FloorSnowHeight = 0.4,
+	},
+	-- MovingWallRecipe: the zone's moving water/gold floor recipe (3049278531) shells both faces of each
+	-- chase wall; client/WaterMotion scrolls its texture like the floor's.
+	-- Scatter: Count copies spread along the zone and anywhere across the walking floor (seeded, so every
+	-- server builds the same layout); they are WalkThrough and noninteractive.
+	["Golden Kingdom"] = {
+		MovingWallRecipe = "3049278531",
+		Scatter = {
+			{
+				Id = "25638529",
+				Count = 10,
+				Size = 6,
+				Seed = 11,
+			},
+		},
+	},
+}
+-- Gold stars (gold star mesh 13600935004) floating above a zone's walkway, made and spun on the client
+-- (client/ZoneEffects): still under reduced motion or below graphics level 2, animated only nearby, and
+-- never collidable, touchable or queryable. Height is studs above the ground; Spin is degrees per second.
+Config.ZoneStars = {
+	Theme = "Golden Kingdom",
+	Id = "13600935004",
+	Count = 20,
+	Size = 3,
+	HeightMin = 20,
+	HeightMax = 28,
+	HalfWidth = 9, -- stars stay within this many studs of the alley centre
+	Spin = 90,
+	Seed = 5,
+}
+-- Zone-only snow recreated from Snow Particles (Realistic) 243533538 (client/ZoneEffects). One box over the
+-- zone; flakes spread only across the alley (SpreadAcross) and never along it, and nothing accelerates
+-- them, so a flake keeps the Z it spawned at and cannot drift into the next zone.
+Config.ZoneSnow = {
+	Theme = "Frozen Wasteland",
+	Source = "243533538",
+	Texture = "rbxassetid://99851851",
+	Rates = { 12, 24, 48 }, -- per graphics level 1, 2, 3 (tripled at agent_reco's request); off with reduced motion
+	Width = 64,
+	Height = 30,
+	SpeedMin = 2, -- source 30: slowed so the flakes drift instead of falling 150-300 studs
+	SpeedMax = 4,
+	LifeMin = 5,
+	LifeMax = 10,
+	SpreadAcross = 50, -- source spread, kept across the alley only
+	SizeStart = 0.33,
+	SizeMid = 0.4,
+	LightEmission = 0.5,
+}
 
 -- Interface sounds (built-in rbxasset sounds until the art pass); they play through the Effects volume.
 Config.Audio = {

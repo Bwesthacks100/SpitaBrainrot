@@ -313,16 +313,21 @@ function WorldBuilder.buildZones(alley: Folder)
 				elseif kind == "Pillar" then
 					scenery(cpart(props, name .. "Pillar", Vector3.new(5, 14, 5), CFrame.new(x, 8, z), look[2], look[4]))
 					scenery(cpart(props, name .. "Cap", Vector3.new(7, 1, 7), CFrame.new(x, 15.5, z), look[3], look[4]))
+				elseif kind == "Ice" then
+					-- Ice shards stand on the ground, tall enough to show above the walls, rather than floating.
+					scenery(cpart(props, name .. kind, Vector3.new(4, 23, 4), CFrame.new(x, 12.5, z) * CFrame.Angles(0, math.rad(n * 35), math.rad(12 * sx)), Color3.fromRGB(183, 237, 255), Enum.Material.Ice))
 				else
-					local c = if kind == "Ice" then Color3.fromRGB(183, 237, 255) elseif kind == "Star" then Color3.fromRGB(255, 240, 154) else zone.color
+					local c = if kind == "Star" then Color3.fromRGB(255, 240, 154) else zone.color
 					local shape = if kind == "Star" then Enum.PartType.Ball else Enum.PartType.Block
-					scenery(cpart(props, name .. kind, Vector3.new(4, 14, 4), CFrame.new(x, 8, z) * CFrame.Angles(0, math.rad(n * 35), math.rad(12 * sx)), c, if kind == "Ice" then Enum.Material.Ice else Enum.Material.Neon, shape))
+					scenery(cpart(props, name .. kind, Vector3.new(4, 14, 4), CFrame.new(x, 8, z) * CFrame.Angles(0, math.rad(n * 35), math.rad(12 * sx)), c, Enum.Material.Neon, shape))
 				end
 			end
 		end
-		-- Raise the scenery above the fourteen-stud alley walls so runners can see it.
-		for _, prop in props:GetChildren() do
-			(prop :: BasePart).CFrame += Vector3.new(0, 9, 0)
+		-- Raise the scenery above the fourteen-stud alley walls so runners can see it (the grounded ice is tall instead).
+		if look[5] ~= "Ice" then
+			for _, prop in props:GetChildren() do
+				(prop :: BasePart).CFrame += Vector3.new(0, 9, 0)
+			end
 		end
 		ZoneAssetParts.build(f, zone.theme, halfW, zMid, span)
 		-- Distant goal: one tall translucent beacon per zone, visible from the launch pad.

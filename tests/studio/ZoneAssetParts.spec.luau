@@ -57,6 +57,181 @@ for _, zone in workspace.Alley.Zones:GetChildren() do
   end
  end
 end
-assert(partCount == 254, "Unexpected visual part count " .. partCount)
+-- Frozen Wasteland restyle: Snow trees, Ice Crystals, snow mounds, patches and drifts, Ice Wall
+-- (11687409605) as the floor, and ice wall (5533397292) skins on both faces of each collision wall, which
+-- keeps its size, position and collision. Inside the hallway, decorations stay low, along the walls and
+-- out of the clear centre lane, except three walk-through Snow trees in the path; four giant Snow trees
+-- stand outside with canopies that may hang over the walls; a low snow layer covers the walking floor;
+-- nothing floats and nothing in the lane can be hit or collided with.
+local frozen
+for _, z in workspace.Alley.Zones:GetChildren() do if z:GetAttribute("Theme") == "Frozen Wasteland" then frozen = z end end
+local visuals = frozen.ImportedStaticVisuals
+local laneHalf = require(game.ReplicatedStorage.Shared.Config).ZoneDressing["Frozen Wasteland"].LaneHalfWidth
+local floorTop = frozen.Floor.Position.Y + frozen.Floor.Size.Y / 2
+local sourceWall = game.ReplicatedStorage.Assets.ZoneModels["5533397292"]:FindFirstChildWhichIsA("BasePart", true)
+local sourceRatio = sourceWall.Size.Y / sourceWall.Size.Z
+assert(visuals.SuppliedFloor:GetAttribute("SourceModelId") == "11687409605" and visuals.SuppliedFloor.Material == Enum.Material.Ice, "frozen floor")
+for _, id in {"15508125361", "132757970707421", "16069327423", "16164235601", "15353654638", "11687409605", "5533397292"} do
+ assert(not visuals:FindFirstChild("Asset_" .. id .. "_1") and not visuals:FindFirstChild("Asset_" .. id .. "_-1"), "the old " .. id .. " recipe copies are gone")
+end
+local inside, insideCrystals, insideTrees, giantTrees, insideSides = 0, 0, 0, 0, {}
+local counts = {}
+for _, model in visuals:GetChildren() do
+ local id = model:IsA("Model") and string.match(model.Name, "^Standing_(%d+)_")
+ if id then
+  counts[id] = (counts[id] or 0) + 1
+  local _, size = model:GetBoundingBox()
+  local walkThrough = model:GetAttribute("WalkThrough") == true
+  local overhang = model:GetAttribute("Overhang") == true
+  if id == "15508125361" then
+   -- Giant 120-stud trees outside; walk-through copies inside at a quarter of the asset's 42.7 studs.
+   assert(walkThrough ~= overhang, model.Name .. " is either a hallway or a giant tree")
+   local want = if walkThrough then 42.7 / 4 else 120
+   assert(math.abs(size.Y - want) < 0.5, model.Name .. " height " .. size.Y)
+   if walkThrough then insideTrees += 1 else giantTrees += 1 end
+   -- The trunk (the model's centre) of a giant tree stands well outside the walls.
+   if overhang then assert(math.abs(model:GetBoundingBox().X) >= wallX + 20, model.Name .. " trunk is too close") end
+  else
+   assert(not walkThrough and not overhang, model.Name .. " only Snow trees walk through or overhang")
+  end
+  for _, p in model:GetDescendants() do
+   if p:IsA("BasePart") then
+    local r, h = p.CFrame, p.Size / 2
+    local reachX = math.abs(r.XVector.X) * h.X + math.abs(r.YVector.X) * h.Y + math.abs(r.ZVector.X) * h.Z
+    local reachY = math.abs(r.XVector.Y) * h.X + math.abs(r.YVector.Y) * h.Y + math.abs(r.ZVector.Y) * h.Z
+    if not overhang and math.abs(r.X) - reachX <= wallX then
+     -- Inside the hallway: clear of the centre lane and low (crystals up to 5 studs, patches flat).
+     inside += 1
+     if walkThrough then
+      -- In the walking path; noninteractive like every part here, so players pass straight through.
+      assert(r.Y + reachY <= floorTop + 11, p:GetFullName() .. " is too tall for a hallway tree")
+     else
+      insideSides[math.sign(r.X)] = true
+      assert(math.abs(r.X) - reachX >= laneHalf, p:GetFullName() .. " reaches into the centre lane")
+      assert(r.Y + reachY <= floorTop + 5.2, p:GetFullName() .. " is too tall inside the hallway")
+      if id == "132757970707421" then insideCrystals += 1 else assert(r.Y + reachY <= floorTop + 0.8, p:GetFullName() .. " is not low") end
+     end
+    end
+    assert(r.Y - reachY < 1.5, p:GetFullName() .. " stands on the ground")
+    assert(math.abs(p.Position.Z - (frozen.Floor.Position.Z)) < frozen.Floor.Size.Z / 2, p:GetFullName() .. " stays in the zone")
+   end
+  end
+ end
+end
+assert(counts["15508125361"] == 7 and giantTrees == 4 and counts["132757970707421"] == 6, "four giant and three hallway trees, six crystals")
+assert(counts["15353654638"] == 5 and counts["16164235601"] == 4 and counts["16069327423"] == 8, "snow mounds, patches and drifts")
+assert(insideCrystals == 4 and insideTrees == 3 and inside >= 15 and insideSides[-1] and insideSides[1], "crystals and snow lining both walls, three walk-through trees")
+-- Floor snow: tiles of Realistic snow covering the whole walking floor, low, noninteractive (checked above).
+local snowLength = 0
+for _, tile in visuals.FloorSnow:GetChildren() do
+ assert(tile:IsA("MeshPart") and tile:GetAttribute("SourceModelId") == "16164235601", tile:GetFullName())
+ assert(tile.Size.X >= frozen.Floor.Size.X - 0.01 and tile.Position.Y - tile.Size.Y / 2 >= floorTop - 0.01 and tile.Position.Y + tile.Size.Y / 2 <= floorTop + 0.6, tile.Name .. " covers the floor low")
+ snowLength += tile.Size.Z
+end
+assert(#visuals.FloorSnow:GetChildren() == 3 and math.abs(snowLength - frozen.Floor.Size.Z) < 0.01, "snow covers the walking floor")
+-- Nothing in the lane can be queried or collided with: an overlap query of the whole lane volume finds no
+-- part except players' characters (walk-through trees, snow and everything decorative are CanQuery off).
+local params = OverlapParams.new()
+params.RespectCanCollide = false
+local found = {}
+for _, part in workspace:GetPartBoundsInBox(CFrame.new(0, floorTop + 7, frozen.Floor.Position.Z), Vector3.new(laneHalf * 2, 13.5, frozen.Floor.Size.Z - 2), params) do
+ local model = part:FindFirstAncestorWhichIsA("Model")
+ if not (model and model:FindFirstChildOfClass("Humanoid")) then table.insert(found, part:GetFullName()) end
+end
+assert(#found == 0, "the lane holds queryable parts: " .. table.concat(found, ", "))
+-- The decorations are CanQuery off, so rays cannot see them; the lane check above is the geometric guarantee.
+-- These rays along the centre lane catch anything collidable or queryable added to the path.
+local zStart, zEnd = frozen.Floor.Position.Z + frozen.Floor.Size.Z / 2, frozen.Floor.Position.Z - frozen.Floor.Size.Z / 2
+for _, x in {-laneHalf + 0.5, -laneHalf / 2, 0, laneHalf / 2, laneHalf - 0.5} do
+ for _, y in {floorTop + 0.25, 2, 4, 8, 12} do
+  local hit = workspace:Raycast(Vector3.new(x, y, zStart - 1), Vector3.new(0, 0, zEnd - zStart + 2))
+  assert(not hit, ("lane ray at x=%.1f y=%.2f hits %s"):format(x, y, hit and hit.Instance:GetFullName() or ""))
+ end
+end
+for _, prop in frozen.Scenery:GetChildren() do
+ if prop:IsA("BasePart") then
+  local r, h = prop.CFrame, prop.Size / 2
+  local reachY = math.abs(r.XVector.Y) * h.X + math.abs(r.YVector.Y) * h.Y + math.abs(r.ZVector.Y) * h.Z
+  assert(r.Y - reachY < 1.5, prop:GetFullName() .. " floats")
+ end
+end
+local walls = 0
+for _, wall in frozen:GetChildren() do
+ if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
+  walls += 1
+  assert(wall.CanCollide and wall.CanQuery and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == 13 and wall.Position.Y == 7, wall.Name .. " is unchanged")
+  for _, facing in {{name = "Skin", out = -1}, {name = "SkinOut", out = 1}} do
+   local skin = visuals.WallSkins:FindFirstChild(wall.Name .. facing.name)
+   assert(skin and skin:IsA("MeshPart") and skin:GetAttribute("SourceModelId") == "5533397292", wall.Name .. facing.name)
+   local up = skin.CFrame.UpVector
+   -- The modelled face (mesh -Y) looks into the alley (Skin) or away from it (SkinOut).
+   assert(up.X * math.sign(wall.Position.X) * -facing.out > 0.99, wall.Name .. facing.name .. " faces the wrong way")
+   -- Full length and height, grounded from below the floor, level with the wall.
+   assert(skin.Size.X >= wall.Size.Z and skin.Position.Z == wall.Position.Z and skin.Position.Y - skin.Size.Z / 2 <= 0 and skin.Position.Y + skin.Size.Z / 2 >= wall.Position.Y + wall.Size.Y / 2, wall.Name .. facing.name .. " covers the wall")
+   -- 3D relief kept: the source part's depth-to-height ratio, not squashed to the wall's thickness.
+   assert(math.abs(skin.Size.Y / skin.Size.Z - sourceRatio) < 0.01 and skin.Size.Y > wall.Size.X, wall.Name .. facing.name .. " is flattened")
+   -- Its back plane sits on the far face of the collision wall, so the relief stands proud of the near face.
+   local backX = skin.Position.X + up.X * skin.Size.Y / 2
+   assert(math.abs(backX - (wall.Position.X + up.X * wall.Size.X / 2)) < 0.01, wall.Name .. facing.name .. " back plane")
+   local frontX = skin.Position.X - up.X * skin.Size.Y / 2
+   if facing.out == -1 then assert(math.abs(frontX) >= laneHalf, wall.Name .. " relief reaches into the centre lane") end
+  end
+ end
+end
+assert(walls == 6 and #visuals.WallSkins:GetChildren() == 12, "six walls skinned on both faces")
+-- Golden Kingdom: a translucent shell of the moving floor's source part (3049278531) over each chase wall,
+-- its texture on both long faces, covering the wall from below the ground; the walls keep their collision.
+local gold
+for _, z in workspace.Alley.Zones:GetChildren() do if z:GetAttribute("Theme") == "Golden Kingdom" then gold = z end end
+local floorTexture = gold.ImportedStaticVisuals.SuppliedFloor:FindFirstChildOfClass("Texture")
+local goldWalls = 0
+for _, wall in gold:GetChildren() do
+ if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
+  goldWalls += 1
+  assert(wall.CanCollide and wall.CanQuery and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == 13, wall.Name .. " is unchanged")
+  local shell = gold.ImportedStaticVisuals.MovingWalls:FindFirstChild(wall.Name .. "Gold")
+  assert(shell and shell:GetAttribute("SourceModelId") == "3049278531" and shell:GetAttribute("MovingTexture"), wall.Name .. " gold shell")
+  assert(shell.Position == wall.Position and shell.Size.X > wall.Size.X and shell.Size.Y > wall.Size.Y and shell.Size.Z > wall.Size.Z and shell.Position.Y - shell.Size.Y / 2 <= 0, wall.Name .. " shell covers the wall")
+  local faces = {}
+  for _, t in shell:GetChildren() do
+   if t:IsA("Texture") then
+    assert(t.Texture == floorTexture.Texture, shell.Name .. " uses the floor's texture")
+    faces[t.Face] = true
+   end
+  end
+  assert(faces[Enum.NormalId.Left] and faces[Enum.NormalId.Right], shell.Name .. " textures both faces")
+ end
+end
+assert(goldWalls == 6 and #gold.ImportedStaticVisuals.MovingWalls:GetChildren() == 6, "six gold wall shells")
+-- Gold coin piles (25638529) scattered across the walking floor: walk-through, low enough not to hide a
+-- player, inside the walls and the zone, and nothing in the walkway can be queried or collided with.
+local goldTop = gold.ImportedStaticVisuals.SuppliedFloor.Position.Y + gold.ImportedStaticVisuals.SuppliedFloor.Size.Y / 2
+local piles = 0
+for _, model in gold.ImportedStaticVisuals:GetChildren() do
+ if model:IsA("Model") and model:GetAttribute("SourceModelId") == "25638529" then
+  piles += 1
+  assert(model:GetAttribute("WalkThrough"), model.Name .. " walks through")
+  for _, p in model:GetDescendants() do
+   if p:IsA("BasePart") then
+    local r, h = p.CFrame, p.Size / 2
+    local reachX = math.abs(r.XVector.X) * h.X + math.abs(r.YVector.X) * h.Y + math.abs(r.ZVector.X) * h.Z
+    local reachY = math.abs(r.XVector.Y) * h.X + math.abs(r.YVector.Y) * h.Y + math.abs(r.ZVector.Y) * h.Z
+    assert(math.abs(r.X) + reachX <= wallX, p:GetFullName() .. " leaves the walkway")
+    assert(r.Y + reachY <= goldTop + 2 and r.Y - reachY >= goldTop - 0.5, p:GetFullName() .. " is not a low pile on the floor")
+    assert(math.abs(r.Z - gold.Floor.Position.Z) < gold.Floor.Size.Z / 2, p:GetFullName() .. " stays in the zone")
+   end
+  end
+ end
+end
+assert(piles == 10, "ten coin piles, got " .. piles)
+local goldFound = {}
+local goldParams = OverlapParams.new()
+goldParams.RespectCanCollide = false
+for _, part in workspace:GetPartBoundsInBox(CFrame.new(0, goldTop + 7, gold.Floor.Position.Z), Vector3.new(23, 13, gold.Floor.Size.Z - 2), goldParams) do
+ local model = part:FindFirstAncestorWhichIsA("Model")
+ if not (model and model:FindFirstChildOfClass("Humanoid")) then table.insert(goldFound, part:GetFullName()) end
+end
+assert(#goldFound == 0, "the gold walkway holds queryable parts: " .. table.concat(goldFound, ", "))
+assert(partCount == 478, "Unexpected visual part count " .. partCount)
 print("ZoneAssetParts structural PASS: " .. partCount .. " anchored, noninteractive visual parts")
 return partCount

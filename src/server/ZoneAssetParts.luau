@@ -4,11 +4,11 @@
 -- This contains no source scripts, constraints, remotes, lights, sound, or physics.
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local data = HttpService:JSONDecode([==[{"1211457946":[{"color":[0.929411768913269,0.9176470637321472,0.9176470637321472],"class":"Part","cf":[100.45697784423828,2.7987558841705322,-1346.8258056640625,-0.7071073651313782,0.7071073651313782,0,-0.7071073651313782,-0.7071073651313782,0,0,0,1],"shape":1,"name":"Light","children":[],"trans":0,"material":288,"reflect":0,"size":[2.440000057220459,0.5899999737739563,3.0899994373321533]}],"3049278531":[{"color":[1,0.6901960968971252,0],"class":"Part","cf":[-214.2001495361328,0.5,157.76060485839844,1.0000005960464478,6.039613253960852e-14,-5.960464477539063e-08,4.973799150320701e-14,1,4.4941828036826337e-13,5.960464477539063e-08,4.3876013933186186e-13,1.0000005960464478],"shape":1,"name":"_Water2","children":[{"trans":0.4000000059604645,"color":[1,0,0],"class":"Texture","face":1,"texture":"rbxassetid://698120463"}],"trans":0,"material":288,"reflect":0.30000001192092896,"size":[385.4000549316406,1,154.47866821289062]}],"3108354047":[{"color":[0.6392157077789307,0.6352941393852234,0.6470588445663452],"class":"Part","cf":[-126.30000305175781,6.960000991821289,207.61000061035156,1,0,0,0,1,0,0,0,1],"shape":1,"name":"Part","children":[],"trans":0,"material":800,"reflect":0,"size":[5.899999618530273,14.760001182556152,6.90000057220459]},{"color":[0.6392157077789307,0.6352941393852234,0.6470588445663452],"class":"Part","cf":[-114.56000518798828,8.360000610351562,207.4199981689453,1,0,0,0,1,0,0,0,1],"shape":1,"name":"Part","children":[],"trans":0,"material":800,"reflect":0,"size":[5.899999618530273,17.560001373291016,6.600000381469727]},{"color":[0.6392157077789307,0.6352941393852234,0.6470588445663452],"class":"Part","cf":[-95.76000213623047,8.330001831054688,207.72998046875,1,0,0,0,1,0,0,0,1],"shape":1,"name":"Part","children":[],"trans":0,"material":800,"reflect":0,"size":[5.899999618530273,14.580001831054688,6.600000381469727]},{"color":[0.6392157077789307,0.6352941393852234,0.6470588445663452],"class":"Part","cf":[-99.36731719970703,8.171008110046387,208.33187866210938,0.9978402853012085,-0.03263186290860176,0.05701090395450592,0.032578736543655396,0.9994674324989319,0.0018613633001223207,-0.05704129859805107,0,0.9983718395233154],"shape":1,"name":"Part","children":[],"trans":0,"material":800,"reflect":0,"size":[3.939999580383301,16.21000099182129,6.600000381469727]},{"color":[0.6392157077789307,0.6352941393852234,0.6470588445663452],"class":"Part","cf":[-102.9000015258789,7.380000591278076,207.61000061035156,1,0,0,0,1,0,0,0,1],"shape":1,"name":"Part","children":[],"trans":0,"material":800,"reflect":0,"size":[5.899999618530273,14.760001182556152,6.90000057220459]},{"color":[0.6392157077789307,0.6352941393852234,0.6470588445663452],"class":"Part","cf":[-122.76731872558594,7.751012802124023,208.33187866210938,0.9978402853012085,-0.03263186290860176,0.05701090395450592,0.032578736543655396,0.9994674324989319,0.0018613633001223207,-0.05704129859805107,0,0.9983718395233154],"shape":1,"name":"Part","children":[],"trans":0,"material":800,"reflect":0,"size":[3.939999580383301,16.21000099182129,6.600000381469727]},{"color":[0.6392157077789307,0.6352941393852234,0.6470588445663452],"class":"Part","cf":[-105.83501434326172,7.8550004959106445,209.16000366210938,0.9935520887374878,-0.11337662488222122,0,0.11337662488222122,0.9935520887374878,0,0,0,1],"shape":1,"name":"Part","children":[],"trans":0,"material":800,"reflect":0,"size":[5.509999752044678,15.710000991821289,7.260000228881836]},{"color":[0.6392157077789307,0.6352941393852234,0.6470588445663452],"class":"Part","cf":[-119.16000366210938,7.910003662109375,207.72998046875,1,0,0,0,1,0,0,0,1],"shape":1,"name":"Part","children":[],"trans":0,"material":800,"reflect":0,"size":[5.899999618530273,14.580001831054688,6.600000381469727]},{"color":[0.6392157077789307,0.6352941393852234,0.6470588445663452],"class":"Part","cf":[-129.23501586914062,7.435003280639648,209.16000366210938,0.9935520887374878,-0.11337662488222122,0,0.11337662488222122,0.9935520887374878,0,0,0,1],"shape":1,"name":"Part","children":[],"trans":0,"material":800,"reflect":0,"size":[5.509999752044678,15.710000991821289,7.260000228881836]},{"color":[0.6392157077789307,0.6352941393852234,0.6470588445663452],"class":"Part","cf":[-110.12001037597656,7.130001068115234,208.86000061035156,1,0,0,0,1,0,0,0,1],"shape":1,"name":"Part","children":[],"trans":0,"material":800,"reflect":0,"size":[5.899999618530273,14.760001182556152,6.90000057220459]},{"color":[0.6392157077789307,0.6352941393852234,0.6470588445663452],"class":"Part","cf":[-133.52000427246094,6.710000991821289,208.86000061035156,1,0,0,0,1,0,0,0,1],"shape":1,"name":"Part","children":[],"trans":0,"material":800,"reflect":0,"size":[5.899999618530273,14.760001182556152,6.90000057220459]},{"color":[0.6392157077789307,0.6352941393852234,0.6470588445663452],"class":"Part","cf":[-91.16000366210938,8.780000686645508,207.4199981689453,1,0,0,0,1,0,0,0,1],"shape":1,"name":"Part","children":[],"trans":0,"material":800,"reflect":0,"size":[5.899999618530273,17.560001373291016,6.600000381469727]}],"11687389472":[{"color":[0.38823530077934265,0.37254902720451355,0.3843137323856354],"class":"Part","cf":[1.7000007629394531,6.0000128746032715,129.1999969482422,1,0,0,0,1,0,0,0,1],"shape":1,"name":"Part","children":[],"trans":0,"material":788,"reflect":0,"size":[19,12,2]}],"12656184355":[{"color":[0.24313725531101227,0.250980406999588,0.27843138575553894],"class":"Part","cf":[1024.552490234375,17.197311401367188,-1246.779052734375,0,1,0,1,0,0,0,0,-1],"shape":1,"name":"Wall","children":[],"trans":0,"material":820,"reflect":0,"size":[7.024996757507324,8.44999885559082,1.6249980926513672]}],"11687402067":[{"color":[0.7686274647712708,0.1568627506494522,0.10980392247438431],"class":"Part","cf":[-55.29999923706055,6.0000128746032715,79.19999694824219,1,0,0,0,1,0,0,0,1],"shape":1,"name":"Part","children":[],"trans":0,"material":804,"reflect":0,"size":[19,12,2]}],"11687409605":[{"color":[0.501960813999176,0.7333333492279053,0.8588235378265381],"class":"Part","cf":[28.700000762939453,6.0000128746032715,39.20000076293945,1,0,0,0,1,0,0,0,1],"shape":1,"name":"Part","children":[],"trans":0,"material":1536,"reflect":0,"size":[19,12,2]}],"101651862787665":[{"color":[0.10588235408067703,0.16470588743686676,0.2078431397676468],"class":"Part","cf":[22.5,5,-9,1,0,0,0,1,0,0,0,1],"shape":1,"name":"Part","children":[],"trans":0,"material":848,"reflect":0,"size":[1,10,10]}],"105836608538550":[{"color":[0.06666667014360428,0.06666667014360428,0.06666667014360428],"class":"Part","cf":[-76.5650405883789,26.35698127746582,-2375.689208984375,0,-1,0,0,0,-1,1,0,0],"shape":1,"name":"Part","children":[],"trans":0.6000000238418579,"material":256,"reflect":0,"size":[29.600494384765625,1,48.75149917602539]},{"color":[0.06666667014360428,0.06666667014360428,0.06666667014360428],"class":"Part","cf":[-75.17728424072266,26.35698127746582,-2375.689208984375,0,-1,0,0,0,-1,1,0,0],"shape":1,"name":"Part","children":[],"trans":0.20000000298023224,"material":256,"reflect":0,"size":[29.600494384765625,1,48.75149917602539]},{"color":[0.06666667014360428,0.06666667014360428,0.06666667014360428],"class":"Part","cf":[-75.78390502929688,26.35698127746582,-2375.689208984375,0,-1,0,0,0,-1,1,0,0],"shape":1,"name":"Part","children":[],"trans":0.4000000059604645,"material":256,"reflect":0,"size":[29.600494384765625,1,48.75149917602539]},{"color":[0.06666667014360428,0.06666667014360428,0.06666667014360428],"class":"Part","cf":[-76.97477722167969,26.35698127746582,-2375.689208984375,0,-1,0,0,0,-1,1,0,0],"shape":1,"name":"Part","children":[],"trans":0.699999988079071,"material":256,"reflect":0,"size":[29.600494384765625,1,48.75149917602539]},{"color":[0.06666667014360428,0.06666667014360428,0.06666667014360428],"class":"Part","cf":[-77.53205108642578,26.35698127746582,-2375.689208984375,0,-1,0,0,0,-1,1,0,0],"shape":1,"name":"Part","children":[],"trans":0.8999999761581421,"material":256,"reflect":0,"size":[29.600494384765625,1,48.75149917602539]},{"color":[0.06666667014360428,0.06666667014360428,0.06666667014360428],"class":"Part","cf":[-74.52458953857422,26.35698127746582,-2375.689208984375,0,-1,0,0,0,-1,1,0,0],"shape":1,"name":"Part","children":[],"trans":0,"material":256,"reflect":0,"size":[29.600494384765625,1,48.75149917602539]},{"color":[0.06666667014360428,0.06666667014360428,0.06666667014360428],"class":"Part","cf":[-77.34729766845703,26.35698127746582,-2375.689208984375,0,-1,0,0,0,-1,1,0,0],"shape":1,"name":"Part","children":[],"trans":0.8500000238418579,"material":256,"reflect":0,"size":[29.600494384765625,1,48.75149917602539]}],"8654579793":[{"color":[0.6392157077789307,0.6352941393852234,0.6470588445663452],"class":"Part","cf":[-74.79011535644531,13.387561798095703,17.992141723632812,1,0,0,0,1,0,0,0,1],"shape":1,"name":"Gold Wall","children":[{"trans":0,"color":[1,1,1],"class":"Decal","face":5,"texture":"rbxassetid://2897170"},{"trans":0,"color":[1,1,1],"class":"Decal","face":1,"texture":"rbxassetid://2897170"},{"trans":0,"color":[1,1,1],"class":"Decal","face":2,"texture":"rbxassetid://2897170"},{"trans":0,"color":[1,1,1],"class":"Decal","face":4,"texture":"rbxassetid://2897170"},{"trans":0,"color":[1,1,1],"class":"Decal","face":3,"texture":"rbxassetid://2897170"},{"trans":0,"color":[1,1,1],"class":"Decal","face":0,"texture":"rbxassetid://2897170"}],"trans":0,"material":1056,"reflect":0,"size":[40.371803283691406,26.775123596191406,0.0010000000474974513]}],"137388531247424":[{"color":[0.6392157077789307,0.6352941393852234,0.6470588445663452],"class":"MeshPart","texture":"","cf":[0,0.5,0,1,0,0,0,1,0,0,0,1],"mesh":"rbxassetid://105397320202882","name":"CelestialCircle","children":[],"trans":0,"material":256,"reflect":0,"size":[50.066925048828125,50.07966613769531,0.35647302865982056],"meshSize":[2.0026769638061523,2.0031867027282715,0.014258921146392822]}],"15508125361":[{"color":[0.6392157077789307,0.6352941393852234,0.6470588445663452],"class":"MeshPart","texture":"","cf":[-1588.9783935546875,21.34986114501953,2833.56884765625,-1,0,0,0,1,0,0,0,-1],"mesh":"https://assetdelivery.roblox.com/v1/asset/?id=8020307961","name":"Snow tree (Free)","children":[{"normal":"","color":"rbxassetid://8020312901","class":"SurfaceAppearance","metalness":"","roughness":""}],"trans":0,"material":256,"reflect":0,"size":[30.10731315612793,42.69972229003906,26.911800384521484],"meshSize":[33.933982849121094,51.20000076293945,30.18705177307129]}],"15353654638":[{"color":[0.9058823585510254,0.9058823585510254,0.9254902005195618],"class":"MeshPart","texture":"","cf":[2.2341837882995605,1.7473312616348267,-18.12821388244629,1,0,0,0,1,0,0,0,1],"mesh":"rbxassetid://15353635174","name":"Mesh","children":[],"trans":0,"material":1552,"reflect":0,"size":[15.975482940673828,3.4946630001068115,16.19225311279297],"meshSize":[9.39228630065918,2.0545780658721924,9.519729614257812]}],"16069327423":[{"color":[0.9725490212440491,0.9725490212440491,0.9725490212440491],"class":"MeshPart","texture":"","cf":[-11.899703025817871,0.12529277801513672,-26.48775863647461,1,0,0,0,1,0,0,0,1],"mesh":"rbxassetid://2668491300","name":"Snow","children":[],"trans":0,"material":1328,"reflect":0,"size":[5.661389350891113,0.25,7.815720558166504],"meshSize":[978.9409790039062,50,980.4375]},{"color":[0.9725490212440491,0.9725490212440491,0.9725490212440491],"class":"MeshPart","texture":"","cf":[-14.980876922607422,0.3899931311607361,-26.48775863647461,1,0,0,0,1,0,0,0,1],"mesh":"rbxassetid://2668491300","name":"Snow","children":[],"trans":0,"material":1328,"reflect":0,"size":[8.356437683105469,0.779778003692627,7.815720558166504],"meshSize":[978.9409790039062,50,980.4375]}],"5533397292":[{"color":[0.01568627543747425,0.686274528503418,0.9254902005195618],"class":"MeshPart","texture":"","cf":[-61.6588134765625,3.5931951999664307,79.13201141357422,-1,0,0,0,0,-1,0,-1,0],"mesh":"rbxassetid://5533245667","name":"ice wall","children":[],"trans":0,"material":1536,"reflect":0,"size":[13.220000267028809,2.1640000343322754,7.2789998054504395],"meshSize":[50,6.084333419799805,23.918813705444336]}],"16164235601":[{"color":[0.6392157077789307,0.6352941393852234,0.6470588445663452],"class":"MeshPart","texture":"","cf":[-15.050003051757812,1.0208733081817627,2.099975109100342,1,0,0,0,1,0,0,0,1],"mesh":"rbxassetid://8886220386","name":"MeshPart","children":[{"normal":"rbxassetid://8885892507","color":"rbxassetid://8885870218","class":"SurfaceAppearance","metalness":"","roughness":"rbxassetid://8885891274"}],"trans":0,"material":256,"reflect":0,"size":[100,2,100],"meshSize":[50,2.0417466163635254,50]}],"132757970707421":[{"color":[0.6392157077789307,0.6352941393852234,0.6470588445663452],"class":"MeshPart","texture":"rbxassetid://123342689584210","cf":[0.002062559127807617,-0.002369999885559082,0.0018600672483444214,1,0,0,0,1,0,0,0,1],"mesh":"rbxassetid://118623500033302","name":"body_geom","children":[],"trans":0,"material":256,"reflect":0,"size":[1.0221519470214844,2,0.7648530006408691],"meshSize":[1.0221519470214844,2,0.7648530006408691]}]}]==])
 local assetIds = {
  ["Lava Canyon"] = {"11687389472", "12656184355", "3108354047"},
  ["Crystal Caves"] = {"11687409605", "5533397292", "16069327423", "16164235601"},
- ["Frozen Wasteland"] = {"11687409605", "5533397292", "16069327423", "16164235601", "132757970707421", "15508125361", "15353654638"},
  ["Black Hole"] = {"101651862787665"},
  ["Outer Space"] = {"105836608538550"},
  ["Golden Kingdom"] = {"8654579793"},
@@ -117,29 +117,42 @@ local function visibleBounds(model)
  end
  return (lo + hi) / 2, hi - lo
 end
-local function placeModel(group, spec, halfWidth, zMid)
+-- A cleaned copy of ReplicatedStorage.Assets.ZoneModels.<id>, or nil with a warning when it is missing.
+local function cloneModel(id)
  local assets = ReplicatedStorage:FindFirstChild("Assets")
  local library = assets and assets:FindFirstChild("ZoneModels")
- local source = library and library:FindFirstChild(spec.id)
+ local source = library and library:FindFirstChild(id)
  if not (source and source:IsA("Model")) then
-  warn("ZoneAssetParts: missing zone model " .. spec.id)
-  return
+  warn("ZoneAssetParts: missing zone model " .. id)
+  return nil
  end
- for _, side in {-1, 1} do
-  local model = source:Clone()
-  -- The file is already cleaned; repeat the allowlist and the static flags at runtime anyway.
-  for _, item in model:GetDescendants() do
-   if not modelClasses[item.ClassName] then
-    item:Destroy()
-   elseif item:IsA("BasePart") and item.Transparency >= 1 and not item:FindFirstChildWhichIsA("Decal") then
-    -- Invisible helpers that the removed scripts used to show (Golden Of The Void's lasers) stay hidden forever.
-    item:Destroy()
-   elseif item:IsA("BasePart") then
-    item.Anchored, item.CanCollide, item.CanTouch, item.CanQuery = true, false, false, false
-   end
+ local model = source:Clone()
+ -- The file is already cleaned; repeat the allowlist and the static flags at runtime anyway.
+ for _, item in model:GetDescendants() do
+  if not modelClasses[item.ClassName] then
+   item:Destroy()
+  elseif item:IsA("BasePart") and item.Transparency >= 1 and not item:FindFirstChildWhichIsA("Decal") then
+   -- Invisible helpers that the removed scripts used to show (Golden Of The Void's lasers) stay hidden forever.
+   item:Destroy()
+  elseif item:IsA("BasePart") then
+   item.Anchored, item.CanCollide, item.CanTouch, item.CanQuery = true, false, false, false
   end
+ end
+ model:SetAttribute("SourceModelId", id)
+ return model
+end
+-- The first visible part of a single-part model.
+local function onlyPart(model)
+ for _, item in model:GetDescendants() do
+  if item:IsA("BasePart") then return item end
+ end
+ return nil
+end
+local function placeModel(group, spec, halfWidth, zMid)
+ for _, side in {-1, 1} do
+  local model = cloneModel(spec.id)
+  if not model then return end
   model.Name = "Model_" .. spec.id .. "_" .. tostring(side)
-  model:SetAttribute("SourceModelId", spec.id)
   model.Parent = group
   local _, raw = visibleBounds(model)
   model:ScaleTo(spec.size / math.max(raw.X, raw.Y, raw.Z))
@@ -161,6 +174,132 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
   floor:SetAttribute("SourceModelId", floorId)
   floor.Name = "SuppliedFloor"
  end
+ -- Config.ZoneDressing: standing models, a chase-wall skin and a floor overlay, all from cleaned models.
+ -- The ZonePbrModels templates have no InitialSize, so recipe copies of the Snow tree and Realistic snow
+ -- rendered about 1000 and 600 studs across; the cleaned models keep their size.
+ local dressing = Config.ZoneDressing[theme]
+ local floorSource = dressing and dressing.FloorModel and cloneModel(dressing.FloorModel)
+ local floorPart = floorSource and onlyPart(floorSource)
+ if floorPart then
+  floorPart.Name = "SuppliedFloor"
+  floorPart.Size, floorPart.CFrame = Vector3.new(halfWidth * 2, 0.04, span), CFrame.new(0, 1.055, zMid)
+  floorPart:SetAttribute("SourceModelId", dressing.FloorModel)
+  floorPart.Parent = group
+ end
+ -- A low snow layer over the whole walking floor; players walk on the real floor beneath it.
+ if dressing and dressing.FloorSnow then
+  local layer = Instance.new("Folder")
+  layer.Name = "FloorSnow"
+  layer.Parent = group
+  local tiles, depth = dressing.FloorSnowTiles, dressing.FloorSnowHeight
+  for i = 1, tiles do
+   local source = cloneModel(dressing.FloorSnow)
+   local tile = source and onlyPart(source)
+   if tile then
+    tile.Name = "FloorSnow" .. i
+    tile.Size = Vector3.new(halfWidth * 2, depth, span / tiles)
+    tile.CFrame = CFrame.new(0, 1.08 + depth / 2, zMid + span / 2 - (i - 0.5) * span / tiles)
+    tile:SetAttribute("SourceModelId", dressing.FloorSnow)
+    tile.Parent = layer
+   end
+  end
+ end
+ if dressing and dressing.WallModel then
+  local walls = Instance.new("Folder")
+  walls.Name = "WallSkins"
+  walls.Parent = group
+  for _, wall in zoneFolder:GetChildren() do
+   if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
+    -- Mesh X runs along the wall, Y through it and -Z up (its jagged edge). Only its -Y face is
+    -- modelled, so one copy turns that face to the alley and a second to the outside. Each keeps the
+    -- source part's depth-to-height ratio, so the ice relief stays 3D: full wall height from below the
+    -- ground, its back plane on the far face of the collision wall, the relief standing proud of the
+    -- near face. Collision stays with the unchanged wall.
+    local side = math.sign(wall.Position.X)
+    local height = wall.Size.Y + 0.4
+    for _, facing in {{name = "Skin", out = -1}, {name = "SkinOut", out = 1}} do
+     local source = cloneModel(dressing.WallModel)
+     local skin = source and onlyPart(source)
+     if skin then
+      local depth = height * skin.Size.Y / skin.Size.Z
+      -- Mesh +Y points away from the face being shown.
+      local up = -side * facing.out
+      local back = wall.Position.X + up * wall.Size.X / 2
+      skin.Name = wall.Name .. facing.name
+      skin.Size = Vector3.new(wall.Size.Z + 0.2, depth, height)
+      skin.CFrame = CFrame.fromMatrix(Vector3.new(back - up * depth / 2, wall.Position.Y, wall.Position.Z), -up * Vector3.zAxis, up * Vector3.xAxis)
+      skin:SetAttribute("SourceModelId", dressing.WallModel)
+      skin.Parent = walls
+     end
+    end
+   end
+  end
+ end
+ -- A translucent shell of the moving floor's source part over each chase wall, its texture on both long
+ -- faces; slightly larger than the wall, from below the ground to above the top. Collision stays with
+ -- the unchanged wall; client/WaterMotion scrolls the textures (MovingTexture).
+ local movingRecipe = dressing and dressing.MovingWallRecipe
+ if movingRecipe and data[movingRecipe] then
+  local shells = Instance.new("Folder")
+  shells.Name = "MovingWalls"
+  shells.Parent = group
+  for _, wall in zoneFolder:GetChildren() do
+   if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
+    local shell = createPart(shells, data[movingRecipe][1], CFrame.new(wall.Position), wall.Size + Vector3.new(0.2, 0.2, 0.1))
+    shell.Name = wall.Name .. "Gold"
+    shell.Transparency = 0.55
+    local texture = shell:FindFirstChildOfClass("Texture")
+    if texture then
+     texture.Face = Enum.NormalId.Right
+     local other = texture:Clone()
+     other.Face = Enum.NormalId.Left
+     other.Parent = shell
+    end
+    shell:SetAttribute("SourceModelId", movingRecipe)
+    shell:SetAttribute("MovingTexture", true)
+   end
+  end
+ end
+ local placements = table.clone(dressing and dressing.Standing or {})
+ for _, scatter in dressing and dressing.Scatter or {} do
+  -- Seeded, so every server builds the same layout: one copy per slice along the zone, anywhere across it.
+  -- Copies stay half their size clear of the zone's ends and the walls.
+  local rng = Random.new(scatter.Seed)
+  local margin = scatter.Size / 2 / span
+  for i = 1, scatter.Count do
+   local x = rng:NextNumber(-halfWidth + scatter.Size / 2, halfWidth - scatter.Size / 2)
+   local at = margin + (1 - 2 * margin) * (i - rng:NextNumber(0.2, 0.8)) / scatter.Count
+   table.insert(placements, {Id = scatter.Id, Size = scatter.Size, Side = 1, Gap = x - halfWidth, At = at, Yaw = rng:NextNumber(0, 360), WalkThrough = true})
+  end
+ end
+ for index, spec in placements do
+  local model = cloneModel(spec.Id)
+  if model then
+   model.Name = "Standing_" .. spec.Id .. "_" .. tostring(index)
+   if spec.WalkThrough then model:SetAttribute("WalkThrough", true) end
+   if spec.Overhang then model:SetAttribute("Overhang", true) end
+   model.Parent = group
+   local _, raw = visibleBounds(model)
+   model:ScaleTo(spec.Size / math.max(raw.X, raw.Y, raw.Z))
+   model:PivotTo(CFrame.Angles(0, math.rad(spec.Yaw), 0) * model:GetPivot())
+   local center, size = visibleBounds(model)
+   if spec.Height and size.Y > spec.Height then
+    -- Squash toward the bottom; these parts are only turned about Y, so their local Y is world Y.
+    local k, bottom = spec.Height / size.Y, center.Y - size.Y / 2
+    for _, p in model:GetDescendants() do
+     if p:IsA("BasePart") then
+      local at = p.Position
+      p.Size = Vector3.new(p.Size.X, p.Size.Y * k, p.Size.Z)
+      p.Position = Vector3.new(at.X, bottom + (at.Y - bottom) * k, at.Z)
+     end
+    end
+    center, size = visibleBounds(model)
+   end
+   -- Just above the 1.055-stud floor overlay, so patches on the chase floor never sink into it.
+   local target = Vector3.new(spec.Side * (halfWidth + spec.Gap), 1.08 + size.Y / 2, zMid + span / 2 - spec.At * span)
+   model:PivotTo(CFrame.new(target - center) * model:GetPivot())
+  end
+ end
  local full = fullModels[theme]
  if full then placeModel(group, full, halfWidth, zMid) end
  local ids = assetIds[theme] or {}
@@ -175,9 +314,8 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
   end
   local center = (lo + hi) / 2
   local ext = hi - lo
-  local limit = if id == "15508125361" then 20 else 12
-  local scale = math.min(1, limit / math.max(ext.X, ext.Y, ext.Z))
-  local grounded = id == "16069327423" or id == "16164235601" or id == "15508125361" or id == "15353654638"
+  local scale = math.min(1, 12 / math.max(ext.X, ext.Y, ext.Z))
+  local grounded = id == "16069327423" or id == "16164235601" or id == "15353654638"
   for _, side in {-1, 1} do
    local model = Instance.new("Model")
    model.Name = "Asset_" .. id .. "_" .. tostring(side)

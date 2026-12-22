@@ -2156,7 +2156,15 @@ test('cleaned zone models: allowlisted classes, static parts, provenance, and ev
   const allowed = ['Model', 'Folder', 'Part', 'WedgePart', 'CornerWedgePart', 'MeshPart', 'UnionOperation', 'SpecialMesh', 'BlockMesh', 'CylinderMesh', 'Decal', 'Texture', 'SurfaceAppearance'];
   const parts = ['Part', 'WedgePart', 'CornerWedgePart', 'MeshPart', 'UnionOperation'];
   const files = fs.readdirSync(path.join(root, 'assets/zone-models')).filter((f) => f.endsWith('.rbxmx'));
-  const placed = [...read('src/server/ZoneAssetParts.luau').matchAll(/\{id = "(\d+)", size = /g)].map((m) => m[1]);
+  // Full models name their file as {id = "<id>"} in ZoneAssetParts; standing, scatter, wall and floor models
+  // live in Config.ZoneDressing (copies repeat ids), and the client's stars in Config.ZoneStars.
+  const cfg = read('src/shared/Config.luau');
+  const dressing = cfg.slice(cfg.indexOf('Config.ZoneDressing = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.ZoneDressing = {')));
+  const placed = [...new Set([
+    ...[...read('src/server/ZoneAssetParts.luau').matchAll(/\{id = "(\d+)"/g)].map((m) => m[1]),
+    ...[...dressing.matchAll(/(?:\bId|WallModel|FloorModel|FloorSnow) = "(\d+)"/g)].map((m) => m[1]),
+    ...[...cfg.slice(cfg.indexOf('Config.ZoneStars = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.ZoneStars = {'))).matchAll(/\bId = "(\d+)"/g)].map((m) => m[1]),
+  ])];
   assert.deepStrictEqual(placed.sort(), files.map((f) => f.replace('.rbxmx', '')).sort());
   for (const f of files) {
     const x = read('assets/zone-models/' + f);
@@ -2174,6 +2182,21 @@ test('cleaned zone models: allowlisted classes, static parts, provenance, and ev
   }
   const build = read('tools/build_place.py');
   assert.ok(/ZoneModels/.test(build) && /<SharedStrings>/.test(build), 'build embeds the models and hoists SharedStrings');
+});
+
+test('zone snow: rate per graphics level, and no spread or acceleration along the alley, so flakes stay in their zone', () => {
+  const cfg = read('src/shared/Config.luau');
+  const block = cfg.slice(cfg.indexOf('Config.ZoneSnow = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.ZoneSnow = {')));
+  const num = (k) => Number(block.match(new RegExp(`\\b${k} = ([\\d.]+),`))[1]);
+  const rates = block.match(/Rates = \{ ([\d, ]+) \}/)[1].split(',').map(Number);
+  assert.strictEqual(rates.length, 3, 'one rate per graphics level');
+  assert.deepStrictEqual(rates, [12, 24, 48], 'tripled rates per graphics level (agent_reco)');
+  assert.ok(rates.every((r, i) => r > 0 && r <= 48 && (i === 0 || r >= rates[i - 1])), 'bounded, rising with graphics');
+  assert.ok(num('LifeMax') <= 10 && num('SpeedMax') <= 4 && num('SpreadAcross') <= 50, 'bounded flakes');
+  const fx = read('src/client/ZoneEffects.luau');
+  assert.ok(/e\.SpreadAngle = Vector2\.new\(0, SNOW\.SpreadAcross\)/.test(fx), 'no spread along the alley (SpreadAngle.X is world Z for a downward emitter)');
+  assert.ok(/e\.EmissionDirection = Enum\.NormalId\.Bottom/.test(fx) && /e\.Acceleration = Vector3\.zero/.test(fx) && /e\.Drag = 0/.test(fx) && /e\.WindAffectsDrag = false/.test(fx), 'nothing pushes flakes along the alley');
+  assert.ok(/p\.Size = Vector3\.new\(SNOW\.Width, SNOW\.Height, hi - lo\)/.test(fx), 'the box spans exactly the zone length');
 });
 
 console.log('Shop models and workers (ASK-33)');
