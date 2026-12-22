@@ -4,7 +4,7 @@ Task (plus Pam's additions: spits pass through the roof and blow a healing hole 
 
 Worktree: /home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-37-crystal-caves-ice-tunnel-restyle-pr
 Branch: agent-office-ask-37-crystal-caves-ice-tunnel-restyle-pr (from main 8ddf95a)
-PR: not opened yet (waiting for the office's review pass)
+PR: https://github.com/Bwesthacks100/SpitaBrainrot/pull/5 (open against main; reported to Pam)
 
 ## Done (commits)
 - 1db96c6 Tunnel code: `Config.ZoneDressing["Crystal Caves"]` (TunnelModel ...), the `IceTunnel` builder in `src/server/ZoneAssetParts.luau`; the two outside copies (`fullModels`) removed; the Node test knows `TunnelModel`.
@@ -30,10 +30,10 @@ PR: not opened yet (waiting for the office's review pass)
 - 32701a8 Review round 1 (Tov): walls and roof cover the zone end to end (TunnelOverrun 0.3 into the gates, end copies trimmed), endpoint coverage spec; all four client specs run verbatim; two-client multiplayer check of holes, healing and per-client settings; screenshots 15-16.
 
 ## In progress
-- Review round 1 answered; waiting for Tov's re-check, then open PR #5.
+- Technical re-check passed (Tov, 9917ff4); PR #5 opened and reported to Pam.
 
 ## Exact next step
-- After the review passes: open PR #5 against main, print the URL, and report it to Pam with the built file's path and checksum.
+- Answer any further review comments on PR #5 and keep it current with main.
 
 ## Open decisions (agent_reco)
 - Invisible collision walls (`TunnelHidesWalls = true`, the default). Alternatives: show them (purple panels between the ice), or push the ice up to 1.9 studs into the walkway.
