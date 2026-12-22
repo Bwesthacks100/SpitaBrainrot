@@ -985,7 +985,8 @@ end
 local hOverlap = OverlapParams.new()
 hOverlap.FilterDescendantsInstances = bodies
 assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, hMid), Vector3.new(23, 12.5, hLen - 0.2), hOverlap) == 0, "black hole walkway blocked")
-assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 1 + pillar.Size.X / 2, hMid), Vector3.new(disc2.X + 2, pillar.Size.X, disc2.Z + 2), hOverlap) == 0, "black hole pillar column is queryable")
+-- (from just over the floor, whose own top is 1.04)
+assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 1.06 + pillar.Size.X / 2, hMid), Vector3.new(disc2.X + 2, pillar.Size.X, disc2.Z + 2), hOverlap) == 0, "black hole pillar column is queryable")
 local hRays = RaycastParams.new()
 hRays.FilterDescendantsInstances = bodies
 for _, y in {1.15, 1.2, 1.3, 2, 3, 5, 8, 12, 50, 300, 1400} do
