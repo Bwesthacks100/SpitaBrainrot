@@ -742,6 +742,22 @@ Config.ZoneDressing = {
 		RockAbove = 0.2, -- studs the lowest rock top stands above the wall top
 		FloorModel = "11687402067",
 	},
+	-- One continuous ice cave tunnel: overlapping copies of Ice Cave Entrance (TunnelModel), entrance toward
+	-- the start sign, from just behind that sign to the zone's end. Each copy loses the groups that would fill
+	-- the walkway (TunnelSkip); TunnelFloor sets the cave's floor level before it goes. The lofts of the two
+	-- side walls (TunnelWalls) facing the walkway are moved out flush with the widest one, and the copies are
+	-- scaled evenly so that face stands TunnelInset studs in front of the collision walls, hiding them; the
+	-- walkway between stays clear up to the roof. Collision stays with the unchanged walls.
+	["Crystal Caves"] = {
+		TunnelModel = "108938727946471",
+		TunnelSkip = { "CaveFloor", "CavernBack", "EntranceIceRubble" }, -- floor, closed back wall and floor rubble
+		TunnelFloor = "CaveFloor",
+		TunnelWalls = { "LeftGlacierWall", "RightGlacierWall" },
+		TunnelInset = 0.2, -- studs the ice wall face stands in front of each collision wall's inner face
+		TunnelOverlap = 0.25, -- at least this fraction of each copy's length is shared with the next
+		TunnelGap = 1.5, -- studs from the start sign to the first copy, and from the last copy to the zone end
+		TunnelClearHeight = 15, -- studs above the floor kept clear across the walkway (running and jumping)
+	},
 }
 -- Gold stars (gold star mesh 13600935004) floating above a zone's walkway, made and spun on the client
 -- (client/ZoneEffects): still under reduced motion or below graphics level 2, animated only nearby, and
