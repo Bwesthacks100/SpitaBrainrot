@@ -506,4 +506,20 @@ Actual:
 - Crossing checks for 200-900-stud spits: holes for 300-510 studs at 3.55-3.74 s, none for 200-260 or 600-900; 12 crossings in 29 ms.
 - Burst counts: 15 / 42 / 72 at graphics 1 / 2 / 3; 11 with reduced motion; light only from graphics 2 without reduced motion.
 - Holes healed on their own; screenshots 11-14.
-Place SHA-256 `8636d46d0d0dfe08186a6eab65b1aff528314275de2a028e922378ca18aac71e`.
+Place SHA-256 `8636d46d0d0dfe08186a6eab65b1aff528314275de2a028e922378ca18aac71e` (superseded below).
+
+### T-058 review round 1 | 2026-12-21 | end-to-end coverage, full client specs, multiplayer (Tov)
+Change: the tunnel shell runs from the zone start to the zone end. `TunnelOverrun` 0.3 replaces `TunnelGap` 1.5, and the end copies are trimmed so nothing reaches further into the 2-stud gates. The coverage spec now checks the exact endpoints: walls at four heights on both sides and the roof at five points across, every stud from the zone start (-238) to the zone end (-488) inclusive, plus each end copy's walls and roof reaching their end.
+Actual:
+- `npm test`: 320 passed.
+- Server, on a byte-identical copy of the final build: ZoneAssetPartsSpec PASS (1404; 11 copies, shell overlap 0.188); ShopModelsSpec PASS (55,952); Chase/Launch/Economy/Interface/Progression/Social/Events/Store 0 failures each. (The first run failed at a roof gap 0.05 studs inside the start; probing found the roof edges taper 0.1-0.2 studs, which led to the 0.3 overrun.)
+- Client, every committed client spec pasted verbatim: ZoneEffects PASS, TunnelBreachFx PASS (including the far-burst check), WaterMotion PASS, ShopIdle PASS.
+- Multiplayer (Studio server plus two clients, one 2-client start timed out first and was retried):
+  - Both players fired real spits at once. Player1 350.0 studs SuperPerfect, Player2 311.1 studs Perfect, from the unchanged shot code. Two holes opened (25 and 23 pieces); both clients received both bursts.
+  - With client 2 set to reduced motion and graphics 1 through the real settings remote (client 1 normal, graphics 3), two overlapping server holes (23 and 26 pieces, 21 shared; heal at 40 s and 25 s) were checked:
+    - while both were open, 28 hidden pieces with identical sorted position lists on the server and both clients;
+    - client 1 played 72-particle bursts with light, client 2 11-particle bursts without light;
+    - at 27 s, after the shorter hole healed, exactly the 23 pieces of the remaining hole stayed hidden (identical checksum 966269004 on all three);
+    - at 42 s, 0 hidden everywhere.
+- Screenshots 15 (entrance, sign readable) and 16 (zone end).
+Place SHA-256 `8ae8f768ba9df2a70fd7cf06569e60e853bcd47d2544c997a8c2be26de9e5b31`.

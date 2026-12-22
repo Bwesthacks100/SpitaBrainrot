@@ -27,8 +27,10 @@ PR: not opened yet (waiting for the office's review pass)
 
 - cddcaad, 57ad47d agent_reco (via Pam): spits pass through the roof unchanged (spec and Node proof), and a spit crossing the roof blows a hole: server/TunnelBreach (crossing, 9-stud hole, 12 s heal, max 4), client/TunnelBreachFx (Explosion 10248927232 rebuilt: 15/42/72 particles, reduced 11, no shake), Config.TunnelBreach, remote TunnelBreach; screenshots 11-14; place rebuilt and retested.
 
+- 32701a8 Review round 1 (Tov): walls and roof cover the zone end to end (TunnelOverrun 0.3 into the gates, end copies trimmed), endpoint coverage spec; all four client specs run verbatim; two-client multiplayer check of holes, healing and per-client settings; screenshots 15-16.
+
 ## In progress
-- Nothing. Waiting for the office's review, then push the PR.
+- Review round 1 answered; waiting for Tov's re-check, then open PR #5.
 
 ## Exact next step
 - After the review passes: open PR #5 against main, print the URL, and report it to Pam with the built file's path and checksum.
@@ -41,5 +43,5 @@ PR: not opened yet (waiting for the office's review pass)
 ## How to test
 - `npm test` (320 passed).
 - `python3 tools/build_place.py`, open a copy of `build/SpitABrainrot.rbxlx` in a separate Studio, Play. Server: `require(game.ServerScriptService.ZoneAssetPartsSpec)` -> 1404; `ShopModelsSpec` -> 55952; `require(game.ServerScriptService.<Chase|Launch|Economy|Interface|Progression|Social|Events|Store>Spec)()` -> 0 each. Client: paste `tests/studio/ZoneEffects.spec.luau`, `WaterMotion.spec.luau`, `ShopIdle.spec.luau` and `TunnelBreachFx.spec.luau` into eval_client_runtime. Roof breach by hand: `require(game.ServerScriptService.Server.TunnelBreach).breach(Vector3.new(2, 30.3, -368))`.
-- Place SHA-256: 8636d46d0d0dfe08186a6eab65b1aff528314275de2a028e922378ca18aac71e (`build/SpitABrainrot.rbxlx`).
+- Place SHA-256: 8ae8f768ba9df2a70fd7cf06569e60e853bcd47d2544c997a8c2be26de9e5b31 (`build/SpitABrainrot.rbxlx`).
 - Nothing published, uploaded or bought; no access changes.
