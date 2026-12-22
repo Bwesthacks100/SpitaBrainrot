@@ -1,6 +1,6 @@
 # ASK-37 status (2026-12-21)
 
-Task: restyle the Crystal Caves zone of the alley for agent_reco (PR #5). Duplicate Ice Cave Entrance 108938727946471 and overlap the copies along the whole Crystal Caves walking zone, so the hallway becomes one continuous ice cave tunnel: walls and roof enclosed, only the walkway open. Walkway unobstructed, every decorative part non-interactive, collision walls unchanged. Check the camera, sign, lighting and performance. Report the oversized snow sheet to Pam instead of changing it. One zone only.
+Task (plus Pam's addition: Ice wall 5533397292 as the floor surface through the tunnel): restyle the Crystal Caves zone of the alley for agent_reco (PR #5). Duplicate Ice Cave Entrance 108938727946471 and overlap the copies along the whole Crystal Caves walking zone, so the hallway becomes one continuous ice cave tunnel: walls and roof enclosed, only the walkway open. Walkway unobstructed, every decorative part non-interactive, collision walls unchanged. Check the camera, sign, lighting and performance. Report the oversized snow sheet to Pam instead of changing it. One zone only.
 
 Worktree: /home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-37-crystal-caves-ice-tunnel-restyle-pr
 Branch: agent-office-ask-37-crystal-caves-ice-tunnel-restyle-pr (from main 8ddf95a)
@@ -21,6 +21,8 @@ PR: not opened yet (waiting for the office's review pass)
 - Camera: fine at normal zooms, and the roof never pushes the camera in. Zoomed far out (camera above about 25 studs) it shows the roof top instead of the player.
 - The pale floor with dark blotches inside the tunnel is the Realistic snow sheet 16164235601 (recipe copies at x = ±30, mesh without InitialSize). Reported to Pam, not changed.
 
+- fd4c743 Addition from agent_reco (via Pam): Ice wall 5533397292 floor tiles through the tunnel (4 tiles, 0.3-stud relief, non-colliding, 28 wide); spec, Node test and screenshots 6-8; place rebuilt and retested.
+
 ## In progress
 - Nothing. Waiting for the office's review, then push the PR.
 
@@ -34,6 +36,6 @@ PR: not opened yet (waiting for the office's review pass)
 
 ## How to test
 - `npm test` (319 passed).
-- `python3 tools/build_place.py`, open a copy of `build/SpitABrainrot.rbxlx` in a separate Studio, Play. Server: `require(game.ServerScriptService.ZoneAssetPartsSpec)` -> 1402; `ShopModelsSpec` -> 55952; `require(game.ServerScriptService.<Chase|Launch|Economy|Interface|Progression|Social|Events|Store>Spec)()` -> 0 each. Client: paste `tests/studio/ZoneEffects.spec.luau`, `WaterMotion.spec.luau` and `ShopIdle.spec.luau` into eval_client_runtime.
-- Place SHA-256: 7cd2db43cba0982c3460fb2096cd56281f8c6217ac73bb6c99251347a8db0204 (`build/SpitABrainrot.rbxlx`).
+- `python3 tools/build_place.py`, open a copy of `build/SpitABrainrot.rbxlx` in a separate Studio, Play. Server: `require(game.ServerScriptService.ZoneAssetPartsSpec)` -> 1406; `ShopModelsSpec` -> 55952; `require(game.ServerScriptService.<Chase|Launch|Economy|Interface|Progression|Social|Events|Store>Spec)()` -> 0 each. Client: paste `tests/studio/ZoneEffects.spec.luau`, `WaterMotion.spec.luau` and `ShopIdle.spec.luau` into eval_client_runtime.
+- Place SHA-256: 9c968fa3985186606096182145121f5588086f0d39b8bf43c4c1a4ad79b687ef (`build/SpitABrainrot.rbxlx`).
 - Nothing published, uploaded or bought; no access changes.
