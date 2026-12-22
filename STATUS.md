@@ -12,7 +12,7 @@ Requested: black hole 118326031 flat in the dead centre of the walkway, swirling
 - All passed: npm test 325/325; ZoneAssetParts 3973, ShopModels 55952, eight gameplay specs 0 failures on the built file; WorldBoundary, WorldVisuals and the nine client specs on a scratch copy from the same sources.
 
 ## Review and next step
-- Waiting for the office review of the final commit. After it passes: open the PR against main (end with the Created by line), then report to Pam with the PR link, the build path and the SHA-256 below.
+- Tov's review: all requirements met; one finding (state/CURRENT.md was over 200 words and stale) fixed by overwriting it with a short ASK-41 handoff. Waiting for the office re-check. After it passes: open the PR against main (end with the Created by line), then report to Pam with the PR link, the build path and the SHA-256 below.
 
 ## Open decisions
 - Diameter: agent_reco gave none, so the disc is 12 studs (published 9), the pillar the same. `BlackHoleDiameter` in Config changes both.
