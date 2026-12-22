@@ -3,7 +3,7 @@
 -- require(game.ServerScriptService.ZoneAssetPartsSpec) -> part count, or an error naming the first failure.
 local required = {
  ["Lava Canyon"] = {"11687389472", "12656184355", "3108354047", "11687402067", "144047304"},
- ["Crystal Caves"] = {"11687409605", "5533397292", "16069327423", "16164235601", "108938727946471"},
+ ["Crystal Caves"] = {"11687409605", "5533397292", "16069327423", "108938727946471"},
  ["Frozen Wasteland"] = {"11687409605", "5533397292", "16069327423", "16164235601", "132757970707421", "15508125361", "15353654638"},
  ["Black Hole"] = {"101651862787665"},
  ["Outer Space"] = {"105836608538550", "11399290832"},
@@ -346,7 +346,12 @@ local caveTop = crystal.Floor.Position.Y + crystal.Floor.Size.Y / 2
 local caveZ, caveLen = crystal.Floor.Position.Z, crystal.Floor.Size.Z
 local caveStart, caveEnd = caveZ + caveLen / 2, caveZ - caveLen / 2
 local halfWalk = crystal.Floor.Size.X / 2
-for _, side in {-1, 1} do assert(not caveVisuals:FindFirstChild("Model_108938727946471_" .. side), "the outside cave copies are gone") end
+for _, side in {-1, 1} do
+ assert(not caveVisuals:FindFirstChild("Model_108938727946471_" .. side), "the outside cave copies are gone")
+ -- The oversized Realistic snow sheet (a recipe copy whose mesh has no InitialSize) no longer covers the floor.
+ assert(not caveVisuals:FindFirstChild("Asset_16164235601_" .. side), "the Realistic snow sheet is gone")
+end
+for _, item in caveVisuals:GetDescendants() do assert(item:GetAttribute("SourceModelId") ~= "16164235601", item:GetFullName() .. " is Realistic snow") end
 -- World extent of parts from their corners (a wedge has none on its top front edge).
 local function cornerExtent(parts)
  local lo, hi = Vector3.new(math.huge, math.huge, math.huge), -Vector3.new(math.huge, math.huge, math.huge)
@@ -478,6 +483,6 @@ for z = caveStart - 1, caveEnd + 1, -7 do
 end
 -- The start sign stays in front of the cave mouth.
 assert(crystal.Gate.Position.Z - crystal.Gate.Size.Z / 2 >= caveStart - 1, "the sign stands at the zone start")
-assert(partCount == 1406, "Unexpected visual part count " .. partCount)
+assert(partCount == 1404, "Unexpected visual part count " .. partCount)
 print("ZoneAssetParts structural PASS: " .. partCount .. " anchored, noninteractive visual parts (" .. tunnelParts .. " in the ice tunnel)")
 return partCount

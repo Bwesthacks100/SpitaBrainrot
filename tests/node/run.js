@@ -2260,6 +2260,8 @@ test('Crystal Caves tunnel: tuning in Config, the cave model only, and hidden wa
   // Walls are hidden only once the tunnel stands, so a missing model never leaves invisible walls without ice.
   assert.ok(src.indexOf('if dressing.TunnelHidesWalls then') > src.indexOf('model.Name = "IceTunnel_" .. i'));
   assert.ok(!/\["Crystal Caves"\] = \{id = /.test(src), 'the outside copies are gone');
+  // The oversized Realistic snow sheet is out of Crystal Caves' recipe list (agent_reco), so the Ice Wall floor shows.
+  assert.ok(!/\["Crystal Caves"\] = \{[^}]*"16164235601"/.test(src), 'no Realistic snow sheet in Crystal Caves');
 });
 
 console.log('Shop models and workers (ASK-33)');

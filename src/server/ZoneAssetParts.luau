@@ -9,7 +9,9 @@ local data = HttpService:JSONDecode([==[{"1211457946":[{"color":[0.9294117689132
 local assetIds = {
  -- Lava Canyon's rock wall (3108354047) and Lava Wall floor (11687402067) come from cleaned models (Config.ZoneDressing).
  ["Lava Canyon"] = {"11687389472", "12656184355"},
- ["Crystal Caves"] = {"11687409605", "5533397292", "16069327423", "16164235601"},
+ -- Crystal Caves' Realistic snow (16164235601) recipe is gone: its mesh has no InitialSize and drew a sheet
+ -- hundreds of studs wide over the Ice Wall floor (docs/ZONE-ASSET-AUDIT.md T-058).
+ ["Crystal Caves"] = {"11687409605", "5533397292", "16069327423"},
  ["Black Hole"] = {"101651862787665"},
  ["Outer Space"] = {"105836608538550"},
  ["Golden Kingdom"] = {"8654579793"},
