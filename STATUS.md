@@ -4,10 +4,11 @@ Task for agent_reco on agent-office-ask-38-pr-6-restyle-cloud-kingdom-lightning 
 
 ## Done
 - d464698 Inspected all five IDs in an isolated Studio baseplate. Exported and converted both models, placed eight 0.3-stud panels and one uninterrupted floor, added server geometry and spit checks. npm test 320 passed.
+- c475786 Client-only shared pulse and mist, contrast tint and graphics tests. 322 Node tests passed. First Studio run passed server, gameplay and zone client specs. Added a regression for rapid motion toggles after reproducing a replay, fixed by cancelling the pulse envelope.
 - No permission errors. Store titles for lightning reversed in brief, following numeric IDs. Fog explicitly uses someone else's texture. Rights unverified.
 
 ## In progress and next step
-Build client lightning and fog, then add effects tests, audit, rebuild and run Play checks. Office review required before final push and PR to main. Report PR link, path and SHA-256 to Pam.
+Audit recorded. Retest the rebuilt file including quick toggle regression, collect and share Play screenshots and verify them in browser. Office review required before final push and PR to main. Report PR link, path and SHA-256 to Pam.
 
 ## Decisions
 No pending decisions. Use IDs as supplied, reduced motion disables lightning and keeps static mist.
