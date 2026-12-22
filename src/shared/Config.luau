@@ -429,6 +429,10 @@ Config.ZoneDressing = {
 		-- A palm beside the zone is kept within its length; one in front of the gate keeps PalmFrontClear studs
 		-- past it, so it stands off the safe line (z 11 to 13).
 		PalmFrontClear = 2,
+		-- The Realistic Palm Trees stand on tall splayed roots; each tree sinks this fraction of its height below the
+		-- ground so the roots are buried up to the trunk's flare (measured in Studio against a ruler: the flare tops
+		-- out at about 0.21, 0.22 and 0.15 of the height).
+		PalmRootSink = { ["Palm tree 7"] = 0.22, ["Trimmed Palm Tree 8"] = 0.23, ["Palm tree 3"] = 0.16 },
 		-- The old placeholder blob trees (WorldBuilder Scenery) give way to the palms.
 		ReplacesScenery = true,
 		LaneHalfWidth = 8, -- studs either side of the alley centre kept clear of decorations

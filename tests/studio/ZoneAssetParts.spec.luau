@@ -834,7 +834,11 @@ for _, palm in gv:GetChildren() do
    local plo, phi = cornerExtent({p})
    assert(plo.X >= 13 - 1e-3 or phi.X <= -13 + 1e-3, p:GetFullName() .. " reaches over the walkway")
   end
-  assert(math.abs(lo.Y - 0.8) < 0.01, palm.Name .. " stands on the ground")
+  -- Grounded; a Realistic Palm Tree sinks PalmRootSink of its height so its splayed roots are buried.
+  local placed = green.Palms[tonumber(string.match(palm.Name, "_(%d+)$"))]
+  local sink = if placed.Variant then green.PalmRootSink[placed.Variant] else 0
+  assert(placed.Id ~= "99808919561383" or sink >= 0.1, palm.Name .. " roots are buried")
+  assert(math.abs(lo.Y - (0.8 - sink * (hi.Y - lo.Y))) < 0.01, palm.Name .. " stands on the ground")
   if palm:GetAttribute("SourceModelId") == "94670173895645" then bigs[side] += 1 assert(hi.Y - lo.Y >= 50, palm.Name .. " is big") else mixed += 1 end
   if lo.Z > gStart then
    front += 1

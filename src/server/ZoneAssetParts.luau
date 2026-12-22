@@ -833,7 +833,9 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
    else
     z = math.max(z, zHi + dressing.PalmFrontClear + size.Z / 2)
    end
-   local target = Vector3.new(spec.Side * (spec.Inner + size.X / 2), 0.8 + size.Y / 2, z)
+   -- A tree with splayed roots sinks part of its height so the roots are under the ground.
+   local sink = (spec.Variant and dressing.PalmRootSink and dressing.PalmRootSink[spec.Variant] or 0) * size.Y
+   local target = Vector3.new(spec.Side * (spec.Inner + size.X / 2), 0.8 - sink + size.Y / 2, z)
    model:PivotTo(CFrame.new(target - centre) * model:GetPivot())
   elseif model then
    warn("ZoneAssetParts: missing palm " .. spec.Id .. " " .. tostring(spec.Variant))

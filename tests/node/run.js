@@ -2320,6 +2320,9 @@ test('Grassland (first zone): the six supplied IDs, palms outside the walls, ido
   assert.ok(palms.every((p) => p.inner >= 13) && palms.filter((p) => p.at < 0).every((p) => p.inner > 15), 'outside the walls and the sign');
   const model = read('assets/zone-models/99808919561383.rbxmx');
   for (const v of new Set(mixed.map((p) => p.variant))) assert.ok(model.includes(`<string name="Name">${v}</string>`), v);
+  // Their splayed roots are buried: every kept tree sinks a share of its height below the ground.
+  const sinks = Object.fromEntries([...block.match(/PalmRootSink = \{ (.*) \},/)[1].matchAll(/\["([^"]+)"\] = ([\d.]+)/g)].map((m) => [m[1], Number(m[2])]));
+  for (const v of new Set(mixed.map((p) => p.variant))) assert.ok(sinks[v] >= 0.1 && sinks[v] <= 0.3, v + ': roots buried');
   // Every placed mesh keeps a saved size (lesson: templates without one draw at the wrong scale).
   for (const f of ['94670173895645', '99808919561383']) {
     const x = read(`assets/zone-models/${f}.rbxmx`);
