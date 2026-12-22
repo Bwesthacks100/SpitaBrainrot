@@ -10,7 +10,6 @@ local SettingsApply = require(script.Parent:WaitForChild("SettingsApply"))
 
 local ZoneEffects = {}
 local EFFECTS = {
-	["Lava Canyon"] = { texture = "rbxassetid://2683896539", source = "6888930318", color = Color3.fromRGB(255, 125, 40), rate = 8, speed = 3 },
 	["Crystal Caves"] = { texture = "rbxassetid://99851851", source = "243533538", color = Color3.fromRGB(188, 229, 255), rate = 6, speed = 2 },
 	["Cloud Kingdom"] = { texture = "rbxassetid://569507523", source = "8306030089", color = Color3.fromRGB(255, 250, 170), rate = 3, speed = 1 },
 	["Dimensional Rift"] = { texture = "rbxassetid://5352896021", source = "13435646872", color = Color3.fromRGB(224, 130, 255), rate = 4, speed = 3 },
@@ -19,10 +18,6 @@ local EFFECTS = {
 -- Additional source textures are rendered as small, capped local effects; original
 -- emitters, audio, lights, constraints and scripts are deliberately not copied.
 local EXTRA_EFFECTS = {
- ["Lava Canyon"] = {
-  { texture = "rbxassetid://1038411245", source = "10383034781", color = Color3.fromRGB(255, 145, 70), rate = 2, speed = 2 },
-  { texture = "rbxassetid://248625108", source = "8615444063", color = Color3.fromRGB(255, 135, 55), rate = 2, speed = 2 },
- },
  ["Outer Space"] = {{ texture = "rbxassetid://74697410", source = "11399290832", color = Color3.fromRGB(255, 202, 75), rate = 2, speed = 1 }},
  ["Cloud Kingdom"] = {
   { texture = "rbxassetid://11492870634", source = "16138018021", color = Color3.fromRGB(240, 242, 255), rate = 2, speed = 1 },
@@ -39,6 +34,74 @@ local EXTRA_EFFECTS = {
 -- Recreated from Config.ZoneSnow as one box over its zone at a low rate per graphics level.
 local SNOW = Config.ZoneSnow
 local STARS = Config.ZoneStars
+local FIRE = Config.ZoneFire
+local function numbers(points)
+	local keys = {}
+	for _, point in points do table.insert(keys, NumberSequenceKeypoint.new(point[1], point[2])) end
+	return NumberSequence.new(keys)
+end
+local function colours(points)
+	local keys = {}
+	for _, point in points do table.insert(keys, ColorSequenceKeypoint.new(point[1], point[2])) end
+	return ColorSequence.new(keys)
+end
+-- Config.ZoneFire: each emitter's boxes over its zone (columns over both chase walls, or one box over the
+-- walkway), each an unrotated, invisible, noninteractive part emitting up.
+local function addFire(effects: Folder, zone: Instance, entries)
+	local lo, hi = zone:GetAttribute("LocalLo"), zone:GetAttribute("LocalHi")
+	local zMid, span = Config.World.SafeLineZ - (lo + hi) / 2, hi - lo
+	for _, spec in FIRE.Emitters do
+		local boxes = {}
+		if spec.Columns then
+			for _, side in { -1, 1 } do
+				for i = 1, spec.Columns do
+					local z = zMid + span / 2 - (i - 0.5) * span / spec.Columns
+					table.insert(boxes, { at = Vector3.new(side * (Config.World.AlleyWidth / 2 + 1), spec.Bottom + spec.Height / 2, z), length = spec.Width })
+				end
+			end
+		else
+			table.insert(boxes, { at = Vector3.new(0, spec.Bottom + spec.Height / 2, zMid), length = span - 2 * spec.Inset })
+		end
+		for n, box in boxes do
+			local p = Instance.new("Part")
+			p.Name = FIRE.Theme .. spec.Name .. (if #boxes > 1 then tostring(n) else "")
+			p.Size = Vector3.new(spec.Width, spec.Height, box.length)
+			p.Position = box.at
+			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+			p.Transparency = 1
+			p.Parent = effects
+			local e = Instance.new("ParticleEmitter")
+			e.Name = "ZoneParticle"
+			e:SetAttribute("SourceModelId", spec.Source)
+			e.Texture = spec.Texture
+			e.Shape = Enum.ParticleEmitterShape.Box
+			e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+			e.EmissionDirection = Enum.NormalId.Top
+			e.Rate = spec.Rates[3]
+			e.Lifetime = NumberRange.new(spec.Life[1], spec.Life[2])
+			e.Speed = NumberRange.new(spec.Speed[1], spec.Speed[2])
+			-- Across the alley only, and only vertical acceleration: no particle leaves the zone along Z.
+			e.SpreadAngle = Vector2.new(0, spec.SpreadAcross)
+			e.Acceleration = Vector3.new(0, spec.Rise, 0)
+			e.Drag = spec.Drag
+			e.WindAffectsDrag = false
+			e.LockedToPart = false
+			e.Size = numbers(spec.Size)
+			e.Transparency = numbers(spec.Transparency)
+			e.Color = colours(spec.Color)
+			e.LightEmission = spec.LightEmission
+			e.LightInfluence = spec.LightInfluence
+			e.Rotation = NumberRange.new(spec.Rotation[1], spec.Rotation[2])
+			e.RotSpeed = NumberRange.new(spec.RotSpeed[1], spec.RotSpeed[2])
+			e.Orientation = Enum.ParticleOrientation[spec.Orientation]
+			-- The sources push flames 3-4 studs toward the camera (ZOffset); 0 keeps players in front of them.
+			e.ZOffset = 0
+			e.Enabled = false
+			e.Parent = p
+			table.insert(entries, { part = p, emitter = e, rates = spec.Rates, distance = spec.Distance })
+		end
+	end
+end
 -- Gold stars above a zone's walkway (Config.ZoneStars), each spinning about the vertical and slowly
 -- tilting; frozen in place under reduced motion, below graphics level 2 or when the player is far away.
 local function startStars(zones: Instance)
@@ -144,6 +207,7 @@ function ZoneEffects.start()
 			e.Parent = p
 			table.insert(entries, { part = p, emitter = e, rates = SNOW.Rates })
 		end
+		if theme == FIRE.Theme then addFire(effects, zone, entries) end
 		local specs = {}
 		if EFFECTS[theme] then table.insert(specs, EFFECTS[theme]) end
 		for _, extra in EXTRA_EFFECTS[theme] or {} do table.insert(specs, extra) end
@@ -161,10 +225,6 @@ function ZoneEffects.start()
 				e.Name = "ZoneParticle"
 				e:SetAttribute("SourceModelId", spec.source)
 				e.Texture = spec.texture
-				if zone:GetAttribute("Theme") == "Lava Canyon" then
-					e.LightEmission = 1
-					e.Transparency = NumberSequence.new(0.4)
-				end
 				e.Color = ColorSequence.new(spec.color)
 				e.Rate = spec.rate
 				e.Lifetime = NumberRange.new(0.8, 1.5)
@@ -181,11 +241,11 @@ function ZoneEffects.start()
 		local char = Players.LocalPlayer.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 		for _, entry in entries do
-			local near = root ~= nil and not ClientState.reducedMotion and (root.Position - entry.part.Position).Magnitude <= 180
+			local near = root ~= nil and not ClientState.reducedMotion and (root.Position - entry.part.Position).Magnitude <= (entry.distance or 180)
 			if entry.rates then
 				entry.emitter.Rate = entry.rates[ClientState.graphics] or 0
 				entry.emitter.Enabled = near and entry.emitter.Rate > 0
-				-- Long-lived flakes would otherwise keep drifting for up to ten seconds.
+				-- Long-lived flakes and sky fire would otherwise keep drifting for up to ten seconds.
 				if ClientState.reducedMotion then entry.emitter:Clear() end
 			else
 				entry.emitter.Enabled = near and ClientState.graphics >= 2

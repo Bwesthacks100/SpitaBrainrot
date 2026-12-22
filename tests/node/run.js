@@ -2162,7 +2162,7 @@ test('cleaned zone models: allowlisted classes, static parts, provenance, and ev
   const dressing = cfg.slice(cfg.indexOf('Config.ZoneDressing = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.ZoneDressing = {')));
   const placed = [...new Set([
     ...[...read('src/server/ZoneAssetParts.luau').matchAll(/\{id = "(\d+)"/g)].map((m) => m[1]),
-    ...[...dressing.matchAll(/(?:\bId|WallModel|FloorModel|FloorSnow) = "(\d+)"/g)].map((m) => m[1]),
+    ...[...dressing.matchAll(/(?:\bId|\bWallModel|RockWallModel|FloorModel|FloorSnow) = "(\d+)"/g)].map((m) => m[1]),
     ...[...cfg.slice(cfg.indexOf('Config.ZoneStars = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.ZoneStars = {'))).matchAll(/\bId = "(\d+)"/g)].map((m) => m[1]),
   ])];
   assert.deepStrictEqual(placed.sort(), files.map((f) => f.replace('.rbxmx', '')).sort());
@@ -2197,6 +2197,49 @@ test('zone snow: rate per graphics level, and no spread or acceleration along th
   assert.ok(/e\.SpreadAngle = Vector2\.new\(0, SNOW\.SpreadAcross\)/.test(fx), 'no spread along the alley (SpreadAngle.X is world Z for a downward emitter)');
   assert.ok(/e\.EmissionDirection = Enum\.NormalId\.Bottom/.test(fx) && /e\.Acceleration = Vector3\.zero/.test(fx) && /e\.Drag = 0/.test(fx) && /e\.WindAffectsDrag = false/.test(fx), 'nothing pushes flakes along the alley');
   assert.ok(/p\.Size = Vector3\.new\(SNOW\.Width, SNOW\.Height, hi - lo\)/.test(fx), 'the box spans exactly the zone length');
+});
+
+test('Lava Canyon fire: three sources, rates per graphics level within a particle budget, nothing along the alley', () => {
+  const cfg = read('src/shared/Config.luau');
+  const start = cfg.indexOf('Config.ZoneFire = {');
+  const block = cfg.slice(start, cfg.indexOf('\n}\n', start));
+  assert.ok(/Theme = "Lava Canyon",/.test(block));
+  const emitters = block.split(/\n\t\t\{\n/).slice(1).map((e) => {
+    const num = (k) => { const m = e.match(new RegExp(`\\b${k} = ([\\d.-]+),`)); return m && Number(m[1]); };
+    const pair = (k) => e.match(new RegExp(`\\b${k} = \\{ ([\\d.-]+), ([\\d.-]+) \\}`)).slice(1).map(Number);
+    return { name: e.match(/Name = "(\w+)"/)[1], source: e.match(/Source = "(\d+)"/)[1], rates: e.match(/Rates = \{ ([\d, ]+) \}/)[1].split(',').map(Number),
+      columns: num('Columns'), width: num('Width'), height: num('Height'), bottom: num('Bottom'), inset: num('Inset'), spread: num('SpreadAcross'),
+      transparency: [...e.match(/Transparency = \{ (.*) \},/)[1].matchAll(/\{ ([\d.]+), ([\d.]+) \}/g)].map((m) => Number(m[2])),
+      life: pair('Life'), speed: pair('Speed') };
+  });
+  assert.deepStrictEqual([...new Set(emitters.map((e) => e.source))].sort(), ['10383034781', '6888930318', '8615444063']);
+  let alive = 0, perSecond = 0;
+  for (const e of emitters) {
+    assert.strictEqual(e.rates.length, 3, e.name + ': one rate per graphics level');
+    assert.ok(e.rates.every((r, i) => r >= 0 && (i === 0 || r >= e.rates[i - 1])), e.name + ': rising with graphics');
+    assert.ok(e.spread <= 180 && e.life[1] <= 5, e.name + ': bounded');
+    const boxes = e.columns ? 2 * e.columns : 1;
+    perSecond += boxes * e.rates[2];
+    alive += boxes * e.rates[2] * e.life[1];
+    if (!e.columns) assert.ok(e.inset >= 0, e.name + ': inside the zone');
+  }
+  // Budget at graphics 3 (most particles alive at once, using the longest lifetime).
+  assert.ok(perSecond <= 350 && alive <= 900, `fire budget ${perSecond}/s, ${alive} alive`);
+  const byName = Object.fromEntries(emitters.map((e) => [e.name, e]));
+  // Sky columns climb about 200 studs; the dense layer stays above players and the camera (floor ~1, camera ~13).
+  assert.ok(byName.SkyFire.columns >= 2 && byName.SkyFire.bottom >= 15 && byName.SkyFire.speed[1] * byName.SkyFire.life[1] >= 150, 'tall sky columns');
+  assert.ok(byName.OverFire.bottom >= 24 && byName.OverFire.width <= 24, 'dense fire high over the walkway');
+  // The floor flames cover the walkway at low opacity: never more than 20 % opaque.
+  // The fire effect covers the entire walking area: the full 24-stud width and the zone's whole length (no inset).
+  assert.ok(byName.FloorFire.width >= 24 && byName.FloorFire.inset === 0 && Math.min(...byName.FloorFire.transparency) >= 0.8, 'faint floor flames over the whole walkway');
+  assert.ok(byName.FloorEmbers.width >= 24 && byName.FloorEmbers.inset === 0, 'embers over the whole walkway');
+  const fx = read('src/client/ZoneEffects.luau');
+  assert.ok(/e\.SpreadAngle = Vector2\.new\(0, spec\.SpreadAcross\)/.test(fx) && /e\.Acceleration = Vector3\.new\(0, spec\.Rise, 0\)/.test(fx), 'no spread or acceleration along the alley');
+  assert.ok(/e\.ZOffset = 0/.test(fx) && /e\.EmissionDirection = Enum\.NormalId\.Top/.test(fx), 'flames never drawn in front of players');
+  assert.ok(!/\["Lava Canyon"\]/.test(fx), 'the old generic Lava Canyon emitters are gone');
+  // Reduced motion and graphics: the shared refresh sets Rate from rates[graphics], disables and clears.
+  assert.ok(/entry\.emitter\.Rate = entry\.rates\[ClientState\.graphics\] or 0/.test(fx) && /if ClientState\.reducedMotion then entry\.emitter:Clear\(\) end/.test(fx));
+  assert.ok(/table\.insert\(entries, \{ part = p, emitter = e, rates = spec\.Rates, distance = spec\.Distance \}\)/.test(fx));
 });
 
 console.log('Shop models and workers (ASK-33)');
