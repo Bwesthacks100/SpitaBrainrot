@@ -743,7 +743,8 @@ Config.ZoneDressing = {
 		FloorModel = "11687402067",
 	},
 	-- One continuous ice cave tunnel: overlapping copies of Ice Cave Entrance (TunnelModel), entrance toward
-	-- the start sign, from just behind that sign to the zone's end. Each copy loses the groups that would fill
+	-- the start sign, walls and roof from the zone's start (its sign) to its end; the end copies are trimmed
+	-- so nothing reaches further than TunnelOverrun into the gates. Each copy loses the groups that would fill
 	-- the walkway (TunnelSkip); TunnelFloor sets the cave's floor level before it goes. The lofts of the two
 	-- side walls (TunnelWalls) facing the walkway are moved out flush with the widest one, and the copies are
 	-- scaled evenly so that face stands TunnelInset studs in front of the collision walls' inner faces; the
@@ -759,7 +760,7 @@ Config.ZoneDressing = {
 		TunnelInset = 0, -- studs the ice wall's nearest face stands in front of each collision wall's inner face
 		TunnelHidesWalls = true, -- the zone's collision walls render invisible; size, position and collision unchanged
 		TunnelOverlap = 0.15, -- at least this fraction of the walls' and roof's shared length overlaps the next copy
-		TunnelGap = 1.5, -- studs from the start sign to the first copy, and from the last copy to the zone end
+		TunnelOverrun = 0.3, -- studs both ends reach into the zone's gates (2 deep), so walls and roof cover the zone end to end
 		TunnelClearHeight = 15, -- studs above the floor kept clear across the walkway (running and jumping)
 		-- Ice wall (FloorTileModel) tiles over the whole walking floor, modelled face up: its relief squashed to
 		-- FloorTileRelief studs on the zone floor, FloorTileWidth across (its jagged edge under the ice walls),

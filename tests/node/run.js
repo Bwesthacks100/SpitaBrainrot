@@ -2250,7 +2250,7 @@ test('Crystal Caves tunnel: tuning in Config, the cave model only, and hidden wa
   assert.ok(/\n\t\tTunnelModel = "108938727946471",/.test(block), 'the Ice Cave Entrance model');
   const skip = [...block.match(/TunnelSkip = \{ ([^}]*) \}/)[1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
   assert.ok(skip.includes('CavernBack') && skip.includes('CaveFloor'), 'the closed back wall and the floor never go into the tunnel');
-  assert.ok(num('TunnelInset') >= 0 && num('TunnelOverlap') > 0 && num('TunnelOverlap') < 1 && num('TunnelGap') >= 1 && num('TunnelClearHeight') >= 13, 'bounded tuning');
+  assert.ok(num('TunnelInset') >= 0 && num('TunnelOverlap') > 0 && num('TunnelOverlap') < 1 && num('TunnelOverrun') > 0 && num('TunnelOverrun') < 1 && num('TunnelClearHeight') >= 13, 'bounded tuning');
   // The Ice wall floor: low relief only (players walk on the real floor), at least the walkway's width.
   assert.ok(/\n\t\tFloorTileModel = "5533397292",/.test(block) && num('FloorTileRelief') > 0 && num('FloorTileRelief') <= 0.5 && num('FloorTileWidth') >= 24, 'ice wall floor tuning');
   // The hidden walls change their look only: nothing in the hide step writes collision, query, size or position.

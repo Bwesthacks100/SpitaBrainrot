@@ -381,10 +381,18 @@ for i, copy in copies do
  assert(#parts == 60, copy.Name .. " has " .. #parts .. " parts")
  tunnelParts += #parts
  local lo, hi = cornerExtent(parts)
- -- Behind the start sign (the gate is 2 studs deep) and inside the zone; each copy overlaps the one before.
- assert(hi.Z <= caveStart - 1 and lo.Z >= caveEnd, copy.Name .. " leaves the zone")
- if i == 1 then assert(hi.Z >= caveStart - cave.TunnelGap - 0.05, "the tunnel starts at the sign") end
- if i == #copies then assert(lo.Z <= caveEnd + cave.TunnelGap + 0.05, "the tunnel reaches the zone end") end
+ -- Inside the zone, reaching at most TunnelOverrun into its gates (within their depth); each copy overlaps the
+ -- one before. The first copy's walls and roof both start at the zone start (its sign) and the last copy's
+ -- both end at the zone end.
+ assert(cave.TunnelOverrun < crystal.Gate.Size.Z / 2, "the overrun stays inside the gates")
+ assert(hi.Z <= caveStart + cave.TunnelOverrun + 0.01 and lo.Z >= caveEnd - cave.TunnelOverrun - 0.01, copy.Name .. " leaves the zone")
+ for _, name in {cave.TunnelWalls[1], cave.TunnelWalls[2], cave.TunnelRoof} do
+  local group = {}
+  for _, p in parts do if p:FindFirstAncestor(name) then table.insert(group, p) end end
+  local glo, ghi = cornerExtent(group)
+  if i == 1 then assert(ghi.Z >= caveStart, copy.Name .. " " .. name .. " starts at " .. ghi.Z) end
+  if i == #copies then assert(glo.Z <= caveEnd, copy.Name .. " " .. name .. " ends at " .. glo.Z) end
+ end
  if prevLo then assert(hi.Z > prevLo, copy.Name .. " does not overlap the copy before") end
  prevLo = lo.Z
  -- Scaled to the hallway: ice from the walls' inner faces out past their outer faces, up over the walls.
@@ -404,7 +412,11 @@ local only = RaycastParams.new()
 only.FilterType = Enum.RaycastFilterType.Include
 only.FilterDescendantsInstances = {probe}
 local ok, err = pcall(function()
- for z = caveStart - 3, caveEnd + 2, -1 do
+ -- Every stud of the zone, and both of its ends.
+ local zs = {}
+ for z = caveStart, caveEnd, -1 do table.insert(zs, z) end
+ table.insert(zs, caveEnd)
+ for _, z in zs do
   -- Ice walls on both sides where the collision walls stand, from the floor to the clear height (icicles
   -- hang below the roof above it; the roof rays cover that).
   for _, side in {-1, 1} do
@@ -414,11 +426,9 @@ local ok, err = pcall(function()
    end
   end
   -- A roof over the whole width, above the clear height.
-  if z <= caveStart - 5 then
-   for _, x in {-11, -6, 0, 6, 11} do
-    local hit = workspace:Raycast(Vector3.new(x, caveTop + 1, z), Vector3.new(0, 60, 0), only)
-    assert(hit and hit.Position.Y >= caveTop + cave.TunnelClearHeight, ("roof gap at x=%.1f z=%.1f"):format(x, z))
-   end
+  for _, x in {-11, -6, 0, 6, 11} do
+   local hit = workspace:Raycast(Vector3.new(x, caveTop + 1, z), Vector3.new(0, 60, 0), only)
+   assert(hit and hit.Position.Y >= caveTop + cave.TunnelClearHeight, ("roof gap at x=%.1f z=%.2f"):format(x, z))
   end
  end
  -- Rays along the walkway hit no cave geometry anywhere up to the clear height.
@@ -482,7 +492,7 @@ for z = caveStart - 1, caveEnd + 1, -7 do
  end
 end
 -- The start sign stays in front of the cave mouth.
-assert(crystal.Gate.Position.Z - crystal.Gate.Size.Z / 2 >= caveStart - 1, "the sign stands at the zone start")
+assert(math.abs(crystal.Gate.Position.Z - caveStart) < 0.01, "the sign stands at the zone start")
 -- Spits fly through the roof: a shot's flight is computed (LaunchMath.arcPoint, as clients draw it) and nothing
 -- on its path queries the world, and every cave part is CanCollide, CanQuery and CanTouch off, so the roof
 -- cannot stop, deflect or shorten one. Along the arc of a spit that crosses the roof, raycasts and

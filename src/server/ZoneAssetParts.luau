@@ -386,19 +386,41 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
   if probe and face > 0 then
    local scale = (halfWidth - dressing.TunnelInset) / face
    local centre = visibleBounds(probe)
-   local front, back = zExtent(partsIn(probe))
    -- Every copy's walls and roof share this stretch; consecutive copies overlap on it, so neither has a gap.
    local shellLo, shellHi = -math.huge, math.huge
    for _, name in {dressing.TunnelWalls[1], dressing.TunnelWalls[2], dressing.TunnelRoof} do
     local lo, hi = zExtent(partsIn(probe, {name}))
     shellLo, shellHi = math.max(shellLo, lo), math.min(shellHi, hi)
    end
-   local whole, shell = (back - front) * scale, (shellHi - shellLo) * scale
-   -- Whole copies from the start sign to the zone end, each sharing at least TunnelOverlap of the shell.
-   local first, last = zMid + span / 2 - dressing.TunnelGap, zMid - span / 2 + dressing.TunnelGap
-   local count = 1 + math.max(1, math.ceil((first - last - whole) / (shell * (1 - dressing.TunnelOverlap))))
-   local step = (first - last - whole) / (count - 1)
-   local origin = Vector3.new(centre.X, floorY, front)
+   local shell = (shellHi - shellLo) * scale
+   -- Whole copies whose shells run from the start sign to the zone end, each sharing at least TunnelOverlap
+   -- of the shell with the next. The roof's edges taper, so both ends reach TunnelOverrun into the gates.
+   local first, last = zMid + span / 2 + dressing.TunnelOverrun, zMid - span / 2 - dressing.TunnelOverrun
+   local count = 1 + math.max(1, math.ceil((first - last - shell) / (shell * (1 - dressing.TunnelOverlap))))
+   local step = (first - last - shell) / (count - 1)
+   local origin = Vector3.new(centre.X, floorY, shellLo)
+   -- Keeps a piece of an end copy inside [last, first]: a piece lined up with the alley is cut back so its face
+   -- lands on the boundary (wall lofts, snow caps); a turned one (wedges, icicles, crystals) moves back instead.
+   local function keepInside(p)
+    local lo, hi = zExtent({p})
+    local over, under = math.max(0, hi - first), math.max(0, last - lo)
+    if over + under <= 1e-3 then return end
+    local axis
+    for _, a in {{p.CFrame.XVector, Vector3.xAxis}, {p.CFrame.YVector, Vector3.yAxis}, {p.CFrame.ZVector, Vector3.zAxis}} do
+     if math.abs(a[1].Z) > 0.999 then axis = a[2] end
+    end
+    if axis and not p:IsA("WedgePart") then
+     local length = p.Size:Dot(axis)
+     if over + under >= length - 0.05 then
+      p:Destroy()
+      return
+     end
+     p.Size -= axis * (over + under)
+     p.CFrame += Vector3.new(0, 0, (under - over) / 2)
+    else
+     p.CFrame += Vector3.new(0, 0, under - over)
+    end
+   end
    tunnel:SetAttribute("Copies", count)
    tunnel:SetAttribute("Scale", scale)
    tunnel:SetAttribute("ShellOverlap", (shell - step) / shell)
@@ -407,12 +429,14 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
     if model then
      -- Source -Z (the entrance) faces +Z, toward the start sign; the source floor lands on the zone floor.
      local frame = CFrame.new(0, floorTop, first - (i - 1) * step) * CFrame.Angles(0, math.pi, 0)
-     for _, p in model:GetDescendants() do
-      if p:IsA("BasePart") then
-       local at, turn = p.Position, p.CFrame.Rotation
-       p.Size *= scale
-       p.CFrame = frame * CFrame.new((at - origin) * scale) * turn
-      end
+     local parts = partsIn(model)
+     for _, p in parts do
+      local at, turn = p.Position, p.CFrame.Rotation
+      p.Size *= scale
+      p.CFrame = frame * CFrame.new((at - origin) * scale) * turn
+     end
+     if i == 1 or i == count then
+      for _, p in parts do keepInside(p) end
      end
      model.Name = "IceTunnel_" .. i
      model.Parent = tunnel
