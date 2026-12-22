@@ -371,8 +371,64 @@ Config.BackgroundMusic = { AssetId = "rbxassetid://1837465295", Volume = 0.4 }
 -- the walls; like everything here they are noninteractive, so players walk straight through.
 -- FloorSnow lays FloorSnowTiles tiles of that model over the walking floor, FloorSnowHeight studs deep.
 -- WallModel skins the zone's chase walls; FloorModel becomes its floor overlay.
--- Candy Valley's keys (Stand*, WallTop*, BrickFloor*, WallSkin*, Cloud*, Sky*) are described in its entry.
+-- Candy Valley's keys (Stand*, WallTop*, BrickFloor*, WallSkin*, Cloud*, Sky*) and Grassland's (Vine*,
+-- GrassFloor*, Tiki*, Torch*, Palms, ReplacesScenery) are described in their entries.
 Config.ZoneDressing = {
+	-- The first zone (Common), from the safe line to 100 studs down the alley.
+	["Grassland"] = {
+		-- Vine wall trellis panels (wooden posts, green vine slats on the model's -X face) on both faces of every
+		-- chase wall, vines facing away from the wall: scaled evenly to VineHeight from VineBottom (below the floor)
+		-- so they keep their depth, whole panels along each wall, stretched only along it to fit.
+		VineModel = "92105242",
+		VineHeight = 14,
+		VineBottom = 0,
+		-- The Texture Pack's baseplate (GrassFloorPart) as the walking floor, its Top image tiled every
+		-- GrassFloorTile studs; its dirt side images are dropped.
+		GrassFloorModel = "90969435372168",
+		GrassFloorPart = "Baseplate",
+		GrassFloorTile = 12,
+		-- Two Tiki Idols at the front, one against each wall, facing the walkway: TikiHeight tall, the face's
+		-- front TikiInner studs from the centre, centred TikiAt studs past the gate.
+		TikiModel = "134817609305868",
+		TikiHeight = 6,
+		TikiInner = 8.2,
+		TikiAt = 6,
+		-- Tiki Torches lining both walls behind the idols: TorchCount per side from TorchFrom to TorchTo studs
+		-- past the gate, TorchHeight tall, inner edge TorchInner studs from the centre. Their flames are
+		-- Config.ZoneTorchFire (client); the source's emitters, light and sound are dropped by the cleaner.
+		TorchModel = "660798597",
+		TorchHeight = 7,
+		TorchInner = 8.6,
+		TorchFrom = 13,
+		TorchTo = 95,
+		TorchCount = 9,
+		-- Palms outside the walls and in front of the gate. Height in studs; Inner the studs from the centre to
+		-- the copy's nearest point (outside the walls, so no canopy reaches over the walkway and the sky above
+		-- it stays open); At the studs past the gate to its centre (negative: in front of the gate, lobby side);
+		-- Variant names one tree of a multi-tree pack. Big Palm Tree 94670173895645 (4 per side) with
+		-- Realistic Palm Trees 99808919561383 mixed in.
+		Palms = {
+			{ Id = "94670173895645", Height = 54, Side = -1, Inner = 13, At = 16, Yaw = 0 },
+			{ Id = "94670173895645", Height = 62, Side = -1, Inner = 13, At = 39, Yaw = 140 },
+			{ Id = "94670173895645", Height = 56, Side = -1, Inner = 13, At = 62, Yaw = 250 },
+			{ Id = "94670173895645", Height = 60, Side = -1, Inner = 13, At = 84, Yaw = 70 },
+			{ Id = "94670173895645", Height = 60, Side = 1, Inner = 13, At = 16, Yaw = 200 },
+			{ Id = "94670173895645", Height = 54, Side = 1, Inner = 13, At = 39, Yaw = 310 },
+			{ Id = "94670173895645", Height = 62, Side = 1, Inner = 13, At = 62, Yaw = 30 },
+			{ Id = "94670173895645", Height = 56, Side = 1, Inner = 13, At = 84, Yaw = 110 },
+			{ Id = "99808919561383", Variant = "Palm tree 7", Height = 34, Side = -1, Inner = 22, At = 28, Yaw = 90 },
+			{ Id = "99808919561383", Variant = "Trimmed Palm Tree 8", Height = 30, Side = -1, Inner = 22, At = 73, Yaw = 200 },
+			{ Id = "99808919561383", Variant = "Trimmed Palm Tree 8", Height = 30, Side = 1, Inner = 22, At = 28, Yaw = 20 },
+			{ Id = "99808919561383", Variant = "Palm tree 3", Height = 38, Side = 1, Inner = 22, At = 73, Yaw = 300 },
+			-- In front of the gate, either side of the way in: outside the gate posts and the sign, past the safe
+			-- line and short of the shops.
+			{ Id = "99808919561383", Variant = "Palm tree 7", Height = 16, Side = -1, Inner = 17, At = -10, Yaw = 270 },
+			{ Id = "99808919561383", Variant = "Trimmed Palm Tree 8", Height = 16, Side = 1, Inner = 17, At = -10, Yaw = 90 },
+		},
+		-- The old placeholder blob trees (WorldBuilder Scenery) give way to the palms.
+		ReplacesScenery = true,
+		LaneHalfWidth = 8, -- studs either side of the alley centre kept clear of decorations
+	},
 	["Candy Valley"] = {
 		-- Two Cotton Candy Stands frame the entrance outside the walls, past the wall-top pads and the
 		-- sign's ends: StandHeight tall, inner edge StandInner studs from the centre, StandAt studs past the gate.
@@ -998,6 +1054,52 @@ Config.ZoneFire = {
 			Rotation = { 0, 360 },
 			RotSpeed = { -360, 360 },
 			Orientation = "FacingCameraWorldUp",
+		},
+	},
+}
+-- Grassland's tiki torch flames (client/ZoneEffects), rebuilt from Tiki Torch 660798597, whose two emitters and
+-- PointLight the converter drops; the source settings were read in Studio (docs/ZONE-ASSET-AUDIT.md). One small
+-- box sits on each torch's bowl (the server marks it with the FlameAt attribute). Rates are per torch at
+-- graphics level 1, 2, 3; with reduced motion an emitter with a Calm fraction keeps that share of its rate and
+-- stops spinning, and one without (the smoke) turns off. Lights: a PointLight on every LightEvery[graphics]-th
+-- torch per side (0: none), shadows off, so at most 6 lights for the 18 torches. Purely visual.
+Config.ZoneTorchFire = {
+	Theme = "Grassland",
+	Source = "660798597",
+	Distance = 160,
+	LightEvery = { 0, 4, 3 }, -- graphics 1: none; 2: torches 2 and 6 per side (4 lights); 3: 2, 5 and 8 (6 lights)
+	LightRange = 7, -- source 7
+	LightBrightness = 2, -- source 5, softened for daylight on the vine walls
+	LightColor = Color3.fromRGB(255, 183, 0), -- source
+	Emitters = {
+		-- "ParticleEmitter": the flame.
+		{
+			Name = "Flame",
+			Texture = "rbxassetid://290556384",
+			Rates = { 15, 30, 50 }, -- source 50
+			Calm = 0.4,
+			Life = { 0.5, 1 },
+			Speed = { 3, 3 },
+			Size = { { 0, 0.25 }, { 0.1, 0.31 }, { 1, 0 } },
+			Transparency = { { 0, 0 }, { 1, 0 } },
+			Color = { { 0, Color3.fromRGB(255, 170, 0) }, { 1, Color3.fromRGB(255, 0, 0) } },
+			LightEmission = 0.5,
+			Rotation = { 0, 0 },
+			RotSpeed = { 500, 500 },
+		},
+		-- "smoke": a thin grey wisp above the flame.
+		{
+			Name = "Smoke",
+			Texture = "rbxassetid://290911066",
+			Rates = { 0, 7, 14 }, -- source 14
+			Life = { 3, 3 },
+			Speed = { 3, 3 },
+			Size = { { 0, 0.25 }, { 0.1, 0.31 }, { 1, 0 } },
+			Transparency = { { 0, 0.7 }, { 1, 0.7 } },
+			Color = { { 0, Color3.fromRGB(0, 0, 0) }, { 1, Color3.fromRGB(80, 80, 80) } },
+			LightEmission = 0.3,
+			Rotation = { 20, 20 },
+			RotSpeed = { 50, 50 },
 		},
 	},
 }
