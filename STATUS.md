@@ -29,4 +29,4 @@ npm test; python3 tools/build_place.py; open build/SpitABrainrot.rbxlx in a sepa
 ## Verified build
 `/home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-42-restyle-celestial-realm-zone-in-spit-a/build/SpitABrainrot.rbxlx`
 
-SHA-256 `3dfd51cf1ad5d6006fb5debc15100356c27424c82643e42bb595ff4cdd68f333` (6,865,804 bytes)
+SHA-256 `17f1e326691181c3feb05c45e5d10278d734615393704f24bb16d21643298725` (6,865,804 bytes). The specs ran on the build just before (`3dfd51cf…`), which differs only in one reflowed Config comment.
