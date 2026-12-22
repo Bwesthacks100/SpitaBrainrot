@@ -565,6 +565,7 @@ Expected: big palms (4 per side) and mixed palms outside the walls with the sky 
 - The first run of the spec failed on a floor ray that met the existing safe line strip at z = 11 (collidable, 0.15 above the floor, unchanged); the floor check now accepts it.
 - Render cost from the lobby looking down the zone: 207,700 more opaque triangles and 41 more draw calls with the zone's visuals than without (client, after mesh LOD).
 - Five Play captures in `docs/screenshots/ask-40`: spawn with tutorial step 1, the entrance from the lobby (sign, safe line, palms in front, idols, lit torches), the pad with tutorial step 2 and its "HOLD, then let go" prompt, the open sky above the walkway, and an overview. The tutorial panel and prompts stay readable; no decoration hides them.
+- Pam asked for proof that decal 43997508 renders: in Play on the final build its AssetFetchStatus is Success and the swirl draws on the disc (`docs/screenshots/ask-41/5-decal-43997508-renders.jpg`, close-up from above; the pale circle is a rising mote). No retry or Security change needed.
 - Not checked: physical mobile hardware, multiplayer, live DataStore, frame-time profiling.
 
 ### T-061a · Palm roots buried (agent_reco) · 2026-12-22
