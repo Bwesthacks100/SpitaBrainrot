@@ -107,8 +107,16 @@ Config.ShopWorker = {
 -- Placement of the Creator Store shop models (WorldBuilder.buildShops). Width is the target building width in
 -- studs, WorkerScale the rig scale, Spot the worker's standing spot in the source model's own coordinates.
 Config.ShopModels = {
-	Power = { Width = 12.5, WorkerScale = 1.2, Spot = Vector3.new(24.2, 1.25, -53.94) },
-	Speed = { Width = 16, WorkerScale = 1.2, Spot = Vector3.new(-27.6, 0.45, 8.77) },
+	Power = {
+		Width = 12.5,
+		WorkerScale = 1.2,
+		Spot = Vector3.new(24.2, 1.25, -53.94),
+	},
+	Speed = {
+		Width = 16,
+		WorkerScale = 1.2,
+		Spot = Vector3.new(-27.6, 0.45, 8.77),
+	},
 }
 
 Config.Chase = {

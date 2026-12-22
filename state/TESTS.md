@@ -418,3 +418,19 @@ Changes: placement tuning (width, worker scale, standing spot) moved to `Config.
 Steps: Player1 set reduced motion ON and stood at the Power counter, Player2 kept reduced motion OFF and stood at the Speed counter; each sampled both workers for 6 s, then triggered the prompt at their own counter (`InputHoldBegin`). The server ran `ShopModelsSpec` with both players connected.
 Actual: ShopModelsSpec PASS (55,952 checks) with 2 players. Player2 (motion on) saw both workers pace to x +/-3.00, z +/-0.50 and no further. Player1 (reduced motion) saw both workers at offset 0.00000 once settled; its first sample of the Power worker read 1.43 because the setting was flipped on the same frame the sampling started, before the next Heartbeat put the worker back (Speed, sampled 6 s later, read 0.0000; a clean 4 s re-sample of both read 0.00000). The setting is per client: one client still moved while the other stood still. Prompts: Player1 received only ShopOpen "Power", Player2 only "Speed". The server's own rigs stayed at offset 0.00000 from IdleBase throughout (clients move only their local copy).
 Result: PASSED for two local clients. Not covered: more than two clients, human input, real network latency, devices.
+
+## ASK-34 | 2026-12-21 | re-verification of the ASK-33 shop models | branch agent-office-ask-34-replace-spit-a-brainrot-shops-with (ASK-33 commits 5e1cf25, e2f0162 fast-forwarded) | Node v22 (WSL), managed Studio instance launched from the rebuilt build/SpitABrainrot.rbxlx (never saved)
+Steps: rebuilt the place with `python3 tools/build_place.py`, ran `npm test`, launched the place in a separate managed Studio, started Play, ran every embedded server spec, ran the `ShopIdle.spec` logic on the client, triggered both counter prompts with `InputHoldBegin` after teleporting in front of each counter, and captured 4-frame contact sheets of both shops from the customer side (scriptable camera, tutorial and shop panels hidden for the shots).
+Expected: as ASK-33 (placement, one unchanged prompt per counter, worker inside its box, reduced-motion stop, workers unable to block players, allowlist).
+Actual:
+- `npm test`: 316 passed, 0 failed.
+- Live Play server: ShopModelsSpec PASS (55,952 checks); ZoneAssetPartsSpec 254; Launch, Chase, Economy, Interface, Progression, Social, Events and Store each 0 failures.
+- Live client: both workers reached x = +/-3.00, z = +/-0.50 and no further; reduced motion put each back at offset 0.00000 and held it.
+- Prompts: ProximityPromptService showed "SPIT POWER SHOP" and "RUNNING SPEED SHOP"; the server sent ShopOpen "Power" then "Speed", and the Running Speed Shop purchase panel opened. A first attempt that triggered the Power prompt 1 s after a teleport received only "Speed" (the prompt had not been shown yet); with a 2 s settle both fired.
+- Screenshots: both stalls stand on the floor with the counter toward the lobby, the title billboard above, and the worker behind the counter, visibly in a different place in each frame.
+Defects found: none; no code changed in ASK-34.
+Result: PASSED for what it covers. Not covered: human-operated play, devices, more than two clients, limb animation (none by design), rights and access for the four assets (unverified). Place SHA-256 `4a55a7e63cc1314a85140218687148a0816f1abd91c1823418678e32004863fb`.
+
+### ASK-34 review round 1 | 2026-12-21 | Config format
+Change: `Config.ShopModels` Power and Speed entries expanded to one `Key = value,` per line (docs/ARCHITECTURE.md); values unchanged; the Node source-text check now requires that layout.
+Actual: `npm test` 316 passed, 0 failed. Rebuilt place in a fresh managed Studio, Play: ShopModelsSpec PASS (55,952 checks); Config.ShopModels read back Power 12.5 / 1.2 / (24.2, 1.25, -53.94), Speed 16 / 1.2 / (-27.6, 0.45, 8.77). Place SHA-256 `28fc327a2798fc9234db62df3c712ce9b7405e96658bfde3e89e5d0b5a202d12`.
