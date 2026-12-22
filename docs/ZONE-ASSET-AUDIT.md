@@ -273,3 +273,36 @@ The five geometry containers were exported as RBXM and cleaned with `tools/rbxm_
 | Candy clouds (3) | 3 | 16,746 (store summary) |
 | Sky canopy | 1 | 12 (part invisible; two decals) |
 | Total | 328 (visual parts 1,413 → 1,741) | about 39,000 plus the stand meshes |
+
+## ASK-40 · First zone (Common, theme Grassland) restyle (2026-12-22)
+
+The first alley zone is `Config.Zones[1]`: name `Common`, theme `Grassland`, from the safe line (z = 12, where its gate stands) to z = -88. Dressing is keyed by theme, so the tuning is `Config.ZoneDressing["Grassland"]` and `Config.ZoneTorchFire`.
+
+All six numeric IDs loaded in a separate, managed Studio baseplate on 2026-12-22, each into its own empty Model. No permission errors. The insert sanitizer removed scripts from three assets (Tiki Idol 3, Tiki Torch 1, Texture Pack 1); none were kept. Rights, provenance, dependency access and permission for redistribution or publication remain unverified for all six and every mesh, texture and decal they use. No purchase, upload, publication or Security change.
+
+| Creator Store asset | Creator and notes | Inspected contents and use |
+|---|---|---|
+| 94670173895645 Palm Tree Nature Packisland Beach Tiki Coconut | MrNobody94 (verified), "V1 Version 1"; no licence text | One palm, 24 studs tall: 4 MeshParts (trunk and fronds 5812581092, canopy 5812582380, two coconut clusters 1242062042 / 1242059397) with SurfaceAppearance colour maps, saved InitialSize; 15,727 triangles per the store summary. Eight copies (4 per side), 54-62 studs tall, nearest point 13 studs from the centre (outside the walls, so no canopy reaches over the walkway and the sky above it stays open), each kept within the zone's length. |
+| 99808919561383 🌴Realistic Palm Trees☀️ | 3DThunderbolt (verified), "This Model is Free to use and you can do what ever you want with it", asks for credit | A Folder of 10 palm models (791 parts, 630 MeshParts, 255,556 triangles per the store summary). Only three trees were kept before export, renamed by their order in the pack: "Palm tree 7" (65 parts, 39 studs), "Trimmed Palm Tree 8" (58, 38) and "Palm tree 3" (77, 54); every MeshPart keeps InitialSize. Six copies: four mixed in among the big palms (30-38 tall, nearest point 22 studs out) and two in front of the gate (16 tall, nearest point 17 studs out, outside the gate posts and the 30-stud sign, at least 2 studs past the safe line strip and short of both shops). |
+| 134817609305868 Tiki Idol | cube3D group (verified), "a stylized tiki idol"; 3 scripts removed on insert | A ProceduralModel (converted to Model): 23 Parts, 26 unions, 4 wedges, 6.96 × 3.68 × 3.74 studs, face toward -Z; 6,276 triangles per the store summary. Two copies, 6 studs tall, one against each wall 6 studs past the gate, turned to face the walkway; front at \|x\| = 8.2 (the clear lane is \|x\| < 8), back 11.4, nestled into the vines. |
+| 660798597 Tiki Torch | Derpped777 (verified), no description; 1 script removed on insert | 14 Parts with Block/Cylinder meshes and 2 unions, 8.2 studs tall, plus an invisible flame carrier with two ParticleEmitters, a PointLight and a Sound (fire 31760113). The converter drops the emitters, light, sound and welds, and the runtime drops the invisible carrier. 740 triangles per the store summary. 18 copies, 7 studs tall, 9 per side from 13 to 95 studs past the gate (all behind the idols), \|x\| 8.6 to 9.9. |
+| 92105242 Vine wall | EPICEPlCEPIC (verified, 2012), "It can be used for outdoor uses!" | 30 Parts: five wooden posts and a beam (Wood) with green Slate vine slats on the -X face, 1.8 × 15.2 × 9 studs, 360 triangles per the store summary. 48 panels: 3 per wall face on both faces of the 8 unchanged collision walls, scaled evenly × 0.921 to the 14-stud wall height from y = 0 (below the floor), so the trellis keeps its 1.66-stud depth, stretched × 1.005 along the wall so the panels meet end to end; vines face away from the wall. The inner panels stand from the wall face (\|x\| = 12) to \|x\| = 10.34. |
+| 90969435372168 Texture Pack | AdPnL_ttu (verified), "Texture Pack"; 1 script removed on insert | A 512 × 20 × 512 baseplate (grass top 7198833394, dirt sides 9276821917) and four 5-stud sample blocks (grass, rock 150498677, leaves 4830872297, wood 368102424 / 6665667411). The four blocks were dropped at conversion (`--drop-name`). The baseplate becomes the walking floor overlay (24 × 0.04 × 100 at y = 1.055); its grass top is re-applied as a Texture tiled every 24 studs, the walkway's width, so the image's darker edges meet under the vine walls rather than down the middle; the dirt side images are dropped. agent_reco can pick another of the pack's textures instead. |
+
+**Torch fire.** Read in Studio: "ParticleEmitter" (texture 290556384, rate 50, life 0.5-1 s, speed 3, no spread or acceleration, size 0.25-0.31-0, opaque, orange 255/170/0 to red, LightEmission 0.5, LightInfluence 0, spin 500°/s, facing the camera, box emitting up) and "smoke" (texture 290911066, rate 14, life 3 s, speed 3, size as the flame, transparency 0.7, black to grey 80, LightEmission 0.3, rotation 20°, spin 50°/s); PointLight range 7, brightness 5, colour 255/183/0, no shadows. `client/ZoneEffects` rebuilds them from `Config.ZoneTorchFire` on a small invisible, noninteractive box on each torch's bowl (the server's `FlameAt` attribute). Rates per torch at graphics 1/2/3: flame 12/24/35, smoke 0/3/6, so at most 216/594/954 particles alive across the 18 torches. Reduced motion keeps a calm flame (40 % of its rate, no spin) and stops the smoke. PointLights: none at graphics 1, 4 at graphics 2 and 6 at graphics 3 (every 4th or 3rd torch per side), range 7, brightness 2 (softened from 5 for daylight), shadows off; they stay with reduced motion since they do not move. Everything is distance-gated at 160 studs. No sound.
+
+**Removed.** The zone's 12 placeholder Scenery parts (three grass-ball trees per side) are cleared, since the palms take their place (`ReplacesScenery`). No other zone changes.
+
+Every added part is anchored with collision, touch and query off. Nothing decorative enters the centre lane (\|x\| < 8) at any height, nothing over the walkway rises above the 14-stud walls, the walls, floor, safe line, pad and gate are unchanged, and the spec proves all of it with bounds, an overlap query, lane rays, floor rays and spit arcs (state/TESTS.md T-061).
+
+| Added in Grassland | Parts | Triangles |
+|---|---|---|
+| Vine panels (48) | 1,440 | 17,280 (store summary × 48) |
+| Grass floor | 1 | 12 |
+| Tiki idols (2) | 106 | 12,552 (store summary) |
+| Tiki torches (18) | 270 | about 13,300 (store summary, includes the dropped carrier) |
+| Big palms (8) | 32 | 125,816 (store summary) |
+| Mixed palms (6) | 381 | not readable per tree; the pack averages about 25,600 per tree |
+| Total | 2,230 (visual parts 1,741 → 3,971) | Measured in Play from the lobby looking down the zone: 207,700 more opaque triangles (640,098 against 432,434 with the zone's visuals hidden) and 41 more draw calls, after Roblox's mesh LOD |
+
+The palms carry most of the cost. Fewer or smaller palms (for example 4 big palms per side but 2 mixed palms instead of 6) would cut it if agent_reco wants; StreamingEnabled is off in this place, so streaming settings would not help.
