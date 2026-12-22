@@ -308,11 +308,18 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
  end
  -- An ice cave tunnel along the whole zone: overlapping copies of the cave model, entrance toward the start
  -- sign (source -Z turned to +Z). The side walls' inner lofts are made flush and scaled evenly so that face
- -- stands TunnelInset in front of each collision wall; the walkway between them is open up to the roof.
+ -- stands TunnelInset in front of each collision wall's inner face; the walkway between is open up to the roof.
  if dressing and dressing.TunnelModel then
   local tunnel = Instance.new("Folder")
   tunnel.Name = "IceTunnel"
   tunnel.Parent = group
+  -- The ice faces slope back up to 1.6 studs, so opaque walls would show between them. Only the walls' look
+  -- changes; size, position, CanCollide and CanQuery stay, so players and the chase meet the same walls.
+  if dressing.TunnelHidesWalls then
+   for _, wall in zoneFolder:GetChildren() do
+    if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then wall.Transparency = 1 end
+   end
+  end
   local function topOf(p)
    local r, h = p.CFrame, p.Size / 2
    return r.Y + math.abs(r.XVector.Y) * h.X + math.abs(r.YVector.Y) * h.Y + math.abs(r.ZVector.Y) * h.Z
@@ -355,17 +362,51 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
   end
   local floor = zoneFolder:FindFirstChild("Floor")
   local floorTop = if floor and floor:IsA("BasePart") then floor.Position.Y + floor.Size.Y / 2 else 1.04
+  -- Source Z extent of parts from their corners (a wedge has no corners on its top front edge).
+  local function zExtent(parts)
+   local lo, hi = math.huge, -math.huge
+   for _, p in parts do
+    local h = p.Size / 2
+    for _, c in {Vector3.new(1, 1, 1), Vector3.new(1, 1, -1), Vector3.new(1, -1, 1), Vector3.new(1, -1, -1), Vector3.new(-1, 1, 1), Vector3.new(-1, 1, -1), Vector3.new(-1, -1, 1), Vector3.new(-1, -1, -1)} do
+     if not (p:IsA("WedgePart") and c.Y > 0 and c.Z < 0) then
+      local z = p.CFrame:PointToWorldSpace(h * c).Z
+      lo, hi = math.min(lo, z), math.max(hi, z)
+     end
+    end
+   end
+   return lo, hi
+  end
+  local function partsIn(root, names)
+   local list = {}
+   for _, p in root:GetDescendants() do
+    if p:IsA("BasePart") then
+     local keep = names == nil
+     for _, name in names or {} do keep = keep or p:FindFirstAncestor(name) ~= nil end
+     if keep then table.insert(list, p) end
+    end
+   end
+   return list
+  end
   local probe, floorY, face = caveCopy()
   if probe and face > 0 then
    local scale = (halfWidth - dressing.TunnelInset) / face
-   local centre, size = visibleBounds(probe)
-   local front = centre.Z - size.Z / 2
-   local depth = size.Z * scale
-   -- Whole copies from the start sign to the zone end, each sharing at least TunnelOverlap of its length.
+   local centre = visibleBounds(probe)
+   local front, back = zExtent(partsIn(probe))
+   -- Every copy's walls and roof share this stretch; consecutive copies overlap on it, so neither has a gap.
+   local shellLo, shellHi = -math.huge, math.huge
+   for _, name in {dressing.TunnelWalls[1], dressing.TunnelWalls[2], dressing.TunnelRoof} do
+    local lo, hi = zExtent(partsIn(probe, {name}))
+    shellLo, shellHi = math.max(shellLo, lo), math.min(shellHi, hi)
+   end
+   local whole, shell = (back - front) * scale, (shellHi - shellLo) * scale
+   -- Whole copies from the start sign to the zone end, each sharing at least TunnelOverlap of the shell.
    local first, last = zMid + span / 2 - dressing.TunnelGap, zMid - span / 2 + dressing.TunnelGap
-   local count = 1 + math.max(1, math.ceil((first - last - depth) / (depth * (1 - dressing.TunnelOverlap))))
-   local step = (first - last - depth) / (count - 1)
+   local count = 1 + math.max(1, math.ceil((first - last - whole) / (shell * (1 - dressing.TunnelOverlap))))
+   local step = (first - last - whole) / (count - 1)
    local origin = Vector3.new(centre.X, floorY, front)
+   tunnel:SetAttribute("Copies", count)
+   tunnel:SetAttribute("Scale", scale)
+   tunnel:SetAttribute("ShellOverlap", (shell - step) / shell)
    for i = 1, count do
     local model = if i == 1 then probe else caveCopy()
     if model then

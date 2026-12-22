@@ -746,15 +746,19 @@ Config.ZoneDressing = {
 	-- the start sign, from just behind that sign to the zone's end. Each copy loses the groups that would fill
 	-- the walkway (TunnelSkip); TunnelFloor sets the cave's floor level before it goes. The lofts of the two
 	-- side walls (TunnelWalls) facing the walkway are moved out flush with the widest one, and the copies are
-	-- scaled evenly so that face stands TunnelInset studs in front of the collision walls, hiding them; the
-	-- walkway between stays clear up to the roof. Collision stays with the unchanged walls.
+	-- scaled evenly so that face stands TunnelInset studs in front of the collision walls' inner faces; the
+	-- walkway between stays clear up to the roof. The ice faces slope back, so the collision walls render
+	-- invisible (TunnelHidesWalls) rather than show between them. Copies overlap on the stretch the walls and the roof
+	-- (TunnelRoof) share, so neither has a gap. Collision stays with the unchanged walls.
 	["Crystal Caves"] = {
 		TunnelModel = "108938727946471",
 		TunnelSkip = { "CaveFloor", "CavernBack", "EntranceIceRubble" }, -- floor, closed back wall and floor rubble
 		TunnelFloor = "CaveFloor",
 		TunnelWalls = { "LeftGlacierWall", "RightGlacierWall" },
-		TunnelInset = 0.2, -- studs the ice wall face stands in front of each collision wall's inner face
-		TunnelOverlap = 0.25, -- at least this fraction of each copy's length is shared with the next
+		TunnelRoof = "VaultedRoof",
+		TunnelInset = 0, -- studs the ice wall's nearest face stands in front of each collision wall's inner face
+		TunnelHidesWalls = true, -- the zone's collision walls render invisible; size, position and collision unchanged
+		TunnelOverlap = 0.15, -- at least this fraction of the walls' and roof's shared length overlaps the next copy
 		TunnelGap = 1.5, -- studs from the start sign to the first copy, and from the last copy to the zone end
 		TunnelClearHeight = 15, -- studs above the floor kept clear across the walkway (running and jumping)
 	},
