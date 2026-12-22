@@ -2162,7 +2162,7 @@ test('cleaned zone models: allowlisted classes, static parts, provenance, and ev
   const dressing = cfg.slice(cfg.indexOf('Config.ZoneDressing = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.ZoneDressing = {')));
   const placed = [...new Set([
     ...[...read('src/server/ZoneAssetParts.luau').matchAll(/\{id = "(\d+)"/g)].map((m) => m[1]),
-    ...[...dressing.matchAll(/(?:\bId|\bWallModel|RockWallModel|FloorModel|FloorSnow) = "(\d+)"/g)].map((m) => m[1]),
+    ...[...dressing.matchAll(/(?:\bId|\bWallModel|RockWallModel|FloorModel|FloorSnow|TunnelModel|FloorTileModel) = "(\d+)"/g)].map((m) => m[1]),
     ...[...cfg.slice(cfg.indexOf('Config.ZoneStars = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.ZoneStars = {'))).matchAll(/\bId = "(\d+)"/g)].map((m) => m[1]),
   ])];
   assert.deepStrictEqual(placed.sort(), files.map((f) => f.replace('.rbxmx', '')).sort());
@@ -2240,6 +2240,68 @@ test('Lava Canyon fire: three sources, rates per graphics level within a particl
   // Reduced motion and graphics: the shared refresh sets Rate from rates[graphics], disables and clears.
   assert.ok(/entry\.emitter\.Rate = entry\.rates\[ClientState\.graphics\] or 0/.test(fx) && /if ClientState\.reducedMotion then entry\.emitter:Clear\(\) end/.test(fx));
   assert.ok(/table\.insert\(entries, \{ part = p, emitter = e, rates = spec\.Rates, distance = spec\.Distance \}\)/.test(fx));
+});
+
+test('Crystal Caves tunnel: tuning in Config, the cave model only, and hidden walls keep their collision', () => {
+  const cfg = read('src/shared/Config.luau');
+  const start = cfg.indexOf('\t["Crystal Caves"] = {', cfg.indexOf('Config.ZoneDressing = {'));
+  const block = cfg.slice(start, cfg.indexOf('\n\t},', start));
+  const num = (k) => Number(block.match(new RegExp(`\\n\\t\\t${k} = ([\\d.]+),`))[1]);
+  assert.ok(/\n\t\tTunnelModel = "108938727946471",/.test(block), 'the Ice Cave Entrance model');
+  const skip = [...block.match(/TunnelSkip = \{ ([^}]*) \}/)[1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
+  assert.ok(skip.includes('CavernBack') && skip.includes('CaveFloor'), 'the closed back wall and the floor never go into the tunnel');
+  assert.ok(num('TunnelInset') >= 0 && num('TunnelOverlap') > 0 && num('TunnelOverlap') < 1 && num('TunnelOverrun') > 0 && num('TunnelOverrun') < 1 && num('TunnelClearHeight') >= 13, 'bounded tuning');
+  // The Ice wall floor: low relief only (players walk on the real floor), at least the walkway's width.
+  assert.ok(/\n\t\tFloorTileModel = "5533397292",/.test(block) && num('FloorTileRelief') > 0 && num('FloorTileRelief') <= 0.5 && num('FloorTileWidth') >= 24, 'ice wall floor tuning');
+  // The hidden walls change their look only: nothing in the hide step writes collision, query, size or position.
+  const src = read('src/server/ZoneAssetParts.luau');
+  const hide = src.match(/if dressing\.TunnelHidesWalls then([\s\S]*?)\n   end\n/)[1];
+  assert.ok(/wall\.Transparency = 1/.test(hide) && !/CanCollide|CanQuery|CanTouch|Anchored|\.Size|\.CFrame|\.Position|Destroy/.test(hide), 'walls keep their collision');
+  // Walls are hidden only once the tunnel stands, so a missing model never leaves invisible walls without ice.
+  assert.ok(src.indexOf('if dressing.TunnelHidesWalls then') > src.indexOf('model.Name = "IceTunnel_" .. i'));
+  assert.ok(!/\["Crystal Caves"\] = \{id = /.test(src), 'the outside copies are gone');
+  // The oversized Realistic snow sheet is out of Crystal Caves' recipe list (agent_reco), so the Ice Wall floor shows.
+  assert.ok(!/\["Crystal Caves"\] = \{[^}]*"16164235601"/.test(src), 'no Realistic snow sheet in Crystal Caves');
+});
+
+test('spits pass through the Crystal Caves roof: no hit detection on the spit path, the breach runs after the shot', () => {
+  // The flight is computed and drawn along LaunchMath.arcPoint; nothing on the path queries the world.
+  for (const f of ['src/server/ShotService.luau', 'src/server/ShotLogic.luau', 'src/shared/LaunchMath.luau', 'src/client/FlightController.luau', 'src/client/SpitStyle.luau'])
+    assert.ok(!/Raycast|\.Touched|GetPartsIn|GetPartBounds|Spherecast|Blockcast|Shapecast|FindPartOnRay/.test(read(f)), f + ' queries the world');
+  assert.ok(/b\.Anchored, b\.CanCollide, b\.CanQuery, b\.CanTouch = true, false, false, false/.test(read('src/client/FlightController.luau')), 'the spit ball never collides or touches');
+  // The hook comes after the result is sent, in its own thread, and only reads values.
+  const shot = read('src/server/ShotService.luau');
+  const sent = shot.indexOf('Remotes.get("ShotResult"):FireAllClients(result)');
+  const hook = shot.indexOf('task.spawn(TunnelBreach.onShot, launchOrigin, impact, distance, r.flightTime :: number)');
+  assert.ok(sent > 0 && hook > sent, 'the breach runs after the shot is sent');
+  // Visual only: the breach writes Transparency and fires the display remote; no shot, data, chase, physics or explosion.
+  const tb = read('src/server/TunnelBreach.luau');
+  assert.ok(!/ChaseService|DataService|ShotLogic|Humanoid|Velocity|ApplyImpulse|Instance\.new\("Explosion"\)|CanCollide =|CanQuery =|CanTouch =|:Destroy\(\)/.test(tb), 'the breach touches only the roof look');
+  assert.ok(/p\.Transparency = 1/.test(tb) && /p\.Transparency = original\[p\] or 0/.test(tb) && /FireAllClients\(at\)/.test(tb));
+  assert.ok(/"TunnelBreach", -- server -> clients/.test(read('src/shared/Remotes.luau')), 'display-only remote declared');
+  // Tuning: heals in 10-15 s, a small cap, rising counts per graphics level within a budget, and with reduced
+  // motion no fire, shockwave or light (the emitters that flash have Reduced 0).
+  const cfg = read('src/shared/Config.luau');
+  const start = cfg.indexOf('Config.TunnelBreach = {');
+  const block = cfg.slice(start, cfg.indexOf('\n}\n', start));
+  const num = (k) => Number(block.match(new RegExp(`\\n\\t${k} = ([\\d.]+),`))[1]);
+  assert.ok(num('HealSeconds') >= 10 && num('HealSeconds') <= 15 && num('MaxHoles') >= 1 && num('MaxHoles') <= 8 && num('HoleRadius') <= 15, 'heal time and cap');
+  assert.ok(/Source = "10248927232",/.test(block));
+  const emitters = block.split(/\n\t\t\{\n/).slice(1).map((e) => ({
+    name: e.match(/Name = "(\w+)"/)[1], counts: e.match(/Counts = \{ ([\d, ]+) \}/)[1].split(',').map(Number),
+    reduced: Number(e.match(/Reduced = (\d+),/)[1]), light: Number(e.match(/LightEmission = ([\d.]+),/)[1]) }));
+  assert.deepStrictEqual(emitters.map((e) => e.name), ['Blast', 'ShockwaveBlast', 'Shockwave', 'Smoke', 'Shrapnel']);
+  let top = 0, quiet = 0;
+  for (const e of emitters) {
+    assert.ok(e.counts.length === 3 && e.counts.every((c, i) => c >= 0 && (i === 0 || c >= e.counts[i - 1])), e.name + ': rising with graphics');
+    if (e.light > 0 || /Shockwave/.test(e.name)) assert.strictEqual(e.reduced, 0, e.name + ' flashes, so it is off with reduced motion');
+    top += e.counts[2]; quiet += e.reduced;
+  }
+  assert.ok(top <= 100 && quiet > 0 && quiet < top / 4, `burst budget ${top}, reduced ${quiet}`);
+  const fx = read('src/client/TunnelBreachFx.luau');
+  assert.ok(/if reduced then spec\.Reduced else spec\.Counts\[level\]/.test(fx) && /if not reduced and level >= 2 then/.test(fx), 'reduced motion and graphics level');
+  assert.ok(!/CameraOffset|CurrentCamera\.CFrame =|cam\.CFrame =|Sound/.test(fx), 'no shake or sound');
+  assert.ok(/TunnelBreachFx\.start\(\)/.test(read('src/client/Bootstrap.client.luau')));
 });
 
 console.log('Shop models and workers (ASK-33)');

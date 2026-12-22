@@ -9,7 +9,9 @@ local data = HttpService:JSONDecode([==[{"1211457946":[{"color":[0.9294117689132
 local assetIds = {
  -- Lava Canyon's rock wall (3108354047) and Lava Wall floor (11687402067) come from cleaned models (Config.ZoneDressing).
  ["Lava Canyon"] = {"11687389472", "12656184355"},
- ["Crystal Caves"] = {"11687409605", "5533397292", "16069327423", "16164235601"},
+ -- Crystal Caves' Realistic snow (16164235601) recipe is gone: its mesh has no InitialSize and drew a sheet
+ -- hundreds of studs wide over the Ice Wall floor (docs/ZONE-ASSET-AUDIT.md T-058).
+ ["Crystal Caves"] = {"11687409605", "5533397292", "16069327423"},
  ["Black Hole"] = {"101651862787665"},
  ["Outer Space"] = {"105836608538550"},
  ["Golden Kingdom"] = {"8654579793"},
@@ -20,8 +22,8 @@ local floors = {["Golden Kingdom"]="3049278531"}
 -- ReplicatedStorage.Assets.ZoneModels.<id>. size is the target largest dimension; y = nil sits on the ground.
 -- Celestial Body (10208390271) is not here: all of its parts are invisible carriers for particle emitters,
 -- which the cleaner drops, so a static copy shows nothing (docs/ZONE-ASSET-AUDIT.md).
+-- Ice Cave Entrance (108938727946471) is Crystal Caves' tunnel (Config.ZoneDressing TunnelModel).
 local fullModels = {
- ["Crystal Caves"] = {id = "108938727946471", size = 30},
  -- Its FileMesh halo renders about three times its part size, so the part-based size is kept small.
  ["Outer Space"] = {id = "11399290832", size = 28, y = 50},
  ["Dimensional Rift"] = {id = "10947935377", size = 18},
@@ -302,6 +304,180 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
       model.Name = "RockWall_" .. side .. "_" .. i
       model.Parent = rocks
      end
+    end
+   end
+  end
+ end
+ -- An ice cave tunnel along the whole zone: overlapping copies of the cave model, entrance toward the start
+ -- sign (source -Z turned to +Z). The side walls' inner lofts are made flush and scaled evenly so that face
+ -- stands TunnelInset in front of each collision wall's inner face; the walkway between is open up to the roof.
+ if dressing and dressing.TunnelModel then
+  local tunnel = Instance.new("Folder")
+  tunnel.Name = "IceTunnel"
+  tunnel.Parent = group
+  local function topOf(p)
+   local r, h = p.CFrame, p.Size / 2
+   return r.Y + math.abs(r.XVector.Y) * h.X + math.abs(r.YVector.Y) * h.Y + math.abs(r.ZVector.Y) * h.Z
+  end
+  -- A copy without the skipped groups, its floor level (source Y), and the side walls' flush inner face.
+  local function caveCopy()
+   local model = cloneModel(dressing.TunnelModel)
+   if not model then return nil end
+   local floorY, skipped = -math.huge, {}
+   for _, item in model:GetDescendants() do
+    if item:IsA("BasePart") and item:FindFirstAncestor(dressing.TunnelFloor) then floorY = math.max(floorY, topOf(item)) end
+    if table.find(dressing.TunnelSkip, item.Name) then table.insert(skipped, item) end
+   end
+   for _, item in skipped do item:Destroy() end
+   -- The lofts facing the walkway (inner face within a quarter of the nearest) move out to the widest one.
+   -- They differ by about 0.2 source studs; the snow caps, roof and outer lofts behind still overlap them.
+   local face = 0
+   local walls = {}
+   for _, name in dressing.TunnelWalls do
+    local wall = model:FindFirstChild(name, true)
+    local lofts, nearest = {}, math.huge
+    for _, p in wall and wall:GetChildren() or {} do
+     if p:IsA("BasePart") then
+      local inner = math.abs(p.Position.X) - p.Size.X / 2
+      table.insert(lofts, {part = p, inner = inner})
+      nearest = math.min(nearest, inner)
+     end
+    end
+    for _, loft in lofts do
+     if loft.inner <= nearest * 1.25 then
+      table.insert(walls, loft)
+      face = math.max(face, loft.inner)
+     end
+    end
+   end
+   for _, loft in walls do
+    loft.part.CFrame += Vector3.new(math.sign(loft.part.Position.X) * (face - loft.inner), 0, 0)
+   end
+   return model, floorY, face
+  end
+  local floor = zoneFolder:FindFirstChild("Floor")
+  local floorTop = if floor and floor:IsA("BasePart") then floor.Position.Y + floor.Size.Y / 2 else 1.04
+  -- Source Z extent of parts from their corners (a wedge has no corners on its top front edge).
+  local function zExtent(parts)
+   local lo, hi = math.huge, -math.huge
+   for _, p in parts do
+    local h = p.Size / 2
+    for _, c in {Vector3.new(1, 1, 1), Vector3.new(1, 1, -1), Vector3.new(1, -1, 1), Vector3.new(1, -1, -1), Vector3.new(-1, 1, 1), Vector3.new(-1, 1, -1), Vector3.new(-1, -1, 1), Vector3.new(-1, -1, -1)} do
+     if not (p:IsA("WedgePart") and c.Y > 0 and c.Z < 0) then
+      local z = p.CFrame:PointToWorldSpace(h * c).Z
+      lo, hi = math.min(lo, z), math.max(hi, z)
+     end
+    end
+   end
+   return lo, hi
+  end
+  local function partsIn(root, names)
+   local list = {}
+   for _, p in root:GetDescendants() do
+    if p:IsA("BasePart") then
+     local keep = names == nil
+     for _, name in names or {} do keep = keep or p:FindFirstAncestor(name) ~= nil end
+     if keep then table.insert(list, p) end
+    end
+   end
+   return list
+  end
+  local probe, floorY, face = caveCopy()
+  if probe and face > 0 then
+   local scale = (halfWidth - dressing.TunnelInset) / face
+   local centre = visibleBounds(probe)
+   -- Every copy's walls and roof share this stretch; consecutive copies overlap on it, so neither has a gap.
+   local shellLo, shellHi = -math.huge, math.huge
+   for _, name in {dressing.TunnelWalls[1], dressing.TunnelWalls[2], dressing.TunnelRoof} do
+    local lo, hi = zExtent(partsIn(probe, {name}))
+    shellLo, shellHi = math.max(shellLo, lo), math.min(shellHi, hi)
+   end
+   local shell = (shellHi - shellLo) * scale
+   -- Whole copies whose shells run from the start sign to the zone end, each sharing at least TunnelOverlap
+   -- of the shell with the next. The roof's edges taper, so both ends reach TunnelOverrun into the gates.
+   local first, last = zMid + span / 2 + dressing.TunnelOverrun, zMid - span / 2 - dressing.TunnelOverrun
+   local count = 1 + math.max(1, math.ceil((first - last - shell) / (shell * (1 - dressing.TunnelOverlap))))
+   local step = (first - last - shell) / (count - 1)
+   local origin = Vector3.new(centre.X, floorY, shellLo)
+   -- Keeps a piece of an end copy inside [last, first]: a piece lined up with the alley is cut back so its face
+   -- lands on the boundary (wall lofts, snow caps); a turned one (wedges, icicles, crystals) moves back instead.
+   local function keepInside(p)
+    local lo, hi = zExtent({p})
+    local over, under = math.max(0, hi - first), math.max(0, last - lo)
+    if over + under <= 1e-3 then return end
+    local axis
+    for _, a in {{p.CFrame.XVector, Vector3.xAxis}, {p.CFrame.YVector, Vector3.yAxis}, {p.CFrame.ZVector, Vector3.zAxis}} do
+     if math.abs(a[1].Z) > 0.999 then axis = a[2] end
+    end
+    if axis and not p:IsA("WedgePart") then
+     local length = p.Size:Dot(axis)
+     if over + under >= length - 0.05 then
+      p:Destroy()
+      return
+     end
+     p.Size -= axis * (over + under)
+     p.CFrame += Vector3.new(0, 0, (under - over) / 2)
+    else
+     p.CFrame += Vector3.new(0, 0, under - over)
+    end
+   end
+   tunnel:SetAttribute("Copies", count)
+   tunnel:SetAttribute("Scale", scale)
+   tunnel:SetAttribute("ShellOverlap", (shell - step) / shell)
+   for i = 1, count do
+    local model = if i == 1 then probe else caveCopy()
+    if model then
+     -- Source -Z (the entrance) faces +Z, toward the start sign; the source floor lands on the zone floor.
+     local frame = CFrame.new(0, floorTop, first - (i - 1) * step) * CFrame.Angles(0, math.pi, 0)
+     local parts = partsIn(model)
+     for _, p in parts do
+      local at, turn = p.Position, p.CFrame.Rotation
+      p.Size *= scale
+      p.CFrame = frame * CFrame.new((at - origin) * scale) * turn
+     end
+     if i == 1 or i == count then
+      for _, p in parts do keepInside(p) end
+     end
+     model.Name = "IceTunnel_" .. i
+     model.Parent = tunnel
+    end
+   end
+   -- The ice faces slope back up to 1.9 studs, so opaque walls would show between them. Only the walls' look
+   -- changes; size, position, CanCollide and CanQuery stay, so players and the chase meet the same walls.
+   if dressing.TunnelHidesWalls then
+    for _, wall in zoneFolder:GetChildren() do
+     if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then wall.Transparency = 1 end
+    end
+   end
+  end
+ end
+ -- Ice wall tiles as the walking floor. Mesh X runs along the alley and Z across; only its -Y face is
+ -- modelled, so it faces up, squashed to FloorTileRelief just above the zone floor. Non-colliding: players
+ -- walk on the flat real floor beneath, and the relief is too low to hide their feet.
+ local tileModel = dressing and dressing.FloorTileModel
+ if tileModel then
+  local tiles = Instance.new("Folder")
+  tiles.Name = "FloorTiles"
+  tiles.Parent = group
+  local floor = zoneFolder:FindFirstChild("Floor")
+  local floorTop = if floor and floor:IsA("BasePart") then floor.Position.Y + floor.Size.Y / 2 else 1.04
+  local probe = cloneModel(tileModel)
+  local sample = probe and onlyPart(probe)
+  if sample and sample:IsA("MeshPart") then
+   local width, relief = dressing.FloorTileWidth, dressing.FloorTileRelief
+   local count = math.max(1, math.floor(span / (width * sample.MeshSize.X / sample.MeshSize.Z) + 0.5))
+   local length = span / count
+   for i = 1, count do
+    local source = if i == 1 then probe else cloneModel(tileModel)
+    local tile = source and onlyPart(source)
+    if tile then
+     tile.Name = "FloorTile" .. i
+     tile.Size = Vector3.new(length, relief, width)
+     -- Mesh X along the alley, mesh -Y (the modelled face) up; just above the zone floor so they never fight.
+     local at = Vector3.new(0, floorTop + 0.005 + relief / 2, zMid + span / 2 - (i - 0.5) * length)
+     tile.CFrame = CFrame.fromMatrix(at, Vector3.zAxis, -Vector3.yAxis)
+     tile:SetAttribute("SourceModelId", tileModel)
+     tile.Parent = tiles
     end
    end
   end

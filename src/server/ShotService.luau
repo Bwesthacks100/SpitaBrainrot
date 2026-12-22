@@ -22,6 +22,7 @@ local EconomyMath = require(Shared:WaitForChild("EconomyMath"))
 local EconomyLogic = require(script.Parent:WaitForChild("EconomyLogic"))
 local StoreLogic = require(script.Parent:WaitForChild("StoreLogic"))
 local WorldData = require(Shared:WaitForChild("WorldData"))
+local TunnelBreach = require(script.Parent:WaitForChild("TunnelBreach"))
 
 local ShotService = {}
 
@@ -145,6 +146,9 @@ function ShotService.start(onPlaced: ((Player) -> ())?)
 		}
 		ChaseService.onLaunch(player, { landing = landing, logical = logical, impact = impact, origin = launchOrigin, flightTime = r.flightTime :: number }, profile)
 		Remotes.get("ShotResult"):FireAllClients(result)
+		-- Visual only, after the shot is decided and sent, in its own thread: a spit crossing the Crystal Caves
+		-- roof blows a hole there. It reads copies of the values and changes nothing about the shot.
+		task.spawn(TunnelBreach.onShot, launchOrigin, impact, distance, r.flightTime :: number)
 	end)
 end
 

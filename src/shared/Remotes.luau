@@ -36,6 +36,7 @@ local NAMES = {
 	"StoreReply", -- server -> client (action: string, ok: boolean, reason: string?)
 	"StoreSync", -- server -> client (StoreLogic.snapshot); display only
 	"UiSync", -- server -> client ({ settings = Types.Settings, tutorial = Types.Tutorial }); display only
+	"TunnelBreach", -- server -> clients (at: Vector3); a spit blew a hole in the Crystal Caves roof; display only
 }
 
 local Remotes = {}
