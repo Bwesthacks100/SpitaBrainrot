@@ -25,6 +25,7 @@ PR: https://github.com/Bwesthacks100/SpitaBrainrot/pull/3 (open, reported to Pam
 - The snow names agent_reco listed are separate assets (16069327423, 15508125361, 16164235601, 15353654638), not in 11687409605. At agent_reco's follow-up the three snow assets were added on top of the floor and outside the walls.
 
 ## In progress
+- Golden Kingdom (agent_reco via Pam, added to PR #3): (1) moving gold texture on both faces of both hallway walls, same motion rules as the floor; (2) gold coins 25638529 across the floor, walk-through, low; (3) ~20 spinning stars 13600935004 above the walkway, client-side, off with reduced motion. Steps: inspect/export assets in isolated Studio, convert, code, spec, audit, Play check, rebuild.
 - Waiting for PR #2 (shops) to merge; main is still 8921102. Pam will ping. Trial merge conflicts in docs/ZONE-ASSET-AUDIT.md, state/CURRENT.md, state/TESTS.md and tests/node/run.js (append-at-end); WorldBuilder.luau and Config.luau merge cleanly.
 
 ## Exact next step
