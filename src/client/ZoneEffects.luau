@@ -98,6 +98,60 @@ local function addFire(effects: Folder, zone: Instance, entries)
 		end
 	end
 end
+-- Config.ZoneTorchFire: a small box on each tiki torch's bowl (the server's FlameAt attribute) with the source's
+-- flame and smoke, and a PointLight on every LightEvery[graphics]-th torch per side.
+local TORCH = Config.ZoneTorchFire
+local function addTorches(effects: Folder, zone: Instance, entries)
+	local visuals = zone:WaitForChild("ImportedStaticVisuals", 10)
+	local torches = visuals and visuals:WaitForChild("TikiTorches", 10)
+	if not torches then
+		warn("ZoneEffects: missing tiki torches")
+		return
+	end
+	for _, torch in torches:GetChildren() do
+		local at, k, index = torch:GetAttribute("FlameAt"), torch:GetAttribute("FlameScale"), torch:GetAttribute("TorchIndex")
+		if typeof(at) == "Vector3" and type(k) == "number" and type(index) == "number" then
+			local p = Instance.new("Part")
+			p.Name = torch.Name .. "Flame"
+			p.Size = Vector3.new(1, 0.4, 1) * k -- the source's flame carrier
+			p.Position = at
+			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+			p.Transparency = 1
+			p.Parent = effects
+			for _, spec in TORCH.Emitters do
+				local e = Instance.new("ParticleEmitter")
+				e.Name = "ZoneParticle"
+				e:SetAttribute("SourceModelId", TORCH.Source)
+				e.Texture = spec.Texture
+				e.Shape = Enum.ParticleEmitterShape.Box
+				e.EmissionDirection = Enum.NormalId.Top
+				e.Rate = spec.Rates[3]
+				e.Lifetime = NumberRange.new(spec.Life[1], spec.Life[2])
+				e.Speed = NumberRange.new(spec.Speed[1], spec.Speed[2])
+				e.SpreadAngle = Vector2.zero
+				e.Acceleration = Vector3.zero
+				e.LockedToPart = false
+				e.Size = numbers(spec.Size)
+				e.Transparency = numbers(spec.Transparency)
+				e.Color = colours(spec.Color)
+				e.LightEmission = spec.LightEmission
+				e.LightInfluence = 0
+				e.Rotation = NumberRange.new(spec.Rotation[1], spec.Rotation[2])
+				e.RotSpeed = NumberRange.new(spec.RotSpeed[1], spec.RotSpeed[2])
+				e.Orientation = Enum.ParticleOrientation.FacingCamera
+				e.ZOffset = 0
+				e.Enabled = false
+				e.Parent = p
+				table.insert(entries, { part = p, emitter = e, rates = spec.Rates, distance = TORCH.Distance, calm = spec.Calm, spin = e.RotSpeed })
+			end
+			local light = Instance.new("PointLight")
+			light.Range, light.Brightness, light.Color, light.Shadows = TORCH.LightRange, TORCH.LightBrightness, TORCH.LightColor, false
+			light.Enabled = false
+			light.Parent = p
+			table.insert(entries, { part = p, light = light, index = index, distance = TORCH.Distance })
+		end
+	end
+end
 -- Gold stars above a zone's walkway (Config.ZoneStars), each spinning about the vertical and slowly
 -- tilting; frozen in place under reduced motion, below graphics level 2 or when the player is far away.
 local function startStars(zones: Instance)
@@ -205,6 +259,8 @@ function ZoneEffects.start()
 		end
 		if theme == Config.ZoneLightning.Theme then CloudLightning.start(zone) end
 		if theme == FIRE.Theme then addFire(effects, zone, entries) end
+		-- The torches replicate with the zone's visuals; wait for them without holding up the other zones.
+		if theme == TORCH.Theme then task.spawn(addTorches, effects, zone, entries) end
 		local specs = {}
 		if EFFECTS[theme] then table.insert(specs, EFFECTS[theme]) end
 		for _, extra in EXTRA_EFFECTS[theme] or {} do table.insert(specs, extra) end
@@ -238,8 +294,20 @@ function ZoneEffects.start()
 		local char = Players.LocalPlayer.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 		for _, entry in entries do
-			local near = root ~= nil and not ClientState.reducedMotion and (root.Position - entry.part.Position).Magnitude <= (entry.distance or 180)
-			if entry.rates then
+			local inRange = root ~= nil and (root.Position - entry.part.Position).Magnitude <= (entry.distance or 180)
+			local near = inRange and not ClientState.reducedMotion
+			-- Torch lights are static, so they stay with reduced motion; graphics sets how many shine.
+			if entry.light then
+				local every = TORCH.LightEvery[ClientState.graphics] or 0
+				entry.light.Enabled = inRange and every > 0 and (entry.index - 1) % every == 1
+			-- With reduced motion a calm emitter (the torch flame) keeps a share of its rate and stops spinning.
+			elseif entry.calm then
+				local calm = ClientState.reducedMotion
+				local rate = entry.rates[ClientState.graphics] or 0
+				entry.emitter.Rate = if calm then rate * entry.calm else rate
+				entry.emitter.RotSpeed = if calm then NumberRange.new(0) else entry.spin
+				entry.emitter.Enabled = inRange and entry.emitter.Rate > 0
+			elseif entry.rates then
 				entry.emitter.Rate = entry.rates[ClientState.graphics] or 0
 				entry.emitter.Enabled = near and entry.emitter.Rate > 0
 				-- Long-lived flakes and sky fire would otherwise keep drifting for up to ten seconds.

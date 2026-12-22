@@ -693,6 +693,159 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
   sky:SetAttribute("SourceModelId", dressing.SkySource)
   sky.Parent = group
  end
+ -- Grassland: the Texture Pack's baseplate as the floor overlay, its Top image tiled; players walk on the flat
+ -- real floor beneath.
+ local grassModel = dressing and dressing.GrassFloorModel
+ if grassModel then
+  local source = cloneModel(grassModel)
+  local plate = source and source:FindFirstChild(dressing.GrassFloorPart, true)
+  if plate and plate:IsA("BasePart") then
+   plate.Name = "SuppliedFloor"
+   plate.Size, plate.CFrame = Vector3.new(halfWidth * 2, 0.04, span), CFrame.new(0, 1.055, zMid)
+   for _, decal in plate:GetChildren() do
+    if decal:IsA("Decal") then
+     if decal.Face == Enum.NormalId.Top then
+      local tiled = Instance.new("Texture")
+      tiled.Texture, tiled.Face, tiled.Color3, tiled.Transparency = decal.Texture, decal.Face, decal.Color3, decal.Transparency
+      tiled.StudsPerTileU, tiled.StudsPerTileV = dressing.GrassFloorTile, dressing.GrassFloorTile
+      tiled.Parent = plate
+     end
+     decal:Destroy()
+    end
+   end
+   plate:SetAttribute("SourceModelId", grassModel)
+   plate.Parent = group
+  end
+ end
+ -- Vine wall panels on both faces of every chase wall. The source trellis stands along Z with its back (the
+ -- posts) at +X and the vines on -X; each copy turns its vines away from the wall it covers. Scaled evenly to
+ -- VineHeight, whole panels along the wall, stretched only along it so they meet end to end.
+ local vineModel = dressing and dressing.VineModel
+ if vineModel then
+  local vines = Instance.new("Folder")
+  vines.Name = "VineWalls"
+  vines.Parent = group
+  local probe = cloneModel(vineModel)
+  if probe then
+   local centre, size = visibleBounds(probe)
+   local k = dressing.VineHeight / size.Y
+   for _, wall in zoneFolder:GetChildren() do
+    if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
+     local count = math.max(1, math.floor(wall.Size.Z / (size.Z * k) + 0.5))
+     local stretch = wall.Size.Z / (count * size.Z * k)
+     for _, normal in {-1, 1} do
+      local face = wall.Position.X + normal * wall.Size.X / 2
+      for i = 1, count do
+       local model = if probe then probe else cloneModel(vineModel)
+       probe = nil
+       if model then
+        -- Local +X (the posts) toward the wall, local Y up; the panel's back lands on the wall's face.
+        local at = Vector3.new(face + normal * size.X * k / 2, dressing.VineBottom + size.Y * k / 2, wall.Position.Z + wall.Size.Z / 2 - (i - 0.5) * wall.Size.Z / count)
+        local frame = CFrame.fromMatrix(at, -normal * Vector3.xAxis, Vector3.yAxis)
+        for _, p in model:GetDescendants() do
+         if p:IsA("BasePart") then
+          local offset, turn = p.Position - centre, p.CFrame.Rotation
+          -- Stretch the part along whichever of its axes runs along the wall (world Z in the source).
+          local along = Vector3.zero
+          for _, a in {{turn.XVector, Vector3.xAxis}, {turn.YVector, Vector3.yAxis}, {turn.ZVector, Vector3.zAxis}} do
+           if math.abs(a[1].Z) > 0.999 then along = a[2] end
+          end
+          p.Size = p.Size * k + along * p.Size:Dot(along) * k * (stretch - 1)
+          p.CFrame = frame * CFrame.new(offset.X * k, offset.Y * k, offset.Z * k * stretch) * turn
+         end
+        end
+        model.Name = wall.Name .. (if normal == 1 then "Right" else "Left") .. i
+        model.Parent = vines
+       end
+      end
+     end
+    end
+   end
+  end
+ end
+ -- Two Tiki Idols at the front against the walls, facing the walkway (the source faces -Z).
+ local tikiModel = dressing and dressing.TikiModel
+ if tikiModel then
+  for _, side in {-1, 1} do
+   local model = cloneModel(tikiModel)
+   if model then
+    model.Name = "TikiIdol_" .. side
+    model.Parent = group
+    local _, raw = visibleBounds(model)
+    model:ScaleTo(dressing.TikiHeight / raw.Y)
+    model:PivotTo(CFrame.Angles(0, side * math.pi / 2, 0) * model:GetPivot())
+    local centre, size = visibleBounds(model)
+    local target = Vector3.new(side * (dressing.TikiInner + size.X / 2), 1.08 + size.Y / 2, zMid + span / 2 - dressing.TikiAt)
+    model:PivotTo(CFrame.new(target - centre) * model:GetPivot())
+   end
+  end
+ end
+ -- Tiki Torches along both walls behind the idols. FlameAt (the bowl's top) and FlameScale tell the client's
+ -- ZoneEffects where to light them; the source's invisible flame carrier is gone with the other helpers.
+ local torchModel = dressing and dressing.TorchModel
+ if torchModel then
+  local torches = Instance.new("Folder")
+  torches.Name = "TikiTorches"
+  torches.Parent = group
+  for _, side in {-1, 1} do
+   for i = 1, dressing.TorchCount do
+    local model = cloneModel(torchModel)
+    if model then
+     model.Name = ("TikiTorch%d_%d"):format(i, side)
+     model.Parent = torches
+     local _, raw = visibleBounds(model)
+     local k = dressing.TorchHeight / raw.Y
+     model:ScaleTo(k)
+     local centre, size = visibleBounds(model)
+     local along = dressing.TorchFrom + (i - 1) * (dressing.TorchTo - dressing.TorchFrom) / math.max(1, dressing.TorchCount - 1)
+     local target = Vector3.new(side * (dressing.TorchInner + size.X / 2), 1.08 + size.Y / 2, zMid + span / 2 - along)
+     model:PivotTo(CFrame.new(target - centre) * model:GetPivot())
+     model:SetAttribute("FlameAt", target + Vector3.new(0, size.Y / 2, 0))
+     model:SetAttribute("FlameScale", k)
+     model:SetAttribute("TorchIndex", i)
+    end
+   end
+  end
+ end
+ -- Palms outside the walls and in front of the gate, their nearest point Inner studs from the centre, standing
+ -- on the ground. A Variant keeps one tree of a multi-tree pack. A palm beside the zone stays within its length
+ -- (clear of the gate and the next zone); one in front of the gate stays PalmFrontClear studs past it, off the
+ -- safe line.
+ local zHi, zLo = zMid + span / 2, zMid - span / 2
+ for index, spec in dressing and dressing.Palms or {} do
+  local model = cloneModel(spec.Id)
+  local keep = model and spec.Variant and model:FindFirstChild(spec.Variant, true)
+  if keep then
+   for _, tree in keep.Parent:GetChildren() do
+    if tree ~= keep then tree:Destroy() end
+   end
+  end
+  if model and (keep or not spec.Variant) then
+   model.Name = "Palm_" .. spec.Id .. "_" .. index
+   model.Parent = group
+   local _, raw = visibleBounds(model)
+   model:ScaleTo(spec.Height / raw.Y)
+   model:PivotTo(CFrame.Angles(0, math.rad(spec.Yaw), 0) * model:GetPivot())
+   local centre, size = visibleBounds(model)
+   local z = zHi - spec.At
+   if spec.At >= 0 then
+    z = math.clamp(z, zLo + size.Z / 2, math.max(zLo + size.Z / 2, zHi - size.Z / 2))
+   else
+    z = math.max(z, zHi + dressing.PalmFrontClear + size.Z / 2)
+   end
+   -- A tree with splayed roots sinks part of its height so the roots are under the ground.
+   local sink = (spec.Variant and dressing.PalmRootSink and dressing.PalmRootSink[spec.Variant] or 0) * size.Y
+   local target = Vector3.new(spec.Side * (spec.Inner + size.X / 2), 0.8 - sink + size.Y / 2, z)
+   model:PivotTo(CFrame.new(target - centre) * model:GetPivot())
+  elseif model then
+   warn("ZoneAssetParts: missing palm " .. spec.Id .. " " .. tostring(spec.Variant))
+  end
+ end
+ -- The palms replace the zone's placeholder blob trees.
+ if dressing and dressing.ReplacesScenery then
+  local scenery = zoneFolder:FindFirstChild("Scenery")
+  if scenery then scenery:ClearAllChildren() end
+ end
  local placements = table.clone(dressing and dressing.Standing or {})
  for _, scatter in dressing and dressing.Scatter or {} do
   -- Seeded, so every server builds the same layout: one copy per slice along the zone, anywhere across it.

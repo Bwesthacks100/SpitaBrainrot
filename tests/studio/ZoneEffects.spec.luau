@@ -6,7 +6,8 @@ local settings = require(client.SettingsApply)
 local state = require(client.ClientState)
 local old = table.clone(state.settings)
 local fx = workspace:WaitForChild("LocalZoneEffects")
-assert(#fx:GetChildren() == 30, "bounded source-derived zone emitters")
+-- 30 zone effect boxes, plus one flame box on each of Grassland's 18 tiki torches.
+assert(#fx:GetChildren() == 48, "bounded source-derived zone emitters")
 local snow = fx:FindFirstChild("Frozen WastelandSnow") :: BasePart
 local totalRate = 0
 for _, part in fx:GetChildren() do
@@ -14,8 +15,8 @@ for _, part in fx:GetChildren() do
 	local emitter = part:FindFirstChildOfClass("ParticleEmitter")
 	if part == snow then
 		assert(emitter and emitter.Rate <= 48 and emitter.Lifetime.Max <= 10, "capped snow")
-	elseif string.match(part.Name, "^Lava Canyon") then
-		-- The Lava Canyon fire has its own budget (below).
+	elseif string.match(part.Name, "^Lava Canyon") or string.match(part.Name, "^TikiTorch") then
+		-- The Lava Canyon fire and the tiki torches have their own budgets (below).
 		assert(emitter)
 	else
 		assert(emitter and emitter.Rate <= 8 and emitter.Lifetime.Max <= 1.5 and part.Position.Y > 14)
@@ -127,6 +128,57 @@ graded.graphics = 3
 root.CFrame = CFrame.new(floorFire.Position + Vector3.new(0, 3, 250))
 settings.apply(graded)
 assert(fx["Lava CanyonSkyFire1"].ZoneParticle.Enabled and not floorFire.ZoneParticle.Enabled, "sky fire shows from farther away")
+-- Grassland tiki torches (Config.ZoneTorchFire): one flame box on each torch's bowl with the source's flame and
+-- smoke, rated per graphics level; with reduced motion the flame stays, calm (a share of its rate, no spin), and
+-- the smoke stops; PointLights on a few torches only, none at low graphics, never casting shadows.
+local TORCH = require(game.ReplicatedStorage.Shared.Config).ZoneTorchFire
+local grass
+for _, z in workspace.Alley.Zones:GetChildren() do if z:GetAttribute("Theme") == "Grassland" then grass = z end end
+local torchFolder = grass.ImportedStaticVisuals.TikiTorches
+local flames, smokes, lights = {}, {}, {}
+for _, torch in torchFolder:GetChildren() do
+	local box = fx:FindFirstChild(torch.Name .. "Flame") :: BasePart
+	assert(box and box.Transparency == 1 and not box.CanCollide and not box.CanTouch and not box.CanQuery, torch.Name .. " flame box")
+	assert((box.Position - torch:GetAttribute("FlameAt")).Magnitude < 0.01, torch.Name .. " flame sits on the bowl")
+	for _, e in box:GetChildren() do
+		if e:IsA("ParticleEmitter") then
+			assert(e:GetAttribute("SourceModelId") == TORCH.Source and e.ZOffset == 0 and e.SpreadAngle == Vector2.zero and e.Acceleration == Vector3.zero, torch.Name .. " emitter")
+			if e.Texture == TORCH.Emitters[1].Texture then table.insert(flames, e) elseif e.Texture == TORCH.Emitters[2].Texture then table.insert(smokes, e) end
+		elseif e:IsA("PointLight") then
+			assert(not e.Shadows and e.Range <= 8, torch.Name .. " light")
+			table.insert(lights, e)
+		end
+	end
+end
+assert(#flames == 18 and #smokes == 18 and #lights == 18, "flame, smoke and a light slot per torch")
+local function lit()
+	local n = 0
+	for _, l in lights do if l.Enabled then n += 1 end end
+	return n
+end
+root.CFrame = CFrame.new(grass.Floor.Position + Vector3.new(0, 3, 0))
+local torchAlive = { 0, 0, 0 }
+for level = 1, 3 do
+	graded.graphics = level
+	graded.reducedCameraMotion = false
+	settings.apply(graded)
+	for _, e in flames do assert(e.Enabled and e.Rate == TORCH.Emitters[1].Rates[level] and e.RotSpeed.Max > 0, "flame at graphics " .. level) end
+	for _, e in smokes do assert(e.Rate == TORCH.Emitters[2].Rates[level] and e.Enabled == (e.Rate > 0), "smoke at graphics " .. level) end
+	assert(lit() == ({ 0, 4, 6 })[level], "lights at graphics " .. level .. ": " .. lit())
+	for _, spec in TORCH.Emitters do torchAlive[level] += 18 * spec.Rates[level] * spec.Life[2] end
+end
+assert(torchAlive[3] <= 1000, "torch budget")
+print(("Tiki torch budget per graphics level: at most %d / %d / %d particles alive, %d / %d / %d lights"):format(torchAlive[1], torchAlive[2], torchAlive[3], 0, 4, 6))
+graded.reducedCameraMotion = true
+settings.apply(graded)
+for _, e in flames do assert(e.Enabled and math.abs(e.Rate - TORCH.Emitters[1].Rates[3] * TORCH.Emitters[1].Calm) < 1e-3 and e.RotSpeed.Max == 0, "calm flame with reduced motion") end
+for _, e in smokes do assert(not e.Enabled, "no smoke with reduced motion") end
+assert(lit() == 6, "static lights stay with reduced motion")
+graded.reducedCameraMotion = false
+root.CFrame = CFrame.new(grass.Floor.Position + Vector3.new(0, 3, -300))
+settings.apply(graded)
+for _, e in flames do assert(not e.Enabled, "far torches go out") end
+assert(lit() == 0, "far lights off")
 -- Cloud Kingdom: the three old pairs of distant emitters are replaced by one local storm.
 local storm = require(game.ReplicatedStorage.Shared.Config).ZoneLightning
 local cloud = workspace:WaitForChild("LocalCloudLightning", 5)
