@@ -11,6 +11,8 @@ Branch: agent-office-ask-36-lava-canyon-zone-restyle-pr (from main ef359d0)
 - cae2b41 `Config.ZoneDressing["Lava Canyon"]` (FloorModel, RockWallModel, 8 trees), `Config.ZoneFire` (5 emitters), `ZoneAssetParts` rock rows, `ZoneEffects` fire boxes; old Lava generic emitters, recipe floor and floating 3108354047 copies removed. Node fire test.
 - 5728725 Studio specs (ZoneAssetParts Lava section, ZoneEffects Lava fire section).
 - 0ba22ef Rock slabs grounded in source space before fitting; trees at x = +/-7.2; audit T-057, TESTS T-057, CURRENT.md, this file.
+- b075142 Review (Mo): floor flames and embers cover the whole walkway end to end (Inset 0); spec checks against the floor's own bounds.
+- (review commit) Screenshots in `docs/screenshots/ask-36/`; audit and TESTS review-round notes; PR opened and reported to Pam.
 
 ## Findings to know
 - Lava Wall 11687402067 is a plain CrackedLava Part with no Texture: nothing scrolls, WaterMotion is not used.
@@ -19,10 +21,10 @@ Branch: agent-office-ask-36-lava-canyon-zone-restyle-pr (from main ef359d0)
 - Dropped by choice: Realistic Fire's black smoke and fire effect's grey smoke (would darken the zone / hide the path); all sounds and lights.
 
 ## In progress
-- Waiting for the office review (READY_FOR_REVIEW printed). The PR is not open yet.
+- Review round 1 (Mo) addressed; PR open against main (see the PR link in the office thread / `gh pr view`); waiting for Mo's re-check.
 
 ## Exact next step
-- After the review passes: open the PR against main, report to Pam with the PR link, the place path and SHA-256.
+- Answer any further review comments; keep the PR current with main.
 
 ## Open decisions (agent_reco)
 - Floor flames are deliberately faint (at most 15 % opaque); raise by lowering `Transparency` of FloorFire in `Config.ZoneFire`.
@@ -31,5 +33,6 @@ Branch: agent-office-ask-36-lava-canyon-zone-restyle-pr (from main ef359d0)
 ## How to test
 - `npm test` (318 passed).
 - `python3 tools/build_place.py`, open `build/SpitABrainrot.rbxlx` in a separate Studio copy, Play. Server: `require(game.ServerScriptService.ZoneAssetPartsSpec)` -> 878; `ShopModelsSpec` -> 55952; `require(game.ServerScriptService.<Chase|Launch|Economy|Interface|Progression|Social|Events|Store>Spec)()` -> 0 each. Client: paste `tests/studio/ZoneEffects.spec.luau`, `WaterMotion.spec.luau`, `ShopIdle.spec.luau` into eval_client_runtime (task.spawn, poll a _G result).
-- Place SHA-256: d7fddadff5135396f26186c7750af7e5b65045c34efe0ac8f3ea35437a3311d2 (`build/SpitABrainrot.rbxlx`).
+- Place SHA-256: dbcfc6de7ce4adfa4cda2577bb574e6751b85778b4dafbfd52b2ea3b987e68d6 (`build/SpitABrainrot.rbxlx`).
+- Screenshots: `docs/screenshots/ask-36/` (1-hallway, 2-zone-end, 3-sky-fire, 4-overview).
 - Nothing published, uploaded or bought; no access changes.
