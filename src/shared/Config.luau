@@ -874,6 +874,22 @@ Config.ZoneDressing = {
 		FloorTileWidth = 28,
 		FloorTileRelief = 0.3,
 	},
+	-- The Black Hole zone (Cosmic): a swirling black hole lying flat in the middle of the walkway (the middle of the
+	-- zone lengthwise, the alley centre across) with a grey, see-through pillar of the same diameter straight up
+	-- from it. The model is a 9 x 0.2 x 9 part carrying the swirl as a decal on its top face (a SpawnLocation in
+	-- the source, rebuilt as a plain Part for export); the disc is scaled up to BlackHoleDiameter and sits with
+	-- its underside BlackHoleBottom studs up, just over the floor (1.04), thin and without collision, so players
+	-- walk straight over it. The pillar is built here, not from a model: a Cylinder part PillarHeight tall starting
+	-- on the disc's top. Spin, flow and distance gating: Config.ZoneBlackHole (client). Visual only.
+	["Black Hole"] = {
+		BlackHoleModel = "118326031",
+		BlackHoleDiameter = 12,
+		BlackHoleBottom = 1.1,
+		PillarHeight = 1500,
+		PillarColor = Color3.fromRGB(150, 150, 158),
+		PillarTransparency = 0.85,
+		PillarMaterial = Enum.Material.Neon,
+	},
 }
 -- Cloud Kingdom only. One shared pulse drives every lightning surface and the sky bolt.
 -- Rates are low, medium, high. Never catch up missed pulses or flash the camera.
@@ -906,6 +922,22 @@ Config.ZoneStars = {
 	HalfWidth = 9, -- stars stay within this many studs of the alley centre
 	Spin = 90,
 	Seed = 5,
+}
+-- Black hole (Config.ZoneDressing["Black Hole"]) motion, made on the client (client/ZoneEffects): the disc turns
+-- about the vertical Spin[graphics] degrees per second and a faint stream of motes rises up the pillar at
+-- Flow[graphics] per second. Both stop under reduced motion (the disc holds its angle, the motes clear) and
+-- only run while the player is within Distance studs. Noninteractive, no pull of any kind.
+Config.ZoneBlackHole = {
+	Theme = "Black Hole",
+	Distance = 220,
+	Spin = { 8, 16, 28 },
+	Flow = { 2, 6, 12 },
+	FlowTexture = "rbxassetid://99851851", -- the soft round flake of Snow Particles (Realistic) 243533538; the smoke puff drew squares
+	FlowSource = "243533538",
+	FlowSpeed = { 30, 45 },
+	FlowLife = 8,
+	FlowSize = 1.6,
+	FlowTransparency = 0.35,
 }
 -- Zone-only snow recreated from Snow Particles (Realistic) 243533538 (client/ZoneEffects). One box over the
 -- zone; flakes spread only across the alley (SpreadAcross) and never along it, and nothing accelerates

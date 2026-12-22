@@ -1,15 +1,11 @@
 # Current handoff
 
-Main aeb8c57 includes the shops and the Frozen Wasteland, Golden Kingdom, Lava Canyon and Crystal Caves restyles. ASK-38 changes Cloud Kingdom only. Each wall has two grounded, tinted Scary Wall panels. A single Black Brick Wall overlay covers the floor. The storm uses local beams and particles, and reduced motion leaves static mist.
+ASK-41 (PR #9, not yet opened): a spinning black hole and grey see-through pillar for the Black Hole zone only (`Config.Zones[10]`, name Cosmic, theme Black Hole). Branch `agent-office-ask-41-black-hole-added-to-alley-hallway-zone` from main 155bc95; review commit 739a1d8, later commits only add captures and notes.
 
-Tuning lives in `Config.ZoneDressing["Cloud Kingdom"]` and `Config.ZoneLightning`. See `state/TESTS.md` T-059, the seven Play captures (6 and 7 show corrected fog) in `docs/screenshots/ask-38`, and the ASK-38 asset audit in `docs/ZONE-ASSET-AUDIT.md`. Rights remain unverified, particularly the fog texture.
+Tuning: `Config.ZoneDressing["Black Hole"]` and `Config.ZoneBlackHole`. Placement: `src/server/ZoneAssetParts.luau`; spin and rising motes: `src/client/ZoneEffects.luau`. Walls and floor are unchanged. Rights remain unverified. No publication, upload, purchase or access changes.
 
-Wren approved the office re-check at `8b08eba`. [PR #6](https://github.com/Bwesthacks100/SpitaBrainrot/pull/6) is open against main. Pam received the link, local build path and checksum. No publication, upload, purchase or access changes.
+Evidence: `state/TESTS.md` T-062 (npm test 325/325; ZoneAssetParts 3973, ShopModels 55952, eight gameplay specs 0 failures, world and client specs passed), `docs/screenshots/ask-41`, audit in `docs/ZONE-ASSET-AUDIT.md`. Earlier zones: see their T-0xx entries and git log.
 
-## ASK-39 · Candy Valley (2026-12-22)
+Build: `/home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-41-black-hole-added-to-alley-hallway-zone/build/SpitABrainrot.rbxlx`, SHA-256 `bfbb0662b410b45e411db2b5750e7b347a44551aa9420641fcefe538fe300846`.
 
-Branch `agent-office-ask-39-candy-valley-zone-restyle-pr-7` from main 050b2ba changes Candy Valley only. It adds two Cotton Candy Stands at the entrance, cotton candy pads along both wall tops, a candy brick floor, sprinkle skins on both faces of the unchanged walls, three candy clouds over the walkway, and the Cotton Candy Clouds sky image as a canopy 150 studs up. Tuning lives in `Config.ZoneDressing["Candy Valley"]`, and the placement code is in `src/server/ZoneAssetParts.luau`. See `state/TESTS.md` T-060, `docs/screenshots/ask-39` and the ASK-39 audit in `docs/ZONE-ASSET-AUDIT.md`. Rights remain unverified for all six IDs. No publication, upload, purchase or access changes.
-
-## ASK-40 · First zone, Common / Grassland (2026-12-22)
-
-Branch `agent-office-ask-40-restyle-first-alley-zone-common` from main bc2985c changes the first alley zone only (`Config.Zones[1]`, name Common, theme Grassland, from the safe line to z = -88). It adds eight Big Palm Trees and six Realistic Palm Trees outside the walls and in front of the gate, two Tiki Idols at the front, 18 Tiki Torches with client-side flames and at most six PointLights, Vine wall panels on both faces of the unchanged walls and the Texture Pack's grass as the floor; the zone's blob-tree placeholders are cleared. Tuning lives in `Config.ZoneDressing["Grassland"]` and `Config.ZoneTorchFire`; placement in `src/server/ZoneAssetParts.luau`, flames in `src/client/ZoneEffects.luau`. See `state/TESTS.md` T-061, `docs/screenshots/ask-40` and the ASK-40 audit in `docs/ZONE-ASSET-AUDIT.md`. Rights remain unverified for all six IDs. No publication, upload, purchase or access changes.
+Next action: when the office re-check passes, open the PR against main (end the description with the Created by line), then send Pam the PR link, the build path and the checksum above.

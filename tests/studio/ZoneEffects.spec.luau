@@ -6,8 +6,8 @@ local settings = require(client.SettingsApply)
 local state = require(client.ClientState)
 local old = table.clone(state.settings)
 local fx = workspace:WaitForChild("LocalZoneEffects")
--- 30 zone effect boxes, plus one flame box on each of Grassland's 18 tiki torches.
-assert(#fx:GetChildren() == 48, "bounded source-derived zone emitters")
+-- 30 zone effect boxes, plus one flame box on each of Grassland's 18 tiki torches and the black hole's flow box.
+assert(#fx:GetChildren() == 49, "bounded source-derived zone emitters")
 local snow = fx:FindFirstChild("Frozen WastelandSnow") :: BasePart
 local totalRate = 0
 for _, part in fx:GetChildren() do
@@ -15,8 +15,8 @@ for _, part in fx:GetChildren() do
 	local emitter = part:FindFirstChildOfClass("ParticleEmitter")
 	if part == snow then
 		assert(emitter and emitter.Rate <= 48 and emitter.Lifetime.Max <= 10, "capped snow")
-	elseif string.match(part.Name, "^Lava Canyon") or string.match(part.Name, "^TikiTorch") then
-		-- The Lava Canyon fire and the tiki torches have their own budgets (below).
+	elseif string.match(part.Name, "^Lava Canyon") or string.match(part.Name, "^TikiTorch") or part.Name == "BlackHoleFlow" then
+		-- The Lava Canyon fire, the tiki torches and the black hole's flow have their own budgets (below).
 		assert(emitter)
 	else
 		assert(emitter and emitter.Rate <= 8 and emitter.Lifetime.Max <= 1.5 and part.Position.Y > 14)
@@ -308,6 +308,55 @@ task.wait(0.1)
 spinFrom = probe.CFrame
 task.wait(0.3)
 assert(probe.CFrame == spinFrom, "low graphics stops the stars")
+settings.apply(old)
+root.CFrame = prior
+-- Black hole (Black Hole zone): the flat disc turns about the vertical, faster at higher graphics, nearby only, and
+-- holds still under reduced motion; a faint stream of motes rises over it (capped rate), also off under reduced
+-- motion. Nothing here collides, touches or queries, and the disc stays flat, in place and centred.
+local Config = require(game.ReplicatedStorage.Shared.Config)
+local holeZone
+for _, z in workspace.Alley.Zones:GetChildren() do if z:GetAttribute("Theme") == "Black Hole" then holeZone = z end end
+local disc = holeZone.ImportedStaticVisuals:WaitForChild("BlackHole") :: BasePart
+local flow = fx:FindFirstChild("BlackHoleFlow") :: BasePart
+local motes = flow.ZoneParticle :: ParticleEmitter
+assert(flow:IsA("BasePart") and flow.Anchored and not flow.CanCollide and not flow.CanTouch and not flow.CanQuery and flow.Transparency == 1, "flow box is noninteractive")
+assert(motes.Rate <= 12 and motes.Lifetime.Max <= 8 and motes.EmissionDirection == Enum.NormalId.Top and motes.SpreadAngle == Vector2.zero and motes.Acceleration == Vector3.zero, "bounded upward flow")
+assert(math.abs(flow.Position.X - disc.Position.X) < 1e-3 and math.abs(flow.Position.Z - disc.Position.Z) < 1e-3 and flow.Size.X <= disc.Size.X, "flow rises from the disc")
+local hole = Config.ZoneBlackHole
+assert(#hole.Spin == 3 and hole.Spin[1] > 0 and hole.Spin[1] < hole.Spin[2] and hole.Spin[2] < hole.Spin[3] and hole.Spin[3] <= 45, "slow spin scaled by graphics")
+assert(#hole.Flow == 3 and hole.Flow[1] <= hole.Flow[2] and hole.Flow[2] <= hole.Flow[3], "flow scaled by graphics")
+local discBase = disc.Position
+root.CFrame = CFrame.new(discBase + Vector3.new(0, 4, 8))
+local function turned(graphics: number, reduced: boolean): number
+	changed.graphics = graphics
+	changed.reducedCameraMotion = reduced
+	settings.apply(changed)
+	task.wait(0.15)
+	local from = disc.CFrame
+	task.wait(0.6)
+	local delta = from:ToObjectSpace(disc.CFrame)
+	local _, y = delta:ToEulerAnglesYXZ()
+	return math.deg(math.abs(y))
+end
+local slow, fast = turned(1, false), turned(3, false)
+assert(slow > 0.5 and fast > slow * 1.5, ("the disc spins, faster at higher graphics (%.2f then %.2f degrees)"):format(slow, fast))
+assert(disc.CFrame.UpVector.Y > 0.99999 and (disc.Position - discBase).Magnitude < 1e-3 and disc.CFrame.RightVector.Y == 0, "spinning keeps the disc flat and centred")
+assert(not disc.CanCollide and not disc.CanTouch and not disc.CanQuery and disc.Anchored, "the disc stays noninteractive")
+changed.graphics = 3
+changed.reducedCameraMotion = false
+settings.apply(changed)
+task.wait(1.2)
+assert(motes.Enabled and motes.Rate == hole.Flow[3], "nearby the motes rise")
+assert(turned(3, true) < 0.01, "reduced motion stops the disc")
+assert(not motes.Enabled, "reduced motion stops the motes")
+-- Far away it holds still too.
+changed.reducedCameraMotion = false
+settings.apply(changed)
+root.CFrame = CFrame.new(discBase + Vector3.new(0, 4, hole.Distance + 40))
+task.wait(0.2)
+local farFrom = disc.CFrame
+task.wait(0.4)
+assert(disc.CFrame == farFrom, "a far-off black hole holds still")
 settings.apply(old)
 root.CFrame = prior
 print("ZoneEffects bounded geometry, stars and motion/graphics PASS")

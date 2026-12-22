@@ -31,6 +31,7 @@ local EXTRA_EFFECTS = {
 local SNOW = Config.ZoneSnow
 local STARS = Config.ZoneStars
 local FIRE = Config.ZoneFire
+local HOLE = Config.ZoneBlackHole
 local function numbers(points)
 	local keys = {}
 	for _, point in points do table.insert(keys, NumberSequenceKeypoint.new(point[1], point[2])) end
@@ -211,6 +212,76 @@ local function startStars(zones: Instance)
 		end
 	end)
 end
+-- The Black Hole zone's disc (built by the server in ImportedStaticVisuals) turns about the vertical at
+-- HOLE.Spin[graphics] degrees per second, only while the player is within HOLE.Distance studs, and holds its
+-- angle under reduced motion. The change is local; nothing about it replicates or touches the chase.
+local function startBlackHole(zones: Instance)
+	local disc: BasePart? = nil
+	for _, zone in zones:GetChildren() do
+		if zone:GetAttribute("Theme") == HOLE.Theme then
+			local visuals = zone:WaitForChild("ImportedStaticVisuals", 10)
+			disc = if visuals then visuals:WaitForChild("BlackHole", 10) :: BasePart? else nil
+		end
+	end
+	if not disc then
+		warn("ZoneEffects: missing black hole")
+		return
+	end
+	local hole: BasePart = disc
+	local base, angle, pending = hole.Position, 0, 0
+	RunService.Heartbeat:Connect(function(dt)
+		local char = Players.LocalPlayer.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if ClientState.reducedMotion or not root or (root.Position - base).Magnitude > HOLE.Distance then
+			pending = 0
+			return
+		end
+		pending += math.min(dt, 0.1)
+		if pending >= 1 / 30 then
+			angle += math.rad(HOLE.Spin[ClientState.graphics] or 0) * pending
+			pending = 0
+			hole.CFrame = CFrame.new(base) * CFrame.Angles(0, angle, 0)
+		end
+	end)
+end
+-- A faint stream of grey motes rising up the black hole's pillar: an invisible part the size of the disc
+-- emitting straight up, at HOLE.Flow[graphics] per second (the shared refresh gates it by distance and reduced motion).
+local function addBlackHoleFlow(effects: Folder, zone: Instance, entries)
+	local visuals = zone:WaitForChild("ImportedStaticVisuals", 10)
+	local disc = visuals and visuals:WaitForChild("BlackHole", 10) :: BasePart?
+	if not disc then return end
+	local p = Instance.new("Part")
+	p.Name = "BlackHoleFlow"
+	p.Size = Vector3.new(disc.Size.X * 0.8, 0.2, disc.Size.Z * 0.8)
+	p.Position = disc.Position + Vector3.new(0, disc.Size.Y, 0)
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+	p.Transparency = 1
+	p.Parent = effects
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "ZoneParticle"
+	e:SetAttribute("SourceModelId", HOLE.FlowSource)
+	e.Texture = HOLE.FlowTexture
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Rate = HOLE.Flow[3]
+	e.Lifetime = NumberRange.new(HOLE.FlowLife, HOLE.FlowLife)
+	e.Speed = NumberRange.new(HOLE.FlowSpeed[1], HOLE.FlowSpeed[2])
+	e.SpreadAngle = Vector2.zero
+	e.Acceleration = Vector3.zero
+	e.Drag = 0
+	e.LockedToPart = false
+	e.Size = NumberSequence.new(HOLE.FlowSize)
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.1, HOLE.FlowTransparency), NumberSequenceKeypoint.new(0.9, HOLE.FlowTransparency), NumberSequenceKeypoint.new(1, 1) })
+	e.Color = ColorSequence.new(Color3.fromRGB(190, 190, 200))
+	e.LightEmission = 0.2
+	e.LightInfluence = 0
+	e.Orientation = Enum.ParticleOrientation.FacingCamera
+	e.ZOffset = 0
+	e.Enabled = false
+	e.Parent = p
+	table.insert(entries, { part = p, emitter = e, rates = HOLE.Flow, distance = HOLE.Distance })
+end
 local started = false
 function ZoneEffects.start()
 	if started then return end
@@ -261,6 +332,7 @@ function ZoneEffects.start()
 		if theme == FIRE.Theme then addFire(effects, zone, entries) end
 		-- The torches replicate with the zone's visuals; wait for them without holding up the other zones.
 		if theme == TORCH.Theme then task.spawn(addTorches, effects, zone, entries) end
+		if theme == HOLE.Theme then task.spawn(addBlackHoleFlow, effects, zone, entries) end
 		local specs = {}
 		if EFFECTS[theme] then table.insert(specs, EFFECTS[theme]) end
 		for _, extra in EXTRA_EFFECTS[theme] or {} do table.insert(specs, extra) end
@@ -319,6 +391,7 @@ function ZoneEffects.start()
 	end
 	SettingsApply.onChange(refresh)
 	task.spawn(startStars, zones)
+	task.spawn(startBlackHole, zones)
 	task.spawn(function()
 		while effects.Parent do
 			refresh()

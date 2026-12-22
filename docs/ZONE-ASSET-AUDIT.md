@@ -306,3 +306,25 @@ Every added part is anchored with collision, touch and query off. Nothing decora
 | Total | 2,230 (visual parts 1,741 → 3,971) | Measured in Play from the lobby looking down the zone: 207,700 more opaque triangles (640,098 against 432,434 with the zone's visuals hidden) and 41 more draw calls, after Roblox's mesh LOD |
 
 The palms carry most of the cost. Fewer or smaller palms (for example 4 big palms per side but 2 mixed palms instead of 6) would cut it if agent_reco wants; StreamingEnabled is off in this place, so streaming settings would not help.
+
+## ASK-41 · Black Hole zone (Config.Zones[10]: name `Cosmic`, theme `Black Hole`) · 2026-12-22
+
+The zone's name is `Cosmic` and its theme `Black Hole` (its sign reads "Black Hole | Gravity Wall"; z -948 to -1018, middle at z -983). Dressing is keyed by theme, so the tuning is `Config.ZoneDressing["Black Hole"]` (disc and pillar) and `Config.ZoneBlackHole` (client spin and flow).
+
+Asset 118326031 loaded in a separate, managed Studio baseplate on 2026-12-22, into an empty Model; the sanitizer removed nothing. One permission error: previewing the decal image 43997508 failed twice (the retry gave the same message) with "Asset is not trusted for this place ... enable Allow Loading Third Party Assets"; it was reported to Pam and no Security setting was changed. The image still loads at runtime (AssetFetchStatus.Success in the built place), and the published thumbnail shows the purple swirl. Rights, provenance and permission for redistribution or publication remain unverified, as do the decal image's.
+
+| Creator Store asset | Creator and notes | Inspected contents and use |
+|---|---|---|
+| 118326031 Black hole spawn (copied) & (edited) | Were_Fox (verified), 2013, "I come from darkness which is me!"; no scripts | One SpawnLocation (9 × 0.2 × 9 studs, Transparency set to infinity, Neutral, Duration 5) carrying one Decal (rbxassetid://43997508, top face) and a PointLight; no mesh. The cleaner drops SpawnLocation, so in the isolated Studio copy the Decal moved onto a plain Part with the same size and Transparency 1 (published part size kept) before export. One copy, 12 studs across (scaled up from the published 9, as agent_reco gave no size), flat at the zone's centre. |
+
+**Disc.** Centre x = 0 and z = the zone's middle, underside at y 1.1 (the zone's floor top is 1.04, the alley floor 1.0, marker strips up to 1.1), 0.2 studs thick, top face 1.3; the decal shows on its top. The client turns it slowly about the vertical (`Config.ZoneBlackHole.Spin`, 8 / 16 / 28 degrees per second at graphics 1 / 2 / 3; holds its angle under reduced motion; only within 220 studs of the player).
+
+**Pillar.** Built here, not from a model: a Cylinder part 12 studs across and 1,500 high from the disc's top (y 1.3 to 1,501), centred over the disc, grey (150, 150, 158), Neon, Transparency 0.85, no shadow. A faint stream of round motes (texture 99851851 from Snow Particles (Realistic) 243533538) rises up it from the disc: at most 2 / 6 / 12 per second, life 8 s, speed 30 to 45, none under reduced motion or beyond 220 studs.
+
+Every added part is anchored with collision, touch and query off. The walls, floor, gate, scenery and the earlier Black Brick Wall outside models are unchanged, and the spec proves it (state/TESTS.md T-062). The two new parts are visual only: nothing pulls, damages or touches a player, the chase or a spit.
+
+| Added in Black Hole | Parts | Triangles |
+|---|---|---|
+| Disc (decal on a flat block) | 1 | 12 |
+| Pillar (cylinder) | 1 | not measured (one primitive cylinder) |
+| Total | 2 (visual parts 3,971 → 3,973) | negligible; the motes are capped at 12 a second |
