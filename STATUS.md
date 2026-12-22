@@ -3,13 +3,15 @@
 Task for agent_reco on agent-office-ask-39-candy-valley-zone-restyle-pr-7 from main 050b2ba. Only Candy Valley. No publication, purchase, upload or access changes.
 
 ## Done
-- f9578c2 Inspected all six IDs in an isolated Studio baseplate (no permission errors, no scripts, no emitters). Exported five models through tools/rbxm_to_rbxmx.py. Config.ZoneDressing["Candy Valley"] plus runtime placement in src/server/ZoneAssetParts.luau: 2 stands, wall-top pads, brick floor, sprinkle wall skins, 3 candy clouds, sky canopy. npm test 323 passed.
+- f9578c2 Inspected all six IDs in an isolated Studio baseplate (no permission errors, no scripts, no emitters). Exported five models through tools/rbxm_to_rbxmx.py. Config.ZoneDressing["Candy Valley"] plus runtime placement in src/server/ZoneAssetParts.luau: 2 stands, wall-top pads, brick floor, sprinkle wall skins, 3 candy clouds, sky canopy.
+- 599c8d6 Sky image stretched once per face (tiling showed seams). Candy Valley Studio spec (bounds, overlap query, lane rays, floor rays, spit arcs, flags, counts) and Node test. npm test 324/324.
+- Docs commit: all 21 Studio specs passed in Play on the build of 599c8d6 (ZoneAssetParts 1741, ShopModels 55952, eight gameplay specs 0 failures, two world and nine client specs). Five Play captures in docs/screenshots/ask-39, shared. Audit entry, state/TESTS.md T-060, state/CURRENT.md.
 
 ## In progress
-- Studio spec for Candy Valley (overlap query, lane rays, spit arc, flags, bounds, counts), Node test, audit entry, Play screenshots.
+- Waiting for the office review (READY_FOR_REVIEW printed).
 
 ## Next step
-Run `python3 tools/build_place.py`, launch build/SpitABrainrot.rbxlx in a separate managed Studio, Play, check `require(Config).ZoneDressing["Candy Valley"]` exists, then look at the zone and run the specs.
+After the review passes: open the PR against main, then report to Pam with the PR link, the build path and the SHA-256 below.
 
 ## Decisions
 - 142465452 is a Sky object (one image, 140877448, on all six faces), not a model. A Sky would change every zone's sky, so it is drawn as a zone-only canopy 150 studs up (above the 120-stud spit apex cap). agent_reco can ask for a real sky swap instead.
@@ -19,3 +21,9 @@ Run `python3 tools/build_place.py`, launch build/SpitABrainrot.rbxlx in a separa
 
 ## How to test
 Run npm test and python3 tools/build_place.py. Launch build/SpitABrainrot.rbxlx in a separate managed Studio. Play, require ZoneAssetPartsSpec and ShopModelsSpec on server, then require and call Chase, Launch, Economy, Interface, Progression, Social, Events and Store specs. Run ZoneEffects, WaterMotion, ShopIdle and TunnelBreachFx client specs. Check the Candy Valley entrance, interior, end and sky.
+
+## Verified build
+
+`/home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-39-candy-valley-zone-restyle-pr-7/build/SpitABrainrot.rbxlx`
+
+SHA-256 `8f8e26654c0d41f4066f765bb71fdc6f325dd7662a4352e928e6551ae5e259e6` (5,009,414 bytes, identical to the tested copy)
