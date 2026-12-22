@@ -945,7 +945,15 @@ for _, wall in hole:GetChildren() do
   assert(wall.CanCollide and wall.CanQuery and wall.Anchored and wall.Transparency == 0 and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == 13 and wall.Position.Y == 7 and wall.Material == Enum.Material.Brick, wall.Name .. " is unchanged")
  end
 end
-assert(hWalls >= 2 and #hv:GetChildren() == 2 and not hv:FindFirstChild("SuppliedFloor") and not hv:FindFirstChild("WallPanels") and not hv:FindFirstChild("WallSkins"), "no wall or floor changes, only the two new parts")
+-- The zone's visuals are the two new parts plus the Black Brick Wall (101651862787665) scenery models outside the walls, as before.
+local added = {}
+for _, item in hv:GetChildren() do
+ if item ~= disc and item ~= pillar then
+  assert(string.match(item.Name, "^Asset_101651862787665_%-?1$"), item.Name .. " is not part of the earlier Black Hole zone")
+  table.insert(added, item)
+ end
+end
+assert(hWalls >= 2 and #added == 2 and not hv:FindFirstChild("SuppliedFloor") and not hv:FindFirstChild("WallPanels") and not hv:FindFirstChild("WallSkins"), "no wall or floor changes, only the two new parts")
 -- The disc: dead centre both ways, flat, thin, just over the floor (the floor's top is 1.04), the swirl on its top.
 local disc2 = disc.Size
 assert(math.abs(disc.Position.X) < 1e-3 and math.abs(disc.Position.Z - hMid) < 1e-3, "black hole is in the middle of the zone and the walkway")
@@ -963,10 +971,12 @@ local greyR, greyG, greyB = pillar.Color.R, pillar.Color.G, pillar.Color.B
 assert(math.abs(greyR - greyG) < 0.05 and math.abs(greyG - greyB) < 0.05 and greyR > 0.3 and greyR < 0.8, "pillar is grey")
 assert(pillar.Transparency >= 0.7 and pillar.Transparency < 1 and pillar.Material == hCfg.PillarMaterial, "pillar is translucent")
 assert(not pillar.CastShadow and not disc.CastShadow, "no shadows")
--- Nothing else in the zone's added parts reaches the centre but those two, and none rise from the floor outside
--- the pillar's footprint (a square the pillar's diameter around the middle of the walkway).
-for _, p in hv:GetDescendants() do
- if p:IsA("BasePart") then assert(p == disc or p == pillar, p:GetFullName() .. " is not part of the black hole") end
+-- The scenery models stand outside the walls, so nothing but the two new parts is anywhere near the walkway.
+for _, model in added do
+ for _, p in partsOf(model) do
+  local lo, hi = cornerExtent({p})
+  assert(lo.X > 12 or hi.X < -12, p:GetFullName() .. " is outside the walls")
+ end
 end
 -- In the live world nothing here can be queried or collided with: the overlap query of the whole walkway, from
 -- the floor to above the walls, finds nothing; so does one around the whole pillar to its top; rays lengthwise and
