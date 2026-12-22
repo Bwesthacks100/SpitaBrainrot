@@ -625,8 +625,8 @@ Config.ZoneDressing = {
 		Scatter = {
 			{
 				Id = "25638529",
-				Count = 8,
-				Size = 4.5,
+				Count = 10,
+				Size = 6,
 				Seed = 11,
 			},
 		},

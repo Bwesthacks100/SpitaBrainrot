@@ -223,7 +223,7 @@ for _, model in gold.ImportedStaticVisuals:GetChildren() do
   end
  end
 end
-assert(piles == 8, "eight coin piles, got " .. piles)
+assert(piles == 10, "ten coin piles, got " .. piles)
 local goldFound = {}
 local goldParams = OverlapParams.new()
 goldParams.RespectCanCollide = false
@@ -232,6 +232,6 @@ for _, part in workspace:GetPartBoundsInBox(CFrame.new(0, goldTop + 7, gold.Floo
  if not (model and model:FindFirstChildOfClass("Humanoid")) then table.insert(goldFound, part:GetFullName()) end
 end
 assert(#goldFound == 0, "the gold walkway holds queryable parts: " .. table.concat(goldFound, ", "))
-assert(partCount == 442, "Unexpected visual part count " .. partCount)
+assert(partCount == 478, "Unexpected visual part count " .. partCount)
 print("ZoneAssetParts structural PASS: " .. partCount .. " anchored, noninteractive visual parts")
 return partCount
