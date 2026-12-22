@@ -313,13 +313,6 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
   local tunnel = Instance.new("Folder")
   tunnel.Name = "IceTunnel"
   tunnel.Parent = group
-  -- The ice faces slope back up to 1.6 studs, so opaque walls would show between them. Only the walls' look
-  -- changes; size, position, CanCollide and CanQuery stay, so players and the chase meet the same walls.
-  if dressing.TunnelHidesWalls then
-   for _, wall in zoneFolder:GetChildren() do
-    if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then wall.Transparency = 1 end
-   end
-  end
   local function topOf(p)
    local r, h = p.CFrame, p.Size / 2
    return r.Y + math.abs(r.XVector.Y) * h.X + math.abs(r.YVector.Y) * h.Y + math.abs(r.ZVector.Y) * h.Z
@@ -421,6 +414,13 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
      end
      model.Name = "IceTunnel_" .. i
      model.Parent = tunnel
+    end
+   end
+   -- The ice faces slope back up to 1.9 studs, so opaque walls would show between them. Only the walls' look
+   -- changes; size, position, CanCollide and CanQuery stay, so players and the chase meet the same walls.
+   if dressing.TunnelHidesWalls then
+    for _, wall in zoneFolder:GetChildren() do
+     if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then wall.Transparency = 1 end
     end
    end
   end

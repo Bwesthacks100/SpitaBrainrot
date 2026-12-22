@@ -11,7 +11,8 @@ PR: not opened yet (waiting for the office's review pass)
 - 8dc63f7 Copies spaced on the stretch the walls and roof share (corner-exact for wedges); inset 0; `TunnelHidesWalls`.
 - 5f9231f Studio spec section (coverage rays against a queryable copy, walkway bounds and rays, live overlap query, unchanged walls, sign); part count 1402.
 - 0105bc7 `docs/screenshots/ask-37/` 1-entrance-sign, 2-inside-tunnel, 3-zone-end, 4-overview, 5-snow-sheet-hidden-locally.
-- Audit T-058, TESTS T-058, CURRENT.md, this file.
+- ce2a2bc Audit T-058, TESTS T-058, CURRENT.md, this file.
+- (self-review) Walls are hidden only after the tunnel is built (a missing model can't leave invisible walls); Node test for the tunnel config and the hide step; place rebuilt and retested (ZoneAssetParts 1402, ShopModels 55952, eight gameplay specs 0).
 
 ## Findings to know
 - Model: 68 parts and 3,308 triangles. CaveFloor, CavernBack and EntranceIceRubble are dropped, leaving 60 parts and 3,152 triangles per copy. 11 copies make 660 parts and about 34.7k triangles.
@@ -32,7 +33,7 @@ PR: not opened yet (waiting for the office's review pass)
 - The snow sheet: Pam/agent_reco to decide.
 
 ## How to test
-- `npm test` (318 passed).
+- `npm test` (319 passed).
 - `python3 tools/build_place.py`, open a copy of `build/SpitABrainrot.rbxlx` in a separate Studio, Play. Server: `require(game.ServerScriptService.ZoneAssetPartsSpec)` -> 1402; `ShopModelsSpec` -> 55952; `require(game.ServerScriptService.<Chase|Launch|Economy|Interface|Progression|Social|Events|Store>Spec)()` -> 0 each. Client: paste `tests/studio/ZoneEffects.spec.luau`, `WaterMotion.spec.luau` and `ShopIdle.spec.luau` into eval_client_runtime.
-- Place SHA-256: 220c0abac94135792011882e402b3609556d4f1f130f032ac8217999b209e2f9 (`build/SpitABrainrot.rbxlx`).
+- Place SHA-256: 7cd2db43cba0982c3460fb2096cd56281f8c6217ac73bb6c99251347a8db0204 (`build/SpitABrainrot.rbxlx`).
 - Nothing published, uploaded or bought; no access changes.

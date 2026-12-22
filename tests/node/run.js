@@ -2242,6 +2242,24 @@ test('Lava Canyon fire: three sources, rates per graphics level within a particl
   assert.ok(/table\.insert\(entries, \{ part = p, emitter = e, rates = spec\.Rates, distance = spec\.Distance \}\)/.test(fx));
 });
 
+test('Crystal Caves tunnel: tuning in Config, the cave model only, and hidden walls keep their collision', () => {
+  const cfg = read('src/shared/Config.luau');
+  const start = cfg.indexOf('\t["Crystal Caves"] = {', cfg.indexOf('Config.ZoneDressing = {'));
+  const block = cfg.slice(start, cfg.indexOf('\n\t},', start));
+  const num = (k) => Number(block.match(new RegExp(`\\n\\t\\t${k} = ([\\d.]+),`))[1]);
+  assert.ok(/\n\t\tTunnelModel = "108938727946471",/.test(block), 'the Ice Cave Entrance model');
+  const skip = [...block.match(/TunnelSkip = \{ ([^}]*) \}/)[1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
+  assert.ok(skip.includes('CavernBack') && skip.includes('CaveFloor'), 'the closed back wall and the floor never go into the tunnel');
+  assert.ok(num('TunnelInset') >= 0 && num('TunnelOverlap') > 0 && num('TunnelOverlap') < 1 && num('TunnelGap') >= 1 && num('TunnelClearHeight') >= 13, 'bounded tuning');
+  // The hidden walls change their look only: nothing in the hide step writes collision, query, size or position.
+  const src = read('src/server/ZoneAssetParts.luau');
+  const hide = src.match(/if dressing\.TunnelHidesWalls then([\s\S]*?)\n   end\n/)[1];
+  assert.ok(/wall\.Transparency = 1/.test(hide) && !/CanCollide|CanQuery|CanTouch|Anchored|\.Size|\.CFrame|\.Position|Destroy/.test(hide), 'walls keep their collision');
+  // Walls are hidden only once the tunnel stands, so a missing model never leaves invisible walls without ice.
+  assert.ok(src.indexOf('if dressing.TunnelHidesWalls then') > src.indexOf('model.Name = "IceTunnel_" .. i'));
+  assert.ok(!/\["Crystal Caves"\] = \{id = /.test(src), 'the outside copies are gone');
+});
+
 console.log('Shop models and workers (ASK-33)');
 const SHOP = require('./shopmirror');
 const SHOP_IDS = { building: ['113237302623779', '9405571711'], worker: ['7315192066', '7907970704'] };

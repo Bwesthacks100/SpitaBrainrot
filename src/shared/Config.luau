@@ -747,9 +747,9 @@ Config.ZoneDressing = {
 	-- the walkway (TunnelSkip); TunnelFloor sets the cave's floor level before it goes. The lofts of the two
 	-- side walls (TunnelWalls) facing the walkway are moved out flush with the widest one, and the copies are
 	-- scaled evenly so that face stands TunnelInset studs in front of the collision walls' inner faces; the
-	-- walkway between stays clear up to the roof. The ice faces slope back, so the collision walls render
-	-- invisible (TunnelHidesWalls) rather than show between them. Copies overlap on the stretch the walls and the roof
-	-- (TunnelRoof) share, so neither has a gap. Collision stays with the unchanged walls.
+	-- walkway between stays clear up to the roof. Copies overlap on the stretch the walls and the roof
+	-- (TunnelRoof) share, so neither has a gap. The ice faces slope back, so the collision walls render
+	-- invisible (TunnelHidesWalls) rather than show between them; their collision is unchanged.
 	["Crystal Caves"] = {
 		TunnelModel = "108938727946471",
 		TunnelSkip = { "CaveFloor", "CavernBack", "EntranceIceRubble" }, -- floor, closed back wall and floor rubble
