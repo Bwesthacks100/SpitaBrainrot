@@ -2293,6 +2293,66 @@ test('Candy Valley: the six supplied IDs, bounded tuning, static models and no p
   assert.ok(!/Lighting|Instance\.new\("Sky"\)/.test(candy), 'the game sky is unchanged');
 });
 
+test('Grassland (first zone): the six supplied IDs, palms outside the walls, idols and torches out of the lane, capped torch fire', () => {
+  const cfg = read('src/shared/Config.luau');
+  assert.strictEqual(M.zones[0].theme, 'Grassland');
+  assert.strictEqual(M.zones[0].localHi - M.zones[0].localLo, 100);
+  const start = cfg.indexOf('\t["Grassland"] = {', cfg.indexOf('Config.ZoneDressing = {'));
+  const block = cfg.slice(start, cfg.indexOf('\n\t},', start));
+  const num = (k) => Number(block.match(new RegExp(`\\n\\t\\t${k} = ([\\d.]+),`))[1]);
+  const id = (k) => block.match(new RegExp(`\\n\\t\\t${k} = "(\\d+)",`))[1];
+  assert.deepStrictEqual(['VineModel', 'GrassFloorModel', 'TikiModel', 'TorchModel'].map(id), ['92105242', '90969435372168', '134817609305868', '660798597']);
+  // The idols and torches stand between the clear lane and the walls (inner face 12), the walls full height.
+  const lane = num('LaneHalfWidth');
+  assert.ok(lane >= 8 && num('TikiInner') >= lane && num('TorchInner') >= lane, 'centre lane clear');
+  assert.ok(num('TikiInner') + num('TikiHeight') * 3.74 / 6.96 <= 12, 'idols fit in front of the walls');
+  assert.ok(num('VineHeight') === 14 && num('VineBottom') <= 1 && num('TorchFrom') > num('TikiAt') && num('TorchTo') <= 100 && num('TorchCount') >= 6, 'vines full height; torches behind the idols');
+  // Palms: four Big Palm Trees per side, Realistic Palm Trees mixed in, all outside the walls; the ones in front
+  // of the gate are outside the 30-stud sign.
+  const palms = [...block.matchAll(/\{ Id = "(\d+)",(?: Variant = "([^"]+)",)? Height = ([\d.]+), Side = (-?1), Inner = ([\d.]+), At = (-?[\d.]+), Yaw = ([\d.]+) \}/g)]
+    .map((m) => ({ id: m[1], variant: m[2], height: Number(m[3]), side: Number(m[4]), inner: Number(m[5]), at: Number(m[6]) }));
+  const big = palms.filter((p) => p.id === '94670173895645');
+  assert.strictEqual(big.filter((p) => p.side === -1).length, 4);
+  assert.strictEqual(big.filter((p) => p.side === 1).length, 4);
+  assert.ok(big.every((p) => p.height >= 50), 'big palms');
+  const mixed = palms.filter((p) => p.id === '99808919561383');
+  assert.ok(mixed.length >= 4 && mixed.every((p) => p.variant) && mixed.some((p) => p.at < 0), 'mixed palms, some in front of the gate');
+  assert.ok(palms.every((p) => p.inner >= 13) && palms.filter((p) => p.at < 0).every((p) => p.inner > 15), 'outside the walls and the sign');
+  const model = read('assets/zone-models/99808919561383.rbxmx');
+  for (const v of new Set(mixed.map((p) => p.variant))) assert.ok(model.includes(`<string name="Name">${v}</string>`), v);
+  // Every placed mesh keeps a saved size (lesson: templates without one draw at the wrong scale).
+  for (const f of ['94670173895645', '99808919561383']) {
+    const x = read(`assets/zone-models/${f}.rbxmx`);
+    const meshes = (x.match(/<Item class="MeshPart"/g) || []).length;
+    assert.ok(meshes > 0 && (x.match(/<Vector3 name="InitialSize">/g) || []).length === meshes, f + ': meshes keep InitialSize');
+  }
+  assert.ok(!/ParticleEmitter|PointLight|Sound/.test(read('assets/zone-models/660798597.rbxmx').split('-->')[1]), 'torch emitters, light and sound dropped');
+  // Torch fire: two source emitters, rates per graphics level, a calm flame with reduced motion, few lights.
+  const tStart = cfg.indexOf('Config.ZoneTorchFire = {');
+  const torch = cfg.slice(tStart, cfg.indexOf('\n}\n', tStart));
+  assert.ok(/Theme = "Grassland",/.test(torch) && /Source = "660798597",/.test(torch));
+  assert.ok(torch.includes('rbxassetid://290556384') && torch.includes('rbxassetid://290911066'), 'source textures');
+  const every = torch.match(/LightEvery = \{ ([\d, ]+) \}/)[1].split(',').map(Number);
+  const count = num('TorchCount');
+  const lights = every.map((e) => (e ? 2 * Array.from({ length: count }, (_, i) => i).filter((i) => i % e === 1).length : 0));
+  assert.deepStrictEqual(lights, [0, 4, 6], 'lights per graphics level');
+  let alive = 0;
+  for (const e of torch.split(/\n\t\t\{\n/).slice(1)) {
+    const rates = e.match(/Rates = \{ ([\d, ]+) \}/)[1].split(',').map(Number);
+    const life = Number(e.match(/Life = \{ [\d.]+, ([\d.]+) \}/)[1]);
+    assert.ok(rates.length === 3 && rates.every((r, i) => i === 0 || r >= rates[i - 1]), 'rising with graphics');
+    alive += 2 * count * rates[2] * life;
+  }
+  assert.ok(alive <= 1000, `torch budget ${alive} alive`);
+  const fx = read('src/client/ZoneEffects.luau');
+  assert.ok(/entry\.emitter\.Rate = if calm then rate \* entry\.calm else rate/.test(fx) && /entry\.emitter\.RotSpeed = if calm then NumberRange\.new\(0\) else entry\.spin/.test(fx), 'calm flame with reduced motion');
+  assert.ok(/light\.Shadows/.test(fx) && /TORCH\.LightRange, TORCH\.LightBrightness, TORCH\.LightColor, false/.test(fx), 'lights without shadows');
+  // The decor never touches gameplay.
+  const src = read('src/server/ZoneAssetParts.luau');
+  const grass = src.slice(src.indexOf('local grassModel'), src.indexOf('local placements'));
+  assert.ok(!/Can(?:Collide|Query|Touch) = true(?!,)|Touched|Humanoid|ChaseService|Lighting/.test(grass));
+});
+
 test('Cloud Kingdom: drifting fog is squashed vertically along the ground', () => {
   const fx = read('src/client/CloudLightning.luau');
   const squash = Number(fx.match(/fog\.Squash = NumberSequence\.new\(([-\d.]+)\)/)[1]);

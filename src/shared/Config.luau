@@ -383,10 +383,11 @@ Config.ZoneDressing = {
 		VineHeight = 14,
 		VineBottom = 0,
 		-- The Texture Pack's baseplate (GrassFloorPart) as the walking floor, its Top image tiled every
-		-- GrassFloorTile studs; its dirt side images are dropped.
+		-- GrassFloorTile studs (the walkway's width, so the image's darker edges meet under the vine walls rather
+		-- than down the middle); its dirt side images are dropped.
 		GrassFloorModel = "90969435372168",
 		GrassFloorPart = "Baseplate",
-		GrassFloorTile = 12,
+		GrassFloorTile = 24,
 		-- Two Tiki Idols at the front, one against each wall, facing the walkway: TikiHeight tall, the face's
 		-- front TikiInner studs from the centre, centred TikiAt studs past the gate.
 		TikiModel = "134817609305868",
@@ -425,6 +426,9 @@ Config.ZoneDressing = {
 			{ Id = "99808919561383", Variant = "Palm tree 7", Height = 16, Side = -1, Inner = 17, At = -10, Yaw = 270 },
 			{ Id = "99808919561383", Variant = "Trimmed Palm Tree 8", Height = 16, Side = 1, Inner = 17, At = -10, Yaw = 90 },
 		},
+		-- A palm beside the zone is kept within its length; one in front of the gate keeps PalmFrontClear studs
+		-- past it, so it stands off the safe line (z 11 to 13).
+		PalmFrontClear = 2,
 		-- The old placeholder blob trees (WorldBuilder Scenery) give way to the palms.
 		ReplacesScenery = true,
 		LaneHalfWidth = 8, -- studs either side of the alley centre kept clear of decorations
@@ -1076,7 +1080,7 @@ Config.ZoneTorchFire = {
 		{
 			Name = "Flame",
 			Texture = "rbxassetid://290556384",
-			Rates = { 15, 30, 50 }, -- source 50
+			Rates = { 12, 24, 35 }, -- source 50, lowered for 18 torches
 			Calm = 0.4,
 			Life = { 0.5, 1 },
 			Speed = { 3, 3 },
@@ -1091,7 +1095,7 @@ Config.ZoneTorchFire = {
 		{
 			Name = "Smoke",
 			Texture = "rbxassetid://290911066",
-			Rates = { 0, 7, 14 }, -- source 14
+			Rates = { 0, 3, 6 }, -- source 14
 			Life = { 3, 3 },
 			Speed = { 3, 3 },
 			Size = { { 0, 0.25 }, { 0.1, 0.31 }, { 1, 0 } },

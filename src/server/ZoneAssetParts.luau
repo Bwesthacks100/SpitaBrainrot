@@ -808,23 +808,35 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
   end
  end
  -- Palms outside the walls and in front of the gate, their nearest point Inner studs from the centre, standing
- -- on the ground. A Variant keeps one tree of a multi-tree pack.
+ -- on the ground. A Variant keeps one tree of a multi-tree pack. A palm beside the zone stays within its length
+ -- (clear of the gate and the next zone); one in front of the gate stays PalmFrontClear studs past it, off the
+ -- safe line.
+ local zHi, zLo = zMid + span / 2, zMid - span / 2
  for index, spec in dressing and dressing.Palms or {} do
   local model = cloneModel(spec.Id)
-  if model then
-   if spec.Variant then
-    for _, tree in model:GetChildren() do
-     if tree.Name ~= spec.Variant then tree:Destroy() end
-    end
+  local keep = model and spec.Variant and model:FindFirstChild(spec.Variant, true)
+  if keep then
+   for _, tree in keep.Parent:GetChildren() do
+    if tree ~= keep then tree:Destroy() end
    end
+  end
+  if model and (keep or not spec.Variant) then
    model.Name = "Palm_" .. spec.Id .. "_" .. index
    model.Parent = group
    local _, raw = visibleBounds(model)
    model:ScaleTo(spec.Height / raw.Y)
    model:PivotTo(CFrame.Angles(0, math.rad(spec.Yaw), 0) * model:GetPivot())
    local centre, size = visibleBounds(model)
-   local target = Vector3.new(spec.Side * (spec.Inner + size.X / 2), 0.8 + size.Y / 2, zMid + span / 2 - spec.At)
+   local z = zHi - spec.At
+   if spec.At >= 0 then
+    z = math.clamp(z, zLo + size.Z / 2, math.max(zLo + size.Z / 2, zHi - size.Z / 2))
+   else
+    z = math.max(z, zHi + dressing.PalmFrontClear + size.Z / 2)
+   end
+   local target = Vector3.new(spec.Side * (spec.Inner + size.X / 2), 0.8 + size.Y / 2, z)
    model:PivotTo(CFrame.new(target - centre) * model:GetPivot())
+  elseif model then
+   warn("ZoneAssetParts: missing palm " .. spec.Id .. " " .. tostring(spec.Variant))
   end
  end
  -- The palms replace the zone's placeholder blob trees.

@@ -739,6 +739,183 @@ for _, z in {cMid, cEnd - 200} do
   previous = point
  end
 end
-assert(partCount == 1741, "Unexpected visual part count " .. partCount)
+-- Grassland (the first zone, Common): vine walls on both faces of unchanged walls, a grass floor, two tiki idols
+-- at the front, tiki torches along both walls behind them, and palms outside the walls and in front of the gate.
+-- The centre lane stays clear from the floor to the sky, the collision floor flat, the safe line, pad, sign and
+-- spawns uncovered, and spits meet nothing.
+local grass
+for _, zone in workspace.Alley.Zones:GetChildren() do
+ if zone:GetAttribute("Theme") == "Grassland" then grass = zone end
+end
+local gCfg = require(game.ReplicatedStorage.Shared.Config)
+local green = gCfg.ZoneDressing.Grassland
+local gv = grass.ImportedStaticVisuals
+local gLen, gMid = grass.Floor.Size.Z, grass.Floor.Position.Z
+local gStart, gEnd = gMid + gLen / 2, gMid - gLen / 2
+local lane = green.LaneHalfWidth
+assert(gLen == 100 and gStart == gCfg.World.SafeLineZ and math.abs(grass.Gate.Position.Z - gStart) < 0.01, "first zone starts at the safe line, sign at its start")
+-- Eight unchanged collision walls, each with whole vine panels on both faces: vines (green Slate) facing away from
+-- the wall, the panel's back on the wall's face, full height from below the floor, end to end along the wall.
+local gWalls = 0
+for _, wall in grass:GetChildren() do
+ if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
+  gWalls += 1
+  assert(wall.CanCollide and wall.CanQuery and wall.Anchored and wall.Transparency == 0 and (wall.Size - Vector3.new(2, 14, 25)).Magnitude < 1e-3 and math.abs(wall.Position.X) == 13 and wall.Position.Y == 7, wall.Name .. " is unchanged")
+  for _, normal in {-1, 1} do
+   local face = wall.Position.X + normal * wall.Size.X / 2
+   local covered = 0
+   for i = 1, 10 do
+    local panel = gv.VineWalls:FindFirstChild(wall.Name .. (if normal == 1 then "Right" else "Left") .. i)
+    if not panel then break end
+    local lo, hi = cornerExtent(partsOf(panel))
+    assert(math.abs((if normal == 1 then lo.X else hi.X) - face) < 0.01 and math.abs(hi.X - lo.X) > 1.2, panel.Name .. " backs onto the wall face and keeps its depth")
+    assert(math.abs(lo.Y - green.VineBottom) < 0.01 and math.abs(hi.Y - green.VineHeight) < 0.01, panel.Name .. " full height from below the floor")
+    assert(lo.Z >= wall.Position.Z - wall.Size.Z / 2 - 0.01 and hi.Z <= wall.Position.Z + wall.Size.Z / 2 + 0.01, panel.Name .. " stays on its wall")
+    covered += hi.Z - lo.Z
+    -- Vines face out: the green slats stand farther from the wall than the wooden posts.
+    local slat, post = 0, 0
+    for _, p in partsOf(panel) do
+     local d = math.abs(p.Position.X - face)
+     if p.Material == Enum.Material.Slate then slat = math.max(slat, d) elseif p.Material == Enum.Material.Wood then post = math.max(post, d) end
+    end
+    assert(slat > post, panel.Name .. " turns its vines away from the wall")
+   end
+   assert(math.abs(covered - wall.Size.Z) < 0.05, wall.Name .. " vines cover it end to end on side " .. normal)
+  end
+ end
+end
+assert(gWalls == 8 and #gv.VineWalls:GetChildren() == 48, "forty-eight vine panels on eight walls")
+-- Grass floor: one flat plate over the whole walking floor, the pack's grass image tiled, the dirt images gone.
+local gFloor = gv.SuppliedFloor
+local gTex = gFloor:FindFirstChildOfClass("Texture")
+assert(gFloor:GetAttribute("SourceModelId") == green.GrassFloorModel and (gFloor.Size - Vector3.new(24, 0.04, gLen)).Magnitude < 1e-3 and (gFloor.Position - Vector3.new(0, 1.055, gMid)).Magnitude < 1e-3 and gFloor.CFrame.UpVector.Y > 0.9999, "grass floor end to end, flat")
+assert(gTex and gTex.Face == Enum.NormalId.Top and gTex.Texture == "rbxassetid://7198833394" and gTex.StudsPerTileU == green.GrassFloorTile and not gFloor:FindFirstChildOfClass("Decal"), "tiled grass")
+-- Two tiki idols at the front, one against each wall, out of the centre lane, standing on the floor.
+local idolZ = math.huge
+for _, side in {-1, 1} do
+ local idol = gv["TikiIdol_" .. side]
+ local lo, hi = cornerExtent(partsOf(idol))
+ assert(math.abs(hi.Y - lo.Y - green.TikiHeight) < 0.01 and math.abs(lo.Y - 1.08) < 0.01, idol.Name .. " stands on the floor")
+ assert(math.sign(lo.X + hi.X) == side and math.min(math.abs(lo.X), math.abs(hi.X)) >= lane and math.max(math.abs(lo.X), math.abs(hi.X)) <= 12, idol.Name .. " against its wall, lane clear")
+ assert(hi.Z <= gStart and lo.Z >= gStart - 12, idol.Name .. " is at the front")
+ idolZ = math.min(idolZ, lo.Z)
+end
+-- Tiki torches: nine per side behind the idols to the zone's end, against the walls, out of the lane, with their
+-- flame point on top for the client.
+local torchCount = {[-1] = 0, [1] = 0}
+local torchZ = -math.huge
+for _, torch in gv.TikiTorches:GetChildren() do
+ local lo, hi = cornerExtent(partsOf(torch))
+ local side = math.sign(lo.X + hi.X)
+ torchCount[side] += 1
+ assert(math.abs(hi.Y - lo.Y - green.TorchHeight) < 0.01 and math.abs(lo.Y - 1.08) < 0.01, torch.Name .. " stands on the floor")
+ assert(math.min(math.abs(lo.X), math.abs(hi.X)) >= lane and math.max(math.abs(lo.X), math.abs(hi.X)) <= 12, torch.Name .. " against its wall, lane clear")
+ assert(hi.Z < idolZ and lo.Z >= gEnd, torch.Name .. " is behind the idols, inside the zone")
+ local flame = torch:GetAttribute("FlameAt")
+ assert(typeof(flame) == "Vector3" and math.abs(flame.Y - hi.Y) < 0.01 and flame.X > lo.X and flame.X < hi.X and flame.Z > lo.Z and flame.Z < hi.Z, torch.Name .. " flame point on its bowl")
+ torchZ = math.max(torchZ, hi.Z)
+end
+assert(torchCount[-1] == green.TorchCount and torchCount[1] == green.TorchCount and green.TorchCount >= 6, "torches line both walls")
+-- Palms: every part outside the walls (so no canopy over the walkway and the sky above it open); four Big Palm
+-- Trees per side; those beside the zone stay within its length, those in front of the gate stay past the safe
+-- line, outside the gate posts and the sign, and clear of the shops and every spawn.
+local bigs, mixed, front = {[-1] = 0, [1] = 0}, 0, 0
+local shopBoxes = {}
+for _, shop in workspace.Shops:GetChildren() do
+ local slo, shi = cornerExtent(partsOf(shop))
+ table.insert(shopBoxes, {slo, shi})
+end
+local gateHalf = grass.Gate.Size.X / 2
+for _, palm in gv:GetChildren() do
+ if string.match(palm.Name, "^Palm_") then
+  local lo, hi = cornerExtent(partsOf(palm))
+  local side = math.sign(lo.X + hi.X)
+  for _, p in partsOf(palm) do
+   local plo, phi = cornerExtent({p})
+   assert(plo.X >= 13 - 1e-3 or phi.X <= -13 + 1e-3, p:GetFullName() .. " reaches over the walkway")
+  end
+  assert(math.abs(lo.Y - 0.8) < 0.01, palm.Name .. " stands on the ground")
+  if palm:GetAttribute("SourceModelId") == "94670173895645" then bigs[side] += 1 assert(hi.Y - lo.Y >= 50, palm.Name .. " is big") else mixed += 1 end
+  if lo.Z > gStart then
+   front += 1
+   assert(lo.Z >= gStart + green.PalmFrontClear - 0.01 and math.min(math.abs(lo.X), math.abs(hi.X)) > gateHalf + 1, palm.Name .. " stays off the safe line and the sign")
+   for _, b in shopBoxes do
+    assert(hi.X < b[1].X or lo.X > b[2].X or hi.Z < b[1].Z or lo.Z > b[2].Z, palm.Name .. " stands in a shop")
+   end
+  else
+   assert(lo.Z >= gEnd - 0.01 and hi.Z <= gStart + 0.01, palm.Name .. " stays beside the zone")
+  end
+  for _, spawn in workspace.Bases:GetDescendants() do
+   if spawn:IsA("SpawnLocation") then
+    local c = spawn.Position
+    local dx, dz = math.max(lo.X - c.X, 0, c.X - hi.X), math.max(lo.Z - c.Z, 0, c.Z - hi.Z)
+    assert(math.sqrt(dx * dx + dz * dz) > 30, palm.Name .. " is near a spawn")
+   end
+  end
+ end
+end
+assert(bigs[-1] == 4 and bigs[1] == 4 and mixed >= 4 and front >= 2, "four big palms per side, mixed palms among them and in front of the gate")
+assert(#grass.Scenery:GetChildren() == 0, "the palms replace the blob trees")
+-- Nothing decorative enters the centre lane at any height (sky open over the run), nothing over the walkway rises
+-- above the walls, and nothing across the alley's opening lies on the safe line (the vine panels only cover the
+-- collision walls and gate posts already standing on it; palms in front stay past it, checked above).
+for _, p in gv:GetDescendants() do
+ if p:IsA("BasePart") and p ~= gFloor then
+  local lo, hi = cornerExtent({p})
+  assert(not (hi.X > -lane and lo.X < lane and hi.Y > 1.1 and hi.Z > gEnd - 1 and lo.Z < gStart + 1), p:GetFullName() .. " enters the centre lane")
+  if hi.X > -12 and lo.X < 12 and hi.Z > gEnd and lo.Z < gStart then assert(hi.Y <= 14.01, p:GetFullName() .. " covers the walkway's sky") end
+  if not p:IsDescendantOf(gv.VineWalls) and hi.X > -13 and lo.X < 13 then assert(hi.Z < 11 or lo.Z > 13, p:GetFullName() .. " lies on the safe line") end
+ end
+end
+local safeLine = workspace.SafeLine.SafeLine
+assert((safeLine.Size - Vector3.new(120, 0.2, 2)).Magnitude < 1e-3 and safeLine.Position.Y + safeLine.Size.Y / 2 > gFloor.Position.Y + gFloor.Size.Y / 2, "the safe line shows above the grass")
+-- In the live world nothing in the walkway can be queried or collided with: an overlap query of the whole walkway
+-- finds only players' characters, and rays along it hit nothing.
+local gOverlap = OverlapParams.new()
+gOverlap.FilterDescendantsInstances = bodies
+assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, gMid), Vector3.new(23, 12.5, gLen - 0.2), gOverlap) == 0, "grassland walkway blocked")
+local gRays = RaycastParams.new()
+gRays.FilterDescendantsInstances = bodies
+for _, x in {-11.5, -lane, 0, lane, 11.5} do
+ for _, y in {1.5, 2, 4, 8, 12} do
+  local hit = workspace:Raycast(Vector3.new(x, y, gStart - 0.1), Vector3.new(0, 0, 0.2 - gLen), gRays)
+  assert(not hit, ("grassland lane ray at x=%.1f y=%.2f hits %s"):format(x, y, hit and hit.Instance:GetFullName() or ""))
+ end
+ -- The collision floor stays flat: the alley floor, its marker strips, or the lobby floor and launch pad it meets.
+ for z = gEnd + 1, gStart - 1, 2 do
+  local hit = workspace:Raycast(Vector3.new(x, 10, z), -20 * Vector3.yAxis, solid)
+  local ok = hit and (hit.Instance.Parent == workspace.Alley or hit.Instance.Parent == workspace.Lobby) and hit.Position.Y >= 0.99 and hit.Position.Y <= 1.21
+  assert(ok, ("grassland floor at x=%.1f z=%.1f is %s"):format(x, z, hit and hit.Instance:GetFullName() or "missing"))
+ end
+end
+-- Spits landing in the zone and flying beyond it: no ray or spit-sized overlap meets any decor, and (since decor is
+-- CanQuery off) no point of the arc comes within a ball's size of any decorative part's bounds.
+local gBoxes = {}
+for _, p in gv:GetDescendants() do
+ if p:IsA("BasePart") and p ~= gFloor then
+  local lo, hi = cornerExtent({p})
+  table.insert(gBoxes, {lo, hi})
+ end
+end
+local grassRays, grassLane = RaycastParams.new(), OverlapParams.new()
+grassRays.FilterType, grassLane.FilterType = Enum.RaycastFilterType.Include, Enum.RaycastFilterType.Include
+grassRays.FilterDescendantsInstances, grassLane.FilterDescendantsInstances = {gv}, {gv}
+for _, z in {gMid, gEnd - 200} do
+ local target, previous = Vector3.new(2, 1, z), spitFrom
+ for step = 1, 500 do
+  local point = LaunchMath.arcPoint(spitFrom, target, LaunchMath.apexHeight(-z), step / 500)
+  assert(not workspace:Raycast(previous, point - previous, grassRays), "grassland spit ray")
+  assert(#workspace:GetPartBoundsInRadius(point, ballSize, grassLane) == 0, "grassland spit overlap")
+  if point.Y > 1.2 then
+   for _, b in gBoxes do
+    local inside = point.X > b[1].X - ballSize and point.X < b[2].X + ballSize and point.Y > b[1].Y - ballSize and point.Y < b[2].Y + ballSize and point.Z > b[1].Z - ballSize and point.Z < b[2].Z + ballSize
+    assert(not inside, ("grassland spit arc meets decor at (%.1f, %.1f, %.1f)"):format(point.X, point.Y, point.Z))
+   end
+  end
+  previous = point
+ end
+end
+print(("Grassland: %d vine panels, %d torches, 2 tiki idols, %d palms"):format(#gv.VineWalls:GetChildren(), #gv.TikiTorches:GetChildren(), bigs[-1] + bigs[1] + mixed))
+assert(partCount == 3971, "Unexpected visual part count " .. partCount)
 print("ZoneAssetParts structural PASS: " .. partCount .. " anchored, noninteractive visual parts (" .. tunnelParts .. " in the ice tunnel)")
 return partCount
