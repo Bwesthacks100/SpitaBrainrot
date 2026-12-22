@@ -1,9 +1,7 @@
 # Current handoff
 
-Main now holds the shops (ASK-33/34, PR #2): Creator Store buildings and workers in `assets/shop-models`, workers pacing per client (`ShopWorkerIdle`) and stopping with reduced motion, in the `ShopWorkers` collision group. The Speed building's creator asks users not to re-upload it.
+Main holds the shops (PR #2) and Frozen Wasteland / Golden Kingdom (PR #3). This branch (ASK-36, PR #4) restyles Lava Canyon only: Lava Wall floor, rock wall 3108354047 rows enclosing both faces of each chase wall (non-colliding, collision walls unchanged), eight walk-through Lava Trees, and zone-only fire rebuilt from three assets (sky columns, a dense layer over the walkway, faint floor flames and embers), rated per graphics level and off with reduced motion. Tuning: `Config.ZoneDressing["Lava Canyon"]`, `Config.ZoneFire`.
 
-This branch (ASK-35, PR #3) adds Frozen Wasteland (giant and walk-through Snow trees, crystals, 3D Ice Wall pieces, floor snow and drifts, 12/24/48 snow) and Golden Kingdom (moving gold walls, walk-through coin piles, client-spun stars). Tuning: `Config.ZoneDressing`, `Config.ZoneSnow`, `Config.ZoneStars`. Crystal Caves still shows a ~600-stud Realistic snow sheet (template bug).
+Evidence: TESTS.md T-057. Audit: docs/ZONE-ASSET-AUDIT.md T-057 (all rights unverified; no creator re-upload notes).
 
-Evidence: TESTS.md ASK-33, ASK-34, T-054 to T-056. Audit: docs/ZONE-ASSET-AUDIT.md (all rights unverified).
-
-Next action: get PR #3 reviewed and merged; decide on the Speed building's re-upload request before any release. Not done: published DataStore rejoin, durable trade recovery, device checks; no publishing, purchases or access changes without approval.
+Next action: get PR #4 reviewed and merged, then ask agent_reco which zone is next. Not done: published DataStore rejoin, durable trade recovery, device checks; no publishing, purchases or access changes without approval.

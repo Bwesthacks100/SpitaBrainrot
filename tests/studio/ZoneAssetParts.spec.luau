@@ -315,7 +315,7 @@ for _, model in lavaVisuals:GetChildren() do
   assert(hi.Y - lo.Y >= 8 and hi.Y - lo.Y <= 11, model.Name .. " is medium: " .. (hi.Y - lo.Y))
   assert(lo.Y >= lavaTop - 0.1 and lo.Y < 1.5, model.Name .. " stands on the floor")
   assert(math.min(math.abs(lo.X), math.abs(hi.X)) >= lavaDressing.TreeLaneHalfWidth and lo.X * hi.X > 0, model.Name .. " reaches the centre")
-  assert(math.max(math.abs(lo.X), math.abs(hi.X)) <= 12, model.Name .. " leaves the walkway")
+  assert(math.max(math.abs(lo.X), math.abs(hi.X)) <= wallX, model.Name .. " leaves the walkway")
   assert(lo.Z >= lavaZ - lavaLen / 2 and hi.Z <= lavaZ + lavaLen / 2, model.Name .. " stays in the zone")
  end
 end

@@ -245,6 +245,25 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
   local rocks = Instance.new("Folder")
   rocks.Name = "RockWalls"
   rocks.Parent = group
+  -- A copy whose slabs all reach down to the source's lowest bottom (they differ by up to 1.7 studs), tops
+  -- unchanged, so none floats once placed. The slabs lean only a few degrees, so growing along their own Y
+  -- is close to growing straight down; done before measuring, so the fit along the alley stays exact.
+  local function groundedRock()
+   local model = cloneModel(dressing.RockWallModel)
+   if not model then return nil end
+   local centre, size = visibleBounds(model)
+   for _, p in model:GetDescendants() do
+    if p:IsA("BasePart") then
+     local r, h = p.CFrame, p.Size / 2
+     local lift = r.Y - (math.abs(r.XVector.Y) * h.X + math.abs(r.YVector.Y) * h.Y + math.abs(r.ZVector.Y) * h.Z) - (centre.Y - size.Y / 2)
+     if lift > 0 then
+      p.Size += Vector3.new(0, lift, 0)
+      p.CFrame -= r.UpVector * lift / 2
+     end
+    end
+   end
+   return model
+  end
   for _, side in {-1, 1} do
    local zLo, zHi, wallX, wallTop = math.huge, -math.huge, nil, -math.huge
    for _, wall in zoneFolder:GetChildren() do
@@ -253,7 +272,7 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
      wallX, wallTop = wall.Position.X, math.max(wallTop, wall.Position.Y + wall.Size.Y / 2)
     end
    end
-   local probe = wallX and cloneModel(dressing.RockWallModel)
+   local probe = wallX and groundedRock()
    if probe then
     local centre, size = visibleBounds(probe)
     -- The lowest slab top over the source's bottom sets the even scale.
@@ -269,7 +288,7 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
     local length = (zHi - zLo) / count
     local stretch = length / (size.X * scale)
     for i = 1, count do
-     local model = if i == 1 then probe else cloneModel(dressing.RockWallModel)
+     local model = if i == 1 then probe else groundedRock()
      if model then
       -- Model X runs along the alley (world Z), model Y stays up.
       local frame = CFrame.fromMatrix(Vector3.new(wallX, -dressing.RockSink + size.Y * scale / 2, zLo + (i - 0.5) * length), Vector3.zAxis, Vector3.yAxis)
