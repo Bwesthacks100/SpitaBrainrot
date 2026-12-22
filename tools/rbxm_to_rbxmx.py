@@ -2,6 +2,7 @@
 # Converts a binary Studio model export (.rbxm) into a cleaned XML model (.rbxmx) that holds
 # only static visual geometry. Usage:
 #   python3 tools/rbxm_to_rbxmx.py in.rbxm out.rbxmx --id <assetId> --name "<store name>" [--creator <name>]
+#                                  [--rig] [--drop-name <instance name>]...
 #   python3 tools/rbxm_to_rbxmx.py in.rbxm --dump      (print classes and properties, write nothing)
 # Kept: the classes in KEEP below (ProceduralModel -> Model, GeneratedFolder -> Folder, container
 # properties only). Every other class is dropped with all of its descendants (scripts, joints,
@@ -9,14 +10,28 @@
 # UniqueId and HistoryId are removed. Every part is forced Anchored with CanCollide, CanTouch and
 # CanQuery off. Union geometry is kept in a <SharedStrings> section. No dependencies: LZ4 is
 # decoded in pure Python; zstd chunks use Python 3.14's compression.zstd.
+# --rig (character models, e.g. shop workers) additionally keeps the classes in RIG: Motor6D, Weld,
+# Attachment, Accessory, Hat, Shirt, Pants, CharacterMesh and a Humanoid. Clothing and legacy body
+# meshes only render when the model has a Humanoid, so the Humanoid stays but is neutralised
+# (HUMANOID below): no name tag, no health bar, no state machine, no auto-rotate, no auto-scaling.
+# Animator, Camera, TouchTransmitter, WrapTarget, ValueBase objects and every script stay dropped.
+# --drop-name removes every instance with that Name (and its descendants), e.g. a seated figure that
+# the source building ships with.
 import base64, hashlib, os, struct, sys
 from xml.sax.saxutils import escape
 
 PARTS = {'Part', 'WedgePart', 'CornerWedgePart', 'MeshPart', 'UnionOperation'}
 KEEP = PARTS | {'Model', 'Folder', 'SpecialMesh', 'BlockMesh', 'CylinderMesh', 'Decal', 'Texture', 'SurfaceAppearance'}
+RIG = {'Motor6D', 'Weld', 'Attachment', 'Accessory', 'Hat', 'Shirt', 'Pants', 'CharacterMesh', 'Humanoid'}
 RENAME = {'ProceduralModel': 'Model', 'GeneratedFolder': 'Folder'}
 # Properties a renamed container keeps; everything else on it is dropped.
 CONTAINER = {'Model': {'Name', 'WorldPivotData', 'PrimaryPart'}, 'Folder': {'Name'}}
+# A kept Humanoid keeps only these properties; HUMANOID values are then forced (type, value).
+HUMANOID_KEEP = {'Name', 'RigType'}
+HUMANOID = {'DisplayDistanceType': ('token', 2), 'HealthDisplayType': ('token', 2),
+            'NameDisplayDistance': ('float', 0.0), 'HealthDisplayDistance': ('float', 0.0),
+            'BreakJointsOnDeath': ('bool', False), 'AutoRotate': ('bool', False),
+            'EvaluateStateMachine': ('bool', False), 'AutomaticScalingEnabled': ('bool', False)}
 DROP = {'Tags', 'AttributesSerialize', 'UniqueId', 'HistoryId', 'SourceAssetId', 'Capabilities', 'DefinesCapabilities'}
 FORCED = {'Anchored': True, 'CanCollide': False, 'CanTouch': False, 'CanQuery': False}
 CONTENT = {'MeshId', 'TextureID', 'TextureId', 'Texture', 'ColorMap', 'NormalMap', 'MetalnessMap', 'RoughnessMap', 'AssetId'}
@@ -32,6 +47,9 @@ CONTENT_LEGACY = {
     'SurfaceAppearance': {'ColorMapContent': 'ColorMap', 'NormalMapContent': 'NormalMap',
                           'MetalnessMapContent': 'MetalnessMap', 'RoughnessMapContent': 'RoughnessMap'},
     'UnionOperation': {'Content': 'AssetId'},
+    'Shirt': {'ShirtTemplateContent': 'ShirtTemplate'}, 'Pants': {'PantsTemplateContent': 'PantsTemplate'},
+    'CharacterMesh': {'MeshContent': 'MeshId', 'BaseTextureContent': 'BaseTextureId',
+                      'OverlayTextureContent': 'OverlayTextureId'},
 }
 
 
@@ -241,7 +259,7 @@ def prop_xml(name, kind, v, refmap, sskeys):
     return None
 
 
-def convert(data, asset_id, title, creator=None):
+def convert(data, asset_id, title, creator=None, rig=False, drop_names=()):
     insts, props, parents, order, shared, _ = parse(data)
     children = {}
     for kid in order: children.setdefault(parents[kid], []).append(kid)
@@ -250,7 +268,8 @@ def convert(data, asset_id, title, creator=None):
     def walk(ref):
         cls = insts[ref]
         out_cls = RENAME.get(cls, cls)
-        if out_cls not in KEEP:
+        named = props[ref].get('Name', (None, b''))[1]
+        if out_cls not in KEEP and not (rig and out_cls in RIG) or (named.decode('utf-8', 'replace') in drop_names):
             for d in [ref] + descendants(ref): dropped[insts[d]] = dropped.get(insts[d], 0) + 1
             return
         kept.append(ref)
@@ -278,6 +297,7 @@ def convert(data, asset_id, title, creator=None):
         parts = []
         for name, (kind, v) in sorted(props[ref].items()):
             if name in DROP or (allowed is not None and name not in allowed): continue
+            if out_cls == 'Humanoid' and name not in HUMANOID_KEEP: continue
             if out_cls in PARTS and name in FORCED: continue
             if kind == 'unsupported': unsupported.add(f'{cls}.{name}:0x{v:02x}'); continue
             if kind == 'ContentUri':
@@ -287,6 +307,8 @@ def convert(data, asset_id, title, creator=None):
             if kind == 'SharedString': used[v] = True
             x = prop_xml(name, kind, v, refmap, sskeys)
             if x: parts.append(x)
+        if out_cls == 'Humanoid':
+            parts += [f'<{t} name="{k}">{("true" if v else "false") if t == "bool" else num(v)}</{t}>' for k, (t, v) in HUMANOID.items()]
         if out_cls in PARTS:
             parts += [f'<bool name="{k}">{"true" if v else "false"}</bool>' for k, v in FORCED.items()]
         kids = ''.join(item(k) for k in children.get(ref, []) if k in keptset)
@@ -299,9 +321,12 @@ def convert(data, asset_id, title, creator=None):
     for i in sorted(used): blobs.setdefault(sskeys[i], shared[i][1])
     ss = ''.join(f'<SharedString md5="{k}">{base64.b64encode(b).decode()}</SharedString>' for k, b in blobs.items())
     by = f' by {creator}' if creator else ''
+    kind = ('Static visuals plus an inert, neutralised character rig (Humanoid, Motor6D, clothing)' if rig
+            else 'Static visuals only')
     note = (f'<!-- Source: Roblox Creator Store asset {asset_id} "{title}"{by}, inserted in an isolated Studio copy and '
-            f'exported, then cleaned by tools/rbxm_to_rbxmx.py. Static visuals only; rights and access unverified '
-            f'(docs/ZONE-ASSET-AUDIT.md). Dropped: {", ".join(f"{k} x{v}" for k, v in sorted(dropped.items())) or "nothing"}. -->')
+            f'exported, then cleaned by tools/rbxm_to_rbxmx.py{" --rig" if rig else ""}. {kind}; rights and access unverified '
+            f'(docs/ZONE-ASSET-AUDIT.md). Dropped: {", ".join(f"{k} x{v}" for k, v in sorted(dropped.items())) or "nothing"}.'
+            f'{" Dropped by name: " + ", ".join(drop_names) + "." if drop_names else ""} -->')
     xml = f'<roblox version="4">{note}{body}' + (f'<SharedStrings>{ss}</SharedStrings>' if ss else '') + '</roblox>'
     stats = {'kept': {}, 'dropped': dropped, 'unsupported': sorted(unsupported), 'shared': len(blobs)}
     for ref in kept:
@@ -321,7 +346,8 @@ def main(argv):
     if len(argv) < 2 or '--id' not in argv or '--name' not in argv:
         print(__doc__ or 'usage: rbxm_to_rbxmx.py in.rbxm out.rbxmx --id ID --name NAME [--creator C]'); return 2
     opt = lambda k: argv[argv.index(k) + 1] if k in argv else None
-    xml, stats = convert(open(argv[0], 'rb').read(), opt('--id'), opt('--name'), opt('--creator'))
+    drops = tuple(argv[i + 1] for i, a in enumerate(argv[:-1]) if a == '--drop-name')
+    xml, stats = convert(open(argv[0], 'rb').read(), opt('--id'), opt('--name'), opt('--creator'), '--rig' in argv, drops)
     os.makedirs(os.path.dirname(os.path.abspath(argv[1])), exist_ok=True)
     open(argv[1], 'w').write(xml)
     print(argv[1], len(xml), stats)

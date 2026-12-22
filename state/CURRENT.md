@@ -1,9 +1,9 @@
 # Current handoff
 
-T-054 (ASK-35): Frozen Wasteland restyled from Creator Store models, on branch `agent-office-ask-35-restyle-frozen-wasteland-zone-with`. Four 120-stud giant Snow trees (15508125361) and two large Ice Crystals stand outside; three quarter-size walk-through trees stand in the path; a Realistic snow layer covers the floor; four small crystals (132757970707421) and flat snow line both walls inside, outside a clear centre lane. 3D Ice Wall (5533397292) pieces line both faces of the chase walls; collision unchanged; nothing floats. Ice Wall (11687409605) floor. One zone-only snow emitter is recreated from 243533538: 12/24/48 per second by graphics level, off with reduced motion, and no drift along the alley. Golden Kingdom (T-055): moving gold walls, walk-through coin piles, spinning client stars. Tuning is in `Config.ZoneDressing` and `Config.ZoneSnow`. Crystal Caves still shows a ~600-stud Realistic snow sheet (template bug).
+Main now holds the shops (ASK-33/34, PR #2): Creator Store buildings and workers in `assets/shop-models`, workers pacing per client (`ShopWorkerIdle`) and stopping with reduced motion, in the `ShopWorkers` collision group. The Speed building's creator asks users not to re-upload it.
 
-Evidence: TESTS.md T-054, T-055. Place: `build/SpitABrainrot.rbxlx` (hash in T-055).
+This branch (ASK-35, PR #3) adds Frozen Wasteland (giant and walk-through Snow trees, crystals, 3D Ice Wall pieces, floor snow and drifts, 12/24/48 snow) and Golden Kingdom (moving gold walls, walk-through coin piles, client-spun stars). Tuning: `Config.ZoneDressing`, `Config.ZoneSnow`, `Config.ZoneStars`. Crystal Caves still shows a ~600-stud Realistic snow sheet (template bug).
 
-Standing cautions: no publishing, purchases or access changes without approval; trade recovery, persistence, device checks and asset rights block release.
+Evidence: TESTS.md ASK-33, ASK-34, T-054, T-055. Audit: docs/ZONE-ASSET-AUDIT.md (all rights unverified).
 
-Next action: get the PR against main reviewed and merged (link reported to Pam). Then ask agent_reco whether to apply the same Realistic snow fix to Crystal Caves.
+Next action: get PR #3 reviewed and merged; decide on the Speed building's re-upload request before any release. Not done: published DataStore rejoin, durable trade recovery, device checks; no publishing, purchases or access changes without approval.

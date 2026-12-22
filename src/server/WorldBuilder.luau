@@ -9,6 +9,7 @@ local Types = require(Shared:WaitForChild("Types"))
 local WorldData = require(Shared:WaitForChild("WorldData"))
 
 local Lighting = game:GetService("Lighting")
+local PhysicsService = game:GetService("PhysicsService")
 
 local WorldBuilder = {}
 
@@ -640,6 +641,104 @@ local function keeper(parent: Model, x: number, z: number, color: Color3)
 	piece("ElfHat", Vector3.new(1.5, 2, 1.5), CFrame.new(x, 10.3, z + 3) * CFrame.Angles(0, 0, math.rad(12)), Color3.fromRGB(52, 157, 91))
 end
 
+-- Shop buildings and workers are Creator Store models, cleaned by tools/rbxm_to_rbxmx.py into
+-- assets/shop-models and embedded as ReplicatedStorage.Assets.ShopModels.<id> (rights unverified, see
+-- docs/ZONE-ASSET-AUDIT.md). Both buildings are exported facing -X and both rigs facing +Z; the buildings are turned
+-- to face -Z (the launch lobby) like the old keepers, with the worker standing behind the counter facing the same way.
+local SHOP_CLASSES = { Model = true, Folder = true, Part = true, WedgePart = true, CornerWedgePart = true, MeshPart = true, UnionOperation = true, SpecialMesh = true, BlockMesh = true, CylinderMesh = true, Decal = true, Texture = true, SurfaceAppearance = true }
+local RIG_CLASSES = { Motor6D = true, Weld = true, Attachment = true, Accessory = true, Hat = true, Shirt = true, Pants = true, CharacterMesh = true, Humanoid = true }
+local FLOOR_TOP = 1 -- lobby floor surface
+local SHOP_YAW = -math.pi / 2
+
+-- Asset ids and idle phase only; the sizes and standing spots are tuning in Config.ShopModels.
+local SHOP_MODELS = {
+	Power = { building = "113237302623779", worker = "7315192066", phase = 0 },
+	Speed = { building = "9405571711", worker = "7907970704", phase = math.pi },
+}
+
+local function shopSource(id: string): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local library = assets and assets:FindFirstChild("ShopModels")
+	local source = library and library:FindFirstChild(id)
+	return if source and source:IsA("Model") then source else nil
+end
+
+-- The files are already cleaned; repeat the allowlist and the inert flags at runtime anyway.
+local function cleanShopModel(model: Model, rig: boolean)
+	for _, item in model:GetDescendants() do
+		if not (SHOP_CLASSES[item.ClassName] or (rig and RIG_CLASSES[item.ClassName])) then
+			item:Destroy()
+		elseif item:IsA("BasePart") then
+			item.Anchored, item.CanCollide, item.CanTouch, item.CanQuery = true, false, false, false
+		elseif item:IsA("Humanoid") then
+			item.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			item.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+			item.NameDisplayDistance, item.HealthDisplayDistance = 0, 0
+			item.AutoRotate, item.BreakJointsOnDeath = false, false
+		end
+	end
+end
+
+-- A Humanoid switches its torso collision back on after the rig enters the world (on the server and on every
+-- client), so CanCollide = false alone does not keep players out of the worker. The rig parts also join a group
+-- that never collides with the default group (players, scenery), and the flag is forced off whenever it flips.
+local WORKER_GROUP = "ShopWorkers"
+local function lockWorker(worker: Model)
+	if not PhysicsService:IsCollisionGroupRegistered(WORKER_GROUP) then
+		PhysicsService:RegisterCollisionGroup(WORKER_GROUP)
+	end
+	PhysicsService:CollisionGroupSetCollidable(WORKER_GROUP, "Default", false)
+	for _, item in worker:GetDescendants() do
+		if item:IsA("BasePart") then
+			item.CollisionGroup = WORKER_GROUP
+			item.CanCollide = false
+			item:GetPropertyChangedSignal("CanCollide"):Connect(function()
+				if item.CanCollide then
+					item.CanCollide = false
+				end
+			end)
+		end
+	end
+end
+
+-- Returns the height of the building's top (nil, placing nothing, when either model is missing from the library).
+local function placeShopModels(m: Model, d: { [string]: any }, x: number, frontZ: number): number?
+	local spec, tuning = SHOP_MODELS[d.kind], Config.ShopModels[d.kind]
+	local building, worker = shopSource(spec.building), shopSource(spec.worker)
+	if not (building and worker) then
+		warn("WorldBuilder: missing shop model for " .. d.model)
+		return nil
+	end
+	local b = building:Clone()
+	cleanShopModel(b, false)
+	b.Name = "Building"
+	b.Parent = m
+	local c0, s0 = b:GetBoundingBox()
+	local k = tuning.Width / s0.Z
+	b:ScaleTo(k)
+	local c, size = b:GetBoundingBox()
+	local rot = CFrame.Angles(0, SHOP_YAW, 0)
+	-- Depth runs along the source X axis, so it becomes world Z: the front wall sits at frontZ.
+	local target = Vector3.new(x, FLOOR_TOP + size.Y / 2, frontZ + size.X / 2)
+	b:PivotTo(CFrame.new(target) * rot * CFrame.new(-c.Position) * b:GetPivot())
+	-- The standing spot follows the same transform (scaled about the old box centre, then turned).
+	local spot = rot:VectorToWorldSpace((tuning.Spot - c0.Position) * k)
+	local floorY = FLOOR_TOP + (tuning.Spot.Y - (c0.Position.Y - s0.Y / 2)) * k
+	local w = worker:Clone()
+	cleanShopModel(w, true)
+	w.Name = "Worker"
+	w.Parent = m
+	lockWorker(w)
+	w:ScaleTo(tuning.WorkerScale)
+	local wc, wsize = w:GetBoundingBox()
+	local ground = Vector3.new(target.X + spot.X, floorY, target.Z + spot.Z)
+	-- Both rigs are exported facing +Z; turn them to face the customers at -Z.
+	w:PivotTo(CFrame.new(ground + Vector3.new(0, wsize.Y / 2, 0)) * CFrame.Angles(0, math.pi, 0) * CFrame.new(-wc.Position) * w:GetPivot())
+	w:SetAttribute("IdleBase", w:GetPivot())
+	w:SetAttribute("IdlePhase", spec.phase)
+	return FLOOR_TOP + size.Y
+end
+
 function WorldBuilder.buildShops(shops: Folder)
 	if shops:FindFirstChild("PowerShop") then
 		return
@@ -654,9 +753,20 @@ function WorldBuilder.buildShops(shops: Folder)
 		m:SetAttribute("Kind", d.kind)
 		m.Parent = shops
 		local x, z = d.x, 42
+		-- The counter and its prompt stay exactly where they were; with the model shop it is only invisible.
 		local counter = cpart(m, "Counter", Vector3.new(14, 3.5, 4), CFrame.new(x, 2.75, z - 1), d.color)
 		counter:SetAttribute("Kind", d.kind)
 		prompt(counter, "Open shop", d.title, { Kind = "Shop", Shop = d.kind })
+		local top = placeShopModels(m, d, x, z - 3)
+		if top then
+			counter.Transparency = 1
+			scenery(counter)
+			local sign = scenery(cpart(m, "Sign", Vector3.new(1, 1, 1), CFrame.new(x, top + 4, z + 3), d.color))
+			sign.Transparency = 1
+			billboard(sign, d.title, 0, 320).TextColor3 = d.color
+			continue
+		end
+		-- Fallback when the models are missing: the procedural stand and the static elf keeper.
 		local sign = cpart(m, "Sign", Vector3.new(16, 4, 0.6), CFrame.new(x, 14, z + 3), Color3.fromRGB(35, 35, 60))
 		surfaceText(sign, Enum.NormalId.Front, d.title, nil, d.color)
 		surfaceText(sign, Enum.NormalId.Back, d.title, "B", d.color)
