@@ -11,12 +11,14 @@ Requested: Big Palm Tree 94670173895645, Palm Trees 99808919561383, Tiki Face 13
 - Docs commit: audit (docs/ZONE-ASSET-AUDIT.md ASK-40), state/TESTS.md T-061, state/CURRENT.md, five Play captures in docs/screenshots/ask-40.
 - All passed on the build of f03e69b: npm test 325/325; ZoneAssetParts 3971, ShopModels 55952, eight gameplay specs 0 failures, WorldBoundary, WorldVisuals and nine client specs.
 
+- Roots: agent_reco asked for the Realistic Palm Trees' roots to go under the ground. Each kept tree now sinks `PalmRootSink` of its height (0.22 / 0.23 / 0.16). All 21 specs passed again on the new build (T-061a).
+
 ## Counts
 - Parts 2,230 added (visual parts 1,741 → 3,971). Triangles: about 207,700 more rendered from the lobby (measured), mostly palms. Lights: 0 / 4 / 6 PointLights at graphics 1 / 2 / 3, no shadows. Torch particles at most 216 / 594 / 954 alive.
 
 ## Review and next step
 - The office review (Mo) passed for b003bed. [PR #8](https://github.com/Bwesthacks100/SpitaBrainrot/pull/8) is open against main. Pam has the PR link, the build path and the SHA-256 below.
-- Wait for the merge or PR feedback. No implementation work is outstanding.
+- The roots change is pushed to PR #8; the office re-checks it, then Pam gets the new checksum. No other work outstanding.
 
 ## Open decisions
 - Floor: the Texture Pack holds several textures; its baseplate grass top was used. agent_reco can pick rock, leaves or wood instead.
@@ -28,4 +30,4 @@ npm test; python3 tools/build_place.py; open build/SpitABrainrot.rbxlx in a sepa
 ## Verified build
 `/home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-40-restyle-first-alley-zone-common/build/SpitABrainrot.rbxlx`
 
-SHA-256 `4229ae796e0d158d1d8afc560904e64746219d584ee44414bbde3b6b4b561e91` (6,814,070 bytes, identical to the tested copy build/Ask40Final.rbxlx)
+SHA-256 `0e42ff1e3f2ddf18d5b2907dfcd73851aa710ad94628c73d21d8810379f52420` (6,814,969 bytes, identical to the tested copy build/Ask40Final2.rbxlx)

@@ -566,3 +566,9 @@ Expected: big palms (4 per side) and mixed palms outside the walls with the sky 
 - Render cost from the lobby looking down the zone: 207,700 more opaque triangles and 41 more draw calls with the zone's visuals than without (client, after mesh LOD).
 - Five Play captures in `docs/screenshots/ask-40`: spawn with tutorial step 1, the entrance from the lobby (sign, safe line, palms in front, idols, lit torches), the pad with tutorial step 2 and its "HOLD, then let go" prompt, the open sky above the walkway, and an overview. The tutorial panel and prompts stay readable; no decoration hides them.
 - Not checked: physical mobile hardware, multiplayer, live DataStore, frame-time profiling.
+
+### T-061a · Palm roots buried (agent_reco) · 2026-12-22
+
+agent_reco asked for the visible roots of Realistic Palm Trees 99808919561383 to go under the ground. Measured the root flare of the three kept trees against a 1-stud ruler in a managed Studio copy (about 0.21, 0.22 and 0.15 of their height) and sank each tree by `PalmRootSink` (0.22, 0.23, 0.16 of its height). The Studio spec now expects each mixed palm's bottom at 0.8 - sink × height (and at least 0.1 for every Realistic Palm Tree); the Node test checks a sink between 0.1 and 0.3 for every kept tree.
+
+`npm test` 325/325. On a fresh build checked for the new Config first: ZoneAssetParts 3971, ShopModels 55952, eight gameplay specs 0 failures; in the scratch copy with the other specs embedded, WorldBoundary, WorldVisuals and the nine client specs passed. Captures `docs/screenshots/ask-40/6-entrance-palm-roots-buried.jpg` and `7-side-palms-roots-buried.jpg` show the trunks going straight into the lobby floor and the grass. Rebuilt place SHA-256 `0e42ff1e3f2ddf18d5b2907dfcd73851aa710ad94628c73d21d8810379f52420`, identical to the tested copy.
