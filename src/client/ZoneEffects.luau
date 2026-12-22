@@ -259,7 +259,7 @@ local function addBlackHoleFlow(effects: Folder, zone: Instance, entries)
 	p.Parent = effects
 	local e = Instance.new("ParticleEmitter")
 	e.Name = "ZoneParticle"
-	e:SetAttribute("SourceModelId", "118326031")
+	e:SetAttribute("SourceModelId", HOLE.FlowSource)
 	e.Texture = HOLE.FlowTexture
 	e.Shape = Enum.ParticleEmitterShape.Box
 	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume

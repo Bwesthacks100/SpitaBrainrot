@@ -932,11 +932,12 @@ Config.ZoneBlackHole = {
 	Distance = 220,
 	Spin = { 8, 16, 28 },
 	Flow = { 2, 6, 12 },
-	FlowTexture = "rbxassetid://290911066", -- the soft smoke puff already used by the tiki torches
+	FlowTexture = "rbxassetid://99851851", -- the soft round flake of Snow Particles (Realistic) 243533538; the smoke puff drew squares
+	FlowSource = "243533538",
 	FlowSpeed = { 30, 45 },
 	FlowLife = 8,
-	FlowSize = 3,
-	FlowTransparency = 0.8,
+	FlowSize = 1.6,
+	FlowTransparency = 0.35,
 }
 -- Zone-only snow recreated from Snow Particles (Realistic) 243533538 (client/ZoneEffects). One box over the
 -- zone; flakes spread only across the alley (SpreadAcross) and never along it, and nothing accelerates

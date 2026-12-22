@@ -937,7 +937,7 @@ local hStart, hEnd = hMid + hLen / 2, hMid - hLen / 2
 local disc, pillar = hv:FindFirstChild("BlackHole") :: BasePart, hv:FindFirstChild("BlackHolePillar") :: Part
 assert(disc and pillar and disc:GetAttribute("SourceModelId") == hCfg.BlackHoleModel, "black hole and pillar exist")
 -- The walls and floor are exactly as WorldBuilder makes them: eight (zone-length) wall blocks, 14 high, collidable.
-assert((hole.Floor.Size - Vector3.new(24, 0.04, hLen)).Magnitude < 1e-3 and hole.Floor.Position.X == 0 and hole.Floor.Position.Y == 1.02 and hole.Floor.Material == Enum.Material.Brick and not hole.Floor.CanCollide, "floor unchanged")
+assert((hole.Floor.Size - Vector3.new(24, 0.04, hLen)).Magnitude < 1e-3 and hole.Floor.Position.X == 0 and math.abs(hole.Floor.Position.Y - 1.02) < 1e-4 and hole.Floor.Material == Enum.Material.Brick and not hole.Floor.CanCollide, "floor unchanged")
 local hWalls = 0
 for _, wall in hole:GetChildren() do
  if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
