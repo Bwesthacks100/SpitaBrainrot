@@ -5,6 +5,7 @@ Requested: Lava Wall 11687402067 as the walking floor (animate only if it has a 
 
 Worktree: /home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-36-lava-canyon-zone-restyle-pr
 Branch: agent-office-ask-36-lava-canyon-zone-restyle-pr (from main ef359d0)
+PR: https://github.com/Bwesthacks100/SpitaBrainrot/pull/4 (open, reported to Pam)
 
 ## Done (commits)
 - 07786ce Six assets exported from an isolated baseplate Studio copy (no permission errors). Cleaned `assets/zone-models/11687402067.rbxmx`, `3108354047.rbxmx`, `144047304.rbxmx`. The three fire assets were read in Studio; no `.rbxmx` for them (only invisible carriers or a burner plate would remain).
@@ -12,7 +13,7 @@ Branch: agent-office-ask-36-lava-canyon-zone-restyle-pr (from main ef359d0)
 - 5728725 Studio specs (ZoneAssetParts Lava section, ZoneEffects Lava fire section).
 - 0ba22ef Rock slabs grounded in source space before fitting; trees at x = +/-7.2; audit T-057, TESTS T-057, CURRENT.md, this file.
 - b075142 Review (Mo): floor flames and embers cover the whole walkway end to end (Inset 0); spec checks against the floor's own bounds.
-- (review commit) Screenshots in `docs/screenshots/ask-36/`; audit and TESTS review-round notes; PR opened and reported to Pam.
+- 89a87b1 Screenshots in `docs/screenshots/ask-36/`; audit and TESTS review-round notes; PR opened and reported to Pam.
 
 ## Findings to know
 - Lava Wall 11687402067 is a plain CrackedLava Part with no Texture: nothing scrolls, WaterMotion is not used.
@@ -21,7 +22,7 @@ Branch: agent-office-ask-36-lava-canyon-zone-restyle-pr (from main ef359d0)
 - Dropped by choice: Realistic Fire's black smoke and fire effect's grey smoke (would darken the zone / hide the path); all sounds and lights.
 
 ## In progress
-- Review round 1 (Mo) addressed; PR open against main (see the PR link in the office thread / `gh pr view`); waiting for Mo's re-check.
+- Review round 1 (Mo) addressed; PR #4 open against main; waiting for Mo's re-check.
 
 ## Exact next step
 - Answer any further review comments; keep the PR current with main.
