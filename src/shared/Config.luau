@@ -343,37 +343,52 @@ Config.BackgroundMusic = { AssetId = "rbxassetid://1837465295", Volume = 0.4 }
 -- from the alley edge to the visible centre (negative is inside the chase path), At the fraction along the
 -- zone from its start, Yaw in degrees, and optional Height flattens the copy to at most that many studs.
 -- Anything inside the hallway stays low and outside the clear centre lane, except WalkThrough copies, which
--- stand in the path; like everything here they are noninteractive, so players walk straight through.
+-- stand in the path, and Overhang copies, whose trunks stand outside but whose canopies may hang over
+-- the walls; like everything here they are noninteractive, so players walk straight through.
 -- FloorSnow lays FloorSnowTiles tiles of that model over the walking floor, FloorSnowHeight studs deep.
 -- WallModel skins the zone's chase walls; FloorModel becomes its floor overlay.
 Config.ZoneDressing = {
 	["Frozen Wasteland"] = {
 		Standing = {
-			-- Outside the walls. Snow trees at the asset's own size (its part is 30.1 x 42.7 x 26.9 studs).
+			-- Outside the walls: four giant Snow trees, turned so their narrower side faces the hallway; the
+			-- widest, lowest branches stop at the ice walls and the canopies may hang over the walls (Overhang).
 			{
 				Id = "15508125361",
-				Size = 42.7,
+				Size = 120,
 				Side = -1,
-				Gap = 36,
-				At = 0.2,
-				Yaw = 20,
+				Gap = 35.5,
+				At = 0.25,
+				Yaw = 90,
+				Overhang = true,
 			},
 			{
 				Id = "15508125361",
-				Size = 42.7,
+				Size = 120,
+				Side = -1,
+				Gap = 35.5,
+				At = 0.75,
+				Yaw = 90,
+				Overhang = true,
+			},
+			{
+				Id = "15508125361",
+				Size = 120,
 				Side = 1,
-				Gap = 36,
-				At = 0.5,
-				Yaw = 140,
+				Gap = 35.5,
+				At = 0.25,
+				Yaw = 270,
+				Overhang = true,
 			},
 			{
 				Id = "15508125361",
-				Size = 42.7,
-				Side = -1,
-				Gap = 36,
-				At = 0.8,
-				Yaw = 250,
+				Size = 120,
+				Side = 1,
+				Gap = 35.5,
+				At = 0.75,
+				Yaw = 270,
+				Overhang = true,
 			},
+			-- Outside the walls: Ice Crystals, snow mounds, ground patches under the trees and drifts.
 			{
 				Id = "132757970707421",
 				Size = 20,
@@ -432,27 +447,35 @@ Config.ZoneDressing = {
 			},
 			{
 				Id = "16164235601",
-				Size = 28,
+				Size = 40,
 				Side = -1,
-				Gap = 36,
-				At = 0.2,
+				Gap = 35.5,
+				At = 0.25,
 				Yaw = 0,
 			},
 			{
 				Id = "16164235601",
-				Size = 28,
-				Side = 1,
-				Gap = 36,
-				At = 0.5,
+				Size = 40,
+				Side = -1,
+				Gap = 35.5,
+				At = 0.75,
 				Yaw = 30,
 			},
 			{
 				Id = "16164235601",
-				Size = 28,
-				Side = -1,
-				Gap = 36,
-				At = 0.8,
+				Size = 40,
+				Side = 1,
+				Gap = 35.5,
+				At = 0.25,
 				Yaw = 60,
+			},
+			{
+				Id = "16164235601",
+				Size = 40,
+				Side = 1,
+				Gap = 35.5,
+				At = 0.75,
+				Yaw = 90,
 			},
 			{
 				Id = "16069327423",
@@ -470,7 +493,7 @@ Config.ZoneDressing = {
 				At = 0.72,
 				Yaw = 90,
 			},
-			-- Inside the hallway: walk-through Snow trees at 1/4 of the outside size, in the walking path.
+			-- Inside the hallway: walk-through Snow trees (a quarter of the asset's 42.7 studs) in the walking path.
 			{
 				Id = "15508125361",
 				Size = 10.675,
@@ -483,8 +506,8 @@ Config.ZoneDressing = {
 			{
 				Id = "15508125361",
 				Size = 10.675,
-				Side = 1,
-				Gap = -12,
+				Side = -1,
+				Gap = -5.5,
 				At = 0.5,
 				Yaw = 160,
 				WalkThrough = true,

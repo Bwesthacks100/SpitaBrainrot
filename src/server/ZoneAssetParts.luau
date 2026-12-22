@@ -240,6 +240,7 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
   if model then
    model.Name = "Standing_" .. spec.Id .. "_" .. tostring(index)
    if spec.WalkThrough then model:SetAttribute("WalkThrough", true) end
+   if spec.Overhang then model:SetAttribute("Overhang", true) end
    model.Parent = group
    local _, raw = visibleBounds(model)
    model:ScaleTo(spec.Size / math.max(raw.X, raw.Y, raw.Z))

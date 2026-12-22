@@ -60,8 +60,9 @@ end
 -- Frozen Wasteland restyle: Snow trees, Ice Crystals, snow mounds, patches and drifts, Ice Wall
 -- (11687409605) as the floor, and ice wall (5533397292) skins on both faces of each collision wall, which
 -- keeps its size, position and collision. Inside the hallway, decorations stay low, along the walls and
--- out of the clear centre lane, except three walk-through Snow trees in the path; a low snow layer covers
--- the walking floor; nothing floats and nothing in the lane can be hit or collided with.
+-- out of the clear centre lane, except three walk-through Snow trees in the path; four giant Snow trees
+-- stand outside with canopies that may hang over the walls; a low snow layer covers the walking floor;
+-- nothing floats and nothing in the lane can be hit or collided with.
 local frozen
 for _, z in workspace.Alley.Zones:GetChildren() do if z:GetAttribute("Theme") == "Frozen Wasteland" then frozen = z end end
 local visuals = frozen.ImportedStaticVisuals
@@ -73,7 +74,7 @@ assert(visuals.SuppliedFloor:GetAttribute("SourceModelId") == "11687409605" and 
 for _, id in {"15508125361", "132757970707421", "16069327423", "16164235601", "15353654638", "11687409605", "5533397292"} do
  assert(not visuals:FindFirstChild("Asset_" .. id .. "_1") and not visuals:FindFirstChild("Asset_" .. id .. "_-1"), "the old " .. id .. " recipe copies are gone")
 end
-local inside, insideCrystals, insideTrees, insideSides = 0, 0, 0, {}
+local inside, insideCrystals, insideTrees, giantTrees, insideSides = 0, 0, 0, 0, {}
 local counts = {}
 for _, model in visuals:GetChildren() do
  local id = model:IsA("Model") and string.match(model.Name, "^Standing_(%d+)_")
@@ -81,20 +82,24 @@ for _, model in visuals:GetChildren() do
   counts[id] = (counts[id] or 0) + 1
   local _, size = model:GetBoundingBox()
   local walkThrough = model:GetAttribute("WalkThrough") == true
+  local overhang = model:GetAttribute("Overhang") == true
   if id == "15508125361" then
-   -- Outside at the asset's own 42.7-stud height; walk-through copies inside at a quarter of that.
-   local want = if walkThrough then 42.7 / 4 else 42.7
+   -- Giant 120-stud trees outside; walk-through copies inside at a quarter of the asset's 42.7 studs.
+   assert(walkThrough ~= overhang, model.Name .. " is either a hallway or a giant tree")
+   local want = if walkThrough then 42.7 / 4 else 120
    assert(math.abs(size.Y - want) < 0.5, model.Name .. " height " .. size.Y)
-   if walkThrough then insideTrees += 1 end
+   if walkThrough then insideTrees += 1 else giantTrees += 1 end
+   -- The trunk (the model's centre) of a giant tree stands well outside the walls.
+   if overhang then assert(math.abs(model:GetBoundingBox().X) >= wallX + 20, model.Name .. " trunk is too close") end
   else
-   assert(not walkThrough, model.Name .. " only Snow trees walk through")
+   assert(not walkThrough and not overhang, model.Name .. " only Snow trees walk through or overhang")
   end
   for _, p in model:GetDescendants() do
    if p:IsA("BasePart") then
     local r, h = p.CFrame, p.Size / 2
     local reachX = math.abs(r.XVector.X) * h.X + math.abs(r.YVector.X) * h.Y + math.abs(r.ZVector.X) * h.Z
     local reachY = math.abs(r.XVector.Y) * h.X + math.abs(r.YVector.Y) * h.Y + math.abs(r.ZVector.Y) * h.Z
-    if math.abs(r.X) - reachX <= wallX then
+    if not overhang and math.abs(r.X) - reachX <= wallX then
      -- Inside the hallway: clear of the centre lane and low (crystals up to 5 studs, patches flat).
      inside += 1
      if walkThrough then
@@ -113,8 +118,8 @@ for _, model in visuals:GetChildren() do
   end
  end
 end
-assert(counts["15508125361"] == 6 and counts["132757970707421"] == 6, "six trees and six crystals")
-assert(counts["15353654638"] == 5 and counts["16164235601"] == 3 and counts["16069327423"] == 8, "snow mounds, patches and drifts")
+assert(counts["15508125361"] == 7 and giantTrees == 4 and counts["132757970707421"] == 6, "four giant and three hallway trees, six crystals")
+assert(counts["15353654638"] == 5 and counts["16164235601"] == 4 and counts["16069327423"] == 8, "snow mounds, patches and drifts")
 assert(insideCrystals == 4 and insideTrees == 3 and inside >= 15 and insideSides[-1] and insideSides[1], "crystals and snow lining both walls, three walk-through trees")
 -- Floor snow: tiles of Realistic snow covering the whole walking floor, low, noninteractive (checked above).
 local snowLength = 0
@@ -174,6 +179,6 @@ for _, wall in frozen:GetChildren() do
  end
 end
 assert(walls == 6 and #visuals.WallSkins:GetChildren() == 12, "six walls skinned on both faces")
-assert(partCount == 290, "Unexpected visual part count " .. partCount)
+assert(partCount == 292, "Unexpected visual part count " .. partCount)
 print("ZoneAssetParts structural PASS: " .. partCount .. " anchored, noninteractive visual parts")
 return partCount
