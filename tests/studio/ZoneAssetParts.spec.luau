@@ -483,6 +483,61 @@ for z = caveStart - 1, caveEnd + 1, -7 do
 end
 -- The start sign stays in front of the cave mouth.
 assert(crystal.Gate.Position.Z - crystal.Gate.Size.Z / 2 >= caveStart - 1, "the sign stands at the zone start")
+-- Spits fly through the roof: a shot's flight is computed (LaunchMath.arcPoint, as clients draw it) and nothing
+-- on its path queries the world, and every cave part is CanCollide, CanQuery and CanTouch off, so the roof
+-- cannot stop, deflect or shorten one. Along the arc of a spit that crosses the roof, raycasts and
+-- spit-ball-sized overlap queries find no cave part.
+local LaunchMath = require(game.ReplicatedStorage.Shared.LaunchMath)
+local TunnelBreach = require(game.ServerScriptService.Server.TunnelBreach)
+local breachConfig = require(game.ReplicatedStorage.Shared.Config).TunnelBreach
+local spitFrom, spitTo = Vector3.new(2, 1, 0), Vector3.new(2, 1, -350)
+local spitApex = LaunchMath.apexHeight(350)
+local crossAt, crossT = TunnelBreach.crossing(spitFrom, spitTo, spitApex)
+assert(crossAt and crossT and crossT > 0 and crossT < 1 and math.abs(crossAt.Z - caveZ) < caveLen / 2, "a 350-stud spit's arc crosses the roof")
+local any = OverlapParams.new()
+any.RespectCanCollide = false
+local ballSize = require(game.ReplicatedStorage.Shared.Config).Flight.BallSize
+local last = spitFrom
+for i = 1, 400 do
+ local point = LaunchMath.arcPoint(spitFrom, spitTo, spitApex, i / 400)
+ local hit = workspace:Raycast(last, point - last)
+ assert(not (hit and hit.Instance:IsDescendantOf(tunnel)), "a spit ray meets " .. (hit and hit.Instance:GetFullName() or ""))
+ for _, part in workspace:GetPartBoundsInRadius(point, ballSize, any) do
+  assert(not part:IsDescendantOf(tunnel), "a spit overlap finds " .. part:GetFullName())
+ end
+ last = point
+end
+-- The other side of the crossing check: a spit landing before the tunnel or flying over it breaks nothing.
+assert(TunnelBreach.crossing(spitFrom, Vector3.new(2, 1, -200), LaunchMath.apexHeight(200)) == nil, "a short spit breaks no roof")
+assert(TunnelBreach.crossing(spitFrom, Vector3.new(2, 1, -900), LaunchMath.apexHeight(900)) == nil, "a long spit passes over")
+-- The hole: only roof pieces near the crossing hide (Transparency only; collision, query and touch stay off),
+-- at most MaxHoles at once (the oldest heals early), and every piece shows again when its holes heal.
+TunnelBreach.healAll()
+local roofPieces = TunnelBreach.roof()
+assert(roofPieces and #roofPieces > 0, "roof pieces")
+for _, p in roofPieces do
+ local lo = cornerExtent({p})
+ assert(lo.Y >= caveTop + cave.TunnelClearHeight - 0.01 and p:IsDescendantOf(tunnel), p:GetFullName() .. " is not roof")
+end
+local before = {}
+for _, p in partsOf(tunnel) do before[p] = p.Transparency end
+local hole = TunnelBreach.breach(crossAt, 0.5)
+assert(hole and #hole.parts > 0, "the breach opens a hole")
+for _, p in hole.parts do
+ assert(p.Transparency == 1 and table.find(roofPieces, p) and (p.Position - crossAt).Magnitude <= breachConfig.HoleRadius + p.Size.Magnitude / 2, p:GetFullName() .. " hole piece")
+ assert(not p.CanCollide and not p.CanQuery and not p.CanTouch, p:GetFullName() .. " stays noninteractive")
+end
+local holes = {hole}
+for i = 1, breachConfig.MaxHoles do
+ table.insert(holes, TunnelBreach.breach(crossAt + Vector3.new(0, 0, -30 * i), 0.5))
+end
+assert(#TunnelBreach.openHoles() == breachConfig.MaxHoles and holes[1].healed, "at most MaxHoles open; the oldest healed first")
+task.wait(0.8)
+assert(#TunnelBreach.openHoles() == 0, "holes heal")
+for _, p in partsOf(tunnel) do assert(p.Transparency == before[p], p:GetFullName() .. " did not heal") end
+for _, wall in crystal:GetChildren() do
+ if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then assert(wall.CanCollide and wall.Size.Y == 14, wall.Name .. " is unchanged") end
+end
 assert(partCount == 1404, "Unexpected visual part count " .. partCount)
 print("ZoneAssetParts structural PASS: " .. partCount .. " anchored, noninteractive visual parts (" .. tunnelParts .. " in the ice tunnel)")
 return partCount

@@ -2264,6 +2264,46 @@ test('Crystal Caves tunnel: tuning in Config, the cave model only, and hidden wa
   assert.ok(!/\["Crystal Caves"\] = \{[^}]*"16164235601"/.test(src), 'no Realistic snow sheet in Crystal Caves');
 });
 
+test('spits pass through the Crystal Caves roof: no hit detection on the spit path, the breach runs after the shot', () => {
+  // The flight is computed and drawn along LaunchMath.arcPoint; nothing on the path queries the world.
+  for (const f of ['src/server/ShotService.luau', 'src/server/ShotLogic.luau', 'src/shared/LaunchMath.luau', 'src/client/FlightController.luau', 'src/client/SpitStyle.luau'])
+    assert.ok(!/Raycast|\.Touched|GetPartsIn|GetPartBounds|Spherecast|Blockcast|Shapecast|FindPartOnRay/.test(read(f)), f + ' queries the world');
+  assert.ok(/b\.Anchored, b\.CanCollide, b\.CanQuery, b\.CanTouch = true, false, false, false/.test(read('src/client/FlightController.luau')), 'the spit ball never collides or touches');
+  // The hook comes after the result is sent, in its own thread, and only reads values.
+  const shot = read('src/server/ShotService.luau');
+  const sent = shot.indexOf('Remotes.get("ShotResult"):FireAllClients(result)');
+  const hook = shot.indexOf('task.spawn(TunnelBreach.onShot, launchOrigin, impact, distance, r.flightTime :: number)');
+  assert.ok(sent > 0 && hook > sent, 'the breach runs after the shot is sent');
+  // Visual only: the breach writes Transparency and fires the display remote; no shot, data, chase, physics or explosion.
+  const tb = read('src/server/TunnelBreach.luau');
+  assert.ok(!/ChaseService|DataService|ShotLogic|Humanoid|Velocity|ApplyImpulse|Instance\.new\("Explosion"\)|CanCollide =|CanQuery =|CanTouch =|:Destroy\(\)/.test(tb), 'the breach touches only the roof look');
+  assert.ok(/p\.Transparency = 1/.test(tb) && /p\.Transparency = original\[p\] or 0/.test(tb) && /FireAllClients\(at\)/.test(tb));
+  assert.ok(/"TunnelBreach", -- server -> clients/.test(read('src/shared/Remotes.luau')), 'display-only remote declared');
+  // Tuning: heals in 10-15 s, a small cap, rising counts per graphics level within a budget, and with reduced
+  // motion no fire, shockwave or light (the emitters that flash have Reduced 0).
+  const cfg = read('src/shared/Config.luau');
+  const start = cfg.indexOf('Config.TunnelBreach = {');
+  const block = cfg.slice(start, cfg.indexOf('\n}\n', start));
+  const num = (k) => Number(block.match(new RegExp(`\\n\\t${k} = ([\\d.]+),`))[1]);
+  assert.ok(num('HealSeconds') >= 10 && num('HealSeconds') <= 15 && num('MaxHoles') >= 1 && num('MaxHoles') <= 8 && num('HoleRadius') <= 15, 'heal time and cap');
+  assert.ok(/Source = "10248927232",/.test(block));
+  const emitters = block.split(/\n\t\t\{\n/).slice(1).map((e) => ({
+    name: e.match(/Name = "(\w+)"/)[1], counts: e.match(/Counts = \{ ([\d, ]+) \}/)[1].split(',').map(Number),
+    reduced: Number(e.match(/Reduced = (\d+),/)[1]), light: Number(e.match(/LightEmission = ([\d.]+),/)[1]) }));
+  assert.deepStrictEqual(emitters.map((e) => e.name), ['Blast', 'ShockwaveBlast', 'Shockwave', 'Smoke', 'Shrapnel']);
+  let top = 0, quiet = 0;
+  for (const e of emitters) {
+    assert.ok(e.counts.length === 3 && e.counts.every((c, i) => c >= 0 && (i === 0 || c >= e.counts[i - 1])), e.name + ': rising with graphics');
+    if (e.light > 0 || /Shockwave/.test(e.name)) assert.strictEqual(e.reduced, 0, e.name + ' flashes, so it is off with reduced motion');
+    top += e.counts[2]; quiet += e.reduced;
+  }
+  assert.ok(top <= 100 && quiet > 0 && quiet < top / 4, `burst budget ${top}, reduced ${quiet}`);
+  const fx = read('src/client/TunnelBreachFx.luau');
+  assert.ok(/if reduced then spec\.Reduced else spec\.Counts\[level\]/.test(fx) && /if not reduced and level >= 2 then/.test(fx), 'reduced motion and graphics level');
+  assert.ok(!/CameraOffset|CurrentCamera\.CFrame =|cam\.CFrame =|Sound/.test(fx), 'no shake or sound');
+  assert.ok(/TunnelBreachFx\.start\(\)/.test(read('src/client/Bootstrap.client.luau')));
+});
+
 console.log('Shop models and workers (ASK-33)');
 const SHOP = require('./shopmirror');
 const SHOP_IDS = { building: ['113237302623779', '9405571711'], worker: ['7315192066', '7907970704'] };
