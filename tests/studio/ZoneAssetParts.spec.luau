@@ -2,6 +2,7 @@
 -- Run after the world is built (live server, or WorldBuilder.build() in edit):
 -- require(game.ServerScriptService.ZoneAssetPartsSpec) -> part count, or an error naming the first failure.
 local required = {
+ ["Cloud Kingdom"] = {"9371680959", "101651862787665"},
  ["Lava Canyon"] = {"11687389472", "12656184355", "3108354047", "11687402067", "144047304"},
  ["Crystal Caves"] = {"11687409605", "5533397292", "16069327423", "108938727946471"},
  ["Frozen Wasteland"] = {"11687409605", "5533397292", "16069327423", "16164235601", "132757970707421", "15508125361", "15353654638"},
@@ -548,6 +549,62 @@ for _, p in partsOf(tunnel) do assert(p.Transparency == before[p], p:GetFullName
 for _, wall in crystal:GetChildren() do
  if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then assert(wall.CanCollide and wall.Size.Y == 14, wall.Name .. " is unchanged") end
 end
-assert(partCount == 1404, "Unexpected visual part count " .. partCount)
+-- Cloud Kingdom has two pairs of unchanged walls, eight skins and one uninterrupted brick surface.
+local cloud
+for _, zone in workspace.Alley.Zones:GetChildren() do
+ if zone:GetAttribute("Theme") == "Cloud Kingdom" then cloud = zone end
+end
+local decor = cloud.ImportedStaticVisuals
+local brick = decor.SuppliedFloor
+local length, centre = cloud.Floor.Size.Z, cloud.Floor.Position.Z
+assert(brick.Material == Enum.Material.Brick and brick.Size == cloud.Floor.Size and brick.Position == Vector3.new(0, 1.055, centre))
+assert(#decor.WallPanels:GetChildren() == 8 and length == 70)
+for i = 0, 1 do
+ for _, side in {-1, 1} do
+  local wall = cloud[("Wall%d_%d"):format(i, side)]
+  assert(wall.CanCollide and wall.CanQuery and wall.Size == Vector3.new(2, 14, length / 2))
+  assert(wall.Position == Vector3.new(side * 13, 7, centre + (0.5 - i) * length / 2))
+  for _, normal in {-1, 1} do
+   local panel = decor.WallPanels[wall.Name .. (if normal == 1 then "Right" else "Left")]
+   assert(panel.CFrame.LookVector:Dot(Vector3.xAxis * normal) > 0.999 and panel.CFrame.UpVector.Y > 0.999)
+   assert((panel.Size - Vector3.new(wall.Size.Z, 14, 0.3)).Magnitude < 0.001)
+   assert((panel.Position - wall.Position - Vector3.xAxis * normal * 1.14).Magnitude < 0.001)
+   assert(math.abs(panel.Position.X) - panel.Size.Z / 2 > 11.7, "clear centre lane")
+   local front = 0
+   for _, face in panel:GetChildren() do
+    if face.Face == Enum.NormalId.Front and face.Texture ~= "" then front += 1 end
+   end
+   assert(front == 3, "tiled front and both decals")
+  end
+ end
+end
+local lane = OverlapParams.new()
+lane.FilterDescendantsInstances = bodies
+assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, centre), Vector3.new(23, 12.5, length - 0.2), lane) == 0, "cloud walkway blocked")
+local rays = RaycastParams.new()
+rays.FilterDescendantsInstances = bodies
+for _, x in {-11.5, -6, 0, 6, 11.5} do
+ for _, y in {1.25, 2, 4, 8, 12} do
+  assert(not workspace:Raycast(Vector3.new(x, y, centre + length / 2 - 0.1), Vector3.new(0, 0, 0.2 - length), rays), "cloud lane hit")
+ end
+ for z = centre - length / 2 + 1, centre + length / 2 - 1, 2 do
+  local hit = workspace:Raycast(Vector3.new(x, 10, z), -20 * Vector3.yAxis, solid)
+  assert(hit and hit.Instance.Parent == workspace.Alley and hit.Position.Y <= 1.11 and hit.Position.Y >= 0.99, "flat collision floor")
+ end
+end
+-- Sample both a landing in the zone and a shot beyond it, filtering to the new visuals only.
+rays.FilterType, lane.FilterType = Enum.RaycastFilterType.Include, Enum.RaycastFilterType.Include
+rays.FilterDescendantsInstances, lane.FilterDescendantsInstances = {decor}, {decor}
+for _, z in {centre, centre - length} do
+ local target, previous = Vector3.new(2, 1, z), spitFrom
+ for step = 1, 500 do
+  local point = LaunchMath.arcPoint(spitFrom, target, LaunchMath.apexHeight(-z), step / 500)
+  assert(not workspace:Raycast(previous, point - previous, rays), "cloud spit ray")
+  assert(#workspace:GetPartBoundsInRadius(point, ballSize, lane) == 0, "cloud spit overlap")
+  previous = point
+ end
+ assert((previous - target).Magnitude < 0.001)
+end
+assert(partCount == 1413, "Unexpected visual part count " .. partCount)
 print("ZoneAssetParts structural PASS: " .. partCount .. " anchored, noninteractive visual parts (" .. tunnelParts .. " in the ice tunnel)")
 return partCount

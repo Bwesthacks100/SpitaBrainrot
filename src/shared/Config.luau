@@ -372,6 +372,10 @@ Config.BackgroundMusic = { AssetId = "rbxassetid://1837465295", Volume = 0.4 }
 -- FloorSnow lays FloorSnowTiles tiles of that model over the walking floor, FloorSnowHeight studs deep.
 -- WallModel skins the zone's chase walls; FloorModel becomes its floor overlay.
 Config.ZoneDressing = {
+	["Cloud Kingdom"] = {
+		PanelModel = "9371680959",
+		FloorModel = "101651862787665",
+	},
 	["Frozen Wasteland"] = {
 		Standing = {
 			-- Outside the walls: four giant Snow trees, turned so their narrower side faces the hallway; the
