@@ -14,8 +14,9 @@ Requested: Big Palm Tree 94670173895645, Palm Trees 99808919561383, Tiki Face 13
 ## Counts
 - Parts 2,230 added (visual parts 1,741 → 3,971). Triangles: about 207,700 more rendered from the lobby (measured), mostly palms. Lights: 0 / 4 / 6 PointLights at graphics 1 / 2 / 3, no shadows. Torch particles at most 216 / 594 / 954 alive.
 
-## Next step
-- Wait for the office review of the READY_FOR_REVIEW commit, then push, open PR #8 against main, and report to Pam with the PR link, build path and SHA-256.
+## Review and next step
+- The office review (Mo) passed for b003bed. [PR #8](https://github.com/Bwesthacks100/SpitaBrainrot/pull/8) is open against main. Pam has the PR link, the build path and the SHA-256 below.
+- Wait for the merge or PR feedback. No implementation work is outstanding.
 
 ## Open decisions
 - Floor: the Texture Pack holds several textures; its baseplate grass top was used. agent_reco can pick rock, leaves or wood instead.
