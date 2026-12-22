@@ -41,7 +41,8 @@ end
 for _, zone in Config.Zones do assert(themes[zone.Theme], zone.Theme) end
 for _, name in { "PowerShop", "SpeedShop" } do
 	local shop = workspace.Shops:FindFirstChild(name)
-	assert(shop and shop.Torso:GetAttribute("Elf") and shop:FindFirstChild("ElfEar-1") and shop:FindFirstChild("ElfEar1") and shop:FindFirstChild("ElfHat"), name)
+	-- Creator Store building and worker (ShopModels.spec checks them in depth); the elf keeper is only the fallback.
+	assert(shop and shop:FindFirstChild("Building") and shop:FindFirstChild("Worker"), name)
 	assert(shop.Counter:FindFirstChildOfClass("ProximityPrompt"), name .. " prompt")
 end
 print(("WorldVisuals structural PASS: %d fence pieces, %d themes, 2 shops"):format(count, #Config.Zones))
