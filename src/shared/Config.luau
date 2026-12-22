@@ -878,8 +878,9 @@ Config.ZoneDressing = {
 	-- block (its PointLight is dropped), covers the whole walking floor (a thin overlay over the real floor, like
 	-- SuppliedFloor) and both faces and the top of every chase wall, full height from the ground, LightDepth
 	-- (the published 0.59) thick. LightFloorColor / LightWallColor tint the Neon (published 237, 234, 234): checked in
-	-- Play, Neon at 160 or more clips to flat white (the walls lose their edges and the stars vanish) and 140 turns
-	-- lavender, so the walls sit at 152 (bright white) and the floor a shade lower (145) so the path's edge shows.
+	-- Play under the normal sky, Neon at about 136 or more clips to flat white (the walls lose their edges and the
+	-- stars vanish) and 120 turns light grey, so the walls sit at 130 (bright white, not clipped) and the floor a
+	-- shade lower (124) so the path's edge shows. World events that tint the screen make it a little darker.
 	-- Three Celestial Circles 137388531247424 lie flat on the walkway, spread evenly along the zone, their
 	-- underside CircleLift studs over the floor overlay's top (1.075). CircleSize is the published part size
 	-- (the drawing in X-Y, Z the thickness); each copy scales evenly to CircleDiameter. All of it is anchored with
@@ -888,8 +889,8 @@ Config.ZoneDressing = {
 	["Celestial Realm"] = {
 		LightModel = "1211457946",
 		LightDepth = 0.59,
-		LightFloorColor = Color3.fromRGB(145, 145, 150),
-		LightWallColor = Color3.fromRGB(152, 152, 155),
+		LightFloorColor = Color3.fromRGB(124, 124, 129),
+		LightWallColor = Color3.fromRGB(130, 130, 133),
 		CircleModel = "137388531247424",
 		CircleSize = Vector3.new(50.067, 50.080, 0.356),
 		CircleCount = 3,
