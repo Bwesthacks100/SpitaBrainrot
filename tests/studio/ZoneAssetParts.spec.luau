@@ -7,7 +7,7 @@ local required = {
  ["Lava Canyon"] = {"11687389472", "12656184355", "3108354047", "11687402067", "144047304"},
  ["Crystal Caves"] = {"11687409605", "5533397292", "16069327423", "108938727946471"},
  ["Frozen Wasteland"] = {"11687409605", "5533397292", "16069327423", "16164235601", "132757970707421", "15508125361", "15353654638"},
- ["Black Hole"] = {"101651862787665"},
+ ["Black Hole"] = {"101651862787665", "118326031"},
  ["Outer Space"] = {"105836608538550", "11399290832"},
  ["Golden Kingdom"] = {"8654579793", "3049278531"},
  ["Celestial Realm"] = {"1211457946", "137388531247424"},
@@ -922,6 +922,97 @@ for _, z in {gMid, gEnd - 200} do
  end
 end
 print(("Grassland: %d vine panels, %d torches, 2 tiki idols, %d palms"):format(#gv.VineWalls:GetChildren(), #gv.TikiTorches:GetChildren(), bigs[-1] + bigs[1] + mixed))
-assert(partCount == 3971, "Unexpected visual part count " .. partCount)
+-- Black Hole (the tenth zone, Cosmic): a swirl disc lying flat in the middle of the walkway and a grey see-through
+-- pillar of the same diameter straight up from it. Both are anchored and invisible to every query, so players walk
+-- and run through them, rays and overlap queries pass them by, and spits fly through unchanged; the walls and the
+-- floor are untouched.
+local hole
+for _, zone in workspace.Alley.Zones:GetChildren() do
+ if zone:GetAttribute("Theme") == "Black Hole" then hole = zone end
+end
+local hCfg = gCfg.ZoneDressing["Black Hole"]
+local hv = hole.ImportedStaticVisuals
+local hLen, hMid = hole.Floor.Size.Z, hole.Floor.Position.Z
+local hStart, hEnd = hMid + hLen / 2, hMid - hLen / 2
+local disc, pillar = hv:FindFirstChild("BlackHole") :: BasePart, hv:FindFirstChild("BlackHolePillar") :: Part
+assert(disc and pillar and disc:GetAttribute("SourceModelId") == hCfg.BlackHoleModel, "black hole and pillar exist")
+-- The walls and floor are exactly as WorldBuilder makes them: eight (zone-length) wall blocks, 14 high, collidable.
+assert((hole.Floor.Size - Vector3.new(24, 0.04, hLen)).Magnitude < 1e-3 and hole.Floor.Position.X == 0 and hole.Floor.Position.Y == 1.02 and hole.Floor.Material == Enum.Material.Brick and not hole.Floor.CanCollide, "floor unchanged")
+local hWalls = 0
+for _, wall in hole:GetChildren() do
+ if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
+  hWalls += 1
+  assert(wall.CanCollide and wall.CanQuery and wall.Anchored and wall.Transparency == 0 and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == 13 and wall.Position.Y == 7 and wall.Material == Enum.Material.Brick, wall.Name .. " is unchanged")
+ end
+end
+assert(hWalls >= 2 and #hv:GetChildren() == 2 and not hv:FindFirstChild("SuppliedFloor") and not hv:FindFirstChild("WallPanels") and not hv:FindFirstChild("WallSkins"), "no wall or floor changes, only the two new parts")
+-- The disc: dead centre both ways, flat, thin, just over the floor (the floor's top is 1.04), the swirl on its top.
+local disc2 = disc.Size
+assert(math.abs(disc.Position.X) < 1e-3 and math.abs(disc.Position.Z - hMid) < 1e-3, "black hole is in the middle of the zone and the walkway")
+assert(disc.CFrame.UpVector.Y > 0.99999 and disc.CFrame.RightVector.Y == 0 and disc2.Y <= 0.2001 and math.abs(disc2.X - hCfg.BlackHoleDiameter) < 1e-3 and math.abs(disc2.Z - hCfg.BlackHoleDiameter) < 1e-3, "black hole is flat, thin and round")
+assert(disc.Position.Y - disc2.Y / 2 >= 1.04 and disc.Position.Y - disc2.Y / 2 <= 1.15 and disc.Position.Y + disc2.Y / 2 < 1.4, "black hole lies flat just above the floor, nothing to trip on")
+local swirl = disc:FindFirstChildOfClass("Decal")
+assert(swirl and swirl.Face == Enum.NormalId.Top and swirl.Texture == "rbxassetid://43997508" and swirl.Transparency == 0 and disc.Transparency == 1, "the swirl shows on its top face")
+-- The pillar: upright, directly over the disc, the same diameter, starting on the disc and running to the sky,
+-- grey and see-through.
+assert(pillar.Shape == Enum.PartType.Cylinder and math.abs(pillar.CFrame.RightVector.Y) > 0.99999, "pillar is an upright cylinder")
+assert(math.abs(pillar.Position.X - disc.Position.X) < 1e-3 and math.abs(pillar.Position.Z - disc.Position.Z) < 1e-3, "pillar is directly above the black hole")
+assert(math.abs(pillar.Size.Y - disc2.X) < 1e-3 and math.abs(pillar.Size.Z - disc2.X) < 1e-3, "pillar has the black hole's diameter")
+assert(pillar.Size.X == hCfg.PillarHeight and pillar.Size.X >= 1000 and math.abs(pillar.Position.Y - pillar.Size.X / 2 - (disc.Position.Y + disc2.Y / 2)) < 1e-3, "pillar starts on the black hole and runs far up")
+local greyR, greyG, greyB = pillar.Color.R, pillar.Color.G, pillar.Color.B
+assert(math.abs(greyR - greyG) < 0.05 and math.abs(greyG - greyB) < 0.05 and greyR > 0.3 and greyR < 0.8, "pillar is grey")
+assert(pillar.Transparency >= 0.7 and pillar.Transparency < 1 and pillar.Material == hCfg.PillarMaterial, "pillar is translucent")
+assert(not pillar.CastShadow and not disc.CastShadow, "no shadows")
+-- Nothing else in the zone's added parts reaches the centre but those two, and none rise from the floor outside
+-- the pillar's footprint (a square the pillar's diameter around the middle of the walkway).
+for _, p in hv:GetDescendants() do
+ if p:IsA("BasePart") then assert(p == disc or p == pillar, p:GetFullName() .. " is not part of the black hole") end
+end
+-- In the live world nothing here can be queried or collided with: the overlap query of the whole walkway, from
+-- the floor to above the walls, finds nothing; so does one around the whole pillar to its top; rays lengthwise and
+-- across, at foot, waist and head height and at the disc's own height, pass straight through; and the floor under
+-- the black hole is still the plain alley floor.
+local hOverlap = OverlapParams.new()
+hOverlap.FilterDescendantsInstances = bodies
+assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, hMid), Vector3.new(23, 12.5, hLen - 0.2), hOverlap) == 0, "black hole walkway blocked")
+assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 1 + pillar.Size.X / 2, hMid), Vector3.new(disc2.X + 2, pillar.Size.X, disc2.Z + 2), hOverlap) == 0, "black hole pillar column is queryable")
+local hRays = RaycastParams.new()
+hRays.FilterDescendantsInstances = bodies
+for _, y in {1.15, 1.2, 1.3, 2, 3, 5, 8, 12, 50, 300, 1400} do
+ for _, x in {-11.5, -3, 0, 3, 11.5} do
+  local hit = workspace:Raycast(Vector3.new(x, y, hStart - 0.1), Vector3.new(0, 0, 0.2 - hLen), hRays)
+  assert(not hit, ("black hole lengthwise ray at x=%.1f y=%.2f hits %s"):format(x, y, hit and hit.Instance:GetFullName() or ""))
+ end
+ for _, dz in {-3, 0, 3} do
+  local hit = workspace:Raycast(Vector3.new(-11.5, y, hMid + dz), Vector3.new(23, 0, 0), hRays)
+  assert(not hit, ("black hole crosswise ray at y=%.2f dz=%d hits %s"):format(y, dz, hit and hit.Instance:GetFullName() or ""))
+ end
+end
+for _, x in {-4, 0, 4} do
+ local down = workspace:Raycast(Vector3.new(x, 10, hMid), -20 * Vector3.yAxis, solid)
+ assert(down and down.Instance == workspace.Alley.Floor and math.abs(down.Position.Y - 1) < 0.01, "the floor under the black hole is the alley floor")
+end
+local upward = workspace:Raycast(Vector3.new(0, 1.05, hMid), Vector3.new(0, 2000, 0), hRays)
+assert(not upward, "a ray straight up through the pillar finds nothing")
+-- Spits fly through the pillar unchanged: the flight is LaunchMath's (nothing here feeds it), the arcs of spits
+-- landing at the middle of the zone and beyond it run through the pillar's volume, and along them rays and
+-- ball-sized overlaps (including those filtered to the black hole's own parts) find nothing.
+local holeRays, holeLane = RaycastParams.new(), OverlapParams.new()
+holeRays.FilterType, holeLane.FilterType = Enum.RaycastFilterType.Include, Enum.RaycastFilterType.Include
+holeRays.FilterDescendantsInstances, holeLane.FilterDescendantsInstances = {hv}, {hv}
+local crossed = 0
+for _, z in {hMid, hEnd - 200} do
+ local target, previous = Vector3.new(2, 1, z), spitFrom
+ for step = 1, 500 do
+  local point = LaunchMath.arcPoint(spitFrom, target, LaunchMath.apexHeight(-z), step / 500)
+  assert(not workspace:Raycast(previous, point - previous, holeRays), "black hole spit ray")
+  assert(#workspace:GetPartBoundsInRadius(point, ballSize, holeLane) == 0, "black hole spit overlap")
+  if point.Y > 1.4 and math.abs(point.X - pillar.Position.X) < disc2.X / 2 and math.abs(point.Z - pillar.Position.Z) < disc2.X / 2 - ballSize then crossed += 1 end
+  previous = point
+ end
+end
+assert(crossed > 0, "a spit lands in and flies through the pillar's column")
+print("Black Hole: disc " .. tostring(disc2) .. " at the middle, pillar " .. pillar.Size.X .. " studs, " .. crossed .. " spit samples inside the pillar")
+assert(partCount == 3973, "Unexpected visual part count " .. partCount)
 print("ZoneAssetParts structural PASS: " .. partCount .. " anchored, noninteractive visual parts (" .. tunnelParts .. " in the ice tunnel)")
 return partCount
