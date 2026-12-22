@@ -1,39 +1,38 @@
-# ASK-36 status (2026-12-21)
+# ASK-37 status (2026-12-21)
 
-Task: restyle the Lava Canyon zone of the alley with Creator Store models, for agent_reco (PR #4). One zone only.
-Requested: Lava Wall 11687402067 as the walking floor (animate only if it has a moving texture); rock wall 3108354047 as 3D rock on all Lava Canyon walls (both faces, model's own depth ratio, non-colliding, clear centre lane); fire 10383034781 as tall sky columns above the walls; Realistic Fire 8615444063 dense above the walkway; fire effect 6888930318 over the whole walkway at low opacity; 8 walk-through Lava Trees 144047304 either side of a clear centre lane. Fire recreated with our own zone-only emitters, scaled by graphics level, off with reduced motion.
+Task: restyle the Crystal Caves zone of the alley for agent_reco (PR #5). Duplicate Ice Cave Entrance 108938727946471 and overlap the copies along the whole Crystal Caves walking zone, so the hallway becomes one continuous ice cave tunnel: walls and roof enclosed, only the walkway open. Walkway unobstructed, every decorative part non-interactive, collision walls unchanged. Check the camera, sign, lighting and performance. Report the oversized snow sheet to Pam instead of changing it. One zone only.
 
-Worktree: /home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-36-lava-canyon-zone-restyle-pr
-Branch: agent-office-ask-36-lava-canyon-zone-restyle-pr (from main ef359d0)
-PR: https://github.com/Bwesthacks100/SpitaBrainrot/pull/4 (open, reported to Pam)
+Worktree: /home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-37-crystal-caves-ice-tunnel-restyle-pr
+Branch: agent-office-ask-37-crystal-caves-ice-tunnel-restyle-pr (from main 8ddf95a)
+PR: not opened yet (waiting for the office's review pass)
 
 ## Done (commits)
-- 07786ce Six assets exported from an isolated baseplate Studio copy (no permission errors). Cleaned `assets/zone-models/11687402067.rbxmx`, `3108354047.rbxmx`, `144047304.rbxmx`. The three fire assets were read in Studio; no `.rbxmx` for them (only invisible carriers or a burner plate would remain).
-- cae2b41 `Config.ZoneDressing["Lava Canyon"]` (FloorModel, RockWallModel, 8 trees), `Config.ZoneFire` (5 emitters), `ZoneAssetParts` rock rows, `ZoneEffects` fire boxes; old Lava generic emitters, recipe floor and floating 3108354047 copies removed. Node fire test.
-- 5728725 Studio specs (ZoneAssetParts Lava section, ZoneEffects Lava fire section).
-- 0ba22ef Rock slabs grounded in source space before fitting; trees at x = +/-7.2; audit T-057, TESTS T-057, CURRENT.md, this file.
-- b075142 Review (Mo): floor flames and embers cover the whole walkway end to end (Inset 0); spec checks against the floor's own bounds.
-- 89a87b1 Screenshots in `docs/screenshots/ask-36/`; audit and TESTS review-round notes; PR opened and reported to Pam.
+- 1db96c6 Tunnel code: `Config.ZoneDressing["Crystal Caves"]` (TunnelModel ...), the `IceTunnel` builder in `src/server/ZoneAssetParts.luau`; the two outside copies (`fullModels`) removed; the Node test knows `TunnelModel`.
+- 8dc63f7 Copies spaced on the stretch the walls and roof share (corner-exact for wedges); inset 0; `TunnelHidesWalls`.
+- 5f9231f Studio spec section (coverage rays against a queryable copy, walkway bounds and rays, live overlap query, unchanged walls, sign); part count 1402.
+- 0105bc7 `docs/screenshots/ask-37/` 1-entrance-sign, 2-inside-tunnel, 3-zone-end, 4-overview, 5-snow-sheet-hidden-locally.
+- Audit T-058, TESTS T-058, CURRENT.md, this file.
 
 ## Findings to know
-- Lava Wall 11687402067 is a plain CrackedLava Part with no Texture: nothing scrolls, WaterMotion is not used.
-- Rock wall rows: scale 0.996 (own depth ratio), stretched 0.93 along the row only, 2 per side, rock from y -0.5 to 14.2-17.5, |x| 9.18 to 16.82 (2.8 studs into the hallway, lane |x| < 8 clear).
-- Fire budget: 63 / 164 / 316 particles/s at graphics 1/2/3; at most 151 / 438 / 816 alive. All off with reduced motion.
-- Dropped by choice: Realistic Fire's black smoke and fire effect's grey smoke (would darken the zone / hide the path); all sounds and lights.
+- Model: 68 parts and 3,308 triangles. CaveFloor, CavernBack and EntranceIceRubble are dropped, leaving 60 parts and 3,152 triangles per copy. 11 copies make 660 parts and about 34.7k triangles.
+- Scale 3.478 (the flush inner wall face, 3.45 source studs, lands at |x| = 12). Overlap is 21 % of the shared wall/roof length. The tunnel runs from 1.5 studs behind the sign to 1.5 studs before the zone end.
+- The lofts' rendered inner faces slope back to |x| ≈ 13.9, but their Hull collision is flat, so raycasts don't see the slope. Opaque walls showed as purple panels, so the walls now have Transparency 1 only.
+- Camera: fine at normal zooms, and the roof never pushes the camera in. Zoomed far out (camera above about 25 studs) it shows the roof top instead of the player.
+- The pale floor with dark blotches inside the tunnel is the Realistic snow sheet 16164235601 (recipe copies at x = ±30, mesh without InitialSize). Reported to Pam, not changed.
 
 ## In progress
-- Review round 1 (Mo) addressed; PR #4 open against main; waiting for Mo's re-check.
+- Nothing. Waiting for the office's review, then push the PR.
 
 ## Exact next step
-- Answer any further review comments; keep the PR current with main.
+- After the review passes: open PR #5 against main, print the URL, and report it to Pam with the built file's path and checksum.
 
 ## Open decisions (agent_reco)
-- Floor flames are deliberately faint (at most 15 % opaque); raise by lowering `Transparency` of FloorFire in `Config.ZoneFire`.
-- The floating recipe copies of the other two rock walls (11687389472, 12656184355) at y = 23 outside the walls were left in place; remove them if unwanted.
+- Invisible collision walls (`TunnelHidesWalls = true`, the default). Alternatives: show them (purple panels between the ice), or push the ice up to 1.9 studs into the walkway.
+- Zoomed-out camera above the roof: accept it, or add a follow-up (fade the roof for the local camera, or cap zoom in this zone).
+- The snow sheet: Pam/agent_reco to decide.
 
 ## How to test
 - `npm test` (318 passed).
-- `python3 tools/build_place.py`, open `build/SpitABrainrot.rbxlx` in a separate Studio copy, Play. Server: `require(game.ServerScriptService.ZoneAssetPartsSpec)` -> 878; `ShopModelsSpec` -> 55952; `require(game.ServerScriptService.<Chase|Launch|Economy|Interface|Progression|Social|Events|Store>Spec)()` -> 0 each. Client: paste `tests/studio/ZoneEffects.spec.luau`, `WaterMotion.spec.luau`, `ShopIdle.spec.luau` into eval_client_runtime (task.spawn, poll a _G result).
-- Place SHA-256: dbcfc6de7ce4adfa4cda2577bb574e6751b85778b4dafbfd52b2ea3b987e68d6 (`build/SpitABrainrot.rbxlx`).
-- Screenshots: `docs/screenshots/ask-36/` (1-hallway, 2-zone-end, 3-sky-fire, 4-overview).
+- `python3 tools/build_place.py`, open a copy of `build/SpitABrainrot.rbxlx` in a separate Studio, Play. Server: `require(game.ServerScriptService.ZoneAssetPartsSpec)` -> 1402; `ShopModelsSpec` -> 55952; `require(game.ServerScriptService.<Chase|Launch|Economy|Interface|Progression|Social|Events|Store>Spec)()` -> 0 each. Client: paste `tests/studio/ZoneEffects.spec.luau`, `WaterMotion.spec.luau` and `ShopIdle.spec.luau` into eval_client_runtime.
+- Place SHA-256: 220c0abac94135792011882e402b3609556d4f1f130f032ac8217999b209e2f9 (`build/SpitABrainrot.rbxlx`).
 - Nothing published, uploaded or bought; no access changes.
