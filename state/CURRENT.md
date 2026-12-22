@@ -4,4 +4,4 @@ Main aeb8c57 includes the shops and the Frozen Wasteland, Golden Kingdom, Lava C
 
 Tuning lives in `Config.ZoneDressing["Cloud Kingdom"]` and `Config.ZoneLightning`. See `state/TESTS.md` T-059, the seven Play captures (6 and 7 show corrected fog) in `docs/screenshots/ask-38`, and the ASK-38 asset audit in `docs/ZONE-ASSET-AUDIT.md`. Rights remain unverified, particularly the fog texture.
 
-Await office review before the final push and PR against main. Give Pam the PR URL, local build path and SHA-256. No publication, upload, purchase or access changes.
+Wren approved the office re-check at `8b08eba`. [PR #6](https://github.com/Bwesthacks100/SpitaBrainrot/pull/6) is open against main. Pam received the link, local build path and checksum. No publication, upload, purchase or access changes.

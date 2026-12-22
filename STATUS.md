@@ -11,8 +11,10 @@ Task for agent_reco on agent-office-ask-38-pr-6-restyle-cloud-kingdom-lightning 
 - 02b7881 Pushed the reviewed commits and the fog fix together. All 21 Studio specs passed on the rebuilt copy, including eight gameplay specs. Shared and browser-checked captures 6 and 7. See state/TESTS.md T-059 re-check.
 - No permission errors. Store titles for lightning reversed in brief, following numeric IDs. Fog explicitly uses someone else's texture. Rights unverified.
 
-## In progress and next step
-Awaiting Wren’s re-check. After approval push HEAD, open the Cloud Kingdom PR against main with the required office footer and report the URL, path and SHA-256 to Pam.
+## Review and next step
+- 8b08eba Added fresh Play evidence. Wren approved the office re-check and the reviewed commit was pushed.
+- [PR #6](https://github.com/Bwesthacks100/SpitaBrainrot/pull/6) is open against main. Pam received the PR link, full build path and SHA-256.
+- Await merge or further PR feedback. No implementation work outstanding.
 
 ## Decisions
 No pending decisions. Use IDs as supplied, reduced motion disables lightning and keeps static mist.
