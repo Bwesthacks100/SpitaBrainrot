@@ -14,6 +14,7 @@ PR: https://github.com/Bwesthacks100/SpitaBrainrot/pull/3 (open, reported to Pam
 - 3515a0d / f68b094 Review fixes: snow spreads only across the alley (SpreadAngle (0, 50), no acceleration/drag/wind) so it cannot drift into the next zone, with Node and Studio regressions; tuning moved to `Config.ZoneDressing` and `Config.ZoneSnow`; CURRENT.md condensed.
 - f6a4a6e Config standing entries one `Key = value,` per line.
 - 32fc079 agent_reco Play-test fixes: skins on both faces of each wall, floating recipe copies removed, Ice props grounded, small crystals and snow lining inside outside a 16-stud centre lane; spec checks lane, heights, rays, skins (290 parts).
+- 2a56c29 Merged main (PR #2 shops) into this branch; four append-at-end conflicts resolved keeping both sides, fresh CURRENT.md; all Node, server and client specs (zone and shop) pass on the merged build.
 - 39de4b8 / a1fc34d / a772587 Golden Kingdom coins (ten walk-through piles of 25638529, seeded, inset from zone ends) and 20 client-side spinning stars (13600935004); specs extended (478 parts, star motion gating).
 - 39e0a65 Golden Kingdom: moving gold shells over both chase walls (floor's source part 3049278531, texture on both faces), WaterMotion scrolls them; specs extended (298 parts).
 - 618abf8 Snow rate tripled to 12/24/48 per second by graphics level; ZoneEffects spec and Node test updated.
@@ -27,10 +28,10 @@ PR: https://github.com/Bwesthacks100/SpitaBrainrot/pull/3 (open, reported to Pam
 - The snow names agent_reco listed are separate assets (16069327423, 15508125361, 16164235601, 15353654638), not in 11687409605. At agent_reco's follow-up the three snow assets were added on top of the floor and outside the walls.
 
 ## In progress
-- Waiting for PR #2 (shops) to merge; main is still 8921102. Pam will ping. Trial merge conflicts in docs/ZONE-ASSET-AUDIT.md, state/CURRENT.md, state/TESTS.md and tests/node/run.js (append-at-end); WorldBuilder.luau and Config.luau merge cleanly.
+- PR #2 is merged into main; main is merged into this branch (2a56c29), so PR #3 should now merge cleanly. Waiting for agent_reco to review and merge PR #3.
 
 ## Exact next step
-- After PR #2 merges, as agreed with Pam: `git fetch origin && git merge origin/main` into this branch (no force push). Keep both sides in the four conflicted files and write a fresh <200-word CURRENT.md handoff covering both. Re-run `npm test` and the Studio specs (both the zone and shop specs), rebuild `build/SpitABrainrot.rbxlx`, push, and report the new path and SHA-256 to Pam.
+- Answer any review comments on PR #3 and keep it current with main. After merge, ask agent_reco whether Crystal Caves should get the same Realistic snow fix, and which zone is next.
 
 ## Open decisions (agent_reco)
 - Tree size: giant outside trees 120 studs, hallway trees 10.675; change `Size` in `Config.ZoneDressing` if wanted. A cone-shaped tree cannot roof the hallway without filling it at running height; the giants frame the sky instead.
@@ -38,8 +39,8 @@ PR: https://github.com/Bwesthacks100/SpitaBrainrot/pull/3 (open, reported to Pam
 - Ground around the zone is grass apart from the snow patches; a full snow ground would be new work.
 
 ## How to test
-- `npm test` (expect 311 passed).
-- `python3 tools/build_place.py`, open `build/SpitABrainrot.rbxlx` in a separate Studio copy, start Play. Server: `require(game.ServerScriptService.ZoneAssetPartsSpec)` -> 478; `require(game.ServerScriptService.<Chase|Launch|Economy|Interface|Progression|Social|Events|Store>Spec)()` -> 0 each. Client: paste `tests/studio/ZoneEffects.spec.luau` and `tests/studio/WaterMotion.spec.luau` into eval_client_runtime (wrap in task.spawn and poll a _G result; they wait).
-- Latest place SHA-256: 2170d1bfa89c179264c2d175c741863a0342141b48457e807a1cf31b69327291.
+- `npm test` (expect 317 passed).
+- `python3 tools/build_place.py`, open `build/SpitABrainrot.rbxlx` in a separate Studio copy, start Play. Server: `require(game.ServerScriptService.ZoneAssetPartsSpec)` -> 478; `ShopModelsSpec` -> check count; `require(game.ServerScriptService.<Chase|Launch|Economy|Interface|Progression|Social|Events|Store>Spec)()` -> 0 each. Client: paste `tests/studio/ZoneEffects.spec.luau`, `tests/studio/WaterMotion.spec.luau` and `tests/studio/ShopIdle.spec.luau` (stand near the shops) into eval_client_runtime (wrap in task.spawn and poll a _G result; they wait).
+- Latest place SHA-256: 2db8c500aac8a1351410e01ea780eaed7af128cac424a80a8de797bbcbb7f204.
 - Gotcha: if a Studio launch of build/SpitABrainrot.rbxlx shows old code (no Config.ZoneDressing), Studio opened a recovered autosave; build to another name (`python3 tools/build_place.py build/Check.rbxlx`) and launch that.
 - Nothing published, uploaded or bought; no access changes.
