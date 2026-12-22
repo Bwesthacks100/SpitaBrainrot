@@ -941,6 +941,125 @@ Config.ZoneFire = {
 		},
 	},
 }
+-- A spit whose arc crosses the Crystal Caves tunnel roof blows a hole there (server/TunnelBreach decides and
+-- hides the roof pieces; client/TunnelBreachFx plays the burst). Purely visual: spits never touch the cave
+-- (their flight is computed, and every cave part is CanCollide/CanQuery/CanTouch off). Roof pieces whose
+-- bounds come within HoleRadius of the crossing point hide, and show again after HealSeconds; at most
+-- MaxHoles are open at once (a new hole heals the oldest early). The burst recreates Explosion 10248927232
+-- with our own emitters: Counts per graphics level 1, 2, 3; Reduced is the count with reduced motion (no
+-- fire, no shockwave, no light: a quiet puff of ice dust and falling chunks). Each emitter bursts once.
+Config.TunnelBreach = {
+	Theme = "Crystal Caves",
+	Source = "10248927232",
+	HoleRadius = 9,
+	HealSeconds = 12,
+	MaxHoles = 4,
+	Step = 0.5, -- studs between the samples along a spit's arc
+	Distance = 800, -- clients farther than this from the burst skip it
+	Light = {
+		Brightness = 10,
+		Range = 60,
+		Color = Color3.fromRGB(255, 183, 38),
+		Seconds = 0.35,
+	},
+	Emitters = {
+		-- Explosion "Blast": the fireball (source speed 100, so the fireball would spread about 40 studs).
+		{
+			Name = "Blast",
+			Texture = "rbxassetid://275750829",
+			Counts = { 6, 12, 20 },
+			Reduced = 0,
+			Direction = "Top",
+			Life = { 0.6, 0.8 },
+			Speed = { 30, 40 },
+			Spread = { 50, 50 },
+			Rise = -2,
+			Drag = 2,
+			Size = { { 0, 4.94 }, { 0.57, 6.38 }, { 1, 4.56 } },
+			Transparency = { { 0, 0 }, { 0.8, 0.5 }, { 1, 1 } },
+			Color = { { 0, Color3.fromRGB(255, 195, 55) }, { 1, Color3.fromRGB(255, 195, 55) } },
+			LightEmission = 1,
+			LightInfluence = 0,
+			RotSpeed = { 0, 0 },
+		},
+		-- Explosion "ShockwaveBlast": a fast orange ring.
+		{
+			Name = "ShockwaveBlast",
+			Texture = "rbxassetid://275750829",
+			Counts = { 0, 6, 10 },
+			Reduced = 0,
+			Direction = "Left",
+			Life = { 0.25, 0.25 },
+			Speed = { 80, 80 },
+			Spread = { 0, 200 },
+			Rise = -1,
+			Drag = 1,
+			Size = { { 0, 6.62 }, { 1, 2.5 } },
+			Transparency = { { 0, 0 }, { 0.8, 0.5 }, { 1, 1 } },
+			Color = { { 0, Color3.fromRGB(235, 140, 56) }, { 1, Color3.fromRGB(235, 140, 56) } },
+			LightEmission = 1,
+			LightInfluence = 0,
+			RotSpeed = { 0, 0 },
+		},
+		-- Explosion "Shockwave": the source's dark grey ring, as pale ice dust.
+		{
+			Name = "Shockwave",
+			Texture = "rbxassetid://688705835",
+			Counts = { 0, 4, 8 },
+			Reduced = 0,
+			Direction = "Left",
+			Life = { 0.5, 0.5 },
+			Speed = { 80, 80 },
+			Spread = { 0, 200 },
+			Rise = -1,
+			Drag = 3,
+			Size = { { 0, 10 }, { 1, 10 } },
+			Transparency = { { 0, 0.2 }, { 0.8, 0.6 }, { 1, 1 } },
+			Color = { { 0, Color3.fromRGB(215, 232, 245) }, { 1, Color3.fromRGB(215, 232, 245) } },
+			LightEmission = 0,
+			LightInfluence = 1,
+			RotSpeed = { 0, 0 },
+		},
+		-- Explosion "Smoke": the source's dark smoke, as a pale puff of ice dust (dark smoke would darken the cave).
+		{
+			Name = "Smoke",
+			Texture = "rbxassetid://688705835",
+			Counts = { 3, 6, 10 },
+			Reduced = 5,
+			Direction = "Top",
+			Life = { 1, 2 },
+			Speed = { 15, 25 },
+			Spread = { 50, 50 },
+			Rise = 0,
+			Drag = 2,
+			Size = { { 0, 4.94 }, { 0.57, 6.38 }, { 1, 4.56 } },
+			Transparency = { { 0, 0.2 }, { 0.8, 0.6 }, { 1, 1 } },
+			Color = { { 0, Color3.fromRGB(215, 232, 245) }, { 1, Color3.fromRGB(215, 232, 245) } },
+			LightEmission = 0,
+			LightInfluence = 1,
+			RotSpeed = { 0, 0 },
+		},
+		-- Explosion "Shrapnel": spinning debris, tinted as ice chunks, thrown out and falling back into the tunnel.
+		{
+			Name = "Shrapnel",
+			Texture = "rbxassetid://7250560778",
+			Counts = { 6, 14, 24 },
+			Reduced = 6,
+			Direction = "Top",
+			Life = { 1.2, 1.6 },
+			Speed = { 20, 35 },
+			Spread = { 180, 180 },
+			Rise = -50,
+			Drag = 0.5,
+			Size = { { 0, 1.5 }, { 1, 1.5 } },
+			Transparency = { { 0, 0 }, { 0.58, 0.41 }, { 1, 1 } },
+			Color = { { 0, Color3.fromRGB(190, 230, 255) }, { 1, Color3.fromRGB(190, 230, 255) } },
+			LightEmission = 0,
+			LightInfluence = 1,
+			RotSpeed = { 300, 1000 },
+		},
+	},
+}
 
 -- Interface sounds (built-in rbxasset sounds until the art pass); they play through the Effects volume.
 Config.Audio = {
