@@ -263,10 +263,13 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
  local placements = table.clone(dressing and dressing.Standing or {})
  for _, scatter in dressing and dressing.Scatter or {} do
   -- Seeded, so every server builds the same layout: one copy per slice along the zone, anywhere across it.
+  -- Copies stay half their size clear of the zone's ends and the walls.
   local rng = Random.new(scatter.Seed)
+  local margin = scatter.Size / 2 / span
   for i = 1, scatter.Count do
    local x = rng:NextNumber(-halfWidth + scatter.Size / 2, halfWidth - scatter.Size / 2)
-   table.insert(placements, {Id = scatter.Id, Size = scatter.Size, Side = 1, Gap = x - halfWidth, At = (i - rng:NextNumber(0.2, 0.8)) / scatter.Count, Yaw = rng:NextNumber(0, 360), WalkThrough = true})
+   local at = margin + (1 - 2 * margin) * (i - rng:NextNumber(0.2, 0.8)) / scatter.Count
+   table.insert(placements, {Id = scatter.Id, Size = scatter.Size, Side = 1, Gap = x - halfWidth, At = at, Yaw = rng:NextNumber(0, 360), WalkThrough = true})
   end
  end
  for index, spec in placements do
