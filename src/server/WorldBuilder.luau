@@ -242,7 +242,8 @@ local THEME_LOOK = {
 	["Black Hole"] = { Color3.fromRGB(39, 29, 60), Color3.fromRGB(27, 42, 53), Color3.fromRGB(17, 15, 26), Enum.Material.Brick, "Rift" },
 	-- Dark glitch base (agent_reco): the glitch skins cover the floor and walls; the rims and outside blocks match them.
 	["Dimensional Rift"] = { Color3.fromRGB(26, 18, 42), Color3.fromRGB(44, 28, 72), Color3.fromRGB(30, 20, 52), Enum.Material.SmoothPlastic, "Rift" },
-	["Infinity Realm"] = { Color3.fromRGB(128, 205, 207), Color3.fromRGB(221, 255, 244), Color3.fromRGB(100, 141, 214), Enum.Material.Marble, "Crystal" },
+	-- Black void (agent_reco): the Black Fade Wall skins cover the floor and walls; the wall tops and rims match them.
+	["Infinity Realm"] = { Color3.fromRGB(17, 17, 17), Color3.fromRGB(17, 17, 17), Color3.fromRGB(12, 12, 14), Enum.Material.SmoothPlastic, "Crystal" },
 }
 
 local ZoneAssetParts = require(script.Parent:WaitForChild("ZoneAssetParts"))

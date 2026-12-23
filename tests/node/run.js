@@ -2162,7 +2162,7 @@ test('cleaned zone models: allowlisted classes, static parts, provenance, and ev
   const dressing = cfg.slice(cfg.indexOf('Config.ZoneDressing = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.ZoneDressing = {')));
   const placed = [...new Set([
     ...[...read('src/server/ZoneAssetParts.luau').matchAll(/\{id = "(\d+)"/g)].map((m) => m[1]),
-    ...[...dressing.matchAll(/(?:\bId|\bWallModel|RockWallModel|PanelModel|FloorModel|FloorSnow|TunnelModel|FloorTileModel|StandModel|WallTopModel|BrickFloorModel|WallSkinModel|CloudModel|VineModel|GrassFloorModel|TikiModel|TorchModel|BlackHoleModel|LightModel|CircleModel) = "(\d+)"/g)].map((m) => m[1]),
+    ...[...dressing.matchAll(/(?:\bId|\bWallModel|RockWallModel|PanelModel|FloorModel|FloorSnow|TunnelModel|FloorTileModel|StandModel|WallTopModel|BrickFloorModel|WallSkinModel|CloudModel|VineModel|GrassFloorModel|TikiModel|TorchModel|BlackHoleModel|LightModel|CircleModel|VoidModel) = "(\d+)"/g)].map((m) => m[1]),
     ...[...cfg.slice(cfg.indexOf('Config.ZoneStars = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.ZoneStars = {'))).matchAll(/\bId = "(\d+)"/g)].map((m) => m[1]),
   ])];
   assert.deepStrictEqual(placed.sort(), files.map((f) => f.replace('.rbxmx', '')).sort());

@@ -990,6 +990,102 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
    end
   end
  end
+ -- Infinity Realm: Black Fade Wall Big's stacked slabs along both faces of each side's chase walls and its opaque slab
+ -- as the floor overlay (unrotated boxes: X across, Y up, Z along), then Golden Of The Void copies high over the walkway.
+ -- Collision stays with the unchanged walls and floor underneath.
+ local fadeRecipe = dressing and dressing.FadeRecipe
+ local slabs = fadeRecipe and data[fadeRecipe]
+ if slabs then
+  local fade = Instance.new("Folder")
+  fade.Name = "FadeWalls"
+  fade.Parent = group
+  -- The source slabs' world-axis sizes (they are all turned alike), the stack's X extent and height, and its opaque end.
+  local sizes, loX, hiX, tall, opaque = {}, math.huge, -math.huge, 0, slabs[1]
+  for i, item in slabs do
+   local c, s = item.cf, item.size
+   sizes[i] = Vector3.new(
+    math.abs(c[4]) * s[1] + math.abs(c[5]) * s[2] + math.abs(c[6]) * s[3],
+    math.abs(c[7]) * s[1] + math.abs(c[8]) * s[2] + math.abs(c[9]) * s[3],
+    math.abs(c[10]) * s[1] + math.abs(c[11]) * s[2] + math.abs(c[12]) * s[3])
+   loX, hiX, tall = math.min(loX, c[1] - sizes[i].X / 2), math.max(hiX, c[1] + sizes[i].X / 2), math.max(tall, sizes[i].Y)
+   if item.trans < opaque.trans then opaque = item end
+  end
+  local toward = if opaque.cf[1] > (loX + hiX) / 2 then 1 else -1
+  local edge = if toward == 1 then hiX else loX
+  for _, side in {-1, 1} do
+   local zLo, zHi, wallX, thick, bottom, top = math.huge, -math.huge, nil, 0, math.huge, -math.huge
+   for _, wall in zoneFolder:GetChildren() do
+    if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") and math.sign(wall.Position.X) == side then
+     zLo, zHi = math.min(zLo, wall.Position.Z - wall.Size.Z / 2), math.max(zHi, wall.Position.Z + wall.Size.Z / 2)
+     wallX, thick = wall.Position.X, wall.Size.X
+     bottom, top = math.min(bottom, wall.Position.Y - wall.Size.Y / 2), math.max(top, wall.Position.Y + wall.Size.Y / 2)
+    end
+   end
+   if wallX then
+    -- Scaled evenly: the stack's height becomes the walls', its depth shrinks by the same factor.
+    local k = (top - bottom) / tall
+    for _, normal in {-1, 1} do
+     local face = wallX + normal * thick / 2
+     for i, item in slabs do
+      -- Distance from the stack's opaque end, so the opaque slab lies on the wall face and the fade runs away from it.
+      local out = (edge - item.cf[1]) * toward * k
+      local p = createPart(fade, item, CFrame.new(face + normal * (out - 0.01), (bottom + top) / 2, (zLo + zHi) / 2), Vector3.new(sizes[i].X * k, top - bottom, zHi - zLo))
+      p.Name = ("Fade%s%d_%d"):format(if normal == -side then "In" else "Out", side, i)
+      p.CastShadow = false
+      p:SetAttribute("SourceModelId", fadeRecipe)
+     end
+    end
+   end
+  end
+  local floorPart = createPart(fade, opaque, CFrame.new(0, 1.055, zMid), Vector3.new(halfWidth * 2, 0.04, span))
+  floorPart.Name = "FadeFloor"
+  floorPart.Reflectance = dressing.FloorReflectance or 0
+  floorPart.CastShadow = false
+  floorPart:SetAttribute("SourceModelId", fadeRecipe)
+ end
+ -- Golden Of The Void copies over the walkway. Its FileMesh parts draw at the mesh's own size x Scale, so the drawn
+ -- bounds come from MeshSizes, not the part sizes; a part without a known mesh size counts at its own size.
+ local voidModel = dressing and dressing.VoidModel
+ if voidModel then
+  local voids = Instance.new("Folder")
+  voids.Name = "VoidCentrepieces"
+  voids.Parent = group
+  local function drawnBounds(model)
+   local lo, hi = Vector3.new(math.huge, math.huge, math.huge), Vector3.new(-math.huge, -math.huge, -math.huge)
+   for _, p in model:GetDescendants() do
+    if p:IsA("BasePart") then
+     local mesh = p:FindFirstChildOfClass("SpecialMesh")
+     local native = mesh and mesh.MeshType == Enum.MeshType.FileMesh and dressing.MeshSizes[string.match(mesh.MeshId, "(%d+)$") or ""]
+     local size = if native then native * mesh.Scale else p.Size
+     local at = if mesh then p.CFrame * CFrame.new(mesh.Offset) else p.CFrame
+     local h = size / 2
+     for _, c in {Vector3.new(1, 1, 1), Vector3.new(1, 1, -1), Vector3.new(1, -1, 1), Vector3.new(1, -1, -1), Vector3.new(-1, 1, 1), Vector3.new(-1, 1, -1), Vector3.new(-1, -1, 1), Vector3.new(-1, -1, -1)} do
+      local w = at:PointToWorldSpace(h * c)
+      lo, hi = lo:Min(w), hi:Max(w)
+     end
+    end
+   end
+   return (lo + hi) / 2, hi - lo
+  end
+  for i, spec in dressing.Voids do
+   local model = cloneModel(voidModel)
+   if model then
+    model.Name = "Void" .. i
+    model.Parent = voids
+    local _, raw = drawnBounds(model)
+    model:ScaleTo(spec.Size / math.max(raw.X, raw.Y, raw.Z))
+    local centre, size = drawnBounds(model)
+    local target = Vector3.new(0, spec.Bottom + size.Y / 2, zMid + span / 2 - spec.At * span)
+    model:PivotTo(CFrame.new(target - centre) * model:GetPivot())
+    for _, p in model:GetDescendants() do
+     if p:IsA("BasePart") then p.CastShadow = false end
+    end
+    -- The client turns each copy about the vertical through this point (Config.ZoneVoid).
+    model:SetAttribute("SpinCentre", target)
+    model:SetAttribute("DrawnSize", size)
+   end
+  end
+ end
  -- Palms outside the walls and in front of the gate, their nearest point Inner studs from the centre, standing
  -- on the ground. A Variant keeps one tree of a multi-tree pack. A palm beside the zone stays within its length
  -- (clear of the gate and the next zone); one in front of the gate stays PalmFrontClear studs past it, off the

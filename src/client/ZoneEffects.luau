@@ -29,6 +29,7 @@ local FIRE = Config.ZoneFire
 local HOLE = Config.ZoneBlackHole
 local CEL = Config.ZoneCelestial
 local GLITCH = Config.ZoneGlitch
+local VOID = Config.ZoneVoid
 local function numbers(points)
 	local keys = {}
 	for _, point in points do table.insert(keys, NumberSequenceKeypoint.new(point[1], point[2])) end
@@ -238,6 +239,46 @@ local function startBlackHole(zones: Instance)
 			angle += math.rad(HOLE.Spin[ClientState.graphics] or 0) * pending
 			pending = 0
 			hole.CFrame = CFrame.new(base) * CFrame.Angles(0, angle, 0)
+		end
+	end)
+end
+-- The Infinity Realm's Golden Of The Void copies (built by the server in VoidCentrepieces) turn about the vertical
+-- through their drawn centre at VOID.Spin[graphics] degrees per second, only while the player is within VOID.Distance
+-- studs, and hold their angle under reduced motion. Local; nothing replicates or touches the chase.
+local function startVoid(zones: Instance)
+	local copies = {}
+	for _, zone in zones:GetChildren() do
+		if zone:GetAttribute("Theme") == VOID.Theme then
+			local visuals = zone:WaitForChild("ImportedStaticVisuals", 10)
+			local folder = visuals and visuals:WaitForChild("VoidCentrepieces", 10)
+			for _, model in folder and folder:GetChildren() or {} do
+				local centre = model:GetAttribute("SpinCentre")
+				if model:IsA("Model") and typeof(centre) == "Vector3" then
+					table.insert(copies, { model = model, centre = centre, base = CFrame.new(-centre) * model:GetPivot() })
+				end
+			end
+		end
+	end
+	if #copies == 0 then
+		warn("ZoneEffects: missing void centrepieces")
+		return
+	end
+	local angle, pending = 0, 0
+	RunService.Heartbeat:Connect(function(dt)
+		local char = Players.LocalPlayer.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local spin = VOID.Spin[ClientState.graphics] or 0
+		if ClientState.reducedMotion or spin <= 0 or not root or (root.Position - copies[1].centre).Magnitude > VOID.Distance then
+			pending = 0
+			return
+		end
+		pending += math.min(dt, 0.1)
+		if pending >= 1 / 30 then
+			angle += math.rad(spin) * pending
+			pending = 0
+			for _, c in copies do
+				c.model:PivotTo(CFrame.new(c.centre) * CFrame.Angles(0, angle, 0) * c.base)
+			end
 		end
 	end)
 end
@@ -665,6 +706,7 @@ function ZoneEffects.start()
 	SettingsApply.onChange(refresh)
 	task.spawn(startStars, zones)
 	task.spawn(startBlackHole, zones)
+	task.spawn(startVoid, zones)
 	task.spawn(startCelestial, zones)
 	task.spawn(startGlitch, zones)
 	task.spawn(function()

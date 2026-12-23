@@ -974,6 +974,31 @@ Config.ZoneDressing = {
 		GhostColors = { Color3.fromRGB(255, 50, 80), Color3.fromRGB(40, 230, 255) },
 		Seed = 43,
 	},
+	-- The Infinity Realm zone (Transcendent, wall Dimensional Collapse), the last before the INFINITY gate: a black void
+	-- under the Neon Dimension sky (Config.ZoneSky, swapped in on the client). Black Fade Wall Big 105836608538550 is seven
+	-- stacked black slabs, opaque at one end and fading to see-through at the other (its recipe is in ZoneAssetParts).
+	-- The whole stack, scaled evenly to the chase walls' height so it keeps its depth, runs along both faces of each
+	-- side's walls from their base on the ground to their top, the opaque slab against the wall and the fade toward the
+	-- walkway (or the outside). The opaque slab's look is a flat overlay over the whole walking floor; FloorReflectance
+	-- lets it mirror the sky. Golden Of The Void 11399290832 copies float high over the walkway (Voids): Size is the
+	-- largest drawn dimension (its halo), Bottom the lowest drawn point above the ground (over the walls and the chase
+	-- camera), At the fraction along the zone. Its parts are FileMesh parts that draw at the mesh's own size x Scale,
+	-- whatever the part size, so MeshSizes (measured in Studio with AssetService:CreateMeshPartAsync) give the drawn
+	-- size. Its separate Sky part was excluded at export. All anchored with collision, touch and query off; collision
+	-- stays with the unchanged walls and floor. Spin: Config.ZoneVoid (client). Visual only.
+	["Infinity Realm"] = {
+		FadeRecipe = "105836608538550",
+		FloorReflectance = 0.25,
+		VoidModel = "11399290832",
+		MeshSizes = {
+			["1185246"] = Vector3.new(0.6963, 0.6967, 0.7),
+			["9982590"] = Vector3.new(4.7502, 4.7316, 4.7775),
+		},
+		Voids = {
+			{ Size = 94, Bottom = 26, At = 0.5 },
+		},
+		LaneHalfWidth = 8,
+	},
 }
 -- Cloud Kingdom only. One shared pulse drives every lightning surface and the sky bolt.
 -- Rates are low, medium, high. Never catch up missed pulses or flash the camera.
@@ -1022,6 +1047,40 @@ Config.ZoneBlackHole = {
 	FlowLife = 8,
 	FlowSize = 1.6,
 	FlowTransparency = 0.35,
+}
+-- Infinity Realm centrepieces (Config.ZoneDressing["Infinity Realm"].Voids) turn slowly about the vertical through
+-- their drawn centre, Spin[graphics] degrees per second (still at graphics 1), only while the player is within
+-- Distance studs; they hold their angle under reduced motion. Local only.
+Config.ZoneVoid = {
+	Theme = "Infinity Realm",
+	Distance = 320,
+	Spin = { 0, 3, 5 },
+}
+-- The Infinity Realm's sky, swapped in on the client (client/ZoneSky). Neon Dimension Skybox 122988610792524 (Liquse)
+-- is one Sky with these six faces (read in Studio; the converter drops Sky objects, so only the ids are kept here). Roblox
+-- draws one Sky per client, from Lighting, so while this player's character or camera is in the zone (its length, and
+-- HalfWidth studs either side of the centre) the client puts this Sky in Lighting and the normal one aside, and puts
+-- the normal one back on leaving. Leaving needs Margin studs past the zone's edge, so standing on the line never
+-- flickers. A Sky has no transparency, so the cut happens at the bottom of a short dip of the screen's brightness
+-- (FadeOut seconds down to FadeBrightness, FadeIn back), drawn by a local ColorCorrectionEffect; with reduced motion
+-- the cut is instant. Each client decides for itself: no other player's sky, and no other zone, changes.
+Config.ZoneSky = {
+	Theme = "Infinity Realm",
+	Source = "122988610792524",
+	SkyboxBk = "rbxassetid://95326668766504",
+	SkyboxDn = "rbxassetid://71338459040195",
+	SkyboxFt = "rbxassetid://100399867879564",
+	SkyboxLf = "rbxassetid://80800073451994",
+	SkyboxRt = "rbxassetid://114788781015895",
+	SkyboxUp = "rbxassetid://136071993579760",
+	StarCount = 3000,
+	CelestialBodiesShown = false,
+	HalfWidth = 60,
+	Margin = 2,
+	CheckHz = 10,
+	FadeOut = 0.25,
+	FadeIn = 0.35,
+	FadeBrightness = -0.35,
 }
 -- Celestial Realm motion, made on the client (client/ZoneEffects). The circles (Config.ZoneDressing["Celestial
 -- Realm"]) turn about the vertical at CircleSpin degrees per second, neighbours in opposite directions.
