@@ -1254,12 +1254,12 @@ do
    assert(tinted == 2, ghost:GetFullName() .. " is only its tinted pixel layer, front and back")
    assert(math.abs(math.abs(ghost.Position.X - panel.Position.X) - split) < 1e-3 and math.abs(ghost.Position.Y - panel.Position.Y) < 1e-3, ghost:GetFullName() .. " split")
   end
-  -- The whole set, with the client's jitter (each ghost within PanelSplit of the panel), stays high over the outer walkway.
-  for _, p in set:GetChildren() do
-   local lo, hi = bounded(p :: BasePart, split)
-   assert(lo.Y - split >= rCfg.PanelBottom - 1e-3 and hi.Y + split <= rCfg.PanelTop + 1e-3 and rCfg.PanelBottom >= 8.5, p:GetFullName() .. " stays above head height")
-   assert(math.min(math.abs(lo.X), math.abs(hi.X)) - split >= rCfg.PanelInner - 1e-3 and math.max(math.abs(lo.X), math.abs(hi.X)) + split <= rCfg.PanelReach + 1e-3, p:GetFullName() .. " leaves the centre open")
-  end
+  -- The whole set stays high over the outer walkway: the client keeps each ghost within PanelSplit of the panel (same
+  -- size, same plane), so the panel's box grown by PanelSplit holds both ghosts at any jitter.
+  local lo, hi = bounded(panel, split)
+  assert(lo.Y - split >= rCfg.PanelBottom - 1e-3 and hi.Y + split <= rCfg.PanelTop + 1e-3 and rCfg.PanelBottom >= 8.5, panel:GetFullName() .. " stays above head height")
+  assert(math.min(math.abs(lo.X), math.abs(hi.X)) - split >= rCfg.PanelInner - 1e-3 and math.max(math.abs(lo.X), math.abs(hi.X)) + split <= rCfg.PanelReach + 1e-3, panel:GetFullName() .. " leaves the centre open")
+  for g = 1, #rCfg.GhostColors do bounded(set:FindFirstChild("Ghost" .. g) :: BasePart, 0) end
  end
  -- Nothing else in the zone's visuals but the Glitch Effect figures outside the walls (checked with the full models).
  for _, item in riftV:GetChildren() do

@@ -2505,16 +2505,18 @@ test('Dimensional Rift: glitch skins and floor, bounded slices and panels, three
   assert.ok(/NoiseTexture = "rbxassetid:\/\/10216044269",/.test(g) && /PixelTexture = "rbxassetid:\/\/5352896021",/.test(g));
   assert.strictEqual(num('FlashCap'), 3, 'at most three sudden bright changes a second');
   // Particle reach keeps the air effects between the floor (1.04) and the wall top (14) and inside the skins.
+  // Camera-facing with world up: the squash widens a streak (sideways reach) but never makes it taller (size / 2).
   const streakReach = num('StreakSize') * (1 + Math.abs(num('StreakSquash'))) / 2;
-  assert.ok(num('StreakBottom') - streakReach >= 1.04 && num('StreakTop') + streakReach <= 14 && num('StreakHalfWidth') + streakReach <= inner, 'streaks bounded');
+  assert.ok(num('StreakSquash') <= 0 && num('StreakBottom') - num('StreakSize') / 2 >= 1.04 && num('StreakTop') + num('StreakSize') / 2 <= 14 && num('StreakHalfWidth') + streakReach <= inner, 'streaks bounded');
+  assert.ok(/FacingCameraWorldUp/.test(read('src/client/ZoneEffects.luau')));
   assert.ok(num('NoiseX') + 0.2 + num('NoiseSize') / 2 <= inner, 'noise inside the skins');
   const speed = list('PixelSpeed')[1], life = list('PixelLife')[1];
   const reach = Math.min(speed * life, speed / (num('PixelDrag') * Math.log(2))) + num('PixelSize') / 2;
   assert.ok(num('BurstBottom') - reach >= 1.04 && num('BurstTop') + reach <= 14 && num('BurstHalfWidth') + reach <= inner, 'pixel bursts bounded');
-  // Rates rise with graphics and the live particle budget is 9 / 19.2 / 36.4.
+  // Rates rise with graphics and the live particle budget is 13 / 27.2 / 52.4.
   const sr = list('StreakRates'), nr = list('NoiseRates'), br = list('BurstRates'), bs = list('BurstSize');
   const budget = [0, 1, 2].map((i) => sr[i] * list('StreakLife')[1] + 2 * nr[i] * list('NoiseLife')[1] + br[i] * bs[i] * life);
-  assert.deepStrictEqual(budget.map((b) => Math.round(b * 10) / 10), [9, 19.2, 36.4], 'live glitch particle budget per graphics level');
+  assert.deepStrictEqual(budget.map((b) => Math.round(b * 10) / 10), [13, 27.2, 52.4], 'live glitch particle budget per graphics level');
   for (const k of ['StreakRates', 'NoiseRates', 'BurstRates', 'BurstSize', 'SliceShown', 'FloorSliceShown', 'PanelShown']) {
     const v = list(k);
     assert.ok(v.length === 3 && v[0] > 0 && v[0] < v[1] && v[1] < v[2], k + ' rises with graphics');

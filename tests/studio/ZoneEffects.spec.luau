@@ -470,10 +470,11 @@ do
 	local inner = Config.World.AlleyWidth / 2 - rd.SkinDepth
 	local glitch = workspace:WaitForChild("LocalGlitch")
 	assert(#glitch:GetChildren() == 4, "streaks, two noise boxes and the burst point")
-	local function within(part: BasePart, reach: number, what: string)
+	local function within(part: BasePart, reach: number, what: string, up: number?)
 		local lo, hi = part.Position - part.Size / 2, part.Position + part.Size / 2
+		local reachY = up or reach
 		assert(part.Orientation == Vector3.zero, what .. " unrotated")
-		assert(lo.Y - reach >= 1.04 and hi.Y + reach <= 14, ("%s between the floor and the wall top (%.2f-%.2f)"):format(what, lo.Y - reach, hi.Y + reach))
+		assert(lo.Y - reachY >= 1.04 and hi.Y + reachY <= 14, ("%s between the floor and the wall top (%.2f-%.2f)"):format(what, lo.Y - reachY, hi.Y + reachY))
 		assert(lo.X - reach >= -inner and hi.X + reach <= inner, what .. " inside the glitch skins")
 		assert(lo.Z - reach >= rMid - rSpan / 2 - 1e-3 and hi.Z + reach <= rMid + rSpan / 2 + 1e-3, what .. " inside the zone")
 	end
@@ -487,7 +488,9 @@ do
 	end
 	local streakBox, streaks = glitch.GlitchStreaks :: BasePart, (glitch.GlitchStreaks :: any).Streaks :: ParticleEmitter
 	assert(streaks.Texture == G.StreakTexture and streaks:GetAttribute("SourceModelId") == "13233898728" and streaks.Speed.Max == 0, "streaks from ERROR_GLITCH")
-	within(streakBox, G.StreakSize * (1 + math.abs(G.StreakSquash)) / 2, "streak box")
+	-- Facing the camera with world up, the (negative) squash widens a streak sideways but never makes it taller.
+	assert(streaks.Orientation == Enum.ParticleOrientation.FacingCameraWorldUp and G.StreakSquash <= 0, "streaks stay upright")
+	within(streakBox, G.StreakSize * (1 + math.abs(G.StreakSquash)) / 2, "streak box", G.StreakSize / 2)
 	-- Never fully opaque, never white, and fading in and out over at least a tenth of a second.
 	local tk = streaks.Transparency.Keypoints
 	assert(tk[1].Value == 1 and tk[#tk].Value == 1 and tk[2].Time * G.StreakLife[1] >= 0.1 and (1 - tk[#tk - 1].Time) * G.StreakLife[1] >= 0.1, "streaks fade")
@@ -513,7 +516,7 @@ do
 	assert(G.BurstBottom - reach >= 1.04 and G.BurstTop + reach <= 14 and G.BurstHalfWidth + reach <= inner and reach < 3, ("pixel reach %.2f"):format(reach))
 	local budgets = {}
 	for g = 1, 3 do budgets[g] = ZoneEffects.glitchBudget(g) end
-	assert(math.abs(budgets[1] - 9) < 1e-6 and math.abs(budgets[2] - 19.2) < 1e-6 and math.abs(budgets[3] - 36.4) < 1e-6, ("glitch budget %.1f / %.1f / %.1f"):format(budgets[1], budgets[2], budgets[3]))
+	assert(math.abs(budgets[1] - 13) < 1e-6 and math.abs(budgets[2] - 27.2) < 1e-6 and math.abs(budgets[3] - 52.4) < 1e-6, ("glitch budget %.1f / %.1f / %.1f"):format(budgets[1], budgets[2], budgets[3]))
 	-- Live: the slices and panels the server built, and the scrolling layers.
 	local visuals = riftZone.ImportedStaticVisuals
 	local slices, panels = visuals.GlitchSlices, visuals.GlitchPanels

@@ -1072,14 +1072,15 @@ Config.ZoneCelestial = {
 -- streaks fade in and out over at least a tenth of a second, and the big surfaces only scroll, never flash.
 -- client/ZoneEffects recreates the emitters: Streaks from ERROR_GLITCH 13233898728 (read in Studio: one box emitter,
 -- texture 6214195404, rate 1000, life 0.05 s, speed 5, size 1, squash 0 -> -3, white, FacingCameraWorldUp), slowed to
--- StreakRates with StreakLife and a fade; Noise along both inner skins from Glitch Effect 10947935377's 36 emitters
+-- StreakRates with StreakLife and a fade (camera-facing with world up, so the squash only widens a streak: it
+-- reaches StreakSize / 2 up and down and StreakSize x (1 + |StreakSquash|) / 2 sideways); Noise along both inner skins from Glitch Effect 10947935377's 36 emitters
 -- (texture 10216044269, rate 5-13.8, life 0.2-0.3 s, speed 0, size 2); Pixels from Glitch Particles 13435646872
 -- (nine box emitters on a 6.5-stud invisible part, square texture 5352896021, rate 1000 each, life 0.2 s, speed 100,
 -- spread 180, size 0.2 (drawn at PixelSize here), one colour each: cyan, orange, yellow, white, red, pink, green, blue, black), fired as bursts
 -- of BurstSize[graphics] (two colours each; white and black dropped) BurstRates[graphics] times a second, with drag so
 -- they stay within PixelReach of where they burst. Per graphics level 1, 2, 3: SliceShown / FloorSliceShown /
 -- PanelShown of the server's parts show, and the rates scale. Live particles at most StreakRates x StreakLife[2] +
--- 2 x NoiseRates x NoiseLife[2] + BurstRates x BurstSize x PixelLife[2]: 9 / 19.2 / 36.4 (ZoneEffects.glitchBudget);
+-- 2 x NoiseRates x NoiseLife[2] + BurstRates x BurstSize x PixelLife[2]: 13 / 27.2 / 52.4 (ZoneEffects.glitchBudget);
 -- a burst the flash cap refuses never fires, so the live count only falls short of it.
 -- Reduced motion: no scrolling, jitter, blinking or particles; every shown slice and ghost holds its base place (a
 -- calm, static glitch look). Beyond Distance studs everything pauses. Noninteractive.
@@ -1103,13 +1104,13 @@ Config.ZoneGlitch = {
 	GhostEvery = { 0.3, 0.9 },
 	StreakSource = "13233898728",
 	StreakTexture = "rbxassetid://6214195404",
-	StreakRates = { 5, 10, 20 },
+	StreakRates = { 10, 20, 40 },
 	StreakLife = { 0.4, 0.8 },
-	StreakSize = 3,
+	StreakSize = 4,
 	StreakSquash = -1,
-	StreakBottom = 4.2,
-	StreakTop = 10.8,
-	StreakHalfWidth = 8.5,
+	StreakBottom = 3.2,
+	StreakTop = 11.8,
+	StreakHalfWidth = 7.5,
 	NoiseSource = "10947935377",
 	NoiseTexture = "rbxassetid://10216044269",
 	NoiseRates = { 2, 4, 6 },

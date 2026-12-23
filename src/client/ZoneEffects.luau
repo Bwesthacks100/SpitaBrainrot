@@ -461,6 +461,7 @@ local function startGlitch(zones: Instance)
 	end
 	local height = GLITCH.StreakTop - GLITCH.StreakBottom
 	local midY = (GLITCH.StreakTop + GLITCH.StreakBottom) / 2
+	-- Facing the camera with world up, the squash only widens a streak: it reaches StreakSize / 2 up and down.
 	local streakReach = GLITCH.StreakSize * (1 + math.abs(GLITCH.StreakSquash)) / 2
 	local streakBox = carrier("GlitchStreaks", Vector3.new(2 * GLITCH.StreakHalfWidth, height, span - 2 * streakReach), Vector3.new(0, midY, zMid))
 	local streaks = emitter(streakBox, "Streaks", GLITCH.StreakTexture, GLITCH.StreakSource)
