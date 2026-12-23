@@ -99,7 +99,7 @@ function GlitchMotion.start()
 		local half = p.Size / 2
 		if s.floor then
 			local x = math.clamp(b.X + rng:NextNumber(-G.FloorJitter, G.FloorJitter), -inner + half.X, inner - half.X)
-			local z = math.clamp(b.Z + rng:NextNumber(-0.5, 0.5), zLo + half.Z, zHi - half.Z)
+			local z = math.clamp(b.Z + rng:NextNumber(-G.FloorJitterAlong, G.FloorJitterAlong), zLo + half.Z, zHi - half.Z)
 			p.Position = Vector3.new(x, b.Y, z)
 		else
 			local side = math.sign(b.X)
@@ -162,7 +162,7 @@ function GlitchMotion.start()
 						s.part.Transparency, s.hidden = s.transparency, false
 						s.nextAt = clock + rng:NextNumber(G.SliceEvery[1], G.SliceEvery[2])
 					else
-						s.nextAt = clock + 0.25
+						s.nextAt = clock + G.BlinkRetry
 					end
 				elseif rng:NextNumber() < G.BlinkShare then
 					s.part.Transparency, s.hidden = 1, true
@@ -180,7 +180,7 @@ function GlitchMotion.start()
 				-- Each ghost lands within PanelSplit of the panel, on its own side of it.
 				for g, gh in c.ghosts do
 					local dir = if g == 1 then -1 else 1
-					gh.part.Position = gh.home + Vector3.new(dir * rng:NextNumber(0.3, 1) * split, rng:NextNumber(-split, split), 0)
+					gh.part.Position = gh.home + Vector3.new(dir * rng:NextNumber(G.GhostShift[1], G.GhostShift[2]) * split, rng:NextNumber(-split, split), 0)
 				end
 			end
 		end

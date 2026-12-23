@@ -514,9 +514,40 @@ do
 	-- Bursts land between BurstBottom and BurstTop, within BurstHalfWidth, and drag keeps each pixel within its reach.
 	local reach = ZoneEffects.glitchPixelReach()
 	assert(G.BurstBottom - reach >= 1.04 and G.BurstTop + reach <= 14 and G.BurstHalfWidth + reach <= inner and reach < 3, ("pixel reach %.2f"):format(reach))
+	-- The looks come from Config: every emitter's transparency keypoints, colour and light emission.
+	local function sameSequence(seq: NumberSequence, points: { { number } }, what: string)
+		assert(#seq.Keypoints == #points, what .. " keypoints")
+		for i, k in seq.Keypoints do assert(math.abs(k.Time - points[i][1]) < 1e-4 and math.abs(k.Value - points[i][2]) < 1e-4, what .. " keypoint " .. i) end
+	end
+	local function sameColour(c: Color3, want: Color3): boolean
+		return math.abs(c.R - want.R) + math.abs(c.G - want.G) + math.abs(c.B - want.B) < 0.01
+	end
+	sameSequence(streaks.Transparency, G.StreakTransparency, "streak transparency")
+	assert(sameColour(streaks.Color.Keypoints[1].Value, G.StreakColor) and math.abs(streaks.LightEmission - G.StreakLightEmission) < 1e-4, "streak look from Config")
+	for _, side in { -1, 1 } do
+		local box = (glitch :: any)["GlitchNoise" .. side] :: BasePart
+		local noise = (box :: any).Noise :: ParticleEmitter
+		assert(math.abs(box.Size.X - G.NoiseDepth) < 1e-4, "noise box depth from Config")
+		sameSequence(noise.Transparency, G.NoiseTransparency, "noise transparency")
+		assert(sameColour(noise.Color.Keypoints[1].Value, G.NoiseColor) and math.abs(noise.LightEmission - G.NoiseLightEmission) < 1e-4, "noise look from Config")
+	end
+	for i, pe in pixels do
+		sameSequence(pe.Transparency, G.PixelTransparency, pe.Name .. " transparency")
+		assert(math.abs(pe.LightEmission - G.PixelLightEmission) < 1e-4, pe.Name .. " light emission from Config")
+		local found = false
+		for _, c in G.PixelColors do found = found or sameColour(pe.Color.Keypoints[1].Value, c) end
+		assert(found, pe.Name .. " colour from Config")
+	end
+	-- Conservative peak of live particles (ZoneEffects.glitchPeak), recomputed here from the emitters' own settings:
+	-- each continuous emitter ceil(rate x longest life) + 1, and floor(PixelLife[2] x BurstRates) + 1 overlapping bursts.
 	local budgets = {}
-	for g = 1, 3 do budgets[g] = ZoneEffects.glitchBudget(g) end
-	assert(math.abs(budgets[1] - 13) < 1e-6 and math.abs(budgets[2] - 27.2) < 1e-6 and math.abs(budgets[3] - 52.4) < 1e-6, ("glitch budget %.1f / %.1f / %.1f"):format(budgets[1], budgets[2], budgets[3]))
+	for g = 1, 3 do
+		budgets[g] = ZoneEffects.glitchPeak(g)
+		local bursts = math.floor(G.PixelLife[2] * G.BurstRates[g] + 1e-9) + 1
+		local own = (math.ceil(G.StreakRates[g] * streaks.Lifetime.Max - 1e-4) + 1) + 2 * (math.ceil(G.NoiseRates[g] * G.NoiseLife[2] - 1e-4) + 1) + bursts * G.BurstSize[g]
+		assert(budgets[g] == own, ("peak at graphics %d: %d vs %d"):format(g, budgets[g], own))
+	end
+	assert(budgets[1] == 18 and budgets[2] == 31 and budgets[3] == 65, ("glitch peak %d / %d / %d"):format(budgets[1], budgets[2], budgets[3]))
 	-- Live: the slices and panels the server built, and the scrolling layers.
 	local visuals = riftZone.ImportedStaticVisuals
 	local slices, panels = visuals.GlitchSlices, visuals.GlitchPanels
@@ -580,6 +611,20 @@ do
 		worst = math.max(worst, n)
 	end
 	assert(#flashes > 0 and worst <= G.FlashCap and G.FlashCap <= 3, ("%d flashes in 4 s, at most %d in a second"):format(#flashes, worst))
+	-- The peak's burst assumption holds live: bursts at least 1 / BurstRates apart, and the pixels of the bursts alive at
+	-- any moment (fired within PixelLife[2] of each other) never exceed its burst share.
+	local bursts = {}
+	for _, b in ZoneEffects.glitchBurstLog() do if b.at >= from then table.insert(bursts, b) end end
+	local burstShare = (math.floor(G.PixelLife[2] * G.BurstRates[3] + 1e-9) + 1) * G.BurstSize[3]
+	local worstPixels = 0
+	for i, b in bursts do
+		assert(b.size == G.BurstSize[3], "burst size at graphics 3")
+		if i > 1 then assert(b.at - bursts[i - 1].at >= 1 / G.BurstRates[3] - 0.02, ("bursts %.3f s apart"):format(b.at - bursts[i - 1].at)) end
+		local alive = 0
+		for j = 1, i do if b.at - bursts[j].at < G.PixelLife[2] then alive += bursts[j].size end end
+		worstPixels = math.max(worstPixels, alive)
+	end
+	assert(#bursts > 0 and worstPixels <= burstShare, ("%d bursts, at most %d pixels alive (share %d)"):format(#bursts, worstPixels, burstShare))
 	-- Every slice and panel part stays in its bounds while it jitters.
 	for _, s in slices:GetChildren() do
 		local b = s :: BasePart
@@ -603,8 +648,30 @@ do
 	for _, e in emitters do assert(not e.Enabled, e:GetFullName() .. " off under reduced motion") end
 	for _, t in GlitchMotion.flashLog() do assert(t < quietFrom, "no flashes under reduced motion") end
 	for i = 1, rd.WallSlices do assert(math.abs((slices :: any)["WallSlice" .. i].Transparency - rd.SliceTransparency) < 1e-4, "every shown slice is on under reduced motion") end
-	-- Far away the zone pauses and its particles stop.
+	-- The jitter ranges come from Config: from the base places reduced motion restored, floor strips move at most
+	-- FloorJitter across and FloorJitterAlong along, and each ghost lands GhostShift x PanelSplit to its own side.
+	local bases = at
 	rift(3, false)
+	local ghostsSeen = 0
+	for _ = 1, 8 do
+		task.wait(0.2)
+		for i = 1, rd.FloorSlices do
+			local s = (slices :: any)["FloorSlice" .. i] :: BasePart
+			local b = bases[s.Name]
+			assert(math.abs(s.Position.X - b.X) <= G.FloorJitter + 1e-3 and math.abs(s.Position.Z - b.Z) <= G.FloorJitterAlong + 1e-3 and s.Position.Y == b.Y, s.Name .. " jitter within Config")
+		end
+		for _, set in panels:GetChildren() do
+			local panel = (set :: any).Panel :: BasePart
+			for g = 1, #rd.GhostColors do
+				local ghost = (set :: any)["Ghost" .. g] :: BasePart
+				local dx = (ghost.Position.X - panel.Position.X) * (if g == 1 then -1 else 1)
+				if math.abs(dx - rd.PanelSplit) > 1e-3 then ghostsSeen += 1 end
+				assert(dx >= G.GhostShift[1] * rd.PanelSplit - 1e-3 and dx <= G.GhostShift[2] * rd.PanelSplit + 1e-3 and math.abs(ghost.Position.Y - panel.Position.Y) <= rd.PanelSplit + 1e-3, ghost:GetFullName() .. " shift within Config")
+			end
+		end
+	end
+	assert(ghostsSeen > 0, "ghosts moved")
+	-- Far away the zone pauses and its particles stop.
 	root.CFrame = CFrame.new(0, 4, rMid + G.Distance + 40)
 	task.wait(0.3)
 	local farAt, farOffsets = snapshot()
@@ -615,6 +682,6 @@ do
 	assert(not streaks.Enabled, "far away the glitch particles stop")
 	settings.apply(old)
 	root.CFrame = prior
-	print(("Dimensional Rift: budget %.1f / %.1f / %.1f live particles, %d flashes in 4 s (at most %d a second), pixel reach %.2f"):format(budgets[1], budgets[2], budgets[3], #flashes, worst, reach))
+	print(("Dimensional Rift: peak %d / %d / %d live particles, %d flashes in 4 s (at most %d a second), %d bursts (at most %d pixels alive), pixel reach %.2f"):format(budgets[1], budgets[2], budgets[3], #flashes, worst, #bursts, worstPixels, reach))
 end
 print("ZoneEffects bounded geometry, stars and motion/graphics PASS")

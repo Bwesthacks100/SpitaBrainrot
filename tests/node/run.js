@@ -2509,14 +2509,18 @@ test('Dimensional Rift: glitch skins and floor, bounded slices and panels, three
   const streakReach = num('StreakSize') * (1 + Math.abs(num('StreakSquash'))) / 2;
   assert.ok(num('StreakSquash') <= 0 && num('StreakBottom') - num('StreakSize') / 2 >= 1.04 && num('StreakTop') + num('StreakSize') / 2 <= 14 && num('StreakHalfWidth') + streakReach <= inner, 'streaks bounded');
   assert.ok(/FacingCameraWorldUp/.test(read('src/client/ZoneEffects.luau')));
-  assert.ok(num('NoiseX') + 0.2 + num('NoiseSize') / 2 <= inner, 'noise inside the skins');
+  assert.ok(num('NoiseX') + num('NoiseDepth') / 2 + num('NoiseSize') / 2 <= inner, 'noise inside the skins');
   const speed = list('PixelSpeed')[1], life = list('PixelLife')[1];
   const reach = Math.min(speed * life, speed / (num('PixelDrag') * Math.log(2))) + num('PixelSize') / 2;
   assert.ok(num('BurstBottom') - reach >= 1.04 && num('BurstTop') + reach <= 14 && num('BurstHalfWidth') + reach <= inner, 'pixel bursts bounded');
-  // Rates rise with graphics and the live particle budget is 13 / 27.2 / 52.4.
+  // Rates rise with graphics. Peak live particles, conservatively: a continuous emitter at most ceil(rate x life) + 1,
+  // bursts at least 1 / rate apart so floor(life x rate) + 1 overlap, each a whole burst at once: 18 / 31 / 65.
   const sr = list('StreakRates'), nr = list('NoiseRates'), br = list('BurstRates'), bs = list('BurstSize');
-  const budget = [0, 1, 2].map((i) => sr[i] * list('StreakLife')[1] + 2 * nr[i] * list('NoiseLife')[1] + br[i] * bs[i] * life);
-  assert.deepStrictEqual(budget.map((b) => Math.round(b * 10) / 10), [13, 27.2, 52.4], 'live glitch particle budget per graphics level');
+  const steady = (rate, l) => (rate > 0 ? Math.ceil(rate * l - 1e-9) + 1 : 0);
+  const peak = [0, 1, 2].map((i) => steady(sr[i], list('StreakLife')[1]) + 2 * steady(nr[i], list('NoiseLife')[1]) + (Math.floor(life * br[i] + 1e-9) + 1) * bs[i]);
+  assert.deepStrictEqual(peak, [18, 31, 65], 'peak live glitch particles per graphics level');
+  // At graphics 3 two bursts can overlap: the peak holds both whole bursts, more than the average rate x size x life.
+  assert.ok(peak[2] >= sr[2] * list('StreakLife')[1] + 2 * nr[2] * list('NoiseLife')[1] + 2 * bs[2], 'two overlapping bursts are counted');
   for (const k of ['StreakRates', 'NoiseRates', 'BurstRates', 'BurstSize', 'SliceShown', 'FloorSliceShown', 'PanelShown']) {
     const v = list(k);
     assert.ok(v.length === 3 && v[0] > 0 && v[0] < v[1] && v[1] < v[2], k + ' rises with graphics');
@@ -2528,7 +2532,15 @@ test('Dimensional Rift: glitch skins and floor, bounded slices and panels, three
   assert.ok(!/\["Dimensional Rift"\]/.test(fx), 'no old outside Rift emitters');
   const glitch = fx.slice(fx.indexOf('local function startGlitch'), fx.indexOf('local started = false'));
   assert.ok(/not ClientState\.reducedMotion/.test(glitch) && /GlitchMotion\.tryFlash\(\)/.test(glitch) && /:Clear\(\)/.test(glitch));
+  // Tuning lives in Config (docs/ARCHITECTURE.md): the client reads the motion ranges and particle looks from it.
+  assert.ok(/ZoneEffects\.glitchPeak/.test(cfg) && /function ZoneEffects\.glitchPeak/.test(fx) && !/glitchBudget/.test(fx));
+  for (const k of ['StreakTransparency', 'StreakColor', 'StreakLightEmission', 'NoiseTransparency', 'NoiseColor', 'NoiseLightEmission', 'NoiseDepth', 'PixelTransparency', 'PixelLightEmission'])
+    assert.ok(new RegExp(`\\n\\t${k} = `).test(g) && new RegExp(`GLITCH\\.${k}\\b`).test(glitch), k + ' from Config');
+  assert.ok(!/Color3\.fromRGB|Transparency = numbers\(\{|LightEmission = \d/.test(glitch), 'no particle looks hard-coded in startGlitch');
   const motion = read('src/client/GlitchMotion.luau');
+  for (const k of ['FloorJitterAlong', 'BlinkRetry', 'GhostShift'])
+    assert.ok(new RegExp(`\\n\\t${k} = `).test(g) && new RegExp(`G\\.${k}\\b`).test(motion), k + ' from Config');
+  assert.ok(!/NextNumber\(-?0\.\d|clock \+ 0\.\d/.test(motion), 'no motion ranges hard-coded in GlitchMotion');
   assert.ok(/not ClientState\.reducedMotion/.test(motion) && /#recent >= G\.FlashCap/.test(motion) && /if GlitchMotion\.tryFlash\(\) then/.test(motion));
   for (const src of [glitch, motion]) assert.ok(!/Remotes|FireServer|\bHumanoid\b|Velocity|Touched|Lighting|ScreenGui/.test(src), 'local and visual only');
   assert.ok(/task\.spawn\(GlitchMotion\.start\)/.test(read('src/client/Bootstrap.client.luau')));

@@ -1078,10 +1078,12 @@ Config.ZoneCelestial = {
 -- (nine box emitters on a 6.5-stud invisible part, square texture 5352896021, rate 1000 each, life 0.2 s, speed 100,
 -- spread 180, size 0.2 (drawn at PixelSize here), one colour each: cyan, orange, yellow, white, red, pink, green, blue, black), fired as bursts
 -- of BurstSize[graphics] (two colours each; white and black dropped) BurstRates[graphics] times a second, with drag so
--- they stay within PixelReach of where they burst. Per graphics level 1, 2, 3: SliceShown / FloorSliceShown /
--- PanelShown of the server's parts show, and the rates scale. Live particles at most StreakRates x StreakLife[2] +
--- 2 x NoiseRates x NoiseLife[2] + BurstRates x BurstSize x PixelLife[2]: 13 / 27.2 / 52.4 (ZoneEffects.glitchBudget);
--- a burst the flash cap refuses never fires, so the live count only falls short of it.
+-- they stay within 2 studs of where they burst. Per graphics level 1, 2, 3: SliceShown / FloorSliceShown /
+-- PanelShown of the server's parts show, and the rates scale. Peak live particles (ZoneEffects.glitchPeak), counted
+-- conservatively: each continuous emitter at most ceil(rate x longest life) + 1 alive (one more for emission timing),
+-- and bursts at least 1 / BurstRates apart (the client's timer only adds real time), so at most
+-- floor(PixelLife[2] x BurstRates) + 1 bursts overlap, each BurstSize pixels at once: 18 / 31 / 65. A burst the
+-- flash cap refuses never fires, so the live count only falls short of it.
 -- Reduced motion: no scrolling, jitter, blinking or particles; every shown slice and ghost holds its base place (a
 -- calm, static glitch look). Beyond Distance studs everything pauses. Noninteractive.
 Config.ZoneGlitch = {
@@ -1098,16 +1100,22 @@ Config.ZoneGlitch = {
 	SliceEvery = { 0.4, 1.4 },
 	JitterAlong = 1.5,
 	JitterUp = 0.3,
-	FloorJitter = 3,
+	FloorJitter = 3, -- floor strips across the walkway
+	FloorJitterAlong = 0.5, -- floor strips along it
 	BlinkShare = 0.3,
 	BlinkOff = { 0.08, 0.2 },
+	BlinkRetry = 0.25, -- seconds before a blinked slice asks the flash limiter again
 	GhostEvery = { 0.3, 0.9 },
+	GhostShift = { 0.3, 1 }, -- share of PanelSplit a ghost moves to its own side of the panel
 	StreakSource = "13233898728",
 	StreakTexture = "rbxassetid://6214195404",
 	StreakRates = { 10, 20, 40 },
 	StreakLife = { 0.4, 0.8 },
 	StreakSize = 4,
 	StreakSquash = -1,
+	StreakColor = Color3.fromRGB(235, 220, 255),
+	StreakTransparency = { { 0, 1 }, { 0.25, 0.35 }, { 0.75, 0.35 }, { 1, 1 } }, -- fades over a quarter of the life each way
+	StreakLightEmission = 0.3,
 	StreakBottom = 3.2,
 	StreakTop = 11.8,
 	StreakHalfWidth = 7.5,
@@ -1117,6 +1125,10 @@ Config.ZoneGlitch = {
 	NoiseLife = { 0.3, 0.5 },
 	NoiseSize = 2,
 	NoiseX = 10.4,
+	NoiseDepth = 0.4, -- the boxes' thickness across the alley
+	NoiseColor = Color3.fromRGB(220, 200, 255),
+	NoiseTransparency = { { 0, 1 }, { 0.2, 0.3 }, { 0.8, 0.3 }, { 1, 1 } },
+	NoiseLightEmission = 0.2,
 	PixelSource = "13435646872",
 	PixelTexture = "rbxassetid://5352896021",
 	PixelColors = {
@@ -1134,6 +1146,8 @@ Config.ZoneGlitch = {
 	PixelSpeed = { 6, 10 },
 	PixelDrag = 8,
 	PixelSize = 0.4,
+	PixelTransparency = { { 0, 0.1 }, { 0.7, 0.1 }, { 1, 1 } },
+	PixelLightEmission = 0.4,
 	BurstBottom = 3.5,
 	BurstTop = 11.5,
 	BurstHalfWidth = 8,

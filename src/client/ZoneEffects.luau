@@ -409,9 +409,21 @@ local function startCelestial(zones: Instance)
 		end
 	end)
 end
--- Dimensional Rift glitch particles (Config.ZoneGlitch): the most particles alive at once at a graphics level.
-function ZoneEffects.glitchBudget(g: number): number
-	return GLITCH.StreakRates[g] * GLITCH.StreakLife[2] + 2 * GLITCH.NoiseRates[g] * GLITCH.NoiseLife[2] + GLITCH.BurstRates[g] * GLITCH.BurstSize[g] * GLITCH.PixelLife[2]
+-- Dimensional Rift glitch particles (Config.ZoneGlitch): the most particles that can be alive at once at a graphics
+-- level. A continuous emitter keeps at most ceil(rate x longest life) + 1 alive (one more for emission timing); bursts
+-- fire at least 1 / BurstRates apart, so at most floor(PixelLife[2] x BurstRates) + 1 overlap, each BurstSize at once.
+function ZoneEffects.glitchPeak(g: number): number
+	local function steady(rate: number, life: number): number
+		return if rate > 0 then math.ceil(rate * life - 1e-9) + 1 else 0
+	end
+	local rate = GLITCH.BurstRates[g]
+	local bursts = if rate > 0 then math.floor(GLITCH.PixelLife[2] * rate + 1e-9) + 1 else 0
+	return steady(GLITCH.StreakRates[g], GLITCH.StreakLife[2]) + 2 * steady(GLITCH.NoiseRates[g], GLITCH.NoiseLife[2]) + bursts * GLITCH.BurstSize[g]
+end
+-- Times (os.clock) and sizes of the bursts fired, so the spec can check their spacing against glitchPeak.
+local burstLog: { { at: number, size: number } } = {}
+function ZoneEffects.glitchBurstLog(): { { at: number, size: number } }
+	return table.clone(burstLog)
 end
 -- How far a pixel can travel from where it bursts: drag halves its speed every 1 / PixelDrag seconds (the
 -- conservative reading of Roblox drag), and its life ends it sooner still; plus its own half size.
@@ -469,21 +481,20 @@ local function startGlitch(zones: Instance)
 	streaks.Speed = NumberRange.new(0)
 	streaks.Size = NumberSequence.new(GLITCH.StreakSize)
 	streaks.Squash = numbers({ { 0, 0 }, { 1, GLITCH.StreakSquash } })
-	-- Fades in and out over a quarter of the life each (at least a tenth of a second), never fully opaque.
-	streaks.Transparency = numbers({ { 0, 1 }, { 0.25, 0.35 }, { 0.75, 0.35 }, { 1, 1 } })
-	streaks.Color = ColorSequence.new(Color3.fromRGB(235, 220, 255))
-	streaks.LightEmission = 0.3
+	streaks.Transparency = numbers(GLITCH.StreakTransparency)
+	streaks.Color = ColorSequence.new(GLITCH.StreakColor)
+	streaks.LightEmission = GLITCH.StreakLightEmission
 	streaks.Orientation = Enum.ParticleOrientation.FacingCameraWorldUp
 	local entries = { { emitter = streaks, rates = GLITCH.StreakRates } }
 	for _, side in { -1, 1 } do
-		local box = carrier("GlitchNoise" .. side, Vector3.new(0.4, height, span - GLITCH.NoiseSize), Vector3.new(side * GLITCH.NoiseX, midY, zMid))
+		local box = carrier("GlitchNoise" .. side, Vector3.new(GLITCH.NoiseDepth, height, span - GLITCH.NoiseSize), Vector3.new(side * GLITCH.NoiseX, midY, zMid))
 		local noise = emitter(box, "Noise", GLITCH.NoiseTexture, GLITCH.NoiseSource)
 		noise.Lifetime = NumberRange.new(GLITCH.NoiseLife[1], GLITCH.NoiseLife[2])
 		noise.Speed = NumberRange.new(0)
 		noise.Size = NumberSequence.new(GLITCH.NoiseSize)
-		noise.Transparency = numbers({ { 0, 1 }, { 0.2, 0.3 }, { 0.8, 0.3 }, { 1, 1 } })
-		noise.Color = ColorSequence.new(Color3.fromRGB(220, 200, 255))
-		noise.LightEmission = 0.2
+		noise.Transparency = numbers(GLITCH.NoiseTransparency)
+		noise.Color = ColorSequence.new(GLITCH.NoiseColor)
+		noise.LightEmission = GLITCH.NoiseLightEmission
 		noise.Orientation = Enum.ParticleOrientation.FacingCamera
 		table.insert(entries, { emitter = noise, rates = GLITCH.NoiseRates })
 	end
@@ -497,9 +508,9 @@ local function startGlitch(zones: Instance)
 		e.SpreadAngle = Vector2.new(180, 180)
 		e.Drag = GLITCH.PixelDrag
 		e.Size = NumberSequence.new(GLITCH.PixelSize)
-		e.Transparency = numbers({ { 0, 0.1 }, { 0.7, 0.1 }, { 1, 1 } })
+		e.Transparency = numbers(GLITCH.PixelTransparency)
 		e.Color = ColorSequence.new(colour)
-		e.LightEmission = 0.4
+		e.LightEmission = GLITCH.PixelLightEmission
 		e.Orientation = Enum.ParticleOrientation.FacingCamera
 		table.insert(pixels, e)
 	end
@@ -538,6 +549,8 @@ local function startGlitch(zones: Instance)
 		local b = (a + rng:NextInteger(0, #pixels - 2)) % #pixels + 1
 		pixels[a]:Emit(math.floor(n / 2))
 		pixels[b]:Emit(n - math.floor(n / 2))
+		table.insert(burstLog, { at = os.clock(), size = n })
+		if #burstLog > 200 then table.remove(burstLog, 1) end
 	end)
 end
 local started = false
