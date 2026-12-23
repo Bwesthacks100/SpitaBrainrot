@@ -9,20 +9,16 @@ local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local SettingsApply = require(script.Parent:WaitForChild("SettingsApply"))
 
 local CloudLightning = require(script.Parent:WaitForChild("CloudLightning"))
+local GlitchMotion = require(script.Parent:WaitForChild("GlitchMotion"))
 local ZoneEffects = {}
 local EFFECTS = {
 	["Crystal Caves"] = { texture = "rbxassetid://99851851", source = "243533538", color = Color3.fromRGB(188, 229, 255), rate = 6, speed = 2 },
-	["Dimensional Rift"] = { texture = "rbxassetid://5352896021", source = "13435646872", color = Color3.fromRGB(224, 130, 255), rate = 4, speed = 3 },
 	["Infinity Realm"] = { texture = "rbxassetid://11620040569", source = "96144751629641", color = Color3.fromRGB(210, 245, 255), rate = 3, speed = 1 },
 }
 -- Additional source textures are rendered as small, capped local effects; original
 -- emitters, audio, lights, constraints and scripts are deliberately not copied.
 local EXTRA_EFFECTS = {
  ["Outer Space"] = {{ texture = "rbxassetid://74697410", source = "11399290832", color = Color3.fromRGB(255, 202, 75), rate = 2, speed = 1 }},
- ["Dimensional Rift"] = {
-  { texture = "rbxassetid://6214195404", source = "13233898728", color = Color3.fromRGB(225, 160, 255), rate = 2, speed = 1 },
-  { texture = "rbxassetid://10216044269", source = "10947935377", color = Color3.fromRGB(205, 135, 255), rate = 2, speed = 1 },
- },
 }
 -- Snow Particles (Realistic) 243533538, read in Studio: a 470 x 571 stud box emitting texture 99851851 at
 -- 1000/s, life 5-10 s, speed 30, spread 50, size 0.33-0.40-0.33, fading out at the end, LightEmission 0.5.
@@ -32,6 +28,7 @@ local STARS = Config.ZoneStars
 local FIRE = Config.ZoneFire
 local HOLE = Config.ZoneBlackHole
 local CEL = Config.ZoneCelestial
+local GLITCH = Config.ZoneGlitch
 local function numbers(points)
 	local keys = {}
 	for _, point in points do table.insert(keys, NumberSequenceKeypoint.new(point[1], point[2])) end
@@ -412,6 +409,136 @@ local function startCelestial(zones: Instance)
 		end
 	end)
 end
+-- Dimensional Rift glitch particles (Config.ZoneGlitch): the most particles alive at once at a graphics level.
+function ZoneEffects.glitchBudget(g: number): number
+	return GLITCH.StreakRates[g] * GLITCH.StreakLife[2] + 2 * GLITCH.NoiseRates[g] * GLITCH.NoiseLife[2] + GLITCH.BurstRates[g] * GLITCH.BurstSize[g] * GLITCH.PixelLife[2]
+end
+-- How far a pixel can travel from where it bursts: drag halves its speed every 1 / PixelDrag seconds (the
+-- conservative reading of Roblox drag), and its life ends it sooner still; plus its own half size.
+function ZoneEffects.glitchPixelReach(): number
+	local speed = GLITCH.PixelSpeed[2]
+	return math.min(speed * GLITCH.PixelLife[2], speed / (GLITCH.PixelDrag * math.log(2))) + GLITCH.PixelSize / 2
+end
+-- The air of the Dimensional Rift zone: colour-split streaks through the whole walkway, pixel noise along both inner
+-- skins and short pixel bursts at random points, all in workspace.LocalGlitch and kept between the floor and the wall
+-- top (box plus particle reach). Graphics sets the rates; reduced motion or distance turns them off and clears them.
+-- A burst is a sudden bright change, so it only fires when GlitchMotion's shared flash limiter allows.
+local function startGlitch(zones: Instance)
+	local zone
+	for _, z in zones:GetChildren() do
+		if z:GetAttribute("Theme") == GLITCH.Theme then zone = z end
+	end
+	if not zone then return end
+	local lo, hi = zone:GetAttribute("LocalLo"), zone:GetAttribute("LocalHi")
+	local zMid, span = Config.World.SafeLineZ - (lo + hi) / 2, hi - lo
+	local centre = Vector3.new(0, 1, zMid)
+	local folder = Instance.new("Folder")
+	folder.Name = "LocalGlitch"
+	folder.Parent = workspace
+	local function carrier(name: string, size: Vector3, at: Vector3): Part
+		local p = Instance.new("Part")
+		p.Name, p.Size, p.Position = name, size, at
+		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+		p.Transparency = 1
+		p.CastShadow = false
+		p.Parent = folder
+		return p
+	end
+	local function emitter(parent: Part, name: string, texture: string, source: string): ParticleEmitter
+		local e = Instance.new("ParticleEmitter")
+		e.Name = name
+		e:SetAttribute("SourceModelId", source)
+		e.Texture = texture
+		e.Shape = Enum.ParticleEmitterShape.Box
+		e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+		e.Acceleration, e.Drag = Vector3.zero, 0
+		e.LockedToPart = false
+		e.LightInfluence = 0
+		e.ZOffset = 0
+		e.Enabled = false
+		e.Parent = parent
+		return e
+	end
+	local height = GLITCH.StreakTop - GLITCH.StreakBottom
+	local midY = (GLITCH.StreakTop + GLITCH.StreakBottom) / 2
+	local streakReach = GLITCH.StreakSize * (1 + math.abs(GLITCH.StreakSquash)) / 2
+	local streakBox = carrier("GlitchStreaks", Vector3.new(2 * GLITCH.StreakHalfWidth, height, span - 2 * streakReach), Vector3.new(0, midY, zMid))
+	local streaks = emitter(streakBox, "Streaks", GLITCH.StreakTexture, GLITCH.StreakSource)
+	streaks.Lifetime = NumberRange.new(GLITCH.StreakLife[1], GLITCH.StreakLife[2])
+	streaks.Speed = NumberRange.new(0)
+	streaks.Size = NumberSequence.new(GLITCH.StreakSize)
+	streaks.Squash = numbers({ { 0, 0 }, { 1, GLITCH.StreakSquash } })
+	-- Fades in and out over a quarter of the life each (at least a tenth of a second), never fully opaque.
+	streaks.Transparency = numbers({ { 0, 1 }, { 0.25, 0.35 }, { 0.75, 0.35 }, { 1, 1 } })
+	streaks.Color = ColorSequence.new(Color3.fromRGB(235, 220, 255))
+	streaks.LightEmission = 0.3
+	streaks.Orientation = Enum.ParticleOrientation.FacingCameraWorldUp
+	local entries = { { emitter = streaks, rates = GLITCH.StreakRates } }
+	for _, side in { -1, 1 } do
+		local box = carrier("GlitchNoise" .. side, Vector3.new(0.4, height, span - GLITCH.NoiseSize), Vector3.new(side * GLITCH.NoiseX, midY, zMid))
+		local noise = emitter(box, "Noise", GLITCH.NoiseTexture, GLITCH.NoiseSource)
+		noise.Lifetime = NumberRange.new(GLITCH.NoiseLife[1], GLITCH.NoiseLife[2])
+		noise.Speed = NumberRange.new(0)
+		noise.Size = NumberSequence.new(GLITCH.NoiseSize)
+		noise.Transparency = numbers({ { 0, 1 }, { 0.2, 0.3 }, { 0.8, 0.3 }, { 1, 1 } })
+		noise.Color = ColorSequence.new(Color3.fromRGB(220, 200, 255))
+		noise.LightEmission = 0.2
+		noise.Orientation = Enum.ParticleOrientation.FacingCamera
+		table.insert(entries, { emitter = noise, rates = GLITCH.NoiseRates })
+	end
+	local burstPart = carrier("GlitchPixels", Vector3.new(0.1, 0.1, 0.1), Vector3.new(0, midY, zMid))
+	local pixels = {}
+	for i, colour in GLITCH.PixelColors do
+		local e = emitter(burstPart, "Pixels" .. i, GLITCH.PixelTexture, GLITCH.PixelSource)
+		e.Rate = 0
+		e.Lifetime = NumberRange.new(GLITCH.PixelLife[1], GLITCH.PixelLife[2])
+		e.Speed = NumberRange.new(GLITCH.PixelSpeed[1], GLITCH.PixelSpeed[2])
+		e.SpreadAngle = Vector2.new(180, 180)
+		e.Drag = GLITCH.PixelDrag
+		e.Size = NumberSequence.new(GLITCH.PixelSize)
+		e.Transparency = numbers({ { 0, 0.1 }, { 0.7, 0.1 }, { 1, 1 } })
+		e.Color = ColorSequence.new(colour)
+		e.LightEmission = 0.4
+		e.Orientation = Enum.ParticleOrientation.FacingCamera
+		table.insert(pixels, e)
+	end
+	local reach = ZoneEffects.glitchPixelReach()
+	local rng = Random.new(GLITCH.Seed)
+	local state, sinceBurst = "", 0
+	RunService.Heartbeat:Connect(function(dt)
+		local char = Players.LocalPlayer.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local active = root ~= nil and not ClientState.reducedMotion and (root.Position - centre).Magnitude <= GLITCH.Distance
+		local g = ClientState.graphics
+		local key = tostring(g) .. tostring(active)
+		if key ~= state then
+			state = key
+			for _, entry in entries do
+				entry.emitter.Rate = entry.rates[g] or 0
+				entry.emitter.Enabled = active and entry.emitter.Rate > 0
+				if not active then entry.emitter:Clear() end
+			end
+			if not active then
+				for _, e in pixels do e:Clear() end
+			end
+			sinceBurst = 0
+		end
+		if not active then return end
+		local rate = GLITCH.BurstRates[g] or 0
+		sinceBurst += math.min(dt, 0.1)
+		if rate <= 0 or sinceBurst < 1 / rate then return end
+		sinceBurst = 0
+		if not GlitchMotion.tryFlash() then return end
+		local h = GLITCH.BurstHalfWidth
+		burstPart.Position = Vector3.new(rng:NextNumber(-h, h), rng:NextNumber(GLITCH.BurstBottom, GLITCH.BurstTop), rng:NextNumber(zMid - span / 2 + reach, zMid + span / 2 - reach))
+		-- Two of the source's colours per burst, splitting its pixels between them.
+		local n = GLITCH.BurstSize[g] or 0
+		local a = rng:NextInteger(1, #pixels)
+		local b = (a + rng:NextInteger(0, #pixels - 2)) % #pixels + 1
+		pixels[a]:Emit(math.floor(n / 2))
+		pixels[b]:Emit(n - math.floor(n / 2))
+	end)
+end
 local started = false
 function ZoneEffects.start()
 	if started then return end
@@ -523,6 +650,7 @@ function ZoneEffects.start()
 	task.spawn(startStars, zones)
 	task.spawn(startBlackHole, zones)
 	task.spawn(startCelestial, zones)
+	task.spawn(startGlitch, zones)
 	task.spawn(function()
 		while effects.Parent do
 			refresh()

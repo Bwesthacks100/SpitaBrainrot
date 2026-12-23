@@ -890,6 +890,99 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
    end
   end
  end
+ -- Dimensional Rift: glitch skins on both faces and the top of every chase wall and over the walking floor (unrotated
+ -- boxes: X across, Y up, Z along), each carrying the pixel and streak layers on its visible face; then Neon slices along
+ -- the inner skins and on the floor, and colour-split panels high over the outer walkway, all placed from the seed.
+ -- client/GlitchMotion scrolls and jitters them. Collision stays with the unchanged walls and floor underneath.
+ if dressing and dressing.PixelTexture then
+  local glitch = Instance.new("Folder")
+  glitch.Name = "GlitchSkins"
+  glitch.Parent = group
+  local function box(parent, name, size, at, colour, source)
+   local p = Instance.new("Part")
+   p.Name, p.Size, p.CFrame, p.Color = name, size, CFrame.new(at), colour
+   p.Material = Enum.Material.SmoothPlastic
+   p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+   p.CastShadow = false
+   p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+   p:SetAttribute("SourceModelId", source)
+   p.Parent = parent
+   return p
+  end
+  local function layer(p, face, texture, tile, tint, transparency, name)
+   local t = Instance.new("Texture")
+   t.Name, t.Texture, t.Face, t.Color3, t.Transparency = name, texture, face, tint, transparency
+   t.StudsPerTileU, t.StudsPerTileV = tile, tile
+   t.Parent = p
+  end
+  local function skin(p, face)
+   layer(p, face, dressing.PixelTexture, dressing.PixelTile, dressing.PixelTint, dressing.PixelTransparency, "Pixels")
+   layer(p, face, dressing.StreakTexture, dressing.StreakTile, dressing.StreakTint, dressing.StreakTransparency, "Streaks")
+  end
+  local floorPart = box(glitch, "GlitchFloor", Vector3.new(halfWidth * 2, 0.04, span), Vector3.new(0, 1.055, zMid), dressing.FloorColor, dressing.SkinSource)
+  layer(floorPart, Enum.NormalId.Top, dressing.PixelTexture, dressing.FloorTile, dressing.FloorTint, dressing.FloorTransparency, "Pixels")
+  local depth = dressing.SkinDepth
+  for _, wall in zoneFolder:GetChildren() do
+   if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
+    for _, normal in {-1, 1} do
+     local face = box(glitch, wall.Name .. (if normal == 1 then "Right" else "Left"), Vector3.new(depth, wall.Size.Y, wall.Size.Z), wall.Position + Vector3.xAxis * normal * ((wall.Size.X + depth) / 2 - 0.01), dressing.SkinColor, dressing.SkinSource)
+     skin(face, if normal == 1 then Enum.NormalId.Right else Enum.NormalId.Left)
+    end
+    local cap = box(glitch, wall.Name .. "Top", Vector3.new(wall.Size.X + 2 * depth, depth, wall.Size.Z), wall.Position + Vector3.yAxis * ((wall.Size.Y + depth) / 2 - 0.01), dressing.SkinColor, dressing.SkinSource)
+    skin(cap, Enum.NormalId.Top)
+   end
+  end
+  local rng = Random.new(dressing.Seed)
+  local function between(range) return rng:NextNumber(range[1], range[2]) end
+  local inner = halfWidth - depth
+  local zHi = zMid + span / 2
+  local slices = Instance.new("Folder")
+  slices.Name = "GlitchSlices"
+  slices.Parent = group
+  -- Wall slices: thin Neon bars standing just proud of the inner skins, one per slot along the zone, alternating sides.
+  for i = 1, dressing.WallSlices do
+   local side = if i % 2 == 0 then 1 else -1
+   local length, height = between(dressing.SliceLength), between(dressing.SliceHeight)
+   local gap = between(dressing.SliceGap)
+   local y = rng:NextNumber(dressing.SliceBottom + height / 2, dressing.SliceTop - height / 2)
+   local slot = span / dressing.WallSlices
+   local z = math.clamp(zHi - (i - rng:NextNumber(0.2, 0.8)) * slot, zHi - span + length / 2, zHi - length / 2)
+   local p = box(slices, "WallSlice" .. i, Vector3.new(0.05, height, length), Vector3.new(side * (inner - gap - 0.025), y, z), dressing.SliceColors[(i - 1) % #dressing.SliceColors + 1], dressing.StreakSource)
+   p.Material, p.Transparency = Enum.Material.Neon, dressing.SliceTransparency
+  end
+  -- Floor slices: flat Neon strips across the walkway just over the floor overlay, like tears in the floor.
+  for i = 1, dressing.FloorSlices do
+   local width, length = between(dressing.FloorSliceWidth), between(dressing.FloorSliceLength)
+   local x = rng:NextNumber(-inner + width / 2, inner - width / 2)
+   local z = zHi - (i - rng:NextNumber(0.2, 0.8)) * span / dressing.FloorSlices
+   local p = box(slices, "FloorSlice" .. i, Vector3.new(width, 0.02, length), Vector3.new(x, 1.085, z), dressing.SliceColors[(i + 1) % #dressing.SliceColors + 1], dressing.StreakSource)
+   p.Material, p.Transparency = Enum.Material.Neon, dressing.SliceTransparency
+  end
+  -- Colour-split panels: a pixel panel facing along the alley with a red and a cyan ghost to either side, alternating
+  -- sides, the whole set (ghost offsets included) between PanelInner and PanelReach across and PanelBottom and PanelTop.
+  local panels = Instance.new("Folder")
+  panels.Name = "GlitchPanels"
+  panels.Parent = group
+  local size, split = dressing.PanelSize, dressing.PanelSplit
+  for i = 1, dressing.PanelCount do
+   local side = if i % 2 == 0 then 1 else -1
+   local set = Instance.new("Model")
+   set.Name = "GlitchPanel" .. i
+   set.Parent = panels
+   local x = rng:NextNumber(dressing.PanelInner + size.X / 2 + split, dressing.PanelReach - size.X / 2 - split)
+   local y = rng:NextNumber(dressing.PanelBottom + size.Y / 2 + split, dressing.PanelTop - size.Y / 2 - split)
+   local z = zHi - (i - 0.5) * span / dressing.PanelCount
+   local base = box(set, "Panel", size, Vector3.new(side * x, y, z), dressing.SkinColor, dressing.SkinSource)
+   base.Transparency = dressing.PanelTransparency
+   for _, face in {Enum.NormalId.Front, Enum.NormalId.Back} do
+    layer(base, face, dressing.PixelTexture, size.Y, dressing.PixelTint, 0, "Pixels")
+   end
+   for g, colour in dressing.GhostColors do
+    local ghost = box(set, "Ghost" .. g, size, Vector3.new(side * x + (if g == 1 then -split else split), y, z + (if g == 1 then -0.06 else 0.06)), colour, dressing.StreakSource)
+    ghost.Material, ghost.Transparency = Enum.Material.Neon, dressing.GhostTransparency
+   end
+  end
+ end
  -- Palms outside the walls and in front of the gate, their nearest point Inner studs from the centre, standing
  -- on the ground. A Variant keeps one tree of a multi-tree pack. A palm beside the zone stays within its length
  -- (clear of the gate and the next zone); one in front of the gate stays PalmFrontClear studs past it, off the

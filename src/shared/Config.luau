@@ -913,6 +913,64 @@ Config.ZoneDressing = {
 		PillarTransparency = 0.85,
 		PillarMaterial = Enum.Material.Neon,
 	},
+	-- The Dimensional Rift zone (Eternal, wall Reality Glitch): everything glitches. A dark skin SkinDepth thick on both
+	-- faces of every chase wall (full height from the ground) and a cap over its top carries two tiled layers: the pixel
+	-- blocks of Glitch Effect 10947935377 (texture 10216168173, the 3-stud tiles on its figures) and the colour-split
+	-- streaks of ERROR_GLITCH 13233898728 (its emitter's texture 6214195404). A thin floor overlay over the whole walking
+	-- floor carries the pixel layer. The client (client/GlitchMotion) scrolls the layers. Tints keep the patterns mid-
+	-- tone on the dark base, so the large surfaces never read as high-contrast stripes. In the air: Neon slices
+	-- (WallSlices along the inner skins, from SliceBottom to SliceTop, standing SliceGap studs proud of the skin;
+	-- FloorSlices flat on the floor overlay) and colour-split panels (PanelCount pixel panels facing along the alley,
+	-- each with a red and a cyan ghost PanelSplit to either side) high over the outer walkway, between PanelBottom and
+	-- PanelTop and within PanelReach of the centre, so the centre and head height stay open. Everything is placed from
+	-- Seed, anchored with collision, touch and query off; collision stays with the unchanged walls and floor. The Glitch
+	-- Effect figures stay outside the walls (ZoneAssetParts fullModels). Visual only.
+	["Dimensional Rift"] = {
+		SkinSource = "10947935377",
+		SkinDepth = 0.2,
+		SkinColor = Color3.fromRGB(24, 16, 40),
+		PixelTexture = "rbxassetid://10216168173",
+		PixelTile = 6,
+		PixelTint = Color3.fromRGB(150, 110, 235),
+		PixelTransparency = 0.25,
+		StreakSource = "13233898728",
+		StreakTexture = "rbxassetid://6214195404",
+		StreakTile = 14,
+		StreakTint = Color3.fromRGB(200, 170, 255),
+		StreakTransparency = 0.4,
+		FloorColor = Color3.fromRGB(20, 14, 34),
+		FloorTile = 8,
+		FloorTint = Color3.fromRGB(120, 90, 200),
+		FloorTransparency = 0.45,
+		WallSlices = 24,
+		FloorSlices = 8,
+		SliceBottom = 1.6,
+		SliceTop = 13.4,
+		SliceGap = { 0.08, 0.6 },
+		SliceLength = { 2, 7 },
+		SliceHeight = { 0.15, 0.5 },
+		FloorSliceWidth = { 3, 9 },
+		FloorSliceLength = { 0.3, 1 },
+		SliceTransparency = 0.3,
+		SliceColors = {
+			Color3.fromRGB(40, 220, 255),
+			Color3.fromRGB(255, 60, 200),
+			Color3.fromRGB(90, 255, 140),
+			Color3.fromRGB(255, 210, 60),
+			Color3.fromRGB(150, 90, 255),
+		},
+		PanelCount = 6,
+		PanelSize = Vector3.new(4, 1.6, 0.05),
+		PanelBottom = 8.8,
+		PanelTop = 13.2,
+		PanelInner = 5,
+		PanelReach = 10.6,
+		PanelSplit = 0.25,
+		PanelTransparency = 0.35,
+		GhostTransparency = 0.6,
+		GhostColors = { Color3.fromRGB(255, 50, 80), Color3.fromRGB(40, 230, 255) },
+		Seed = 43,
+	},
 }
 -- Cloud Kingdom only. One shared pulse drives every lightning surface and the sky bolt.
 -- Rates are low, medium, high. Never catch up missed pulses or flash the camera.
@@ -1001,6 +1059,81 @@ Config.ZoneCelestial = {
 	BobRate = { 0.3, 0.6 }, -- radians per second of each star's rise and fall
 	UpdateHz = 30, -- how often the stars and circles are moved
 	Seed = 9,
+}
+-- Dimensional Rift glitch motion and particles, made on the client. client/GlitchMotion scrolls the skins' and floor's
+-- layers (studs per second), jitters the slices (each jumps at most JitterAlong / JitterAcross / JitterUp from its
+-- base every SliceEvery seconds, staying inside the bounds the server placed it in) and the panels' colour-split
+-- ghosts (within PanelSplit), and blinks a share of the slices (BlinkShare of the events, off for BlinkOff seconds).
+-- Photosensitivity: a slice coming back and a pixel burst are the only sudden bright changes, and together they are
+-- held to FlashCap per rolling second across the zone (GlitchMotion.tryFlash); nothing is white or full-screen, the
+-- streaks fade in and out over at least a tenth of a second, and the big surfaces only scroll, never flash.
+-- client/ZoneEffects recreates the emitters: Streaks from ERROR_GLITCH 13233898728 (read in Studio: one box emitter,
+-- texture 6214195404, rate 1000, life 0.05 s, speed 5, size 1, squash 0 -> -3, white, FacingCameraWorldUp), slowed to
+-- StreakRates with StreakLife and a fade; Noise along both inner skins from Glitch Effect 10947935377's 36 emitters
+-- (texture 10216044269, rate 5-13.8, life 0.2-0.3 s, speed 0, size 2); Pixels from Glitch Particles 13435646872
+-- (nine box emitters on a 6.5-stud invisible part, square texture 5352896021, rate 1000 each, life 0.2 s, speed 100,
+-- spread 180, size 0.2, one colour each: cyan, orange, yellow, white, red, pink, green, blue, black), fired as bursts
+-- of BurstSize[graphics] (two colours each; white and black dropped) BurstRates[graphics] times a second, with drag so
+-- they stay within PixelReach of where they burst. Per graphics level 1, 2, 3: SliceShown / FloorSliceShown /
+-- PanelShown of the server's parts show, and the rates scale. Live particles at most StreakRates x StreakLife[2] +
+-- 2 x NoiseRates x NoiseLife[2] + BurstRates x BurstSize x PixelLife[2]: 9 / 19.2 / 36.4 (ZoneEffects.glitchBudget);
+-- a burst the flash cap refuses never fires, so the live count only falls short of it.
+-- Reduced motion: no scrolling, jitter, blinking or particles; every shown slice and ghost holds its base place (a
+-- calm, static glitch look). Beyond Distance studs everything pauses. Noninteractive.
+Config.ZoneGlitch = {
+	Theme = "Dimensional Rift",
+	Distance = 220,
+	UpdateHz = 15,
+	FlashCap = 3,
+	PixelScroll = 1.2,
+	StreakScroll = 2.5,
+	FloorScroll = 0.8,
+	SliceShown = { 8, 16, 24 },
+	FloorSliceShown = { 2, 5, 8 },
+	PanelShown = { 2, 4, 6 },
+	SliceEvery = { 0.4, 1.4 },
+	JitterAlong = 1.5,
+	JitterUp = 0.3,
+	FloorJitter = 3,
+	BlinkShare = 0.3,
+	BlinkOff = { 0.08, 0.2 },
+	GhostEvery = { 0.3, 0.9 },
+	StreakSource = "13233898728",
+	StreakTexture = "rbxassetid://6214195404",
+	StreakRates = { 5, 10, 20 },
+	StreakLife = { 0.4, 0.8 },
+	StreakSize = 1.6,
+	StreakSquash = -1,
+	StreakBottom = 3,
+	StreakTop = 12,
+	StreakHalfWidth = 9,
+	NoiseSource = "10947935377",
+	NoiseTexture = "rbxassetid://10216044269",
+	NoiseRates = { 2, 4, 6 },
+	NoiseLife = { 0.3, 0.5 },
+	NoiseSize = 1.6,
+	NoiseX = 10.6,
+	PixelSource = "13435646872",
+	PixelTexture = "rbxassetid://5352896021",
+	PixelColors = {
+		Color3.fromRGB(0, 255, 255),
+		Color3.fromRGB(255, 100, 0),
+		Color3.fromRGB(255, 255, 0),
+		Color3.fromRGB(255, 0, 0),
+		Color3.fromRGB(255, 0, 255),
+		Color3.fromRGB(0, 255, 0),
+		Color3.fromRGB(0, 0, 255),
+	},
+	BurstRates = { 1, 1.5, 2 },
+	BurstSize = { 5, 8, 12 },
+	PixelLife = { 0.35, 0.6 },
+	PixelSpeed = { 6, 10 },
+	PixelDrag = 8,
+	PixelSize = 0.25,
+	BurstBottom = 3.5,
+	BurstTop = 11.5,
+	BurstHalfWidth = 8,
+	Seed = 43,
 }
 -- Zone-only snow recreated from Snow Particles (Realistic) 243533538 (client/ZoneEffects). One box over the
 -- zone; flakes spread only across the alley (SpreadAcross) and never along it, and nothing accelerates
