@@ -8,7 +8,7 @@
 | 6888930318 | fire effect | mantaholic | 0 |  |
 | 8615444063 | Realistic Fire | 1LT_Hunter | 0 |  |
 | 96144751629641 | Dimensional Eye | sansheq | 0 |  |
-| 122988610792524 | Neon Dimension Skybox (by Liquse) | Liquse | 0 | third-party skybox; not installed globally, swapped in on the client in the Infinity Realm only (ASK-44) |
+| 122988610792524 | Neon Dimension Skybox (by Liquse) | Liquse | 0 | third-party skybox; never in Lighting: its six face images line a box around the Infinity Realm walkway (ASK-45, replacing ASK-44's client sky swap) |
 | 13435646872 | Glitch Particles | Lynxcatman70 | 0 |  |
 | 10947935377 | Glitch Effect | akanx76 | 0 |  |
 | 13233898728 | ERROR_GLITCH | unit34ww | 0 |  |
@@ -407,4 +407,53 @@ Neon Dimension Skybox and Black Fade Wall Big were loaded in a separate, managed
 | Golden Of The Void (orb and halo) | 2 | two source meshes, not counted |
 | Total server parts | 31 (visual parts 4,048 → 4,079) | not profiled in Play |
 | Client (local only) | 1 ray emitter, the zone Sky, 1 ColorCorrectionEffect | at most 24 rays alive |
+
+## ASK-45 · Infinity Realm: the Neon Dimension skybox as a box (follow-up to PR #12) · 2026-12-23
+
+agent_reco asked for a different design for Neon Dimension Skybox 122988610792524 than ASK-44's client sky swap: the real sky never changes in any zone, and the skybox is shrunk and lowered into the zone's walkway as a box built from its six face images. Only this zone. Nothing was re-inspected, exported, inserted or uploaded: the six face ids are the ones read in Studio for ASK-44 (all loaded then; rights, provenance and permission remain unverified). The rest of PR #12 (Black Fade Wall Big on the walls and floor, the Golden Of The Void centrepiece with its rebuilt gold rays, the black base look, the cleared placeholder scenery) and the collision walls and floor are unchanged.
+
+**Removed:** `src/client/ZoneSky.luau` (the swap, its brightness dip and the hidden clouds), its Bootstrap hook-up, `tests/studio/ZoneSky.spec.luau` and `Config.ZoneSky`'s swap fields. `Config.ZoneSkybox` keeps the face ids and the box's tuning. A Node test checks that no source but WorldBuilder (the one normal Sky and the Clouds) makes or edits a Sky or the Clouds; the client spec checks Lighting and the clouds stay the same with the character and camera in every zone.
+
+**The box** (`src/server/ZoneAssetParts.luau`, folder `SkyboxBox` in the zone's ImportedStaticVisuals): six thin (0.05) opaque black parts, each with one SurfaceGui on its inward side (LightInfluence 0, so unlit; Brightness = `Glow[graphics]`, 1 / 1.5 / 2, set on the client) showing its face as an ImageLabel tiled in 15-stud squares, so a 100-stud wall shows the image about seven times instead of stretched.
+
+| Face | Image | Where |
+|---|---|---|
+| SkyLf / SkyRt (Lf / Rt) | west / east side | inner face at x ∓10.85, just inside the inner end of the fade stacks; y 1.09 to 16; the whole zone (z -1088 to -1188) |
+| SkyUp (Up) | ceiling | underside at y 16 (wall top 14 + `CeilingAbove` 2, under the sign's bottom at 16.5), side to side |
+| SkyDn (Dn) | floor | top at y 1.09 (zone floor 1.04 + `FloorLift` 0.05): above the fade floor (1.075), under the distance marker strips (1.1), which still show |
+| SkyBk / SkyFt (Bk / Ft) | the ends | inward faces on the zone's start and end, only from y 13.09 (`DoorHeight` 12 over the floor face) to the ceiling: both entrances are open the full width below that, as if the doorway were cut out of the face |
+
+Ft is the face ahead (the alley runs toward -Z), Bk behind, Lf and Rt the runner's left and right. All six are anchored with CanCollide, CanTouch, CanQuery and CastShadow off, so players, spits and the camera pass through.
+
+**Which wins where the box meets PR #12's look:**
+- *Walls and floor: the box.* The sides stand in front of the inner fade stacks, and the floor face sits above the fade floor. Inside the walkway a runner sees the neon faces, not the fade.
+- *Where the fade still shows:* on the outer faces of the walls, in the 1.15-stud strip between a side face and its wall (seen from above or from that gap), and at the wall tops.
+- *The fade floor's reflectance* (0.25, for mirroring the old sky) is now under the floor face. It was kept as it is.
+- *Why the faces are opaque:* invisible parts would leave their SurfaceGuis to the transparent pass. There the see-through fade slabs drew over the side faces from some angles, and the gold rays drew over the ceiling. Opaque black parts let depth sort it out.
+
+**The centrepiece** stays floating high (lowest drawn point 26, ceiling 16). It is seen from outside the box: approaching the entrance (it floats above the gate), from the neighbouring zone and with a zoomed-out camera. From inside the box the ceiling hides it. This was a judgement call: an opening in the ceiling would show the normal blue sky through the box.
+
+**Camera.** Checked as in the Crystal Caves tunnel:
+- *Default camera:* stays inside the box behind the player, with the ceiling overhead.
+- *Seen from behind, a face is a black panel*, because a SurfaceGui draws only on its front. So the client (`src/client/ZoneSkybox.luau`) hides each face locally while this player's camera is behind it, with 1 stud of slack before it counts as back inside, so it doesn't flicker on the plane:
+  - *Ceiling (camera higher than y 16, e.g. zoomed out):* fades out over 0.3 s, at once under reduced motion or graphics 1, and fades back in when the camera comes down. The view then looks down into the box at the player on the neon floor.
+  - *Side:* hides at once when the Custom camera, which Poppercam lets pass the non-colliding face, ends up between a side and its chase wall.
+  - *End band:* hides at once when the camera is outside that end of the zone, so from outside the entrance is clear under the sign.
+- Nothing replicates: other players and the server keep every face.
+
+**Spits** fly through unchanged: the existing spit-arc rays and ball overlaps filtered to the zone's visuals (now including the box) find nothing.
+
+| Added in Infinity Realm | Parts | Notes |
+|---|---|---|
+| Skybox faces | 6 (visual parts 4,079 → 4,085) | 6 SurfaceGuis, one ImageLabel each; at 20 pixels per stud the largest canvas is 2,000 × 434 |
+| Removed (client) | the zone Sky, its ColorCorrectionEffect | the real sky and clouds are never touched |
+
+Screenshots (HUD hidden), `docs/screenshots/ask-45`:
+1. `1-approach-sign.jpg`: approaching from the Rift; the sign is readable, the centrepiece floats above and the entrance is open.
+2. `2-walking-in.jpg`: walking in, frames.
+3. `3-walking-out.jpg`: walking out into the Rift under the normal sky, frames.
+4. `4-inside-box.jpg`: inside.
+5. `5-zoomed-out-ceiling-faded.jpg`: zoomed out to 40 studs, ceiling faded.
+6. `6-zoomed-out-without-fade-for-comparison.jpg`: the same view with the fade switched off locally (a black lid).
+7. `7-camera-in-wall-gap.jpg`: the camera between the east face and its wall; only that face hides.
 

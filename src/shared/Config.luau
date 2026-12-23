@@ -979,8 +979,8 @@ Config.ZoneDressing = {
 	-- stacked black slabs, opaque at one end and fading to see-through at the other (its recipe is in ZoneAssetParts).
 	-- The whole stack, scaled evenly to the chase walls' height so it keeps its depth, runs along both faces of each
 	-- side's walls from their base on the ground to their top, the opaque slab against the wall and the fade toward the
-	-- walkway (or the outside). The opaque slab's look is a flat overlay over the whole walking floor; FloorReflectance
-	-- lets it mirror the sky. Golden Of The Void 11399290832 copies float high over the walkway (Voids): Size is the
+	-- walkway (or the outside). The opaque slab's look is a flat overlay over the whole walking floor (FloorReflectance;
+	-- inside the walkway the skybox box's sides and floor face now cover the fade). Golden Of The Void 11399290832 copies float high over the walkway (Voids): Size is the
 	-- largest drawn dimension (its halo), Bottom the lowest drawn point above the ground (over the walls and the chase
 	-- camera), At the fraction along the zone. Its parts are FileMesh parts that draw at the mesh's own size x Scale,
 	-- whatever the part size, so MeshSizes (measured in Studio with AssetService:CreateMeshPartAsync) give the drawn

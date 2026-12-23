@@ -10,13 +10,27 @@ Requested:
 5. Keep PR #12's fade walls/floor and Golden Of The Void centrepiece; report which wins where the box overlaps them. Collision unchanged.
 
 ## Done
-- (nothing yet)
+- f65c5e9: swap removed (module, Bootstrap, spec, Config.ZoneSky → Config.ZoneSkybox); box built in `ZoneAssetParts` (`SkyboxBox`); client `src/client/ZoneSkybox.luau`; Node test.
+- 53fb79b: faces opaque black (transparent-pass sorting let the fade slabs and gold rays draw over invisible faces); ceiling fade by camera height; floor face top 1.09 so the distance markers show.
+- e5151fc: any face the camera is behind hides locally (the camera in the side-face/wall gap saw a black back); ZoneAssetParts spec box section (part count 4085); new client spec `tests/studio/ZoneSkybox.spec.luau`; captures.
+- 69db198: spec timing fix (two frames for the instant checks); final captures `docs/screenshots/ask-45` 1-7.
+- Docs: audit ASK-45, state/TESTS.md T-066, state/CURRENT.md, a Config comment fix (fade floor now under the box), in the commit after 69db198; the build and its server specs were redone on it.
+- All passed: npm test 328/328; final `build/SpitABrainrot.rbxlx`: ZoneAssetParts 4085, ShopModels 55952, eight gameplay specs 0 failures; scratch copies from the same sources: ten client specs (ZoneSkybox included), WorldBoundary, WorldVisuals.
 
 ## In progress / next step
-- Remove the sky swap (step 1).
+- Waiting for the office review (READY_FOR_REVIEW printed). After it passes: push, open the PR against main, report to Pam with the PR link and the build path and checksum below.
 
-## Open decisions
-- (none yet)
+## Open decisions (judgement calls, reported)
+- Box vs. fade: the box wins on the walls and floor inside the walkway (sides just inside the fade stacks, floor face above the fade floor); the fade still shows outside the walls, at the wall tops and in the 1.15-stud strip between a side face and its wall.
+- Centrepiece: stays floating high (bottom 26) above the 16-stud ceiling, so it is seen approaching, from the next zone and zoomed out, but not from inside the box. A ceiling opening would show the normal blue sky.
+- Ends: Ft/Bk show only as a band from 13.09 to 16 over the full-width doorways (as if the doorway were cut from the face); from outside the band hides, so the entrance is clear under the sign.
+- Tuning in `Config.ZoneSkybox`: CeilingAbove 2 (ceiling y 16, under the sign's 16.5), FloorLift 0.05, DoorHeight 12, TileSize 15, Glow 1/1.5/2, FadeTime 0.3, Margin 1.
+- The router skill (gamedev-skills) is not installed; the house rule against installing packages without asking won out (as in earlier zones).
 
 ## How to test
-npm test; python3 tools/build_place.py; Studio specs as in the ASK-44 notes (state/TESTS.md T-065).
+npm test; python3 tools/build_place.py; launch build/SpitABrainrot.rbxlx in a separate Studio, check `require(game.ReplicatedStorage.Shared.Config).ZoneSkybox` exists, Play, require ZoneAssetPartsSpec (4085) and ShopModelsSpec on the server, then the eight gameplay specs; client and world specs from a scratch build (office memory: wrap each spec as a function, client specs in ReplicatedStorage.ClientSpecs). In Play walk from z -1062 to -1120 and back, and zoom out past y 16 to see the ceiling fade.
+
+## Verified build
+`/home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-45-neon-dimension-skybox-as-a-box-follow/build/SpitABrainrot.rbxlx`
+
+SHA-256 `2e1ab2061abaf054c4709d0d4ee41aba97a43ca07b4a6d30c3be64e9d390a653` (6,949,749 bytes), built from the docs commit that ends ASK-45 (its Config comment fix is in the build); server specs ran on this exact file; client and world specs on scratch copies from the same sources before a comment-only Config fix.
