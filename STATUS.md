@@ -15,7 +15,7 @@ Requested: (1) Light (wall) 1211457946 on the whole walking floor and both faces
 - Review round 1 (Rex): star lane range, bob-rate range and update cadence moved from client code into `Config.ZoneCelestial` (`Lane`, `BobRate`, `UpdateHz`) with a Node check; same seeded paths. Re-ran npm test 326/326, all Studio specs and the eight gameplay specs: pass.
 
 ## In progress / next step
-- Printed READY_FOR_REVIEW after review round 1; waiting for the office re-check. After it passes: open the PR against main (end with the Created by line), then report to Pam with the PR link, the build path and the SHA-256 below.
+- Office review passed for 54e55a2. PR opened: https://github.com/Bwesthacks100/SpitaBrainrot/pull/10 . Reported to Pam with the PR link, build path and checksum. Next: wait for agent_reco to merge.
 
 ## Open decisions
 - Neon tint (walls 130, floor 124 of 255): the published 237 clipped to flat white. Raise toward 136 for brighter (clips there), lower toward 120 for greyer. World events that tint the screen make the zone a little darker.
