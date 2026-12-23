@@ -637,3 +637,76 @@ agent_reco asked for the zone with the Infinity Realm theme (Transcendent, wall 
 
 `npm test` 328/328. On the final built `build/SpitABrainrot.rbxlx` (new Config checked first): ZoneAssetParts 4079, ShopModels 55952, eight gameplay specs (Chase, Launch, Economy, Interface, Progression, Social, Events, Store) 0 failures. On a scratch copy from the same sources: the ten client specs (ShopIdle, ZoneEffects, ZoneSky, TunnelBreachFx, WaterMotion, Animator, CreatureMotion, RebirthEffects, SpitAudio, BackgroundMusic), WorldBoundary and WorldVisuals passed. (A first scratch run failed ShopIdle only because the character had been left in the Infinity Realm, far from the shops; run from the lobby it passed.) Captures in `docs/screenshots/ask-44` (HUD hidden; the Lightning Storm colour correction turned off locally): 1 approaching from the Rift under the normal sky, 2 walking in (frames), 3 inside under the neon sky, 4 the centrepiece from below (rays at the first size, 36), 5 walking out (frames).
 - Not checked: physical mobile hardware, live DataStore, frame-time profiling; how the zone looks during each world event; a player who zooms the camera far out (the default zoom and the chase camera stay well below the centrepiece's 26-stud bottom).
+
+## T-066 | 2026-12-23 | ASK-45 Infinity Realm: the Neon Dimension skybox as a box (follow-up to PR #12) | Node v22 (WSL); separate managed Studio copies (built and scratch places; closed afterwards, nothing saved)
+
+agent_reco asked to replace PR #12's client sky swap with a box: the real sky never changes in any zone, and Neon Dimension Skybox 122988610792524's six faces line the zone's walkway (flush with the walls and ends, ceiling about the wall top, floor face just over the floor, unlit glowing faces facing in, both ends open, sign readable), non-colliding, with the camera checked as in Crystal Caves. The rest of PR #12 and the collision are unchanged. Visual only. Rights remain unverified.
+
+- Code: removed `src/client/ZoneSky.luau`, its Bootstrap hook-up and `tests/studio/ZoneSky.spec.luau`; `Config.ZoneSky` became `Config.ZoneSkybox`; the box is built in `src/server/ZoneAssetParts.luau` (`SkyboxBox`); new `src/client/ZoneSkybox.luau` (glow by graphics, faces hidden locally while the camera is behind them, the ceiling with a fade); new client spec `tests/studio/ZoneSkybox.spec.luau`; Node test rewritten for the box.
+- Iterations in Play:
+  - Invisible face parts let the see-through fade slabs draw over the side faces from some angles, and the gold rays draw over the ceiling (transparent-pass sorting). The faces became opaque black.
+  - From above, the ceiling was then a black lid hiding the player, so it fades out locally while the camera is above it.
+  - The Custom camera can end up between a side face and its chase wall, where the face's black back filled the view. A face the camera is behind now hides at once.
+  - The floor face's top went from 1.12 to 1.09, so the distance marker strips (top 1.1) still show.
+- ZoneAssetParts spec, box section:
+  - Six faces, each a thin opaque black unrotated part, anchored, CanCollide, CanTouch, CanQuery and CastShadow off.
+  - Each face has one SurfaceGui on its inward side (LightInfluence 0) with one tiled square ImageLabel showing its Config image.
+  - Sides: inner faces at the fade's inner end, above the 8-stud lane, from the floor face to the ceiling, the whole zone.
+  - Ceiling underside at 14 + CeilingAbove. Floor-face top above the fade floor and under 1.1. Both span side to side and end to end.
+  - End bands sit on the zone's start and end, only from DoorHeight over the floor face to the ceiling; the doorway is at least 10 tall.
+  - The ceiling and floor meet the sides, and the gate sign's bottom is above the ceiling.
+  - An overlap query of the whole zone filtered to the box finds nothing. So do crosswise, lengthwise and downward rays at six heights.
+  - No face lies in the walkway or a doorway.
+  - The existing walkway overlap, the lengthwise and crosswise rays, the walking-surface rays and the spit arcs (filtered to all of the zone's visuals, box included) still pass.
+  - Part count 4085 (was 4079). The box's source id is required for the zone.
+- ZoneSkybox client spec:
+  - One normal Sky. With the character and the camera (at 8 studs and above the ceiling) in each of the 12 zones, Lighting's children, the Sky's faces and settings and the clouds stay exactly the same. No ZoneSky or ZoneSkyFade is left.
+  - Glow equals Glow[graphics] at 1, 2 and 3.
+  - The behind rule: ceiling by height, with the margin only once above, and anywhere that high. Sides and ends by their planes. The floor is never behind.
+  - Live, camera in the east gap: only the east face hides, at once, locally, and comes back in the walkway.
+  - Graphics 3: the ceiling fades (part-way after two frames, gone after FadeTime). The server's part stays unchanged. It stays faded inside the margin and comes back below.
+  - Reduced motion and graphics 1: instant both ways.
+  - The real sky is the same at the end.
+- Node test: the box config (six faces, ceiling 0-3 over the wall top, floor lift, doorway, glow rising with graphics), the server code (flags, unlit, all six faces), no source but WorldBuilder makes or edits a Sky or the Clouds, the old swap and its spec are gone, the client is local only and reads reduced motion, graphics and Glow, and Bootstrap starts ZoneSkybox.
+
+`npm test` 328/328.
+
+| Where | What passed |
+|---|---|
+| Final built `build/SpitABrainrot.rbxlx` (SHA-256 2e1ab206…, new Config checked first) | ZoneAssetParts 4085, ShopModels 55952, the eight gameplay specs (Chase, Launch, Economy, Interface, Progression, Social, Events, Store) with 0 failures. On the build just before a comment-only Config fix (SHA-256 dcc3ac6b…), Lighting held one Sky and the clouds were on with the character in the zone |
+| Scratch copies from the same sources (before the comment-only Config fix) | the ten client specs (ShopIdle, ZoneEffects, ZoneSkybox, TunnelBreachFx, WaterMotion, Animator, CreatureMotion, RebirthEffects, SpitAudio, BackgroundMusic), WorldBoundary and WorldVisuals |
+
+The ZoneSkybox spec first failed twice on its own timing:
+- the fade-in after the zone tour needs FadeTime, not three frames;
+- the instant checks need two frames, because the spec can resume before the module's handler.
+
+The same sources passed after both fixes.
+
+Captures in `docs/screenshots/ask-45` (HUD hidden; no world event running):
+1. Approaching from the Rift.
+2. Walking in, frames.
+3. Walking out, frames.
+4. Inside.
+5. Zoomed out to 40 studs, ceiling faded.
+6. The same view with the fade off locally, for comparison.
+7. Camera in the east wall gap.
+
+- Not checked: physical mobile hardware, live DataStore, frame-time profiling, how the box looks during each world event, a two-player session (nothing in the box is per-player except the local hiding, which the spec checks never reaches the server's parts).
+
+### T-066a · Review round 1 (Wren) · 2026-12-23
+
+The findings:
+- Box tuning was hard-coded in `ZoneAssetParts`.
+- The decision log had no ASK-45 entry.
+
+The fixes:
+- `Config.ZoneSkybox` gains Thickness 0.05, Inset 0.01 and PixelsPerStud 20; the server reads them, and the tile size is `TileSize * gui.PixelsPerStud`. The values are unchanged, so the box is identical.
+- The ZoneAssetParts spec now checks the panel thickness, inset and canvas density against Config.
+- The Node test checks the server reads them and that none of them is hard-coded.
+- `state/DECISIONS.md` gains the ASK-45 entry.
+
+Results:
+- `npm test` 328/328.
+- Rebuilt `build/SpitABrainrot.rbxlx` (SHA-256 80fb63ba…, new Config checked first): ZoneAssetParts 4085, ShopModels 55952, the eight gameplay specs with 0 failures.
+- Not rerun: the client and world specs, because no client code or tuning value changed.
+

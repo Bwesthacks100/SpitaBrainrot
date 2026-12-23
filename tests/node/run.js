@@ -2549,7 +2549,7 @@ test('Dimensional Rift: glitch skins and floor, bounded slices and panels, three
   assert.ok(/task\.spawn\(GlitchMotion\.start\)/.test(read('src/client/Bootstrap.client.luau')));
 });
 
-test('Infinity Realm: fade walls and floor, a high Golden Of The Void centrepiece, a client-only sky swap', () => {
+test('Infinity Realm: fade walls and floor, a high Golden Of The Void centrepiece, the Neon Dimension skybox as a box', () => {
   assert.strictEqual(M.zones[11].theme, 'Infinity Realm');
   assert.strictEqual(M.zones[11].wall, 'Dimensional Collapse');
   const cfg = read('src/shared/Config.luau');
@@ -2572,23 +2572,42 @@ test('Infinity Realm: fade walls and floor, a high Golden Of The Void centrepiec
   }
   assert.ok(read('assets/zone-models/11399290832.rbxmx').includes('Dropped') && !/name="Name">Sky</.test(read('assets/zone-models/11399290832.rbxmx')), 'the sky dome stays excluded');
   const sec = (name) => cfg.slice(cfg.indexOf(`Config.${name} = {`), cfg.indexOf('\n}\n', cfg.indexOf(`Config.${name} = {`)));
-  const v = sec('ZoneVoid'), sky = sec('ZoneSky');
+  const v = sec('ZoneVoid'), sky = sec('ZoneSkybox');
   const list = (src, k) => src.match(new RegExp(`\\n\\t${k} = \\{ ([\\d., ]+) \\}`))[1].split(',').map(Number);
   const num = (src, k) => Number(src.match(new RegExp(`\\n\\t${k} = (-?[\\d.]+),`))[1]);
   const spin = list(v, 'Spin'), rates = list(v, 'RayRates'), life = list(v, 'RayLife');
   assert.ok(spin[0] === 0 && spin[1] > 0 && spin[2] > spin[1] && spin[2] <= 10, 'slow spin, still at graphics 1');
   assert.ok(rates[0] < rates[1] && rates[1] < rates[2] && Math.ceil(rates[2] * life[1]) + 1 <= 24 && num(v, 'RayCalm') < 1, 'rays scaled by graphics, calm under reduced motion');
   assert.ok(/RaySource = "11399290832",/.test(v) && /RayTexture = "rbxassetid:\/\/1084961641",/.test(v));
-  // The sky: six Neon Dimension faces, a short mild dip, a margin against flicker.
-  assert.ok(/Source = "122988610792524",/.test(sky));
-  for (const f of ['Bk', 'Dn', 'Ft', 'Lf', 'Rt', 'Up']) assert.ok(new RegExp(`Skybox${f} = "rbxassetid://\\d+",`).test(sky), f);
-  assert.ok(num(sky, 'FadeOut') + num(sky, 'FadeIn') <= 1 && num(sky, 'FadeBrightness') >= -0.5 && num(sky, 'FadeBrightness') < 0 && num(sky, 'Margin') > 0);
-  // Only the client swaps the sky, locally; the server never makes a second Sky; reduced motion cuts without the dip.
-  const zs = read('src/client/ZoneSky.luau');
-  assert.ok(!/Remotes|FireServer|\bHumanoid\b|Velocity|Touched/.test(zs), 'local and visual only');
-  assert.ok(/ClientState\.reducedMotion/.test(zs) && /Clouds/.test(zs) && /Instance\.new\("Sky"\)/.test(zs));
-  for (const f of fs.readdirSync(path.join(root, 'src/server'))) assert.ok(!/Instance\.new\("Sky"\)/.test(read('src/server/' + f)) || f === 'WorldBuilder.luau', f + ' makes no Sky');
-  assert.ok(/task\.spawn\(ZoneSky\.start\)/.test(read('src/client/Bootstrap.client.luau')));
+  // The skybox box: six Neon Dimension faces, the ceiling about the wall top (14), the floor just over it, a doorway a
+  // runner and a jump fit through, glow rising with graphics.
+  assert.ok(/Source = "122988610792524",/.test(sky) && !/Config\.ZoneSky = /.test(cfg), 'only the box config is left');
+  for (const f of ['Up', 'Dn', 'Ft', 'Bk', 'Lf', 'Rt']) assert.ok(new RegExp(`\\n\\t${f} = "rbxassetid://\\d+",`).test(sky), f);
+  const glow = list(sky, 'Glow');
+  assert.ok(num(sky, 'CeilingAbove') >= 0 && num(sky, 'CeilingAbove') <= 3 && num(sky, 'FloorLift') > 0.035 && num(sky, 'FloorLift') <= 0.2 && num(sky, 'DoorHeight') >= 10 && num(sky, 'DoorHeight') <= 14 + num(sky, 'CeilingAbove'));
+  assert.ok(glow.length === 3 && glow[0] <= glow[1] && glow[1] <= glow[2] && num(sky, 'FadeTime') <= 1 && num(sky, 'Margin') > 0);
+  // The server builds the faces non-colliding, untouchable and unqueryable, unlit, on the inward side.
+  const zap = read('src/server/ZoneAssetParts.luau');
+  const boxSrc = zap.slice(zap.indexOf('local sky = Config.ZoneSkybox'), zap.indexOf('-- Palms outside the walls'));
+  assert.ok(/p\.Anchored, p\.CanCollide, p\.CanTouch, p\.CanQuery, p\.CastShadow = true, false, false, false, false/.test(boxSrc) && /gui\.LightInfluence = 0/.test(boxSrc));
+  for (const f of ['Up', 'Dn', 'Ft', 'Bk', 'Lf', 'Rt']) assert.ok(new RegExp(`face\\("Sky${f}", sky\\.${f},`).test(boxSrc), 'face ' + f);
+  // Tuning lives in Config (docs/ARCHITECTURE.md): panel thickness, inset, canvas density; the tile size follows the density.
+  assert.ok(num(sky, 'Thickness') > 0 && num(sky, 'Thickness') <= 0.1 && num(sky, 'Inset') >= 0 && num(sky, 'Inset') < 0.1 && num(sky, 'PixelsPerStud') > 0 && num(sky, 'TileSize') > 0);
+  assert.ok(/sky\.Inset\b/.test(boxSrc) && /sky\.Thickness\b/.test(boxSrc) && /gui\.PixelsPerStud = sky\.PixelsPerStud/.test(boxSrc) && /sky\.TileSize \* gui\.PixelsPerStud/.test(boxSrc));
+  assert.ok(!/PixelsPerStud = \d|TileSize \* \d|inner - \d|zMid - span \/ 2, \d/.test(boxSrc), 'no box tuning hard-coded in ZoneAssetParts');
+  // The real sky never changes: no source makes, moves or edits a Sky or the Clouds apart from WorldBuilder's one
+  // normal Sky; the old swap and its spec are gone.
+  assert.ok(!fs.existsSync(path.join(root, 'src/client/ZoneSky.luau')) && !fs.existsSync(path.join(root, 'tests/studio/ZoneSky.spec.luau')));
+  const walk = (dir) => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(dir + '/' + e.name) : [dir + '/' + e.name]);
+  for (const f of walk('src').filter((f) => f.endsWith('.luau'))) {
+    const src = read(f);
+    assert.ok(!/Instance\.new\("Sky"\)/.test(src) || f === 'src/server/WorldBuilder.luau', f + ' makes a Sky');
+    assert.ok(!/IsA\("Sky"\)|OfClass\("Sky"\)|Skybox(Bk|Dn|Ft|Lf|Rt|Up)\s*=|"Clouds"|Terrain\.Clouds/.test(src) || f === 'src/server/WorldBuilder.luau', f + ' touches the sky or clouds');
+  }
+  const zs = read('src/client/ZoneSkybox.luau');
+  assert.ok(!/Remotes|FireServer|\bHumanoid\b|Velocity|Touched|Lighting/.test(zs), 'local and visual only');
+  assert.ok(/ClientState\.reducedMotion/.test(zs) && /ClientState\.graphics/.test(zs) && /S\.Glow\[/.test(zs));
+  assert.ok(/task\.spawn\(ZoneSkybox\.start\)/.test(read('src/client/Bootstrap.client.luau')) && !/ZoneSky\b/.test(read('src/client/Bootstrap.client.luau')));
   const fx = read('src/client/ZoneEffects.luau');
   const vfx = fx.slice(fx.indexOf('local function startVoid'), fx.indexOf("-- A faint stream of grey motes"));
   assert.ok(/ClientState\.reducedMotion/.test(vfx) && /e\.LockedToPart = true/.test(vfx) && !/Remotes|FireServer|Lighting/.test(vfx));
