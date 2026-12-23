@@ -997,6 +997,8 @@ Config.ZoneDressing = {
 		Voids = {
 			{ Size = 94, Bottom = 26, At = 0.5 },
 		},
+		-- The zone's six placeholder white Neon blocks outside the walls glare against the sky; they go.
+		ReplacesScenery = true,
 		LaneHalfWidth = 8,
 	},
 }
@@ -1051,10 +1053,23 @@ Config.ZoneBlackHole = {
 -- Infinity Realm centrepieces (Config.ZoneDressing["Infinity Realm"].Voids) turn slowly about the vertical through
 -- their drawn centre, Spin[graphics] degrees per second (still at graphics 1), only while the player is within
 -- Distance studs; they hold their angle under reduced motion. Local only.
+-- Its gold is light rays: the source's three Rays_Thin emitters (read in Studio: texture 1084961641, 2.5 a second
+-- each, life 0.5-3 s, 250 studs on a 104-stud part, i.e. about 2.4 times the orb's part, spinning up to 50 degrees a
+-- second, yellow, full light emission, locked to the orb; dropped by the cleaner) are rebuilt as one emitter at each
+-- copy's centre: RaySize studs across (inside the halo, above Bottom), RayRates[graphics] a second, fading in over a
+-- quarter of their life instead of popping in. Reduced motion keeps RayCalm of the rate and stops the spin.
 Config.ZoneVoid = {
 	Theme = "Infinity Realm",
 	Distance = 320,
 	Spin = { 0, 3, 5 },
+	RaySource = "11399290832",
+	RayTexture = "rbxassetid://1084961641",
+	RaySize = 36,
+	RayRates = { 2, 4, 7.5 },
+	RayLife = { 0.5, 3 },
+	RaySpin = 50,
+	RayColor = Color3.fromRGB(255, 220, 60),
+	RayCalm = 0.5,
 }
 -- The Infinity Realm's sky, swapped in on the client (client/ZoneSky). Neon Dimension Skybox 122988610792524 (Liquse)
 -- is one Sky with these six faces (read in Studio; the converter drops Sky objects, so only the ids are kept here). Roblox
@@ -1063,7 +1078,8 @@ Config.ZoneVoid = {
 -- the normal one back on leaving. Leaving needs Margin studs past the zone's edge, so standing on the line never
 -- flickers. A Sky has no transparency, so the cut happens at the bottom of a short dip of the screen's brightness
 -- (FadeOut seconds down to FadeBrightness, FadeIn back), drawn by a local ColorCorrectionEffect; with reduced motion
--- the cut is instant. Each client decides for itself: no other player's sky, and no other zone, changes.
+-- the cut is instant. The terrain's Clouds (drawn in front of any sky) are hidden locally while the zone's sky is up.
+-- Each client decides for itself: no other player's sky, and no other zone, changes.
 Config.ZoneSky = {
 	Theme = "Infinity Realm",
 	Source = "122988610792524",

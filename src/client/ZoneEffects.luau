@@ -282,6 +282,46 @@ local function startVoid(zones: Instance)
 		end
 	end)
 end
+-- The centrepieces' gold rays (Config.ZoneVoid): an invisible point at each copy's centre emitting the source's ray
+-- texture in place (no speed, locked to it), spinning; the shared refresh scales the rate by graphics, keeps RayCalm of
+-- it without spin under reduced motion, and gates it by distance.
+local function addVoidRays(effects: Folder, zone: Instance, entries)
+	local visuals = zone:WaitForChild("ImportedStaticVisuals", 10)
+	local folder = visuals and visuals:WaitForChild("VoidCentrepieces", 10)
+	for i, model in folder and folder:GetChildren() or {} do
+		local centre = model:GetAttribute("SpinCentre")
+		if typeof(centre) == "Vector3" then
+			local p = Instance.new("Part")
+			p.Name = "VoidRays" .. i
+			p.Size = Vector3.one
+			p.Position = centre
+			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+			p.Transparency = 1
+			p.Parent = effects
+			local e = Instance.new("ParticleEmitter")
+			e.Name = "ZoneParticle"
+			e:SetAttribute("SourceModelId", VOID.RaySource)
+			e.Texture = VOID.RayTexture
+			e.Rate = VOID.RayRates[3]
+			e.Lifetime = NumberRange.new(VOID.RayLife[1], VOID.RayLife[2])
+			e.Speed = NumberRange.new(0)
+			e.SpreadAngle = Vector2.zero
+			e.Acceleration = Vector3.zero
+			e.LockedToPart = true
+			e.Size = NumberSequence.new(VOID.RaySize)
+			e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0.15), NumberSequenceKeypoint.new(1, 1) })
+			e.Color = ColorSequence.new(VOID.RayColor)
+			e.LightEmission = 1
+			e.LightInfluence = 0
+			e.Rotation = NumberRange.new(-180, 180)
+			local spin = NumberRange.new(-VOID.RaySpin, VOID.RaySpin)
+			e.RotSpeed = spin
+			e.Enabled = false
+			e.Parent = p
+			table.insert(entries, { part = p, emitter = e, rates = VOID.RayRates, calm = VOID.RayCalm, spin = spin, distance = VOID.Distance })
+		end
+	end
+end
 -- A faint stream of grey motes rising up the black hole's pillar: an invisible part the size of the disc
 -- emitting straight up, at HOLE.Flow[graphics] per second (the shared refresh gates it by distance and reduced motion).
 local function addBlackHoleFlow(effects: Folder, zone: Instance, entries)
@@ -647,6 +687,7 @@ function ZoneEffects.start()
 		-- The torches replicate with the zone's visuals; wait for them without holding up the other zones.
 		if theme == TORCH.Theme then task.spawn(addTorches, effects, zone, entries) end
 		if theme == HOLE.Theme then task.spawn(addBlackHoleFlow, effects, zone, entries) end
+		if theme == VOID.Theme then task.spawn(addVoidRays, effects, zone, entries) end
 		local specs = {}
 		if EFFECTS[theme] then table.insert(specs, EFFECTS[theme]) end
 		for _, extra in EXTRA_EFFECTS[theme] or {} do table.insert(specs, extra) end

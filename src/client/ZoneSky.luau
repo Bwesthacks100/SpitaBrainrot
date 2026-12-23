@@ -2,7 +2,8 @@
 -- The Infinity Realm's own sky (Config.ZoneSky): while this player's character or camera is in the zone, the Neon
 -- Dimension Sky replaces the normal Sky in Lighting, and the normal one comes back on leaving. Roblox draws one Sky
 -- per client, so the swap is local: other players and other zones keep the normal sky. A Sky cannot fade, so the cut
--- happens at the bottom of a short brightness dip (an own ColorCorrectionEffect); reduced motion cuts instantly.
+-- happens at the bottom of a short brightness dip (an own ColorCorrectionEffect); reduced motion cuts instantly. The
+-- terrain's clouds hide while the zone's sky is up.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -46,6 +47,9 @@ local function swap(on: boolean)
 		if saved then saved.Parent = Lighting end
 		saved = nil
 	end
+	-- The clouds draw in front of any sky; hidden only while the zone's sky is up.
+	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds")
+	if clouds then clouds.Enabled = not on end
 end
 -- For the spec: whether the zone's sky is up, the Sky the client holds aside, and the fade's state.
 function ZoneSky.state(): { shown: boolean, saved: Sky?, sky: Sky?, fading: boolean }
