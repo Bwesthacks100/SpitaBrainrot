@@ -237,7 +237,8 @@ local THEME_LOOK = {
 	["Frozen Wasteland"] = { Color3.fromRGB(185, 226, 247), Color3.fromRGB(224, 247, 255), Color3.fromRGB(125, 192, 224), Enum.Material.Ice, "Ice" },
 	["Cloud Kingdom"] = { Color3.fromRGB(201, 223, 255), Color3.fromRGB(244, 246, 255), Color3.fromRGB(168, 194, 239), Enum.Material.SmoothPlastic, "Cloud" },
 	["Outer Space"] = { Color3.fromRGB(39, 43, 82), Color3.fromRGB(71, 66, 126), Color3.fromRGB(25, 28, 58), Enum.Material.Slate, "Star" },
-	["Celestial Realm"] = { Color3.fromRGB(225, 205, 246), Color3.fromRGB(255, 240, 255), Color3.fromRGB(172, 143, 220), Enum.Material.Marble, "Pillar" },
+	-- All white (agent_reco): the Light (wall) skins cover the floor and walls; the rims and pillars match them.
+	["Celestial Realm"] = { Color3.fromRGB(245, 245, 248), Color3.fromRGB(250, 250, 252), Color3.fromRGB(238, 238, 244), Enum.Material.SmoothPlastic, "Pillar" },
 	["Black Hole"] = { Color3.fromRGB(39, 29, 60), Color3.fromRGB(27, 42, 53), Color3.fromRGB(17, 15, 26), Enum.Material.Brick, "Rift" },
 	["Dimensional Rift"] = { Color3.fromRGB(138, 76, 180), Color3.fromRGB(213, 142, 241), Color3.fromRGB(82, 49, 135), Enum.Material.SmoothPlastic, "Rift" },
 	["Infinity Realm"] = { Color3.fromRGB(128, 205, 207), Color3.fromRGB(221, 255, 244), Color3.fromRGB(100, 141, 214), Enum.Material.Marble, "Crystal" },

@@ -19,7 +19,6 @@ local EFFECTS = {
 -- emitters, audio, lights, constraints and scripts are deliberately not copied.
 local EXTRA_EFFECTS = {
  ["Outer Space"] = {{ texture = "rbxassetid://74697410", source = "11399290832", color = Color3.fromRGB(255, 202, 75), rate = 2, speed = 1 }},
- ["Celestial Realm"] = {{ texture = "rbxassetid://10195338040", source = "10208390271", color = Color3.fromRGB(240, 215, 255), rate = 2, speed = 1 }},
  ["Dimensional Rift"] = {
   { texture = "rbxassetid://6214195404", source = "13233898728", color = Color3.fromRGB(225, 160, 255), rate = 2, speed = 1 },
   { texture = "rbxassetid://10216044269", source = "10947935377", color = Color3.fromRGB(205, 135, 255), rate = 2, speed = 1 },
@@ -32,6 +31,7 @@ local SNOW = Config.ZoneSnow
 local STARS = Config.ZoneStars
 local FIRE = Config.ZoneFire
 local HOLE = Config.ZoneBlackHole
+local CEL = Config.ZoneCelestial
 local function numbers(points)
 	local keys = {}
 	for _, point in points do table.insert(keys, NumberSequenceKeypoint.new(point[1], point[2])) end
@@ -282,6 +282,136 @@ local function addBlackHoleFlow(effects: Folder, zone: Instance, entries)
 	e.Parent = p
 	table.insert(entries, { part = p, emitter = e, rates = HOLE.Flow, distance = HOLE.Distance })
 end
+-- Celestial Realm flying stars (Config.ZoneCelestial): one seeded path per star, a closed oval over the walkway
+-- with a slow rise and fall. Pure, so the spec can sample it: a star's centre stays within HalfWidth across,
+-- EndMargin inside the zone's ends and between Bottom and Top.
+function ZoneEffects.celestialPaths(): { any }
+	local rng = Random.new(CEL.Seed)
+	local paths = {}
+	for i = 1, CEL.Counts[#CEL.Counts] do
+		table.insert(paths, {
+			phase = rng:NextNumber(0, 2 * math.pi),
+			dir = if i % 2 == 0 then 1 else -1,
+			speed = rng:NextNumber(CEL.Speed[1], CEL.Speed[2]),
+			lane = rng:NextNumber(CEL.Lane[1], CEL.Lane[2]),
+			bob = rng:NextNumber(0, 2 * math.pi),
+			bobRate = rng:NextNumber(CEL.BobRate[1], CEL.BobRate[2]),
+		})
+	end
+	return paths
+end
+function ZoneEffects.celestialPoint(path, t: number, zMid: number, span: number): Vector3
+	local along, across = span / 2 - CEL.EndMargin, CEL.HalfWidth
+	local angle = path.phase + path.dir * path.speed / ((along + across) / 2) * t
+	local mid, rise = (CEL.Bottom + CEL.Top) / 2, (CEL.Top - CEL.Bottom) / 2
+	return Vector3.new(across * path.lane * math.sin(angle), mid + rise * math.sin(path.bobRate * t + path.bob), zMid + along * math.cos(angle))
+end
+-- The Celestial Realm's circles (built by the server) turn about the vertical, neighbours in opposite directions,
+-- and the stars fly their paths. Everything is local, anchored and noninteractive. Graphics sets how many stars
+-- show and their emitter rates; reduced motion holds the stars still (their Neon balls stay as static stars),
+-- turns their emitters off and stops the circles; beyond CEL.Distance everything pauses.
+local function startCelestial(zones: Instance)
+	local zone
+	for _, z in zones:GetChildren() do
+		if z:GetAttribute("Theme") == CEL.Theme then zone = z end
+	end
+	if not zone then return end
+	local lo, hi = zone:GetAttribute("LocalLo"), zone:GetAttribute("LocalHi")
+	local zMid, span = Config.World.SafeLineZ - (lo + hi) / 2, hi - lo
+	local centre = Vector3.new(0, 1, zMid)
+	local folder = Instance.new("Folder")
+	folder.Name = "LocalCelestialStars"
+	folder.Parent = workspace
+	local stars = {}
+	for i, path in ZoneEffects.celestialPaths() do
+		local ball = Instance.new("Part")
+		ball.Name = "CelestialStar" .. i
+		ball.Shape = Enum.PartType.Ball
+		ball.Size = Vector3.one * CEL.BallSize
+		ball.Material = Enum.Material.Neon
+		ball.Color = CEL.BallColor
+		ball.Anchored, ball.CanCollide, ball.CanTouch, ball.CanQuery = true, false, false, false
+		ball.CastShadow = false
+		ball.Position = ZoneEffects.celestialPoint(path, 0, zMid, span)
+		local function emitter(name: string): ParticleEmitter
+			local e = Instance.new("ParticleEmitter")
+			e.Name = name
+			e:SetAttribute("SourceModelId", CEL.Source)
+			e.Texture = CEL.Texture
+			e.Color = ColorSequence.new(CEL.Color)
+			e.Transparency = numbers({ { 0, 1 }, { 0.52, 0.51 }, { 1, 1 } })
+			e.LightEmission, e.LightInfluence = 0, 0
+			e.Orientation = Enum.ParticleOrientation.FacingCamera
+			e.Acceleration, e.Drag = Vector3.zero, 0
+			e.LockedToPart = false
+			e.ZOffset = 0
+			e.Enabled = false
+			e.Parent = ball
+			return e
+		end
+		local glow = emitter("StarGlow")
+		glow.Lifetime = NumberRange.new(0.25)
+		glow.Speed = NumberRange.new(0)
+		glow.Size = numbers({ { 0, 0 }, { 1, 1.69 * CEL.Scale } })
+		local trail = emitter("StarTrail")
+		trail.Lifetime = NumberRange.new(1)
+		trail.Speed = NumberRange.new(CEL.TrailSpeed)
+		trail.SpreadAngle = Vector2.new(360, 360)
+		trail.Size = numbers({ { 0, 0.37 * CEL.Scale }, { 1, 0 } })
+		trail.Rotation = NumberRange.new(0, 360)
+		trail.RotSpeed = NumberRange.new(0, 360)
+		ball.Parent = folder
+		table.insert(stars, { part = ball, path = path, glow = glow, trail = trail })
+	end
+	local circles = {}
+	local visuals = zone:WaitForChild("ImportedStaticVisuals", 10)
+	local holder = visuals and visuals:WaitForChild("CelestialCircles", 10)
+	for i = 1, Config.ZoneDressing[CEL.Theme].CircleCount do
+		local circle = if holder then holder:WaitForChild("CelestialCircle" .. i, 10) :: BasePart? else nil
+		if circle then table.insert(circles, { part = circle, base = circle.CFrame, dir = if i % 2 == 0 then -1 else 1 }) end
+	end
+	if #circles == 0 then warn("ZoneEffects: missing celestial circles") end
+	local t, angle, pending, state = 0, 0, 0, ""
+	local function apply(moving: boolean)
+		local g = ClientState.graphics
+		local count, glowRate, trailRate = CEL.Counts[g] or 0, CEL.CoreRates[g] or 0, CEL.TrailRates[g] or 0
+		for i, s in stars do
+			local shown = i <= count
+			s.part.Transparency = if shown then 0 else 1
+			s.glow.Rate, s.trail.Rate = glowRate, trailRate
+			s.glow.Enabled = shown and moving and glowRate > 0
+			s.trail.Enabled = shown and moving and trailRate > 0
+			if not s.glow.Enabled then s.glow:Clear() end
+			if not s.trail.Enabled then s.trail:Clear() end
+		end
+	end
+	RunService.Heartbeat:Connect(function(dt)
+		local char = Players.LocalPlayer.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local moving = root ~= nil and not ClientState.reducedMotion and (root.Position - centre).Magnitude <= CEL.Distance
+		local key = tostring(ClientState.graphics) .. tostring(moving)
+		if key ~= state then
+			state = key
+			apply(moving)
+		end
+		if not moving then
+			pending = 0
+			return
+		end
+		pending += math.min(dt, 0.1)
+		if pending >= 1 / CEL.UpdateHz then
+			t += pending
+			angle += math.rad(CEL.CircleSpin) * pending
+			pending = 0
+			for _, s in stars do
+				if s.part.Transparency < 1 then s.part.Position = ZoneEffects.celestialPoint(s.path, t, zMid, span) end
+			end
+			for _, c in circles do
+				c.part.CFrame = CFrame.new(c.base.Position) * CFrame.Angles(0, c.dir * angle, 0) * c.base.Rotation
+			end
+		end
+	end)
+end
 local started = false
 function ZoneEffects.start()
 	if started then return end
@@ -392,6 +522,7 @@ function ZoneEffects.start()
 	SettingsApply.onChange(refresh)
 	task.spawn(startStars, zones)
 	task.spawn(startBlackHole, zones)
+	task.spawn(startCelestial, zones)
 	task.spawn(function()
 		while effects.Parent do
 			refresh()

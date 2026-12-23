@@ -1024,6 +1024,125 @@ for _, z in {hMid, hEnd - 200} do
 end
 assert(crossed > 0, "a spit lands in and flies through the pillar's column")
 print("Black Hole: disc " .. tostring(disc2) .. " at the middle, pillar " .. pillar.Size.X .. " studs, " .. crossed .. " spit samples inside the pillar")
-assert(partCount == 3973, "Unexpected visual part count " .. partCount)
+-- Celestial Realm (the ninth zone, Divine, wall Celestial Wave): the white Light (wall) block over the whole walking
+-- floor and on both faces and the top of every chase wall, full height from the ground; three Celestial Circles
+-- flat on the walkway, 1 stud over the floor, spread along it. All anchored and invisible to every query, so the
+-- collision walls and floor underneath are what players touch, and spits fly through.
+local celestial
+for _, zone in workspace.Alley.Zones:GetChildren() do
+ if zone:GetAttribute("Theme") == "Celestial Realm" then celestial = zone end
+end
+assert(celestial and celestial.Name == "Zone09_Divine" and celestial:GetAttribute("Wall") == "Celestial Wave", "Celestial Realm is the Divine zone")
+local cCfg = gCfg.ZoneDressing["Celestial Realm"]
+local celV = celestial.ImportedStaticVisuals
+local cLen, cMid = celestial.Floor.Size.Z, celestial.Floor.Position.Z
+local cStart, cEnd = cMid + cLen / 2, cMid - cLen / 2
+local depth = cCfg.LightDepth
+-- The collision walls and floor keep WorldBuilder's shape: four wall blocks, 14 high, collidable; a thin non-colliding floor.
+assert((celestial.Floor.Size - Vector3.new(24, 0.04, cLen)).Magnitude < 1e-3 and celestial.Floor.Position.X == 0 and math.abs(celestial.Floor.Position.Y - 1.02) < 1e-4 and not celestial.Floor.CanCollide, "floor shape unchanged")
+local cWalls = {}
+for _, wall in celestial:GetChildren() do
+ if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
+  assert(wall.CanCollide and wall.CanQuery and wall.Anchored and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == 13 and wall.Position.Y == 7, wall.Name .. " keeps its collision")
+  table.insert(cWalls, wall)
+ end
+end
+assert(#cWalls == 4, "four wall blocks")
+-- Neutral Neon at the Play-tuned level (floor 124, walls 130 of 255; Config.ZoneDressing["Celestial Realm"] explains it).
+local function white(p: BasePart): boolean
+ return p.Material == Enum.Material.Neon and math.abs(p.Color.R - p.Color.G) < 0.03 and math.abs(p.Color.G - p.Color.B) < 0.03 and p.Color.R > 0.45
+end
+-- The floor: one Light block over the whole walking floor, end to end and wall to wall, thin, just over the real floor.
+local light = celV:FindFirstChild("CelestialLight")
+local lFloor = light and light:FindFirstChild("LightFloor") :: BasePart
+assert(lFloor and lFloor:GetAttribute("SourceModelId") == cCfg.LightModel and white(lFloor), "white Light floor")
+assert((lFloor.Size - Vector3.new(24, 0.04, cLen)).Magnitude < 1e-3 and lFloor.Position.X == 0 and math.abs(lFloor.Position.Z - cMid) < 1e-3 and math.abs(lFloor.Position.Y - 1.055) < 1e-3, "the Light floor covers the walking floor")
+-- Each wall: a Light skin on both faces, touching the face, the wall's full length and height from its base on the
+-- ground (y 0) to its top (14), and a Light cap over the top across the wall and both skins.
+for _, wall in cWalls do
+ local wLo, wHi = cornerExtent({wall})
+ for _, normal in {-1, 1} do
+  local skin = light:FindFirstChild(wall.Name .. (if normal == 1 then "Right" else "Left")) :: BasePart
+  assert(skin and skin:GetAttribute("SourceModelId") == cCfg.LightModel and white(skin), wall.Name .. " skin " .. normal)
+  local lo, hi = cornerExtent({skin})
+  assert(lo.Y <= 0.001 and hi.Y >= 13.999 and math.abs(lo.Z - wLo.Z) < 1e-3 and math.abs(hi.Z - wHi.Z) < 1e-3, skin.Name .. " is full height and length, grounded")
+  local face = if normal == 1 then wHi.X else wLo.X
+  local near = if normal == 1 then lo.X else hi.X
+  assert(math.abs(near - face) <= 0.011 and math.abs(skin.Size.X - depth) < 1e-3, skin.Name .. " lies on the wall face")
+ end
+ local cap = light:FindFirstChild(wall.Name .. "Top") :: BasePart
+ assert(cap and white(cap), wall.Name .. " cap")
+ local lo, hi = cornerExtent({cap})
+ assert(lo.X <= wLo.X - depth + 1e-3 and hi.X >= wHi.X + depth - 1e-3 and math.abs(lo.Y - wHi.Y) <= 0.011, wall.Name .. " cap covers the top")
+ -- The cap's inner edge (the inner skin's walkway face) keeps the walkway clear: nothing inside |x| = 12 - depth.
+ assert(math.min(math.abs(lo.X), math.abs(hi.X)) >= 12 - depth - 0.02, wall.Name .. " skins leave the walkway")
+end
+assert(#light:GetChildren() == 1 + 3 * #cWalls, "one floor, two faces and a cap per wall")
+-- The circles: three Celestial Circle meshes, flat (thickness vertical), CircleDiameter across, centred on the
+-- walkway and evenly spread along the zone, the underside CircleLift (1) stud over the Light floor's top (1.075).
+local circleFolder = celV:FindFirstChild("CelestialCircles")
+assert(circleFolder and #circleFolder:GetChildren() == cCfg.CircleCount and cCfg.CircleCount == 3, "three circles")
+for i = 1, 3 do
+ local c = circleFolder:FindFirstChild("CelestialCircle" .. i) :: MeshPart
+ assert(c and c:IsA("MeshPart") and string.find(c.MeshId, "105397320202882") and c:GetAttribute("SourceModelId") == cCfg.CircleModel, "circle " .. i .. " is the Celestial Circle mesh")
+ assert(math.abs(c.CFrame.ZVector.Y) > 0.99999, "circle " .. i .. " lies parallel to the floor")
+ assert(math.abs(math.max(c.Size.X, c.Size.Y) - cCfg.CircleDiameter) < 0.01 and c.Size.Z < 0.2, "circle " .. i .. " size")
+ local bottom = c.Position.Y - c.Size.Z / 2
+ assert(math.abs(bottom - (1.075 + cCfg.CircleLift)) < 1e-3 and cCfg.CircleLift == 1, ("circle %d floats 1 stud over the floor (underside %.3f)"):format(i, bottom))
+ assert(math.abs(c.Position.X) < 1e-3 and math.abs(c.Position.Z - (cStart - (i - 0.5) * cLen / 3)) < 1e-3, "circle " .. i .. " is spread along the zone")
+ local lo, hi = cornerExtent({c})
+ assert(lo.X > -12 + depth and hi.X < 12 - depth and lo.Z > cEnd and hi.Z < cStart, "circle " .. i .. " stays on the walkway")
+ assert(not c.CastShadow, "circle " .. i .. " casts no shadow")
+end
+-- Nothing else: the earlier small outside copies of the Light and the circle are gone.
+for _, item in celV:GetChildren() do assert(item == light or item == circleFolder, item:GetFullName() .. " is extra") end
+-- In the live world nothing here can be queried or collided with: an overlap query of the whole walkway from just
+-- over the floor to the wall top finds nothing; rays lengthwise and across, at foot height, through the circles,
+-- at waist, head and star height and along the inner skins, pass straight through; and the walking surface is
+-- still the flat alley floor (or a distance marker strip on it) everywhere, so there is nothing to trip on.
+local cOverlap = OverlapParams.new()
+cOverlap.FilterDescendantsInstances = bodies
+assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, cMid), Vector3.new(23, 12.5, cLen - 0.2), cOverlap) == 0, "celestial walkway blocked")
+local cRays = RaycastParams.new()
+cRays.FilterDescendantsInstances = bodies
+for _, y in {1.15, 1.5, 2.1, 2.15, 2.2, 3, 5, 8, 10, 12, 13.5} do
+ for _, x in {-11.7, -11.5, -6, 0, 6, 11.5, 11.7} do
+  local hit = workspace:Raycast(Vector3.new(x, y, cStart - 0.1), Vector3.new(0, 0, 0.2 - cLen), cRays)
+  assert(not hit, ("celestial lengthwise ray at x=%.1f y=%.2f hits %s"):format(x, y, hit and hit.Instance:GetFullName() or ""))
+ end
+ for i = 1, 3 do
+  local z = cStart - (i - 0.5) * cLen / 3
+  for _, dz in {-6, 0, 6} do
+   local hit = workspace:Raycast(Vector3.new(-11.9, y, z + dz), Vector3.new(23.8, 0, 0), cRays)
+   assert(not hit, ("celestial crosswise ray at y=%.2f z=%.1f hits %s"):format(y, z + dz, hit and hit.Instance:GetFullName() or ""))
+  end
+ end
+end
+for z = cStart - 0.5, cEnd + 0.5, -3.5 do
+ for _, x in {-11.5, -6, 0, 6, 11.5} do
+  local hit = workspace:Raycast(Vector3.new(x, 10, z), Vector3.new(0, -20, 0), solid)
+  local flat = hit and (hit.Instance == workspace.Alley.Floor and math.abs(hit.Position.Y - 1) < 0.01 or string.match(hit.Instance.Name, "^Marker_") and hit.Instance.Parent == workspace.Alley and hit.Position.Y <= 1.11)
+  assert(flat, ("the celestial walking surface at x=%.1f z=%.1f is %s"):format(x, z, hit and hit.Instance:GetFullName() or "missing"))
+ end
+end
+-- Spits fly through unchanged: along the arcs of spits landing on the circles and beyond the zone, rays and
+-- ball-sized overlaps filtered to the zone's new parts find nothing.
+local celRays, celLane = RaycastParams.new(), OverlapParams.new()
+celRays.FilterType, celLane.FilterType = Enum.RaycastFilterType.Include, Enum.RaycastFilterType.Include
+celRays.FilterDescendantsInstances, celLane.FilterDescendantsInstances = {celV}, {celV}
+local lowSamples = 0
+for _, z in {cStart - cLen / 6, cMid, cEnd + cLen / 6, cEnd - 200} do
+ local target, previous = Vector3.new(2, 1, z), spitFrom
+ for step = 1, 500 do
+  local point = LaunchMath.arcPoint(spitFrom, target, LaunchMath.apexHeight(-z), step / 500)
+  assert(not workspace:Raycast(previous, point - previous, celRays), "celestial spit ray")
+  assert(#workspace:GetPartBoundsInRadius(point, ballSize, celLane) == 0, "celestial spit overlap")
+  if point.Z < cStart and point.Z > cEnd and point.Y < 14 then lowSamples += 1 end
+  previous = point
+ end
+end
+assert(lowSamples > 0, "a spit comes down inside the white walls")
+print(("Celestial Realm: %d Light parts, 3 circles %.1f studs across at underside %.3f, %d spit samples inside the walls"):format(#light:GetChildren(), cCfg.CircleDiameter, 1.075 + cCfg.CircleLift, lowSamples))
+assert(partCount == 3985, "Unexpected visual part count " .. partCount)
 print("ZoneAssetParts structural PASS: " .. partCount .. " anchored, noninteractive visual parts (" .. tunnelParts .. " in the ice tunnel)")
 return partCount
