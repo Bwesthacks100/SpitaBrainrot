@@ -119,6 +119,161 @@ Config.ShopModels = {
 	},
 }
 
+-- Camp station chests (ASK-46): four chests from Creator Store asset 104611776904932 "SALE Stud Chest Value Pack
+-- [120 Chest]" by handgun1514 (bought by agent_reco; rights unverified, docs/ZONE-ASSET-AUDIT.md), cleaned by
+-- tools/rbxm_to_rbxmx.py --rig into assets/station-chests. The named station part keeps its name, prompt and label and
+-- becomes an invisible collider around its chest (a child model "Visual"), scaled to Width and turned to face the pads.
+-- The lid turns about the source's LidHinge weld (read by the server into attributes); the client opens it by
+-- OpenAngle while the station's prompt is shown. The cleaner drops the source's emitters and lights, so the client
+-- rebuilds them from Stations (values read in Studio; sizes, speeds, rise and light range are multiplied by the
+-- chest's scale), only for the camp nearest the player within Distance. Rates are per graphics level (1, 2, 3).
+-- Reduced motion keeps the lids shut and the particles off; the lights are static and stay.
+Config.StationChests = {
+	Source = "104611776904932",
+	Width = 6, -- the old 6x4x4 box's width; Storage cannot be wider (Spawn<slot> starts at its edge)
+	OpenAngle = 100, -- the source's OpenAngle attribute (the same on all 120 chests)
+	OpenTime = 0.35,
+	LabelGap = 1.5, -- studs between the open lid's top and the station label's centre
+	Distance = 70, -- only the nearest camp within this many studs of the player shows effects
+	LightFrom = 2, -- lowest graphics level with chest lights
+	Budget = 110, -- peak live particles for one camp at graphics 3 (ceil(rate * longest life) + 1 per emitter)
+	Stations = {
+		SellStation = {
+			Theme = "Inferno",
+			Chest = "Blaze Chest [Rare]",
+			Light = {
+				Attachment = "EggLightPoint",
+				Brightness = 1.5,
+				Range = 14,
+				Color = Color3.fromRGB(255, 90, 30),
+			},
+			Emitters = {
+				{
+					Name = "Fire",
+					Attachment = "Fire",
+					Texture = "rbxasset://textures/particles/fire_main.dds",
+					Rates = { 0, 5, 10 }, -- source 10
+					Life = { 0.45, 0.8 },
+					Speed = { 2, 4 },
+					Spread = 14,
+					Rise = 7,
+					Drag = 1,
+					Size = { { 0, 1 }, { 0.4, 1.9 }, { 1, 0.2 } },
+					Transparency = { { 0, 1 }, { 0.15, 0.2 }, { 0.7, 0.5 }, { 1, 1 } },
+					Color = { { 0, Color3.fromRGB(255, 90, 30) }, { 1, Color3.fromRGB(255, 200, 60) } },
+					Squash = 0,
+					LightEmission = 0.85,
+					RotSpeed = { -90, 90 },
+				},
+			},
+		},
+		CollectAll = {
+			Theme = "Jungle",
+			Chest = "Emerald Idol Chest [Mythic]",
+			Light = {
+				Attachment = "EggLightPoint",
+				Brightness = 1.5,
+				Range = 14,
+				Color = Color3.fromRGB(60, 230, 120),
+			},
+			Emitters = {
+				{
+					Name = "FX1",
+					Attachment = "FX1",
+					Texture = "rbxasset://textures/particles/sparkles_main.dds",
+					Rates = { 0, 5, 10 }, -- source 10
+					Life = { 1.2, 2.2 },
+					Speed = { 1, 3 },
+					Spread = 180,
+					Rise = 1.5,
+					Drag = 2,
+					Size = { { 0, 0.08 }, { 0.3, 0.45 }, { 1, 0 } },
+					Transparency = { { 0, 1 }, { 0.15, 0.05 }, { 0.8, 0.3 }, { 1, 1 } },
+					Color = { { 0, Color3.fromRGB(60, 230, 120) }, { 1, Color3.fromRGB(60, 230, 120) } },
+					Squash = 0,
+					LightEmission = 1,
+					RotSpeed = { -90, 90 },
+				},
+				{
+					Name = "FX2",
+					Attachment = "FX2",
+					Texture = "rbxasset://textures/particles/sparkles_main.dds",
+					Rates = { 0, 5, 10 }, -- source 10
+					Life = { 2, 3 },
+					Speed = { 0.5, 1.5 },
+					Spread = 180,
+					Rise = 0.6,
+					Drag = 1,
+					Size = { { 0, 0.1 }, { 0.25, 0.4 }, { 1, 0.05 } },
+					Transparency = { { 0, 1 }, { 0.15, 0.1 }, { 0.85, 0.3 }, { 1, 1 } },
+					Color = { { 0, Color3.fromRGB(80, 180, 70) }, { 1, Color3.fromRGB(80, 180, 70) } },
+					Squash = 0.5,
+					LightEmission = 0.7,
+					RotSpeed = { -180, 180 },
+				},
+			},
+		},
+		Chest = {
+			Theme = "Treasure",
+			Chest = "Golden Chest [Epic]",
+			Light = {
+				Attachment = "EggLightPoint",
+				Brightness = 1,
+				Range = 10,
+				Color = Color3.fromRGB(255, 200, 40),
+			},
+			Emitters = {
+				{
+					Name = "Sparkle",
+					Attachment = "Sparkle",
+					Texture = "rbxasset://textures/particles/sparkles_main.dds",
+					Rates = { 0, 4, 8 }, -- source 8
+					Life = { 1.2, 2.2 },
+					Speed = { 1, 3 },
+					Spread = 180,
+					Rise = 1.5,
+					Drag = 2,
+					Size = { { 0, 0.08 }, { 0.3, 0.45 }, { 1, 0 } },
+					Transparency = { { 0, 1 }, { 0.15, 0.05 }, { 0.8, 0.3 }, { 1, 1 } },
+					Color = { { 0, Color3.fromRGB(255, 232, 130) }, { 1, Color3.fromRGB(255, 255, 255) } },
+					Squash = 0,
+					LightEmission = 1,
+					RotSpeed = { -90, 90 },
+				},
+			},
+		},
+		Storage = {
+			Theme = "Frost",
+			Chest = "Glacier Chest [Epic]",
+			Light = {
+				Attachment = "EggLightPoint",
+				Brightness = 1.5,
+				Range = 14,
+				Color = Color3.fromRGB(130, 230, 255),
+			},
+			Emitters = {
+				{
+					Name = "FX1",
+					Attachment = "FX1",
+					Texture = "rbxasset://textures/particles/sparkles_main.dds",
+					Rates = { 0, 5, 10 }, -- source 10
+					Life = { 1.2, 2.2 },
+					Speed = { 1, 3 },
+					Spread = 180,
+					Rise = 1.5,
+					Drag = 2,
+					Size = { { 0, 0.08 }, { 0.3, 0.45 }, { 1, 0 } },
+					Transparency = { { 0, 1 }, { 0.15, 0.05 }, { 0.8, 0.3 }, { 1, 1 } },
+					Color = { { 0, Color3.fromRGB(220, 245, 255) }, { 1, Color3.fromRGB(220, 245, 255) } },
+					Squash = 0,
+					LightEmission = 1,
+					RotSpeed = { -90, 90 },
+				},
+			},
+		},
+	},
+}
+
 Config.Chase = {
 	CountdownSeconds = 3,
 	RevealSeconds = 2.5,

@@ -2739,5 +2739,104 @@ test('ShopWorkerIdle (client) only moves the local copy: IdleBase, reduced motio
   assert.ok(/task\.spawn\(ShopWorkerIdle\.start\)/.test(b));
 });
 
+console.log('Station chests (ASK-46)');
+const chestCfg = () => {
+  const cfg = read('src/shared/Config.luau');
+  const start = cfg.indexOf('Config.StationChests = {');
+  return cfg.slice(start, cfg.indexOf('\n}\n', start));
+};
+const CHEST_STATIONS = { SellStation: ['Inferno', 'Blaze Chest [Rare]'], CollectAll: ['Jungle', 'Emerald Idol Chest [Mythic]'], Chest: ['Treasure', 'Golden Chest [Epic]'], Storage: ['Frost', 'Glacier Chest [Epic]'] };
+const stationBlock = (block, name) => block.slice(block.indexOf('\n\t\t' + name + ' = {'), block.indexOf('\n\t\t},', block.indexOf('\n\t\t' + name + ' = {')));
+
+test('station chests: the project and the place build embed the chests, the Studs material and the per-camp spec', () => {
+  assert.strictEqual(project.tree.ReplicatedStorage.Assets.StationChests.$path, 'assets/station-chests');
+  assert.strictEqual(project.tree.MaterialService.$className, 'MaterialService');
+  assert.strictEqual(project.tree.MaterialService.Studs.$path, 'assets/material-variants/Studs.rbxmx');
+  const build = read('tools/build_place.py');
+  assert.ok(/folder\('StationChests',model_items\('station-chests'\)\)/.test(build), 'StationChests folder in the place');
+  assert.ok(/svc\('MaterialService'/.test(build) && /svc\('Lighting',\[\]\)\+mats\+/.test(build), 'MaterialService in the place');
+  assert.ok(/StationChestsSpec/.test(build), 'the per-camp spec is embedded');
+  const studs = read('assets/material-variants/Studs.rbxmx');
+  assert.ok(/<Item class="MaterialVariant"/.test(studs) && /<string name="Name">Studs<\/string>/.test(studs));
+  assert.ok(/<token name="BaseMaterial">256<\/token>/.test(studs) && /<float name="StudsPerTile">1<\/float>/.test(studs), 'Plastic base, 1 stud per tile');
+  assert.ok(studs.includes('rbxassetid://10509831729') && studs.includes('rbxassetid://10509831753'), 'source maps');
+});
+
+test('station chests: the cleaned file holds exactly the four approved chests with their lid hinge and stud texture', () => {
+  const x = read('assets/station-chests/104611776904932.rbxmx');
+  assert.deepStrictEqual(fs.readdirSync(path.join(root, 'assets/station-chests')), ['104611776904932.rbxmx']);
+  const [note, body] = x.split('-->');
+  assert.ok(/104611776904932 "SALE Stud Chest Value Pack \[120 Chest\]" by handgun1514/.test(note) && /--rig/.test(note) && /no Humanoid/.test(note));
+  assert.ok(/Dropped: ParticleEmitter x5, PointLight x4\./.test(note), 'source effects dropped (rebuilt from Config)');
+  const classes = [...body.matchAll(/<Item class="([A-Za-z]+)"/g)].map((m) => m[1]);
+  const count = (c) => classes.filter((k) => k === c).length;
+  assert.deepStrictEqual([count('Model'), count('Folder'), count('UnionOperation'), count('Weld'), count('Attachment')], [5, 4, 8, 4, 9]);
+  assert.strictEqual(classes.length, 30, 'nothing else (no scripts, emitters, lights or humanoids)');
+  for (const [theme, chest] of Object.values(CHEST_STATIONS)) {
+    const at = body.indexOf(`<string name="Name">${theme}</string>`);
+    assert.ok(at > 0, theme);
+    assert.ok(body.indexOf(`<string name="Name">${chest}</string>`, at) > at, chest + ' under ' + theme);
+  }
+  assert.strictEqual((body.match(/<string name="Name">LidHinge<\/string>/g) || []).length, 4, 'one hinge weld per chest');
+  assert.strictEqual((body.match(/<string name="MaterialVariantSerialized">Studs<\/string>/g) || []).length, 8, 'every union uses Studs');
+  for (const flag of ['Anchored">true', 'CanCollide">false', 'CanTouch">false', 'CanQuery">false'])
+    assert.strictEqual((body.match(new RegExp('<bool name="' + flag, 'g')) || []).length, 8, flag);
+});
+
+test('station chests: Config names each approved chest, fits the 6-stud footprint and keeps one camp under its particle budget', () => {
+  const block = chestCfg();
+  assert.ok(/Source = "104611776904932",/.test(block) && /Width = 6,/.test(block) && /OpenAngle = 100,/.test(block));
+  const num = (k) => Number(block.match(new RegExp('\\n\\t' + k + ' = ([\\d.]+),'))[1]);
+  // Only the nearest camp lights up (client), so the budget below is for one camp's four chests.
+  assert.ok(num('Distance') > 12 && num('Distance') <= 134, 'beyond prompt range, within one camp spacing');
+  assert.ok(num('LightFrom') >= 2 && num('LabelGap') > 0 && num('OpenTime') > 0.1);
+  let peak = 0;
+  for (const [name, [theme, chest]] of Object.entries(CHEST_STATIONS)) {
+    const s = stationBlock(block, name);
+    assert.ok(s.includes(`Theme = "${theme}",`) && s.includes(`Chest = "${chest}",`), name + ' chest');
+    assert.ok(/Attachment = "EggLightPoint",/.test(s) && /Range = [\d.]+,/.test(s), name + ' light');
+    for (const e of s.split(/\n\t\t\t\t\{\n/).slice(1)) {
+      const rates = e.match(/Rates = \{ ([\d, ]+) \}/)[1].split(',').map(Number);
+      const life = Number(e.match(/Life = \{ [\d.]+, ([\d.]+) \}/)[1]);
+      assert.ok(rates.length === 3 && rates[0] === 0 && rates[1] <= rates[2], name + ' rates rise with graphics, none at 1');
+      assert.ok(/Attachment = "[A-Za-z0-9]+",/.test(e) && /Texture = "rbxasset:\/\/textures\/particles\/(fire|sparkles)_main\.dds",/.test(e));
+      peak += Math.ceil(rates[2] * life) + 1; // conservative peak (office review rule)
+    }
+  }
+  assert.ok(peak <= num('Budget'), `one camp peaks at ${peak} particles`);
+});
+
+test('station chests: each station keeps its named part, prompt and label; the chest only adds the look', () => {
+  const wb = read('src/server/WorldBuilder.luau');
+  const st = wb.slice(wb.indexOf('local function station('), wb.indexOf('-- Avatar sign on posts'));
+  assert.ok(/local p = cpart\(model, name, Vector3\.new\(6, 4, 4\), at\(x, 3, frontZ\), color, Enum\.Material\.SmoothPlastic\)/.test(st), 'same named part');
+  assert.ok(/billboard\(p, label, dressStation\(p, name, at\(x, 1, frontZ\)\) or 4, 200\)/.test(st), 'label raised over the chest, box as fallback');
+  assert.ok(/prompt\(p, action, label, \{ Kind = kind, Slot = slot \}\)/.test(st), 'prompt stays on the part');
+  for (const [name, x] of [['SellStation', -21], ['CollectAll', -7], ['Chest', 7], ['Storage', 21]]) assert.ok(st.includes(`station("${name}", ${x},`), name);
+  const ds = wb.slice(wb.indexOf('local function dressStation'), wb.indexOf('function WorldBuilder.buildBase'));
+  assert.ok(/chest\.Name = "Visual"/.test(ds) && /chest\.Parent = p/.test(ds), 'chest is a child of the named part');
+  assert.ok(/CHESTS\.Width \/ source:GetExtentsSize\(\)\.X/.test(ds) && /chest:ScaleTo\(k\)/.test(ds), 'scaled to the footprint');
+  assert.ok(/chest:PivotTo\(ground \* CFrame\.Angles\(0, math\.pi, 0\)\)/.test(ds), 'front toward the pads');
+  assert.ok(/p\.Transparency = 1/.test(ds) && !/p\.CanCollide = false/.test(ds), 'invisible collider');
+  assert.ok(/item\.Anchored, item\.CanCollide, item\.CanTouch, item\.CanQuery = true, false, false, false/.test(ds) && /item:IsA\("Weld"\)[\s\S]*?item:Destroy\(\)/.test(ds), 'inert chest, hinge weld removed after reading');
+  assert.ok(/SetAttribute\("HingeC0"/.test(ds) && /SetAttribute\("HingeC1"/.test(ds) && /SetAttribute\("Scale", k\)/.test(ds));
+  assert.ok(!/RemoteEvent|RemoteFunction|\.Touched|Triggered/.test(ds), 'no new remotes or handlers');
+  // Interaction code is untouched: it still finds the stations by name as BaseParts.
+  const svc = read('src/server/EconomyService.luau');
+  assert.ok(/m:FindFirstChild\(name\) :: BasePart\?/.test(svc) && /baseStation\(player, "Chest"\)/.test(svc));
+});
+
+test('station chests: the client opens lids on the shown prompt and gates effects by camp, graphics and reduced motion', () => {
+  const c = read('src/client/StationChests.luau');
+  assert.ok(/ProximityPromptService\.PromptShown/.test(c) && /ProximityPromptService\.PromptHidden/.test(c));
+  assert.ok(/if ClientState\.reducedMotion then 0 else chest\.target/.test(c), 'reduced motion keeps lids shut');
+  assert.ok(/entry\.emitter\.Rate = entry\.rates\[g\] or 0/.test(c) && /on and not ClientState\.reducedMotion and entry\.emitter\.Rate > 0/.test(c), 'rates by graphics, off with reduced motion');
+  assert.ok(/chest\.light\.Enabled = on and g >= CHESTS\.LightFrom/.test(c) && /light\.Shadows/.test(c), 'static lights from LightFrom');
+  assert.ok(/local on = chest\.camp == active/.test(c) && /CHESTS\.Distance/.test(c), 'nearest camp only');
+  assert.ok(/spec\.Light\.Range \* k/.test(c) && /spec\.Speed\[1\] \* k/.test(c), 'effects scaled with the chest');
+  assert.ok(!/Remotes|FireServer|InvokeServer|SetAttribute/.test(c), 'local only');
+  assert.ok(/task\.spawn\(StationChests\.start\)/.test(read('src/client/Bootstrap.client.luau')));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

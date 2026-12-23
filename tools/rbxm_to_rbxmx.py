@@ -15,6 +15,8 @@
 # meshes only render when the model has a Humanoid, so the Humanoid stays but is neutralised
 # (HUMANOID below): no name tag, no health bar, no state machine, no auto-rotate, no auto-scaling.
 # Animator, Camera, TouchTransmitter, WrapTarget, ValueBase objects and every script stay dropped.
+# A --rig export without a Humanoid (e.g. the station chests' lid Weld and effect Attachments) keeps only the
+# joints and attachments it has.
 # --drop-name removes every instance with that Name (and its descendants), e.g. a seated figure that
 # the source building ships with.
 import base64, hashlib, os, struct, sys
@@ -321,7 +323,9 @@ def convert(data, asset_id, title, creator=None, rig=False, drop_names=()):
     for i in sorted(used): blobs.setdefault(sskeys[i], shared[i][1])
     ss = ''.join(f'<SharedString md5="{k}">{base64.b64encode(b).decode()}</SharedString>' for k, b in blobs.items())
     by = f' by {creator}' if creator else ''
-    kind = ('Static visuals plus an inert, neutralised character rig (Humanoid, Motor6D, clothing)' if rig
+    humanoid = any(insts[r] == 'Humanoid' for r in kept)
+    kind = ('Static visuals plus an inert, neutralised character rig (Humanoid, Motor6D, clothing)' if rig and humanoid
+            else 'Static visuals plus inert joints and attachments (anchored; no Humanoid)' if rig
             else 'Static visuals only')
     note = (f'<!-- Source: Roblox Creator Store asset {asset_id} "{title}"{by}, inserted in an isolated Studio copy and '
             f'exported, then cleaned by tools/rbxm_to_rbxmx.py{" --rig" if rig else ""}. {kind}; rights and access unverified '

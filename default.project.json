@@ -9,8 +9,13 @@
         "$className": "Folder",
         "ZonePbrModels": { "$path": "assets/zone-pbr/ZonePbrModels.rbxmx" },
         "ZoneModels": { "$path": "assets/zone-models" },
-        "ShopModels": { "$path": "assets/shop-models" }
+        "ShopModels": { "$path": "assets/shop-models" },
+        "StationChests": { "$path": "assets/station-chests" }
       }
+    },
+    "MaterialService": {
+      "$className": "MaterialService",
+      "Studs": { "$path": "assets/material-variants/Studs.rbxmx" }
     },
     "ServerStorage": {
       "$className": "ServerStorage",
