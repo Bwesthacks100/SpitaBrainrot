@@ -1,8 +1,8 @@
 --!strict
 -- The Infinity Realm's skybox box (Config.ZoneSkybox; built on the server by ZoneAssetParts), on this client only:
--- the faces glow at Glow[graphics], and while this player's camera is above the ceiling over the zone the ceiling fades
--- out (at once under reduced motion or graphics 1) and comes back when the camera drops below it again. Nothing here
--- replicates, and the real sky is never touched.
+-- the faces glow at Glow[graphics], and while this player's camera is higher than the ceiling (where the ceiling is a
+-- black lid, its SurfaceGui drawn only underneath) the ceiling fades out, at once under reduced motion or graphics 1,
+-- and comes back when the camera drops below it again. Nothing here replicates, and the real sky is never touched.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
@@ -10,12 +10,12 @@ local ClientState = require(script.Parent:WaitForChild("ClientState"))
 
 local S = Config.ZoneSkybox
 local ZoneSkybox = {}
--- The ceiling's height, the box's half width and its ends along Z (set by ZoneSkybox.start).
-local ceilY, halfWidth, zHi, zLo = math.huge, 0, -math.huge, math.huge
--- True while the camera is above the ceiling over the box. Once above, it stays above down to Margin under the ceiling.
+-- The ceiling's height (set by ZoneSkybox.start).
+local ceilY = math.huge
+-- True while the camera is higher than the ceiling. Once above, it stays above down to Margin under the ceiling, so a
+-- camera at the ceiling's height never flickers. Anywhere: from beside the zone a camera that high also looks down on it.
 function ZoneSkybox.above(at: Vector3, already: boolean): boolean
-	local m = if already then S.Margin else 0
-	return at.Y > ceilY - m and math.abs(at.X) <= halfWidth + m and at.Z <= zHi + m and at.Z >= zLo - m
+	return at.Y > ceilY - (if already then S.Margin else 0)
 end
 local box: Folder? = nil
 local fade = 0 -- 0 the ceiling shown, 1 faded out
@@ -40,15 +40,12 @@ function ZoneSkybox.start()
 	end
 	box = found
 	local ceiling = found:WaitForChild("SkyUp") :: BasePart
-	ceilY, halfWidth = found:GetAttribute("CeilingY"), found:GetAttribute("HalfWidth")
-	local floor = zone:WaitForChild("Floor") :: BasePart
-	zHi, zLo = floor.Position.Z + floor.Size.Z / 2, floor.Position.Z - floor.Size.Z / 2
+	ceilY = found:GetAttribute("CeilingY")
 	local guis = {}
 	for _, p in found:GetChildren() do
 		local gui = p:WaitForChild("SkyFace") :: SurfaceGui
 		guis[p.Name] = gui
 	end
-	local image = (ceiling:WaitForChild("SkyFace") :: SurfaceGui):WaitForChild("Image") :: ImageLabel
 	local glow = -1
 	RunService.RenderStepped:Connect(function(dt)
 		local g = S.Glow[ClientState.graphics] or S.Glow[#S.Glow]
@@ -65,8 +62,7 @@ function ZoneSkybox.start()
 			local step = dt / S.FadeTime
 			fade = if want > fade then math.min(fade + step, 1) else math.max(fade - step, 0)
 		end
-		image.ImageTransparency = fade
-		guis.SkyUp.Enabled = fade < 1
+		ceiling.LocalTransparencyModifier = fade
 	end)
 end
 return ZoneSkybox

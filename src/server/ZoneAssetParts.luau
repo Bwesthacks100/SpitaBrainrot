@@ -1089,7 +1089,7 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
  -- Infinity Realm: Neon Dimension Skybox's six faces as a box around the walkway (Config.ZoneSkybox). The sides stand
  -- just inside the fade stacks' inner ends (so the faces, not the fade, are what a runner sees), the ceiling CeilingAbove
  -- over the wall top, the floor FloorLift over the zone floor (above the fade floor), the ends flush with the zone's
- -- start and end and open below DoorHeight. Each face is a thin invisible part with an unlit SurfaceGui on its inward
+ -- start and end and open below DoorHeight. Each face is a thin black part with an unlit SurfaceGui on its inward
  -- side; the client sets the glow and fades the ceiling while the camera is above it (client/ZoneSkybox).
  local sky = Config.ZoneSkybox
  if sky and theme == sky.Theme then
@@ -1115,7 +1115,9 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
    p.Name = name
    p.Size, p.CFrame = size, CFrame.new(at)
    p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
-   p.Transparency = 1
+   -- Opaque black, so depth hides the see-through fade slabs and the gold rays behind a face (an invisible part
+   -- leaves its SurfaceGui to the transparent pass, where they drew over it from some angles).
+   p.Color, p.Material = Color3.new(0, 0, 0), Enum.Material.SmoothPlastic
    p:SetAttribute("SourceModelId", sky.Source)
    local gui = Instance.new("SurfaceGui")
    gui.Name = "SkyFace"

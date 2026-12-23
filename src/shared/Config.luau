@@ -1078,11 +1078,13 @@ Config.ZoneVoid = {
 -- CeilingAbove studs over the wall top, Dn the floor FloorLift studs above the zone's floor, and Ft / Bk are the two
 -- ends (Ft ahead, at the zone's far end; Bk behind, at its start). The ends stay open: Ft and Bk show only above a
 -- DoorHeight-stud opening the full width of the walkway, as if the doorway were cut out of the face. Each face is a
--- thin anchored part, Transparency 1, with an unlit SurfaceGui (LightInfluence 0) on its inward side, the image tiled
--- in squares TileSize studs across so it isn't stretched. Glow[graphics] is the SurfaceGui Brightness, set on the
--- client. Collision, touch and query are off, so players, spits and the camera pass through. While this player's
--- camera is above the ceiling over the zone (Margin studs of slack before it counts as back inside), the client fades
--- the ceiling out over FadeTime seconds (at once under reduced motion or graphics 1) and back in when it comes down.
+-- thin anchored black part with an unlit SurfaceGui (LightInfluence 0) on its inward side, the image tiled in squares
+-- TileSize studs across so it isn't stretched. The floor face's top stays under the distance marker strips (1.1), so
+-- they still show. Glow[graphics] is the SurfaceGui Brightness, set on the client. Collision, touch and query are off,
+-- so players, spits and the camera pass through. A SurfaceGui draws only on its front, so from above the ceiling is a
+-- black lid: while this player's camera is higher than the ceiling (Margin studs of slack before it counts as below
+-- again), the client fades the ceiling out over FadeTime seconds (at once under reduced motion or graphics 1) and back
+-- in when the camera comes down. Local only.
 Config.ZoneSkybox = {
 	Theme = "Infinity Realm",
 	Source = "122988610792524",
@@ -1093,7 +1095,7 @@ Config.ZoneSkybox = {
 	Lf = "rbxassetid://80800073451994",
 	Rt = "rbxassetid://114788781015895",
 	CeilingAbove = 2,
-	FloorLift = 0.08,
+	FloorLift = 0.05,
 	DoorHeight = 12,
 	TileSize = 15,
 	Glow = { 1, 1.5, 2 },
