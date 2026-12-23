@@ -947,7 +947,8 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
    local gap = between(dressing.SliceGap)
    local y = rng:NextNumber(dressing.SliceBottom + height / 2, dressing.SliceTop - height / 2)
    local slot = span / dressing.WallSlices
-   local z = math.clamp(zHi - (i - rng:NextNumber(0.2, 0.8)) * slot, zHi - span + length / 2, zHi - length / 2)
+   -- Kept 0.05 inside the zone's ends, so no slice touches the next zone.
+   local z = math.clamp(zHi - (i - rng:NextNumber(0.2, 0.8)) * slot, zHi - span + length / 2 + 0.05, zHi - length / 2 - 0.05)
    local p = box(slices, "WallSlice" .. i, Vector3.new(0.05, height, length), Vector3.new(side * (inner - gap - 0.025), y, z), dressing.SliceColors[(i - 1) % #dressing.SliceColors + 1], dressing.StreakSource)
    p.Material, p.Transparency = Enum.Material.Neon, dressing.SliceTransparency
   end
@@ -976,7 +977,7 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
    local base = box(set, "Panel", size, Vector3.new(side * x, y, z), dressing.SkinColor, dressing.SkinSource)
    base.Transparency = dressing.PanelTransparency
    for _, face in {Enum.NormalId.Front, Enum.NormalId.Back} do
-    layer(base, face, dressing.PixelTexture, size.Y, dressing.PixelTint, 0, "Pixels")
+    layer(base, face, dressing.PixelTexture, size.Y, dressing.PanelTint, 0, "Pixels")
    end
    -- The ghosts are invisible parts carrying only the pixel layer tinted red or cyan, so just the pixels split apart
    -- (no solid coloured sheet that could swing a large area from dark to bright as it shifts).

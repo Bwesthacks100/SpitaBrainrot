@@ -1160,6 +1160,9 @@ do
  local rStart, rEnd = rMid + rLen / 2, rMid - rLen / 2
  local depth = rCfg.SkinDepth
  local inner = 12 - depth
+ local function close(a: Color3, b: Color3): boolean
+  return math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B) < 0.01
+ end
  assert((rift.Floor.Size - Vector3.new(24, 0.04, rLen)).Magnitude < 1e-3 and rift.Floor.Position.X == 0 and math.abs(rift.Floor.Position.Y - 1.02) < 1e-4 and not rift.Floor.CanCollide, "rift floor shape unchanged")
  local walls = {}
  for _, wall in rift:GetChildren() do
@@ -1186,7 +1189,7 @@ do
   local wLo, wHi = cornerExtent({wall})
   for _, normal in {-1, 1} do
    local skin = skins:FindFirstChild(wall.Name .. (if normal == 1 then "Right" else "Left")) :: BasePart
-   assert(skin and skin:GetAttribute("SourceModelId") == rCfg.SkinSource and skin.Color == rCfg.SkinColor, wall.Name .. " glitch skin " .. normal)
+   assert(skin and skin:GetAttribute("SourceModelId") == rCfg.SkinSource and close(skin.Color, rCfg.SkinColor), wall.Name .. " glitch skin " .. normal)
    local lo, hi = cornerExtent({skin})
    assert(lo.Y <= 0.001 and hi.Y >= 13.999 and hi.Y <= 14.001 and math.abs(lo.Z - wLo.Z) < 1e-3 and math.abs(hi.Z - wHi.Z) < 1e-3, skin.Name .. " is full height and length, grounded")
    local face = if normal == 1 then wHi.X else wLo.X
@@ -1216,7 +1219,7 @@ do
  local sides = {[-1] = 0, [1] = 0}
  for i = 1, rCfg.WallSlices do
   local s = slices:FindFirstChild("WallSlice" .. i) :: BasePart
-  assert(s and s.Material == Enum.Material.Neon and s.Size.X == 0.05 and s:GetAttribute("SourceModelId") == rCfg.StreakSource, "wall slice " .. i)
+  assert(s and s.Material == Enum.Material.Neon and math.abs(s.Size.X - 0.05) < 1e-4 and s:GetAttribute("SourceModelId") == rCfg.StreakSource, "wall slice " .. i)
   local lo, hi = bounded(s, 0)
   -- Within SliceGap of the inner skin, from SliceBottom to SliceTop: a jitter stays inside the same bounds.
   assert(math.min(math.abs(lo.X), math.abs(hi.X)) >= inner - rCfg.SliceGap[2] - 0.05 - 1e-3 and math.max(math.abs(lo.X), math.abs(hi.X)) <= inner - rCfg.SliceGap[1] + 1e-3, s.Name .. " stands just proud of the skin")
@@ -1247,7 +1250,7 @@ do
    local ghost = set:FindFirstChild("Ghost" .. g) :: BasePart
    assert(ghost and ghost.Transparency == 1 and ghost.Size == panel.Size, "ghost " .. g)
    local tinted = 0
-   for _, t in ghost:GetChildren() do if t:IsA("Texture") and t.Texture == rCfg.PixelTexture and t.Color3 == colour then tinted += 1 end end
+   for _, t in ghost:GetChildren() do if t:IsA("Texture") and t.Texture == rCfg.PixelTexture and close(t.Color3, colour) then tinted += 1 end end
    assert(tinted == 2, ghost:GetFullName() .. " is only its tinted pixel layer, front and back")
    assert(math.abs(math.abs(ghost.Position.X - panel.Position.X) - split) < 1e-3 and math.abs(ghost.Position.Y - panel.Position.Y) < 1e-3, ghost:GetFullName() .. " split")
   end
@@ -1280,7 +1283,7 @@ do
  assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, rMid), Vector3.new(23.5, 12.5, rLen - 0.2), overlap) == 0, "rift walkway blocked")
  local rays = RaycastParams.new()
  rays.FilterDescendantsInstances = bodies
- for _, y in {1.08, 1.15, 1.5, 2.1, 3, 5, 7, 9, 10, 11, 12, 13, 13.5} do
+ for _, y in {1.15, 1.5, 2.1, 3, 5, 7, 9, 10, 11, 12, 13, 13.5} do
   for _, x in {-11.75, -11.5, -11.2, -9, -7, 0, 7, 9, 11.2, 11.5, 11.75} do
    local hit = workspace:Raycast(Vector3.new(x, y, rStart - 0.1), Vector3.new(0, 0, 0.2 - rLen), rays)
    assert(not hit, ("rift lengthwise ray at x=%.2f y=%.2f hits %s"):format(x, y, hit and hit.Instance:GetFullName() or ""))

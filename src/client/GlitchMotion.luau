@@ -63,7 +63,8 @@ function GlitchMotion.start()
 	end
 	-- Slices: base frame, the bounds a jitter may reach, and when each next changes.
 	local inner = Config.World.AlleyWidth / 2 - dressing.SkinDepth
-	local zHi, zLo = zMid + span / 2, zMid - span / 2
+	-- Slices stay 0.05 inside the zone's ends, like the server placed them.
+	local zHi, zLo = zMid + span / 2 - 0.05, zMid - span / 2 + 0.05
 	local slices = {}
 	for _, kind in { { prefix = "WallSlice", count = dressing.WallSlices }, { prefix = "FloorSlice", count = dressing.FloorSlices } } do
 		for i = 1, kind.count do

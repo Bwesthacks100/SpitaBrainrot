@@ -968,7 +968,8 @@ Config.ZoneDressing = {
 		PanelInner = 5,
 		PanelReach = 10.6,
 		PanelSplit = 0.25,
-		PanelTransparency = 0.35,
+		PanelTransparency = 0.6,
+		PanelTint = Color3.fromRGB(255, 255, 255),
 		GhostTransparency = 0.15,
 		GhostColors = { Color3.fromRGB(255, 50, 80), Color3.fromRGB(40, 230, 255) },
 		Seed = 43,
@@ -1074,7 +1075,7 @@ Config.ZoneCelestial = {
 -- StreakRates with StreakLife and a fade; Noise along both inner skins from Glitch Effect 10947935377's 36 emitters
 -- (texture 10216044269, rate 5-13.8, life 0.2-0.3 s, speed 0, size 2); Pixels from Glitch Particles 13435646872
 -- (nine box emitters on a 6.5-stud invisible part, square texture 5352896021, rate 1000 each, life 0.2 s, speed 100,
--- spread 180, size 0.2, one colour each: cyan, orange, yellow, white, red, pink, green, blue, black), fired as bursts
+-- spread 180, size 0.2 (drawn at PixelSize here), one colour each: cyan, orange, yellow, white, red, pink, green, blue, black), fired as bursts
 -- of BurstSize[graphics] (two colours each; white and black dropped) BurstRates[graphics] times a second, with drag so
 -- they stay within PixelReach of where they burst. Per graphics level 1, 2, 3: SliceShown / FloorSliceShown /
 -- PanelShown of the server's parts show, and the rates scale. Live particles at most StreakRates x StreakLife[2] +
@@ -1104,17 +1105,17 @@ Config.ZoneGlitch = {
 	StreakTexture = "rbxassetid://6214195404",
 	StreakRates = { 5, 10, 20 },
 	StreakLife = { 0.4, 0.8 },
-	StreakSize = 1.6,
+	StreakSize = 3,
 	StreakSquash = -1,
-	StreakBottom = 3,
-	StreakTop = 12,
-	StreakHalfWidth = 9,
+	StreakBottom = 4.2,
+	StreakTop = 10.8,
+	StreakHalfWidth = 8.5,
 	NoiseSource = "10947935377",
 	NoiseTexture = "rbxassetid://10216044269",
 	NoiseRates = { 2, 4, 6 },
 	NoiseLife = { 0.3, 0.5 },
-	NoiseSize = 1.6,
-	NoiseX = 10.6,
+	NoiseSize = 2,
+	NoiseX = 10.4,
 	PixelSource = "13435646872",
 	PixelTexture = "rbxassetid://5352896021",
 	PixelColors = {
@@ -1131,7 +1132,7 @@ Config.ZoneGlitch = {
 	PixelLife = { 0.35, 0.6 },
 	PixelSpeed = { 6, 10 },
 	PixelDrag = 8,
-	PixelSize = 0.25,
+	PixelSize = 0.4,
 	BurstBottom = 3.5,
 	BurstTop = 11.5,
 	BurstHalfWidth = 8,

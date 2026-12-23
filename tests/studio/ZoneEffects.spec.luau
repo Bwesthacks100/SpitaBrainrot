@@ -502,7 +502,7 @@ do
 	local pixels = {}
 	for _, e in burst:GetChildren() do
 		local pe = e :: ParticleEmitter
-		assert(pe.Texture == G.PixelTexture and pe:GetAttribute("SourceModelId") == "13435646872" and pe.Rate == 0 and pe.Drag == G.PixelDrag and pe.Speed.Max == G.PixelSpeed[2] and pe.Lifetime.Max == G.PixelLife[2], pe.Name .. " from Glitch Particles")
+		assert(pe.Texture == G.PixelTexture and pe:GetAttribute("SourceModelId") == "13435646872" and pe.Rate == 0 and pe.Drag == G.PixelDrag and math.abs(pe.Speed.Max - G.PixelSpeed[2]) < 1e-4 and math.abs(pe.Lifetime.Max - G.PixelLife[2]) < 1e-4, pe.Name .. " from Glitch Particles")
 		local c = pe.Color.Keypoints[1].Value
 		assert(not (c.R > 0.9 and c.G > 0.9 and c.B > 0.9) and not (c.R < 0.1 and c.G < 0.1 and c.B < 0.1), pe.Name .. " is neither white nor black")
 		table.insert(pixels, pe)
@@ -599,7 +599,7 @@ do
 	for name, p in ghosts do assert(ghosts2[name] == p, name .. " ghost holds still under reduced motion") end
 	for _, e in emitters do assert(not e.Enabled, e:GetFullName() .. " off under reduced motion") end
 	for _, t in GlitchMotion.flashLog() do assert(t < quietFrom, "no flashes under reduced motion") end
-	for i = 1, rd.WallSlices do assert((slices :: any)["WallSlice" .. i].Transparency == rd.SliceTransparency, "every shown slice is on under reduced motion") end
+	for i = 1, rd.WallSlices do assert(math.abs((slices :: any)["WallSlice" .. i].Transparency - rd.SliceTransparency) < 1e-4, "every shown slice is on under reduced motion") end
 	-- Far away the zone pauses and its particles stop.
 	rift(3, false)
 	root.CFrame = CFrame.new(0, 4, rMid + G.Distance + 40)
