@@ -1,8 +1,11 @@
 --!strict
--- The Infinity Realm's skybox box (Config.ZoneSkybox; built on the server by ZoneAssetParts), on this client only:
--- the faces glow at Glow[graphics], and while this player's camera is higher than the ceiling (where the ceiling is a
--- black lid, its SurfaceGui drawn only underneath) the ceiling fades out, at once under reduced motion or graphics 1,
--- and comes back when the camera drops below it again. Nothing here replicates, and the real sky is never touched.
+-- The Infinity Realm's skybox box (Config.ZoneSkybox; built on the server by ZoneAssetParts), on this client only.
+-- The faces glow at Glow[graphics]. Each face is an opaque black part whose SurfaceGui draws only on its inward side, so
+-- seen from behind it is a black panel: whenever this player's camera is behind a face (above the ceiling, in the gap
+-- between a side and its chase wall or beyond it, outside an end) that face is hidden locally. The ceiling fades out
+-- over FadeTime (at once under reduced motion or graphics 1) and back in when the camera comes down; the sides and ends,
+-- which the camera only gets behind when it is right at them, switch at once. Nothing here replicates, and the real
+-- sky is never touched.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
@@ -10,19 +13,28 @@ local ClientState = require(script.Parent:WaitForChild("ClientState"))
 
 local S = Config.ZoneSkybox
 local ZoneSkybox = {}
--- The ceiling's height (set by ZoneSkybox.start).
-local ceilY = math.huge
--- True while the camera is higher than the ceiling. Once above, it stays above down to Margin under the ceiling, so a
--- camera at the ceiling's height never flickers. Anywhere: from beside the zone a camera that high also looks down on it.
-function ZoneSkybox.above(at: Vector3, already: boolean): boolean
-	return at.Y > ceilY - (if already then S.Margin else 0)
+-- The box's inner planes (set by ZoneSkybox.start): ceiling height, half width, start and end along Z.
+local ceilY, halfWidth, zHi, zLo = math.huge, math.huge, math.huge, -math.huge
+-- How far a point is behind a face's plane (positive outside the box), by face name; the floor is never behind.
+local function outside(name: string, at: Vector3): number
+	if name == "SkyUp" then return at.Y - ceilY end
+	if name == "SkyLf" then return -at.X - halfWidth end
+	if name == "SkyRt" then return at.X - halfWidth end
+	if name == "SkyBk" then return at.Z - zHi end
+	if name == "SkyFt" then return zLo - at.Z end
+	return -math.huge
+end
+-- True while the camera is behind the face. Once behind, it stays behind until Margin back inside, so a camera on the
+-- plane never flickers.
+function ZoneSkybox.behind(name: string, at: Vector3, already: boolean): boolean
+	return outside(name, at) > (if already then -S.Margin else 0)
 end
 local box: Folder? = nil
-local fade = 0 -- 0 the ceiling shown, 1 faded out
-local up = false
--- For the spec: whether the camera counts as above, how far the ceiling has faded and the box.
-function ZoneSkybox.state(): { above: boolean, fade: number, box: Folder? }
-	return { above = up, fade = fade, box = box }
+local fade = 0 -- the ceiling: 0 shown, 1 faded out
+local hidden: { [string]: boolean } = {}
+-- For the spec: the ceiling's fade, which faces are hidden, and the box.
+function ZoneSkybox.state(): { fade: number, hidden: { [string]: boolean }, box: Folder? }
+	return { fade = fade, hidden = table.clone(hidden), box = box }
 end
 local started = false
 function ZoneSkybox.start()
@@ -39,12 +51,16 @@ function ZoneSkybox.start()
 		return
 	end
 	box = found
-	local ceiling = found:WaitForChild("SkyUp") :: BasePart
-	ceilY = found:GetAttribute("CeilingY")
+	ceilY, halfWidth = found:GetAttribute("CeilingY"), found:GetAttribute("HalfWidth")
+	local floor = zone:WaitForChild("Floor") :: BasePart
+	zHi, zLo = floor.Position.Z + floor.Size.Z / 2, floor.Position.Z - floor.Size.Z / 2
+	local parts: { [string]: BasePart } = {}
 	local guis = {}
-	for _, p in found:GetChildren() do
-		local gui = p:WaitForChild("SkyFace") :: SurfaceGui
-		guis[p.Name] = gui
+	for _, name in { "SkyUp", "SkyDn", "SkyLf", "SkyRt", "SkyFt", "SkyBk" } do
+		local p = found:WaitForChild(name) :: BasePart
+		parts[name] = p
+		hidden[name] = false
+		table.insert(guis, p:WaitForChild("SkyFace") :: SurfaceGui)
 	end
 	local glow = -1
 	RunService.RenderStepped:Connect(function(dt)
@@ -53,8 +69,15 @@ function ZoneSkybox.start()
 			glow = g
 			for _, gui in guis do gui.Brightness = g end
 		end
-		up = ZoneSkybox.above(workspace.CurrentCamera.CFrame.Position, up)
-		local want = if up then 1 else 0
+		local at = workspace.CurrentCamera.CFrame.Position
+		for name, p in parts do
+			local now = ZoneSkybox.behind(name, at, hidden[name])
+			hidden[name] = now
+			if name ~= "SkyUp" then
+				p.LocalTransparencyModifier = if now then 1 else 0
+			end
+		end
+		local want = if hidden.SkyUp then 1 else 0
 		if fade == want then return end
 		if ClientState.reducedMotion or ClientState.graphics < 2 then
 			fade = want
@@ -62,7 +85,7 @@ function ZoneSkybox.start()
 			local step = dt / S.FadeTime
 			fade = if want > fade then math.min(fade + step, 1) else math.max(fade - step, 0)
 		end
-		ceiling.LocalTransparencyModifier = fade
+		parts.SkyUp.LocalTransparencyModifier = fade
 	end)
 end
 return ZoneSkybox

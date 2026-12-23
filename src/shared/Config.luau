@@ -1081,10 +1081,11 @@ Config.ZoneVoid = {
 -- thin anchored black part with an unlit SurfaceGui (LightInfluence 0) on its inward side, the image tiled in squares
 -- TileSize studs across so it isn't stretched. The floor face's top stays under the distance marker strips (1.1), so
 -- they still show. Glow[graphics] is the SurfaceGui Brightness, set on the client. Collision, touch and query are off,
--- so players, spits and the camera pass through. A SurfaceGui draws only on its front, so from above the ceiling is a
--- black lid: while this player's camera is higher than the ceiling (Margin studs of slack before it counts as below
--- again), the client fades the ceiling out over FadeTime seconds (at once under reduced motion or graphics 1) and back
--- in when the camera comes down. Local only.
+-- so players, spits and the camera pass through. A SurfaceGui draws only on its front, so from behind a face is a black
+-- panel: the client hides a face locally while the camera is behind it (Margin studs of slack before it counts as back
+-- inside). Above the ceiling, the ceiling fades out over FadeTime seconds (at once under reduced motion or graphics 1)
+-- and back in when the camera comes down; a side (camera between it and its chase wall) or an end (camera outside the
+-- zone) switches at once. Local only.
 Config.ZoneSkybox = {
 	Theme = "Infinity Realm",
 	Source = "122988610792524",

@@ -12,7 +12,7 @@ local required = {
  ["Golden Kingdom"] = {"8654579793", "3049278531"},
  ["Celestial Realm"] = {"1211457946", "137388531247424"},
  ["Dimensional Rift"] = {"10947935377"},
- ["Infinity Realm"] = {"105836608538550", "11399290832"},
+ ["Infinity Realm"] = {"105836608538550", "11399290832", "122988610792524"},
 }
 local found = {}
 local partCount = 0
@@ -30,6 +30,8 @@ for _, zone in workspace.Alley.Zones:GetChildren() do
     partCount += 1
    else
     local ok = item:IsA("Model") or item:IsA("Folder") or item:IsA("Decal") or item:IsA("Texture") or item:IsA("SpecialMesh") or item:IsA("BlockMesh") or item:IsA("CylinderMesh") or item:IsA("SurfaceAppearance")
+     -- The Infinity Realm's skybox faces (one image each) are the only GUIs.
+     or (item:IsA("SurfaceGui") or item:IsA("ImageLabel")) and item:FindFirstAncestor("SkyboxBox") ~= nil
     assert(ok, "Unexpected imported instance: " .. item.ClassName)
    end
   end
@@ -1326,7 +1328,8 @@ end
 -- Infinity Realm (the twelfth zone, Transcendent, wall Dimensional Collapse): Black Fade Wall Big's seven slabs along both
 -- faces of each side's chase walls, scaled evenly to the wall height (depth kept), opaque slab on the wall face, fade
 -- away from it; its opaque slab over the whole walking floor; a Golden Of The Void copy floating over the walkway, its
--- drawn (FileMesh) bounds above the walls and the chase camera and inside the zone. All anchored and invisible to every
+-- drawn (FileMesh) bounds above the walls and the chase camera and inside the zone; the Neon Dimension skybox as a box
+-- around the walkway (below). All anchored and invisible to every
 -- query, so the collision walls and floor underneath are what players touch, the walkway stays clear and spits fly
 -- through. The placeholder scenery blocks are gone; the Outer Space copies of Golden Of The Void stay where they were.
 do
@@ -1471,8 +1474,80 @@ do
   end
  end
  assert(low > 0, "a spit comes down inside the fade walls")
- print(("Infinity Realm: %d fade parts, %d centrepiece, %d spit samples inside the walls"):format(#infV.FadeWalls:GetChildren(), #voids, low))
+ -- The Neon Dimension skybox as a box (Config.ZoneSkybox): six faces, each a thin opaque black part with one unlit
+ -- SurfaceGui on its inward side showing its face of the skybox, tiled square. The sides stand just inside the fade
+ -- stacks' inner ends, the whole zone length; the ceiling CeilingAbove over the wall top (14); the floor face over the
+ -- fade floor and under the distance markers; the ends flush with the zone's start and end, open below DoorHeight.
+ local sCfg = gCfg.ZoneSkybox
+ local box = infV:FindFirstChild("SkyboxBox")
+ assert(box and #box:GetChildren() == 6, "six skybox faces")
+ local fadeInner = math.huge
+ for _, p in infV.FadeWalls:GetChildren() do
+  if string.match(p.Name, "^FadeIn") then fadeInner = math.min(fadeInner, math.abs(p.Position.X) - p.Size.X / 2) end
+ end
+ local hw, ceilY = fadeInner - 0.01, 14 + sCfg.CeilingAbove
+ local floorY = inf.Floor.Position.Y + inf.Floor.Size.Y / 2 + sCfg.FloorLift
+ local doorY = floorY + sCfg.DoorHeight
+ local inward = {SkyLf = Enum.NormalId.Right, SkyRt = Enum.NormalId.Left, SkyUp = Enum.NormalId.Bottom, SkyDn = Enum.NormalId.Top, SkyBk = Enum.NormalId.Front, SkyFt = Enum.NormalId.Back}
+ for name, face in inward do
+  local p = box:FindFirstChild(name)
+  assert(p and p:IsA("Part") and p:GetAttribute("SourceModelId") == "122988610792524", name .. " is a skybox face")
+  assert(p.Anchored and not p.CanCollide and not p.CanTouch and not p.CanQuery and not p.CastShadow, name .. " is visual only")
+  assert(p.Transparency == 0 and p.Color == Color3.new(0, 0, 0) and p.CFrame.Rotation == CFrame.identity and math.min(p.Size.X, p.Size.Y, p.Size.Z) <= 0.06, name .. " is a thin black panel")
+  local guis = p:GetChildren()
+  local gui = p:FindFirstChildOfClass("SurfaceGui")
+  assert(#guis == 1 and gui and gui.Face == face and near(gui.LightInfluence, 0) and gui.Brightness >= 1, name .. ": one unlit SurfaceGui facing in")
+  local img = gui:FindFirstChildOfClass("ImageLabel")
+  assert(img and img.Image == sCfg[string.sub(name, 4)] and img.ImageTransparency == 0 and img.BackgroundTransparency == 1 and img.Size == UDim2.fromScale(1, 1), name .. " shows its skybox face")
+  assert(img.ScaleType == Enum.ScaleType.Tile and img.TileSize.X.Offset == img.TileSize.Y.Offset and img.TileSize.X.Offset == sCfg.TileSize * gui.PixelsPerStud, name .. " tiles square")
+ end
+ local lf, rt, up, dn, bk, ft = box.SkyLf, box.SkyRt, box.SkyUp, box.SkyDn, box.SkyBk, box.SkyFt
+ -- Sides: inner faces at the fade's inner end, ground of the box to the ceiling, the whole zone.
+ for _, p in {lf, rt} do
+  local innerX = math.abs(p.Position.X) - p.Size.X / 2
+  assert(near(innerX, hw) and innerX <= fadeInner and innerX >= iCfg.LaneHalfWidth, p.Name .. " flush with the fade wall " .. innerX)
+  assert(near(p.Position.Y - p.Size.Y / 2, floorY) and near(p.Position.Y + p.Size.Y / 2, ceilY) and near(p.Size.Z, iLen) and near(p.Position.Z, iMid), p.Name .. " covers the side")
+ end
+ assert(lf.Position.X < 0 and rt.Position.X > 0, "left is west, right is east")
+ -- Ceiling and floor: the full width between the sides, the whole zone.
+ assert(near(up.Position.Y - up.Size.Y / 2, ceilY) and ceilY >= 14 and ceilY <= 17 and near(up.Size.X, 2 * hw) and near(up.Size.Z, iLen) and near(up.Position.Z, iMid), "ceiling at about the wall top")
+ local dnTop = dn.Position.Y + dn.Size.Y / 2
+ assert(near(dnTop, floorY) and dnTop > infV.FadeWalls.FadeFloor.Position.Y + infV.FadeWalls.FadeFloor.Size.Y / 2 and dnTop < 1.1 and near(dn.Size.X, 2 * hw) and near(dn.Size.Z, iLen) and near(dn.Position.Z, iMid), "floor face just over the floor " .. dnTop)
+ -- Ends: inward faces on the zone's start and end, only above the doorway, the full width.
+ assert(near(bk.Position.Z - bk.Size.Z / 2, iStart) and near(ft.Position.Z + ft.Size.Z / 2, iEnd), "the ends sit on the zone's start and end")
+ for _, p in {bk, ft} do
+  assert(near(p.Position.Y - p.Size.Y / 2, doorY) and near(p.Position.Y + p.Size.Y / 2, ceilY) and near(p.Size.X, 2 * hw), p.Name .. " only above the doorway")
+ end
+ assert(doorY - floorY >= 10 and doorY >= 4 + 5, "the doorway clears a runner and a jump")
+ -- Enclosing: the six faces meet at the box's edges (the ceiling sits on the sides, the sides on the floor, the end
+ -- bands span side to side under the ceiling), so from inside the walkway every view meets a face or an open doorway.
+ assert(near(up.Size.X / 2, math.abs(lf.Position.X) - lf.Size.X / 2) and near(dn.Size.X / 2, math.abs(rt.Position.X) - rt.Size.X / 2), "ceiling and floor meet the sides")
+ -- The zone sign stays above the box and in front of it: the gate beam's bottom is over the ceiling.
+ assert(inf.Gate.Position.Y - inf.Gate.Size.Y / 2 >= ceilY, "the sign stands above the box")
+ -- Players, spits and the camera pass through: an overlap query and rays filtered to the box find nothing (no face can
+ -- be queried), and the walkway itself, from just over the floor face to the ceiling, holds no part of the box in it.
+ local onlyBox, boxRays = OverlapParams.new(), RaycastParams.new()
+ onlyBox.FilterType, boxRays.FilterType = Enum.RaycastFilterType.Include, Enum.RaycastFilterType.Include
+ onlyBox.FilterDescendantsInstances, boxRays.FilterDescendantsInstances = {box}, {box}
+ assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 8, iMid), Vector3.new(40, 30, iLen + 10), onlyBox) == 0, "an overlap query finds a skybox face")
+ for _, y in {1.5, 3, 5, 9, 13, 15.5} do
+  for _, z in {iStart + 2, iStart - 5, iMid, iEnd + 5, iEnd - 2} do
+   assert(not workspace:Raycast(Vector3.new(-14, y, z), Vector3.new(28, 0, 0), boxRays), "a crosswise ray meets the box")
+  end
+  for _, x in {-10, -5, 0, 5, 10} do
+   assert(not workspace:Raycast(Vector3.new(x, y, iStart + 10), Vector3.new(0, 0, -iLen - 20), boxRays), "a lengthwise ray meets the box")
+  end
+ end
+ for _, z in {iStart - 5, iMid, iEnd + 5} do
+  assert(not workspace:Raycast(Vector3.new(0, 30, z), Vector3.new(0, -29.5, 0), boxRays), "a ray down through the ceiling and floor meets the box")
+ end
+ for _, p in box:GetChildren() do
+  local lo, hi = p.Position - p.Size / 2, p.Position + p.Size / 2
+  local inWalkway = hi.X > -hw + 1e-3 and lo.X < hw - 1e-3 and hi.Y > floorY + 1e-3 and lo.Y < doorY - 1e-3 and hi.Z > iEnd + 1e-3 and lo.Z < iStart - 1e-3
+  assert(not inWalkway, p.Name .. " stands in the walkway or a doorway")
+ end
+ print(("Infinity Realm: %d fade parts, %d centrepiece, %d skybox faces, %d spit samples inside the walls"):format(#infV.FadeWalls:GetChildren(), #voids, #box:GetChildren(), low))
 end
-assert(partCount == 4079, "Unexpected visual part count " .. partCount)
+assert(partCount == 4085, "Unexpected visual part count " .. partCount)
 print("ZoneAssetParts structural PASS: " .. partCount .. " anchored, noninteractive visual parts (" .. tunnelParts .. " in the ice tunnel)")
 return partCount
