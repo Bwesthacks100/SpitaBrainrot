@@ -12,6 +12,7 @@ local required = {
  ["Golden Kingdom"] = {"8654579793", "3049278531"},
  ["Celestial Realm"] = {"1211457946", "137388531247424"},
  ["Dimensional Rift"] = {"10947935377"},
+ ["Infinity Realm"] = {"105836608538550", "11399290832"},
 }
 local found = {}
 local partCount = 0
@@ -1322,6 +1323,156 @@ do
  assert(low > 0, "a spit comes down inside the glitch walls")
  print(("Dimensional Rift: %d skins, %d slices, %d panel sets, %d air parts bounded, %d spit samples inside the walls"):format(#skins:GetChildren(), #slices:GetChildren(), #panels:GetChildren(), #air, low))
 end
-assert(partCount == 4048, "Unexpected visual part count " .. partCount)
+-- Infinity Realm (the twelfth zone, Transcendent, wall Dimensional Collapse): Black Fade Wall Big's seven slabs along both
+-- faces of each side's chase walls, scaled evenly to the wall height (depth kept), opaque slab on the wall face, fade
+-- away from it; its opaque slab over the whole walking floor; a Golden Of The Void copy floating over the walkway, its
+-- drawn (FileMesh) bounds above the walls and the chase camera and inside the zone. All anchored and invisible to every
+-- query, so the collision walls and floor underneath are what players touch, the walkway stays clear and spits fly
+-- through. The placeholder scenery blocks are gone; the Outer Space copies of Golden Of The Void stay where they were.
+do
+ local inf
+ for _, zone in workspace.Alley.Zones:GetChildren() do
+  if zone:GetAttribute("Theme") == "Infinity Realm" then inf = zone end
+ end
+ assert(inf and inf.Name == "Zone12_Transcendent" and inf:GetAttribute("Wall") == "Dimensional Collapse", "Infinity Realm is the Transcendent zone")
+ local iCfg = gCfg.ZoneDressing["Infinity Realm"]
+ local infV = inf.ImportedStaticVisuals
+ local iLen, iMid = inf.Floor.Size.Z, inf.Floor.Position.Z
+ local iStart, iEnd = iMid + iLen / 2, iMid - iLen / 2
+ assert(iLen == 100 and math.abs(inf.Gate.Position.Z - iStart) < 0.01, "infinity zone and sign")
+ local function near(a, b) return math.abs(a - b) < 1e-3 end
+ local srcDepth, srcHeight = 4.0075, 48.7515 -- Black Fade Wall Big: slabs from x -78.032 to -74.025, 48.75 tall
+ local k = 14 / srcHeight
+ -- The collision walls keep WorldBuilder's shape: four blocks a side, 2 x 14 x 25, collidable and queryable.
+ local iWalls = 0
+ for _, wall in inf:GetChildren() do
+  if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
+   iWalls += 1
+   assert(wall.CanCollide and wall.CanQuery and wall.Anchored and wall.Transparency == 0 and (wall.Size - Vector3.new(2, 14, 25)).Magnitude < 1e-3 and math.abs(wall.Position.X) == 13 and wall.Position.Y == 7, wall.Name .. " is unchanged")
+  end
+ end
+ assert(iWalls == 8, "eight infinity walls")
+ -- Each face: seven slabs of the fade, full wall height from the base on the ground (0) to the top (14), the whole zone
+ -- length (all four walls of the side), each the recipe's look; the opaque one on the wall face, more see-through
+ -- farther out, the whole stack srcDepth x k deep, clear of the centre lane.
+ local faces = 0
+ for _, side in {-1, 1} do
+  for _, face in {"In", "Out"} do
+   faces += 1
+   local normal = if face == "In" then -side else side
+   local wallFace = side * 13 + normal
+   local reach = 0
+   for i = 1, 7 do
+    local p = infV.FadeWalls:FindFirstChild(("Fade%s%d_%d"):format(face, side, i))
+    assert(p and p:GetAttribute("SourceModelId") == "105836608538550" and p.Material == Enum.Material.Plastic and math.abs(p.Color.R - 17 / 255) < 2e-3, ("Fade%s%d_%d"):format(face, side, i) .. " is a fade slab")
+    assert(p.CFrame.Rotation == CFrame.identity and near(p.Size.Y, 14) and near(p.Position.Y, 7) and near(p.Size.Z, iLen) and near(p.Position.Z, iMid), p.Name .. " covers the side end to end, ground to top")
+    assert(near(p.Size.X, k), p.Name .. " keeps the slab's 1-stud depth scaled evenly")
+    local out = (p.Position.X - wallFace) * normal
+    reach = math.max(reach, out + p.Size.X / 2)
+    assert(out - p.Size.X / 2 >= -0.011, p.Name .. " stands on the wall face, outward")
+    if p.Transparency == 0 then assert(near(out, k / 2 - 0.01), p.Name .. ": the opaque slab lies on the wall face") end
+   end
+   -- Ordered by distance from the face, transparency only rises.
+   local list = {}
+   for i = 1, 7 do table.insert(list, infV.FadeWalls[("Fade%s%d_%d"):format(face, side, i)]) end
+   table.sort(list, function(a, b) return (a.Position.X - wallFace) * normal < (b.Position.X - wallFace) * normal end)
+   for i = 2, 7 do assert(list[i].Transparency > list[i - 1].Transparency, face .. side .. ": the fade runs away from the wall") end
+   assert(list[1].Transparency == 0 and list[7].Transparency > 0.85, face .. side .. ": opaque to nearly clear")
+   assert(math.abs(reach - srcDepth * k) < 0.02, face .. side .. " depth " .. reach .. " vs " .. srcDepth * k)
+   if face == "In" then assert(13 - 1 - reach >= iCfg.LaneHalfWidth, "the fade reaches into the centre lane") end
+  end
+ end
+ assert(faces == 4, "both faces of both sides")
+ -- The floor: the opaque slab's look over the whole walking floor, thin, just over the real floor.
+ local fl = infV.FadeWalls.FadeFloor
+ assert(fl:GetAttribute("SourceModelId") == "105836608538550" and fl.Transparency == 0 and near(fl.Reflectance, iCfg.FloorReflectance), "fade floor look")
+ assert(near(fl.Size.X, 24) and near(fl.Size.Z, iLen) and near(fl.Position.Z, iMid) and fl.Position.Y - fl.Size.Y / 2 >= 1.02 and fl.Position.Y + fl.Size.Y / 2 <= 1.09, "fade floor covers the walking floor flat")
+ assert(#infV.FadeWalls:GetChildren() == 29, "28 wall slabs and the floor")
+ -- The centrepiece: Golden Of The Void (orb and halo; the invisible helpers and the separate sky dome excluded), its
+ -- drawn bounds from the FileMesh native sizes: Size at its largest, the lowest drawn point Bottom, over the alley centre,
+ -- inside the zone lengthwise; far above the wall top and a chase camera (12 over a runner).
+ local voids = infV.VoidCentrepieces:GetChildren()
+ assert(#voids == #iCfg.Voids, "one copy per Voids entry")
+ for i, spec in iCfg.Voids do
+  local m = infV.VoidCentrepieces:FindFirstChild("Void" .. i)
+  assert(m and m:GetAttribute("SourceModelId") == "11399290832", "Void" .. i)
+  local lo, hi = Vector3.new(math.huge, math.huge, math.huge), -Vector3.new(math.huge, math.huge, math.huge)
+  local parts = 0
+  for _, p in m:GetDescendants() do
+   if p:IsA("BasePart") then
+    parts += 1
+    assert(p.Transparency < 1 and not p.CastShadow, p:GetFullName() .. " visible, no shadow")
+    local mesh = p:FindFirstChildOfClass("SpecialMesh")
+    local native = mesh and iCfg.MeshSizes[string.match(mesh.MeshId, "(%d+)$")]
+    assert(native, p:GetFullName() .. " has a measured mesh size")
+    local h = native * mesh.Scale / 2
+    for _, c in {Vector3.new(1, 1, 1), Vector3.new(1, 1, -1), Vector3.new(1, -1, 1), Vector3.new(1, -1, -1), Vector3.new(-1, 1, 1), Vector3.new(-1, 1, -1), Vector3.new(-1, -1, 1), Vector3.new(-1, -1, -1)} do
+     local w = (p.CFrame * CFrame.new(mesh.Offset)):PointToWorldSpace(h * c)
+     lo, hi = lo:Min(w), hi:Max(w)
+    end
+   end
+  end
+  assert(parts == 2, "orb and halo only")
+  local size = hi - lo
+  assert(math.abs(math.max(size.X, size.Y, size.Z) - spec.Size) < 0.05, "Void" .. i .. " drawn size " .. tostring(size))
+  assert(math.abs(lo.Y - spec.Bottom) < 0.05 and lo.Y >= 14 + 10 and lo.Y >= 4 + 12 + 8, "Void" .. i .. " drawn bottom " .. lo.Y)
+  assert(math.abs((lo.X + hi.X) / 2) < 0.05 and lo.Z >= iEnd and hi.Z <= iStart, "Void" .. i .. " over the walkway, inside the zone")
+  assert(((lo + hi) / 2 - m:GetAttribute("SpinCentre")).Magnitude < 0.05, "Void" .. i .. " spins about its drawn centre")
+  -- The rays (Config.ZoneVoid, client) stay inside the halo and above Bottom.
+  local ray = gCfg.ZoneVoid.RaySize / 2
+  assert((lo.Y + hi.Y) / 2 - ray >= spec.Bottom and ray <= size.X / 2 and ray <= size.Z / 2, "Void" .. i .. " rays bounded")
+ end
+ -- Not moved: the Outer Space copies (checked with the full models above); the placeholder blocks are gone.
+ assert(#inf.Scenery:GetChildren() == 0, "the placeholder scenery is cleared")
+ -- In the live world nothing here can be queried or collided with: an overlap query of the whole walkway from just over
+ -- the floor to above the walls finds nothing; rays lengthwise (through every slab band) and across, at foot, waist and
+ -- head height, pass straight through; a ray up through the centrepiece meets nothing; and the walking surface is still
+ -- the flat alley floor (or a distance marker strip on it) everywhere.
+ local overlap = OverlapParams.new()
+ overlap.FilterDescendantsInstances = bodies
+ local blocked = {}
+ for _, part in workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, iMid), Vector3.new(23.5, 12.5, iLen - 0.2), overlap) do table.insert(blocked, part:GetFullName()) end
+ assert(#blocked == 0, "infinity walkway blocked: " .. table.concat(blocked, ", "))
+ assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 65, iMid), Vector3.new(120, 100, iLen - 0.2), overlap) == 0, "the air over the zone holds queryable parts")
+ local rays = RaycastParams.new()
+ rays.FilterDescendantsInstances = bodies
+ for _, y in {1.15, 1.5, 2.1, 3, 5, 7, 9, 11, 13, 13.5} do
+  for _, x in {-11.9, -11.5, -11.2, -10.9, -9, -7, 0, 7, 9, 10.9, 11.2, 11.5, 11.9} do
+   local hit = workspace:Raycast(Vector3.new(x, y, iStart - 0.1), Vector3.new(0, 0, 0.2 - iLen), rays)
+   assert(not hit, ("infinity lengthwise ray at x=%.2f y=%.2f hits %s"):format(x, y, hit and hit.Instance:GetFullName() or ""))
+  end
+  for _, z in {iStart - 5, iMid + 25, iMid, iMid - 25, iEnd + 5} do
+   local hit = workspace:Raycast(Vector3.new(-11.95, y, z), Vector3.new(23.9, 0, 0), rays)
+   assert(not hit, ("infinity crosswise ray at y=%.2f z=%.1f hits %s"):format(y, z, hit and hit.Instance:GetFullName() or ""))
+  end
+ end
+ assert(not workspace:Raycast(Vector3.new(0, 2, iMid), Vector3.new(0, 200, 0), rays), "a ray up through the centrepiece hits something")
+ for z = iStart - 0.5, iEnd + 0.5, -3.5 do
+  for _, x in {-11.5, -6, 0, 6, 11.5} do
+   local hit = workspace:Raycast(Vector3.new(x, 10, z), Vector3.new(0, -20, 0), solid)
+   local flat = hit and (hit.Instance == workspace.Alley.Floor and math.abs(hit.Position.Y - 1) < 0.01 or string.match(hit.Instance.Name, "^Marker_") and hit.Instance.Parent == workspace.Alley and hit.Position.Y <= 1.11)
+   assert(flat, ("the infinity walking surface at x=%.1f z=%.1f is %s"):format(x, z, hit and hit.Instance:GetFullName() or "missing"))
+  end
+ end
+ -- Spits fly through unchanged: along the arcs of spits landing in the zone and past its end, rays and ball-sized
+ -- overlaps filtered to the zone's new parts (centrepiece included) find nothing.
+ local spitRays, spitLane = RaycastParams.new(), OverlapParams.new()
+ spitRays.FilterType, spitLane.FilterType = Enum.RaycastFilterType.Include, Enum.RaycastFilterType.Include
+ spitRays.FilterDescendantsInstances, spitLane.FilterDescendantsInstances = {infV}, {infV}
+ local low = 0
+ for _, z in {iStart - iLen / 6, iMid, iEnd + iLen / 6, iEnd - 50} do
+  local target, previous = Vector3.new(2, 1, z), spitFrom
+  for step = 1, 500 do
+   local point = LaunchMath.arcPoint(spitFrom, target, LaunchMath.apexHeight(-z), step / 500)
+   assert(not workspace:Raycast(previous, point - previous, spitRays), "infinity spit ray")
+   assert(#workspace:GetPartBoundsInRadius(point, ballSize, spitLane) == 0, "infinity spit overlap")
+   if point.Z < iStart and point.Z > iEnd and point.Y < 14 then low += 1 end
+   previous = point
+  end
+ end
+ assert(low > 0, "a spit comes down inside the fade walls")
+ print(("Infinity Realm: %d fade parts, %d centrepiece, %d spit samples inside the walls"):format(#infV.FadeWalls:GetChildren(), #voids, low))
+end
+assert(partCount == 4079, "Unexpected visual part count " .. partCount)
 print("ZoneAssetParts structural PASS: " .. partCount .. " anchored, noninteractive visual parts (" .. tunnelParts .. " in the ice tunnel)")
 return partCount

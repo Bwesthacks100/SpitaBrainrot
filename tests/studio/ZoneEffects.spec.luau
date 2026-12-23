@@ -6,10 +6,10 @@ local settings = require(client.SettingsApply)
 local state = require(client.ClientState)
 local old = table.clone(state.settings)
 local fx = workspace:WaitForChild("LocalZoneEffects")
--- 22 zone effect boxes, plus one flame box on each of Grassland's 18 tiki torches and the black hole's flow box.
--- (Celestial Realm's two outside boxes became the flying stars in LocalCelestialStars, and Dimensional Rift's six
+-- 22 zone effect boxes, plus one flame box on each of Grassland's 18 tiki torches, the black hole's flow box and the
+-- Infinity Realm centrepiece's ray point. (Celestial Realm's two outside boxes became the flying stars in LocalCelestialStars, and Dimensional Rift's six
 -- outside boxes the glitch air in LocalGlitch, both checked below.)
-assert(#fx:GetChildren() == 41, "bounded source-derived zone emitters")
+assert(#fx:GetChildren() == 42, "bounded source-derived zone emitters")
 local snow = fx:FindFirstChild("Frozen WastelandSnow") :: BasePart
 local totalRate = 0
 for _, part in fx:GetChildren() do
@@ -17,8 +17,8 @@ for _, part in fx:GetChildren() do
 	local emitter = part:FindFirstChildOfClass("ParticleEmitter")
 	if part == snow then
 		assert(emitter and emitter.Rate <= 48 and emitter.Lifetime.Max <= 10, "capped snow")
-	elseif string.match(part.Name, "^Lava Canyon") or string.match(part.Name, "^TikiTorch") or part.Name == "BlackHoleFlow" then
-		-- The Lava Canyon fire, the tiki torches and the black hole's flow have their own budgets (below).
+	elseif string.match(part.Name, "^Lava Canyon") or string.match(part.Name, "^TikiTorch") or part.Name == "BlackHoleFlow" or string.match(part.Name, "^VoidRays") then
+		-- The Lava Canyon fire, the tiki torches, the black hole's flow and the void rays have their own budgets (below).
 		assert(emitter)
 	else
 		assert(emitter and emitter.Rate <= 8 and emitter.Lifetime.Max <= 1.5 and part.Position.Y > 14)
@@ -683,5 +683,62 @@ do
 	settings.apply(old)
 	root.CFrame = prior
 	print(("Dimensional Rift: peak %d / %d / %d live particles, %d flashes in 4 s (at most %d a second), %d bursts (at most %d pixels alive), pixel reach %.2f"):format(budgets[1], budgets[2], budgets[3], #flashes, worst, #bursts, worstPixels, reach))
+end
+-- Infinity Realm: the Golden Of The Void centrepiece turns slowly about the vertical through its drawn centre, faster at
+-- higher graphics, still at graphics 1, under reduced motion and far away; its gold rays (one point at the centre, the
+-- source's ray texture, fading in, locked in place) scale with graphics and stay calm (a share of the rate, no spin) under
+-- reduced motion; everything stays noninteractive and high over the walkway.
+do
+	local V = Config.ZoneVoid
+	local infZone
+	for _, z in workspace.Alley.Zones:GetChildren() do if z:GetAttribute("Theme") == V.Theme then infZone = z end end
+	local void = infZone.ImportedStaticVisuals:WaitForChild("VoidCentrepieces"):WaitForChild("Void1") :: Model
+	local centre = void:GetAttribute("SpinCentre") :: Vector3
+	local rayPart = fx:FindFirstChild("VoidRays1") :: BasePart
+	local rays = rayPart.ZoneParticle :: ParticleEmitter
+	assert(rayPart.Anchored and not rayPart.CanCollide and not rayPart.CanTouch and not rayPart.CanQuery and rayPart.Transparency == 1 and (rayPart.Position - centre).Magnitude < 1e-3, "the ray point sits at the centrepiece's centre")
+	assert(rays.Texture == V.RayTexture and rays:GetAttribute("SourceModelId") == "11399290832" and rays.LockedToPart and rays.Speed.Max == 0 and rays.Acceleration == Vector3.zero, "rays from the source, in place")
+	assert(rays.Size.Keypoints[1].Value == V.RaySize and rays.Transparency.Keypoints[1].Value == 1 and rays.Transparency.Keypoints[2].Time >= 0.2, "rays fade in, never pop in")
+	assert(centre.Y - V.RaySize / 2 >= Config.ZoneDressing[V.Theme].Voids[1].Bottom, "rays stay above the centrepiece's bottom")
+	assert(V.Spin[1] == 0 and V.Spin[2] > 0 and V.Spin[3] > V.Spin[2] and V.Spin[3] <= 10, "slow spin scaled by graphics")
+	assert(V.RayRates[1] < V.RayRates[2] and V.RayRates[2] < V.RayRates[3] and V.RayRates[3] * V.RayLife[2] + 1 <= 24, "ray rate scaled by graphics, at most 24 alive")
+	local partsOf = {}
+	for _, d in void:GetDescendants() do if d:IsA("BasePart") then table.insert(partsOf, d) end end
+	local function spinOf(graphics: number, reduced: boolean): number
+		changed.graphics = graphics
+		changed.reducedCameraMotion = reduced
+		settings.apply(changed)
+		task.wait(0.15)
+		local from = partsOf[1].CFrame
+		task.wait(0.8)
+		local _, y = from:ToObjectSpace(partsOf[1].CFrame):ToEulerAnglesYXZ()
+		return math.deg(math.abs(y))
+	end
+	root.CFrame = CFrame.new(0, 4, centre.Z + 20)
+	assert(spinOf(1, false) < 0.01, "graphics 1 holds the centrepiece still")
+	local mid, fast = spinOf(2, false), spinOf(3, false)
+	assert(mid > 0.5 and fast > mid * 1.2 and fast < V.Spin[3] * 2, ("the centrepiece turns slowly, faster at higher graphics (%.2f then %.2f degrees)"):format(mid, fast))
+	for _, part in partsOf do
+		assert(part.Anchored and not part.CanCollide and not part.CanTouch and not part.CanQuery, part:GetFullName() .. " stays noninteractive")
+		assert(part.Position.Y > 40 and math.abs(part.Position.X) < 0.05 and math.abs(part.Position.Z - centre.Z) < 0.05, part:GetFullName() .. " turns in place, high up")
+	end
+	task.wait(1.2)
+	assert(rays.Enabled and rays.Rate == V.RayRates[3] and rays.RotSpeed.Max == V.RaySpin, "nearby the rays shine at full rate")
+	changed.graphics = 1
+	settings.apply(changed)
+	task.wait(1.2)
+	assert(rays.Enabled and rays.Rate == V.RayRates[1], "low graphics, fewer rays")
+	assert(spinOf(3, true) < 0.01, "reduced motion stops the centrepiece")
+	task.wait(1.2)
+	assert(rays.Enabled and rays.Rate == V.RayRates[3] * V.RayCalm and rays.RotSpeed.Max == 0, "reduced motion keeps the rays calm")
+	changed.reducedCameraMotion = false
+	settings.apply(changed)
+	root.CFrame = CFrame.new(0, 4, centre.Z + V.Distance + 40)
+	task.wait(1.2)
+	local farFrom = partsOf[1].CFrame
+	task.wait(0.4)
+	assert(partsOf[1].CFrame == farFrom and not rays.Enabled, "far away the centrepiece holds still and the rays stop")
+	settings.apply(old)
+	root.CFrame = prior
 end
 print("ZoneEffects bounded geometry, stars and motion/graphics PASS")

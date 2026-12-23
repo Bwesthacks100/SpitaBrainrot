@@ -2549,6 +2549,51 @@ test('Dimensional Rift: glitch skins and floor, bounded slices and panels, three
   assert.ok(/task\.spawn\(GlitchMotion\.start\)/.test(read('src/client/Bootstrap.client.luau')));
 });
 
+test('Infinity Realm: fade walls and floor, a high Golden Of The Void centrepiece, a client-only sky swap', () => {
+  assert.strictEqual(M.zones[11].theme, 'Infinity Realm');
+  assert.strictEqual(M.zones[11].wall, 'Dimensional Collapse');
+  const cfg = read('src/shared/Config.luau');
+  const start = cfg.indexOf('\t["Infinity Realm"] = {', cfg.indexOf('Config.ZoneDressing = {'));
+  const dressing = cfg.slice(start, cfg.indexOf('\n\t},', start));
+  // Black Fade Wall Big is the embedded recipe (seven slabs, one opaque); Golden Of The Void the cleaned model.
+  assert.ok(/FadeRecipe = "105836608538550",/.test(dressing) && /VoidModel = "11399290832",/.test(dressing));
+  const slabs = JSON.parse(read('assets/zone-safe-parts.json'))['105836608538550'];
+  assert.strictEqual(slabs.length, 7);
+  assert.deepStrictEqual(slabs.map((s) => s.trans).sort(), [0, 0.2, 0.4, 0.6, 0.7, 0.85, 0.9].map((t) => Math.fround(t)).sort());
+  // Depth kept: scaled evenly to the 14-stud wall, the stack stays clear of the 8-stud centre lane.
+  const xs = slabs.map((s) => s.cf[0]);
+  const depth = (Math.max(...xs) - Math.min(...xs) + 1) * 14 / slabs[0].size[2];
+  assert.ok(12 - depth >= Number(dressing.match(/LaneHalfWidth = (\d+)/)[1]), 'fade stays out of the centre lane');
+  // Measured FileMesh sizes for both visible meshes; the copy is high over the walls and the chase camera, inside the zone.
+  assert.ok(/\["1185246"\] = Vector3\.new/.test(dressing) && /\["9982590"\] = Vector3\.new/.test(dressing));
+  for (const m of dressing.matchAll(/\{ Size = ([\d.]+), Bottom = ([\d.]+), At = ([\d.]+) \}/g)) {
+    const [size, bottom, at] = m.slice(1).map(Number);
+    assert.ok(bottom >= 24 && size <= 98 && at * 100 - size / 2 >= 0 && at * 100 + size / 2 <= 100, 'centrepiece bounds');
+  }
+  assert.ok(read('assets/zone-models/11399290832.rbxmx').includes('Dropped') && !/name="Name">Sky</.test(read('assets/zone-models/11399290832.rbxmx')), 'the sky dome stays excluded');
+  const sec = (name) => cfg.slice(cfg.indexOf(`Config.${name} = {`), cfg.indexOf('\n}\n', cfg.indexOf(`Config.${name} = {`)));
+  const v = sec('ZoneVoid'), sky = sec('ZoneSky');
+  const list = (src, k) => src.match(new RegExp(`\\n\\t${k} = \\{ ([\\d., ]+) \\}`))[1].split(',').map(Number);
+  const num = (src, k) => Number(src.match(new RegExp(`\\n\\t${k} = (-?[\\d.]+),`))[1]);
+  const spin = list(v, 'Spin'), rates = list(v, 'RayRates'), life = list(v, 'RayLife');
+  assert.ok(spin[0] === 0 && spin[1] > 0 && spin[2] > spin[1] && spin[2] <= 10, 'slow spin, still at graphics 1');
+  assert.ok(rates[0] < rates[1] && rates[1] < rates[2] && Math.ceil(rates[2] * life[1]) + 1 <= 24 && num(v, 'RayCalm') < 1, 'rays scaled by graphics, calm under reduced motion');
+  assert.ok(/RaySource = "11399290832",/.test(v) && /RayTexture = "rbxassetid:\/\/1084961641",/.test(v));
+  // The sky: six Neon Dimension faces, a short mild dip, a margin against flicker.
+  assert.ok(/Source = "122988610792524",/.test(sky));
+  for (const f of ['Bk', 'Dn', 'Ft', 'Lf', 'Rt', 'Up']) assert.ok(new RegExp(`Skybox${f} = "rbxassetid://\\d+",`).test(sky), f);
+  assert.ok(num(sky, 'FadeOut') + num(sky, 'FadeIn') <= 1 && num(sky, 'FadeBrightness') >= -0.5 && num(sky, 'FadeBrightness') < 0 && num(sky, 'Margin') > 0);
+  // Only the client swaps the sky, locally; the server never makes a second Sky; reduced motion cuts without the dip.
+  const zs = read('src/client/ZoneSky.luau');
+  assert.ok(!/Remotes|FireServer|\bHumanoid\b|Velocity|Touched/.test(zs), 'local and visual only');
+  assert.ok(/ClientState\.reducedMotion/.test(zs) && /Clouds/.test(zs) && /Instance\.new\("Sky"\)/.test(zs));
+  for (const f of fs.readdirSync(path.join(root, 'src/server'))) assert.ok(!/Instance\.new\("Sky"\)/.test(read('src/server/' + f)) || f === 'WorldBuilder.luau', f + ' makes no Sky');
+  assert.ok(/task\.spawn\(ZoneSky\.start\)/.test(read('src/client/Bootstrap.client.luau')));
+  const fx = read('src/client/ZoneEffects.luau');
+  const vfx = fx.slice(fx.indexOf('local function startVoid'), fx.indexOf("-- A faint stream of grey motes"));
+  assert.ok(/ClientState\.reducedMotion/.test(vfx) && /e\.LockedToPart = true/.test(vfx) && !/Remotes|FireServer|Lighting/.test(vfx));
+});
+
 console.log('Shop models and workers (ASK-33)');
 const SHOP = require('./shopmirror');
 const SHOP_IDS = { building: ['113237302623779', '9405571711'], worker: ['7315192066', '7907970704'] };
