@@ -1,4 +1,4 @@
-# ASK-43 · Dimensional Rift glitch zone · PR #11
+# ASK-43 · Dimensional Rift glitch zone · PR #11 (https://github.com/Bwesthacks100/SpitaBrainrot/pull/11)
 
 Task for agent_reco on agent-office-ask-43-restyle-dimensional-rift-glitch-zone-in from main 99332db. Only the Dimensional Rift zone: `Config.Zones[11]` is `Eternal`, theme `Dimensional Rift`, wall `Reality Glitch` (sign "Dimensional Rift | Reality Glitch", local 1030-1100, z -1018 to -1088, middle -1053). ZoneDressing is keyed by theme, so the entry is `Config.ZoneDressing["Dimensional Rift"]`. No publication, purchase, upload or access changes.
 
@@ -15,7 +15,7 @@ Requested: walls and floor that look like they glitch, and the air over the walk
 - Review round 1 (Wren): 2f96e56 conservative peak `ZoneEffects.glitchPeak` with a live burst log check; motion ranges and particle looks moved into `Config.ZoneGlitch` with Node and Studio checks. 0038cfe the live check found the slices starving the bursts: slices leave `BurstReserve` of the flash cap, a refused burst retries next frame. Re-ran npm test 327/327, the nine client specs, WorldBoundary, WorldVisuals (scratch), ZoneAssetParts 4048, ShopModels 55952 and the eight gameplay specs (real build): pass. T-064a.
 
 ## In progress / next step
-- Waiting for the office re-check after review round 1. Then push, open PR #11 against main (description ends with the Created by line), report to Pam with the PR link, the build path and the checksum below.
+- Office review passed for 089708e (Wren). PR opened: https://github.com/Bwesthacks100/SpitaBrainrot/pull/11 . Reported to Pam with the PR link, build path and checksum. Next: wait for agent_reco to merge.
 
 ## Open decisions
 - Glitch Effect figures stay outside the walls (x ±67) where task #6 put them; only their pixel texture moved in (as the skins). Moving the figures in would put human shapes in the walkway.
