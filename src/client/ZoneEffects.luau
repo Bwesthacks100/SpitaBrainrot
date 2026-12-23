@@ -29,6 +29,7 @@ local FIRE = Config.ZoneFire
 local HOLE = Config.ZoneBlackHole
 local CEL = Config.ZoneCelestial
 local GLITCH = Config.ZoneGlitch
+local VOID = Config.ZoneVoid
 local function numbers(points)
 	local keys = {}
 	for _, point in points do table.insert(keys, NumberSequenceKeypoint.new(point[1], point[2])) end
@@ -240,6 +241,86 @@ local function startBlackHole(zones: Instance)
 			hole.CFrame = CFrame.new(base) * CFrame.Angles(0, angle, 0)
 		end
 	end)
+end
+-- The Infinity Realm's Golden Of The Void copies (built by the server in VoidCentrepieces) turn about the vertical
+-- through their drawn centre at VOID.Spin[graphics] degrees per second, only while the player is within VOID.Distance
+-- studs, and hold their angle under reduced motion. Local; nothing replicates or touches the chase.
+local function startVoid(zones: Instance)
+	local copies = {}
+	for _, zone in zones:GetChildren() do
+		if zone:GetAttribute("Theme") == VOID.Theme then
+			local visuals = zone:WaitForChild("ImportedStaticVisuals", 10)
+			local folder = visuals and visuals:WaitForChild("VoidCentrepieces", 10)
+			for _, model in folder and folder:GetChildren() or {} do
+				local centre = model:GetAttribute("SpinCentre")
+				if model:IsA("Model") and typeof(centre) == "Vector3" then
+					table.insert(copies, { model = model, centre = centre, base = CFrame.new(-centre) * model:GetPivot() })
+				end
+			end
+		end
+	end
+	if #copies == 0 then
+		warn("ZoneEffects: missing void centrepieces")
+		return
+	end
+	local angle, pending = 0, 0
+	RunService.Heartbeat:Connect(function(dt)
+		local char = Players.LocalPlayer.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local spin = VOID.Spin[ClientState.graphics] or 0
+		if ClientState.reducedMotion or spin <= 0 or not root or (root.Position - copies[1].centre).Magnitude > VOID.Distance then
+			pending = 0
+			return
+		end
+		pending += math.min(dt, 0.1)
+		if pending >= 1 / 30 then
+			angle += math.rad(spin) * pending
+			pending = 0
+			for _, c in copies do
+				c.model:PivotTo(CFrame.new(c.centre) * CFrame.Angles(0, angle, 0) * c.base)
+			end
+		end
+	end)
+end
+-- The centrepieces' gold rays (Config.ZoneVoid): an invisible point at each copy's centre emitting the source's ray
+-- texture in place (no speed, locked to it), spinning; the shared refresh scales the rate by graphics, keeps RayCalm of
+-- it without spin under reduced motion, and gates it by distance.
+local function addVoidRays(effects: Folder, zone: Instance, entries)
+	local visuals = zone:WaitForChild("ImportedStaticVisuals", 10)
+	local folder = visuals and visuals:WaitForChild("VoidCentrepieces", 10)
+	for i, model in folder and folder:GetChildren() or {} do
+		local centre = model:GetAttribute("SpinCentre")
+		if typeof(centre) == "Vector3" then
+			local p = Instance.new("Part")
+			p.Name = "VoidRays" .. i
+			p.Size = Vector3.one
+			p.Position = centre
+			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+			p.Transparency = 1
+			p.Parent = effects
+			local e = Instance.new("ParticleEmitter")
+			e.Name = "ZoneParticle"
+			e:SetAttribute("SourceModelId", VOID.RaySource)
+			e.Texture = VOID.RayTexture
+			e.Rate = VOID.RayRates[3]
+			e.Lifetime = NumberRange.new(VOID.RayLife[1], VOID.RayLife[2])
+			e.Speed = NumberRange.new(0)
+			e.SpreadAngle = Vector2.zero
+			e.Acceleration = Vector3.zero
+			e.LockedToPart = true
+			e.Size = NumberSequence.new(VOID.RaySize)
+			e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0.15), NumberSequenceKeypoint.new(1, 1) })
+			e.Color = ColorSequence.new(VOID.RayColor)
+			e.LightEmission = 1
+			e.LightInfluence = 0
+			e.Rotation = NumberRange.new(-180, 180)
+			local spin = NumberRange.new(-VOID.RaySpin, VOID.RaySpin)
+			e.RotSpeed = spin
+			e.Enabled = false
+			e.Parent = p
+			table.insert(entries, { part = p, emitter = e, rates = VOID.RayRates, calm = VOID.RayCalm, spin = spin, distance = VOID.Distance })
+		end
+	end
 end
 -- A faint stream of grey motes rising up the black hole's pillar: an invisible part the size of the disc
 -- emitting straight up, at HOLE.Flow[graphics] per second (the shared refresh gates it by distance and reduced motion).
@@ -606,6 +687,7 @@ function ZoneEffects.start()
 		-- The torches replicate with the zone's visuals; wait for them without holding up the other zones.
 		if theme == TORCH.Theme then task.spawn(addTorches, effects, zone, entries) end
 		if theme == HOLE.Theme then task.spawn(addBlackHoleFlow, effects, zone, entries) end
+		if theme == VOID.Theme then task.spawn(addVoidRays, effects, zone, entries) end
 		local specs = {}
 		if EFFECTS[theme] then table.insert(specs, EFFECTS[theme]) end
 		for _, extra in EXTRA_EFFECTS[theme] or {} do table.insert(specs, extra) end
@@ -665,6 +747,7 @@ function ZoneEffects.start()
 	SettingsApply.onChange(refresh)
 	task.spawn(startStars, zones)
 	task.spawn(startBlackHole, zones)
+	task.spawn(startVoid, zones)
 	task.spawn(startCelestial, zones)
 	task.spawn(startGlitch, zones)
 	task.spawn(function()
