@@ -30,8 +30,9 @@ for _, zone in workspace.Alley.Zones:GetChildren() do
 	if zone:IsA("Folder") then
 		local theme = zone:GetAttribute("Theme")
 		themes[theme] = true
-		-- Grassland's palms (Config.ZoneDressing ReplacesScenery) take the place of its blob trees.
-		assert(zone:FindFirstChild("Floor") and (if theme == "Grassland" then #zone.Scenery:GetChildren() == 0 else zone.Scenery:FindFirstChild("Prop1_-1" .. (if theme == "Lava Canyon" then "Lava" elseif theme == "Frozen Wasteland" then "Ice" elseif theme == "Candy Valley" then "Candy" elseif theme == "Cloud Kingdom" then "Cloud" elseif theme == "Golden Kingdom" or theme == "Celestial Realm" then "Pillar" elseif theme == "Outer Space" then "Star" elseif theme == "Black Hole" or theme == "Dimensional Rift" then "Rift" else "Crystal")) ~= nil), theme)
+		-- Grassland's palms (Config.ZoneDressing ReplacesScenery) take the place of its blob trees; the Infinity Realm's
+		-- placeholder blocks are cleared the same way (they glared against its sky).
+		assert(zone:FindFirstChild("Floor") and (if theme == "Grassland" or theme == "Infinity Realm" then #zone.Scenery:GetChildren() == 0 else zone.Scenery:FindFirstChild("Prop1_-1" .. (if theme == "Lava Canyon" then "Lava" elseif theme == "Frozen Wasteland" then "Ice" elseif theme == "Candy Valley" then "Candy" elseif theme == "Cloud Kingdom" then "Cloud" elseif theme == "Golden Kingdom" or theme == "Celestial Realm" then "Pillar" elseif theme == "Outer Space" then "Star" elseif theme == "Black Hole" or theme == "Dimensional Rift" then "Rift" else "Crystal")) ~= nil), theme)
 		for _, p in zone.Scenery:GetChildren() do
 			if p:IsA("BasePart") and string.sub(p.Name, 1, 4) == "Prop" then
 				assert(not p.CanCollide and not p.CanTouch and not p.CanQuery and p.Position.Y > 9, p:GetFullName())
