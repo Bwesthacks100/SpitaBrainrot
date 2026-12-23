@@ -20,7 +20,7 @@ Requested:
 - a213117 review round 1 (Wren): box tuning moved into Config.ZoneSkybox (Thickness, Inset, PixelsPerStud; TileSize now multiplies gui.PixelsPerStud), spec and Node test read them; ASK-45 entry in state/DECISIONS.md. Rebuilt; ZoneAssetParts 4085, ShopModels 55952, eight gameplay specs 0 failures on the new file; npm test 328/328.
 
 ## In progress / next step
-- Office review passed (Wren, round 1 fixed). PR opened: https://github.com/Bwesthacks100/SpitaBrainrot/pull/13 . Reported to Pam with the PR link, build path and checksum. Next: wait for agent_reco to merge. After it passes: push, open the PR against main, report to Pam with the PR link and the build path and checksum below.
+- Office review passed (Wren, round 1 fixed). PR opened: https://github.com/Bwesthacks100/SpitaBrainrot/pull/13 . Reported to Pam with the PR link, build path and checksum. Next: wait for agent_reco to merge.
 
 ## Open decisions (judgement calls, reported)
 - Box vs. fade: the box wins on the walls and floor inside the walkway (sides just inside the fade stacks, floor face above the fade floor); the fade still shows outside the walls, at the wall tops and in the 1.15-stud strip between a side face and its wall.
