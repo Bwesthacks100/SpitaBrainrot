@@ -107,3 +107,13 @@ agent_reco replaced PR #12's local sky swap with a box: the real sky (Lighting) 
 - Box wins inside the walkway: the sides stand Inset in front of the Black Fade Wall stacks, and the floor face sits above the fade floor. The fade still shows outside the walls, at the wall tops and in the strip between a side face and its wall.
 - Opaque black panels: invisible panels let the fade slabs and gold rays draw over the faces (transparent-pass sorting). Because the panels are opaque, the client hides a face locally while the camera is behind it: the ceiling fades over FadeTime (instant under reduced motion or graphics 1), and sides and end bands switch at once.
 - Opaque ceiling hides the centrepiece from inside: Golden Of The Void stays floating high (bottom 26) above the 16-stud ceiling, seen approaching, from the next zone and zoomed out. An opening over it was not cut because the normal blue sky would show through. Revisit if agent_reco wants it visible from inside.
+
+## 2026-12-23 — ASK-46 camp station chests (PR #14)
+
+agent_reco approved four chests from Stud Chest Value Pack 104611776904932 (bought by agent_reco): Blaze (Sell), Emerald Idol (Collect All), Golden (Offline Chest), Glacier (Storage & Upgrades). They have fronts toward the pads, a 6-stud footprint, the named parts kept as invisible colliders with their prompts, effects near a camp scaled by graphics and reduced motion, Studs in MaterialService, and the label above the open lid. Reversible choices made within that request (docs/ZONE-ASSET-AUDIT.md ASK-46, state/TESTS.md T-067):
+
+- The lid opens locally while the station's prompt is shown to the player and shuts when the prompt hides. Other players don't see it. Revert: drop the PromptShown/PromptHidden hooks in `src/client/StationChests.luau`.
+- Reduced motion keeps the lids shut (no swing), and the lights stay on because they are static.
+- Graphics 1 shows no chest particles and no lights; graphics 2 shows half the source rates and the lights.
+- Only the nearest camp within 70 studs shows effects, so a player between two camps never runs both.
+- The collider is the chest's own bounding box, so players bump into what they see. It sits 0.08 studs off the old box's centre because the source's box isn't centred on its pivot.

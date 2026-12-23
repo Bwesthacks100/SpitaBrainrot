@@ -457,3 +457,32 @@ Screenshots (HUD hidden), `docs/screenshots/ask-45`:
 6. `6-zoomed-out-without-fade-for-comparison.jpg`: the same view with the fade switched off locally (a black lid).
 7. `7-camera-in-wall-gap.jpg`: the camera between the east face and its wall; only that face hides.
 
+
+## ASK-46 · Camp station chests (PR #14) · 2026-12-23
+
+agent_reco asked for an inspection first (reported to Pam), then approved four chests from Creator Store asset 104611776904932 "SALE Stud Chest Value Pack [120 Chest]" by handgun1514 (verified creator; paid item, bought by agent_reco). The pack was inserted with `insert_asset` into a throwaway folder of an isolated Studio copy (no permission error; sanitizer: 0 scripts, 0 package links). The four chests were moved to the origin, exported with `export_rbxm` and cleaned by `tools/rbxm_to_rbxmx.py --rig` into `assets/station-chests/104611776904932.rbxmx` (embedded as `ReplicatedStorage.Assets.StationChests.<id>.<Theme>.<Chest>`). The description states no reuse or re-upload restriction. **Rights for a public release remain unverified**, like the shop models.
+
+**The pack, as inspected:** 24 theme folders × 5 rarities = 120 chest Models, 0 scripts. Every chest has two UnionOperations: `Base` (anchored, PrimaryPart) and `Lid` (unanchored, massless). A Weld `LidHinge` under Base joins them, with C0 at the rear top edge. Each chest also has 0-2 ParticleEmitters and 0-1 PointLight on Attachments, the attributes OpenAngle (100 on all), Rarity, RarityOrder, Theme, LootType and PartCount, and the tag "Chest". Every part has collision, touch and query off. There is also a MaterialVariant `Studs` in a `MoveToMaterialService` folder.
+
+| Station | Chest (pack path) | Native size | In game (scale 0.577) | Effects rebuilt (Config.StationChests) |
+|---|---|---|---|---|
+| SellStation | Inferno / Blaze Chest [Rare] | 10.40 × 11.14 × 7.67 | 6.00 × 6.43 × 4.43 | Fire (fire_main, rate 10), orange light |
+| CollectAll | Jungle / Emerald Idol Chest [Mythic] | 10.40 × 10.35 × 7.68 | 6.00 × 5.97 × 4.43 | FX1 + FX2 sparkles (rate 10 each), green light |
+| Chest (Offline Chest) | Treasure / Golden Chest [Epic] | 10.40 × 8.70 × 7.67 | 6.00 × 5.02 × 4.43 | Sparkle (rate 8), gold light |
+| Storage | Frost / Glacier Chest [Epic] | 10.40 × 9.79 × 7.67 | 6.00 × 5.65 × 4.43 | FX1 sparkles (rate 10), ice-blue light |
+
+**Kept by the cleaner (--rig):** 8 UnionOperations, 4 LidHinge Welds and 9 Attachments, 30 items in all. **Dropped:** 5 ParticleEmitters and 4 PointLights (rebuilt on the client from values read in Studio), plus the attributes and the tag. The tool now writes "inert joints and attachments (no Humanoid)" in the header of a `--rig` export that has no Humanoid. The `Studs` MaterialVariant (Plastic, colour map 10509831729, normal map 10509831753, 1 stud per tile) is hand-written as `assets/material-variants/Studs.rbxmx` and placed in MaterialService, because the unions name it in MaterialVariant.
+
+**In game (`WorldBuilder.dressStation`):**
+- Each station's named part (SellStation, CollectAll, Chest, Storage) keeps its name, ProximityPrompt (direct child, same text and attributes) and label.
+- The part becomes an invisible collider wrapping its chest, which is a child model `Visual`. The chest is scaled to the old box's 6-stud width (Storage cannot be wider: Spawn<slot> starts at its edge), stands on the floor top at the old box's spot, and has its front toward the pads.
+- The label sits `LabelGap` (1.5) above the open lid.
+- The hinge weld is read into the HingeC0/HingeC1 attributes (scaled) and removed; both halves are anchored.
+- The client (`src/client/StationChests.luau`) swings a lid open over 0.35 s while that station's prompt is shown to the player and shuts it when the prompt hides.
+- Effects run only for the camp nearest the player within 70 studs. Rates by graphics level are 0 / half / source, and lights show from graphics 2 (range scaled with the chest, no shadows). Reduced motion keeps the lids shut and the particles off; the lights stay.
+- Peak live particles for one camp at graphics 3: 105 (budget 110, ceil(rate × longest life) + 1 per emitter). No flashing.
+
+Screenshots (`docs/screenshots/ask-46`, HUD hidden, character hidden locally, owner name blanked):
+1. `1-pad-side-offline-chest-open.jpg`: Base 1 from the pads; the Offline Chest's lid is open for its prompt and every label clears its lid.
+2. `2-sell-and-collect-close.jpg`: Blaze and Emerald Idol up close, with fire on the Blaze knob.
+3. `3-plaza-side-entrance.jpg`: walking in from the plaza (chest backs, labels over them).

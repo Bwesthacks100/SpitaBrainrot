@@ -479,6 +479,67 @@ function WorldBuilder.padLevel(index: number): number
 	return #Config.Economy.Slots
 end
 
+-- Station chests (Config.StationChests): Creator Store models cleaned into assets/station-chests and embedded as
+-- ReplicatedStorage.Assets.StationChests.<id>.<Theme>.<Chest>. The runtime allowlist repeats the cleaner's.
+local CHESTS = Config.StationChests
+local CHEST_CLASSES = { Model = true, Folder = true, Part = true, UnionOperation = true, Attachment = true, Weld = true }
+
+local function chestSource(name: string): Model?
+	local spec = CHESTS.Stations[name]
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local library = assets and assets:FindFirstChild("StationChests")
+	local pack = library and library:FindFirstChild(CHESTS.Source)
+	local theme = spec and pack and pack:FindFirstChild(spec.Theme)
+	local source = theme and theme:FindFirstChild(spec.Chest)
+	return if source and source:IsA("Model") then source else nil
+end
+
+-- Puts the station's chest on the floor at `ground`, front toward the pads, and makes the named part an invisible
+-- collider around it (name, prompt and label stay on the part). Returns the label's height above the part's centre,
+-- clear of the open lid, or nil (the box stays as it was) when the chest is missing.
+local function dressStation(p: Part, name: string, ground: CFrame): number?
+	local source = chestSource(name)
+	local base = source and source:FindFirstChild("Base")
+	local hinge = base and base:FindFirstChild("LidHinge")
+	if not (source and hinge and hinge:IsA("Weld") and source:FindFirstChild("Lid")) then
+		warn("WorldBuilder: missing station chest for " .. name)
+		return nil
+	end
+	local k = CHESTS.Width / source:GetExtentsSize().X
+	local function scaled(cf: CFrame): CFrame
+		return CFrame.new(cf.Position * k) * cf.Rotation
+	end
+	local chest = source:Clone()
+	for _, item in chest:GetDescendants() do
+		-- The weld only carries the hinge (attributes below); both halves are anchored and the client moves the lid.
+		if not CHEST_CLASSES[item.ClassName] or item:IsA("Weld") then
+			item:Destroy()
+		elseif item:IsA("BasePart") then
+			item.Anchored, item.CanCollide, item.CanTouch, item.CanQuery = true, false, false, false
+		end
+	end
+	chest.Name = "Visual"
+	chest:ScaleTo(k)
+	-- The source's front is -Z; turned half a turn it faces the pads (+Z of the base frame).
+	chest:PivotTo(ground * CFrame.Angles(0, math.pi, 0))
+	chest:SetAttribute("Station", name)
+	chest:SetAttribute("Scale", k)
+	chest:SetAttribute("HingeC0", scaled(hinge.C0))
+	chest:SetAttribute("HingeC1", scaled(hinge.C1))
+	chest.Parent = p
+	local box, size = chest:GetBoundingBox()
+	p.Size = size
+	p.CFrame = box * CFrame.Angles(0, math.pi, 0) -- same box, the base frame's facing
+	p.Transparency = 1
+	p.CastShadow = false
+	-- The open lid (hinge turned by OpenAngle) reaches higher than the closed chest; the label sits above both.
+	local lid = chest:FindFirstChild("Lid") :: BasePart
+	local open = (chest:FindFirstChild("Base") :: BasePart).CFrame * scaled(hinge.C0) * CFrame.Angles(math.rad(CHESTS.OpenAngle), 0, 0) * scaled(hinge.C1):Inverse()
+	local reach = math.abs(open.RightVector.Y) * lid.Size.X + math.abs(open.UpVector.Y) * lid.Size.Y + math.abs(open.LookVector.Y) * lid.Size.Z
+	local top = math.max(box.Position.Y + size.Y / 2, open.Position.Y + reach / 2)
+	return top + CHESTS.LabelGap - p.Position.Y
+end
+
 function WorldBuilder.buildBase(bases: Folder, slot: number)
 	if bases:FindFirstChild("Base" .. slot) then
 		return
@@ -566,11 +627,12 @@ function WorldBuilder.buildBase(bases: Folder, slot: number)
 		pad:SetAttribute("Level", WorldBuilder.padLevel(i))
 		pad.CanQuery = true
 	end
-	-- Stations at the front edge: sell, collect all, offline chest, storage.
+	-- Stations at the front edge: sell, collect all, offline chest, storage. Each box becomes its chest
+	-- (dressStation) on the floor top (y 1); the box is the fallback when the chest is missing.
 	local frontZ = WorldData.padLocal(1, maxSlots).Z - 9
 	local function station(name: string, x: number, color: Color3, label: string, action: string, kind: string?)
 		local p = cpart(model, name, Vector3.new(6, 4, 4), at(x, 3, frontZ), color, Enum.Material.SmoothPlastic)
-		billboard(p, label, 4, 200)
+		billboard(p, label, dressStation(p, name, at(x, 1, frontZ)) or 4, 200)
 		if kind then
 			prompt(p, action, label, { Kind = kind, Slot = slot })
 		end

@@ -36,13 +36,16 @@ def model_items(sub):
         items[f]=x[start:end]
         for m in re.finditer(r'<SharedString md5="([^"]+)">([^<]*)</SharedString>',x[end:]): shared.setdefault(m.group(1),m.group(2))
     return list(items.values())
-rs=svc('ReplicatedStorage',[folder('Shared',load('src/shared','m')),folder('Assets',[pbr_item,folder('ZoneModels',model_items('zone-models')),folder('ShopModels',model_items('shop-models'))])])
-specs=[script('ChaseSpec','ModuleScript',open(root+'/tests/studio/Chase.spec.luau').read()),script('LaunchSpec','ModuleScript',open(root+'/tests/studio/Launch.spec.luau').read()),script('EconomySpec','ModuleScript',open(root+'/tests/studio/Economy.spec.luau').read()),script('InterfaceSpec','ModuleScript',open(root+'/tests/studio/Interface.spec.luau').read()),script('ProgressionSpec','ModuleScript',open(root+'/tests/studio/Progression.spec.luau').read()),script('SocialSpec','ModuleScript',open(root+'/tests/studio/Social.spec.luau').read()),script('EventsSpec','ModuleScript',open(root+'/tests/studio/Events.spec.luau').read()),script('StoreSpec','ModuleScript',open(root+'/tests/studio/Store.spec.luau').read()),script('ZoneAssetPartsSpec','ModuleScript',open(root+'/tests/studio/ZoneAssetParts.spec.luau').read()),script('ShopModelsSpec','ModuleScript',open(root+'/tests/studio/ShopModels.spec.luau').read())]
+rs=svc('ReplicatedStorage',[folder('Shared',load('src/shared','m')),folder('Assets',[pbr_item,folder('ZoneModels',model_items('zone-models')),folder('ShopModels',model_items('shop-models')),folder('StationChests',model_items('station-chests'))])])
+# The station chests' unions name the "Studs" MaterialVariant, which only works from MaterialService.
+studs=open(root+'/assets/material-variants/Studs.rbxmx').read()
+mats=svc('MaterialService',[studs[studs.index('<Item'):studs.rindex('</roblox>')]])
+specs=[script('ChaseSpec','ModuleScript',open(root+'/tests/studio/Chase.spec.luau').read()),script('LaunchSpec','ModuleScript',open(root+'/tests/studio/Launch.spec.luau').read()),script('EconomySpec','ModuleScript',open(root+'/tests/studio/Economy.spec.luau').read()),script('InterfaceSpec','ModuleScript',open(root+'/tests/studio/Interface.spec.luau').read()),script('ProgressionSpec','ModuleScript',open(root+'/tests/studio/Progression.spec.luau').read()),script('SocialSpec','ModuleScript',open(root+'/tests/studio/Social.spec.luau').read()),script('EventsSpec','ModuleScript',open(root+'/tests/studio/Events.spec.luau').read()),script('StoreSpec','ModuleScript',open(root+'/tests/studio/Store.spec.luau').read()),script('ZoneAssetPartsSpec','ModuleScript',open(root+'/tests/studio/ZoneAssetParts.spec.luau').read()),script('ShopModelsSpec','ModuleScript',open(root+'/tests/studio/ShopModels.spec.luau').read()),script('StationChestsSpec','ModuleScript',open(root+'/tests/studio/StationChests.spec.luau').read())]
 sss=svc('ServerScriptService',[folder('Server',load('src/server','m'))]+specs)
 sps=svc('StarterPlayer',[svc('StarterPlayerScripts',[folder('Client',load('src/client','m'))])])
 ws=svc('Workspace',[])
 ss=''.join(f'<SharedString md5="{k}">{v}</SharedString>' for k,v in shared.items())
-xml='<roblox version="4">'+ws+rs+sss+sps+svc('StarterGui',[])+svc('Lighting',[])+(f'<SharedStrings>{ss}</SharedStrings>' if ss else '')+'</roblox>'
+xml='<roblox version="4">'+ws+rs+sss+sps+svc('StarterGui',[])+svc('Lighting',[])+mats+(f'<SharedStrings>{ss}</SharedStrings>' if ss else '')+'</roblox>'
 # Optional output path, e.g. when Studio has the default file open: build_place.py build/Other.rbxlx
 out=os.path.abspath(sys.argv[1]) if len(sys.argv)>1 else os.path.join(root,'build','SpitABrainrot.rbxlx')
 os.makedirs(os.path.dirname(out),exist_ok=True)

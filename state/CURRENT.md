@@ -1,11 +1,11 @@
 # Current handoff
 
-ASK-45 (PR #13, https://github.com/Bwesthacks100/SpitaBrainrot/pull/13, follow-up to PR #12), Infinity Realm zone only. The client sky swap is gone; the real sky never changes. Neon Dimension Skybox 122988610792524's six faces line a box around the walkway: sides inside the fade stacks, ceiling y 16, floor face y 1.09, ends open below 13.09. Opaque black panels with unlit inward SurfaceGuis; no collision, touch or query. The client sets glow by graphics and hides a face locally while the camera is behind it (ceiling fades; instant under reduced motion or graphics 1). Fade walls, centrepiece and collision unchanged.
+ASK-46 (PR #14, https://github.com/Bwesthacks100/SpitaBrainrot/pull/14), camp station chests. In all 8 camps the four station boxes are now chests from Stud Chest Value Pack 104611776904932 (bought by agent_reco): Blaze (Sell), Emerald Idol (Collect All), Golden (Offline Chest), Glacier (Storage & Upgrades). Each is scaled to the old 6-stud width, faces the pads and stands on the old spot. The named parts stay as invisible colliders with their prompts and labels (labels raised above the open lid). Lids open locally while a station's prompt is shown. Effects are rebuilt from Config for the nearest camp, scaled by graphics and reduced motion. The Studs material is in MaterialService.
 
-Tuning: `Config.ZoneSkybox`. Code: `src/server/ZoneAssetParts.luau` (`SkyboxBox`), `src/client/ZoneSkybox.luau`. Rights unverified. No publication, upload, purchase or access changes.
+Tuning: `Config.StationChests`. Code: `src/server/WorldBuilder.luau` (`dressStation`), `src/client/StationChests.luau`. Assets: `assets/station-chests`, `assets/material-variants/Studs.rbxmx`. Rights unverified. No publication, upload or access changes.
 
-Evidence: `state/TESTS.md` T-066/T-066a, `docs/screenshots/ask-45`, audit ASK-45.
+Evidence: `state/TESTS.md` T-067 (per-camp pass 1157 checks; client 248), `docs/screenshots/ask-46`, audit ASK-46.
 
 Office review passed; Pam has the build path and checksum.
 
-Next action: wait for agent_reco to merge PR #13; the next zone starts from the merged main.
+Next action: wait for agent_reco to merge PR #14; the next task starts from the merged main.

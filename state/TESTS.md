@@ -710,3 +710,20 @@ Results:
 - Rebuilt `build/SpitABrainrot.rbxlx` (SHA-256 80fb63ba…, new Config checked first): ZoneAssetParts 4085, ShopModels 55952, the eight gameplay specs with 0 failures.
 - Not rerun: the client and world specs, because no client code or tuning value changed.
 
+
+### T-067 · ASK-46 camp station chests (PR #14) · 2026-12-23
+
+What it covers: the four station boxes in every camp become the approved Stud Chest Value Pack chests (docs/ZONE-ASSET-AUDIT.md ASK-46). The stations keep their names, prompts and server handlers.
+
+- `npm test` 333/333, including 5 new station-chest checks:
+  - the project and the place build embed StationChests, MaterialService.Studs and the spec;
+  - the cleaned file holds exactly the four chests, with 4 hinge welds and every union on Studs;
+  - Config names each chest, its rates rise with graphics, and one camp peaks at 105 ≤ 110 particles;
+  - WorldBuilder keeps the named part, prompt and label, and the chest only adds the look;
+  - the client gates lids and effects by the shown prompt, the nearest camp, graphics and reduced motion.
+- `tests/studio/StationChests.spec.luau` (server, embedded as StationChestsSpec), the per-camp pass: **1157 checks over 8 camps**, 0 failures. Each camp's four stations are BaseParts and invisible colliders with exactly one prompt as a direct child (text, distance, Kind/Slot). Each chest is the configured one, 6 studs wide, on the floor, front toward the pads, on the old box's spot, inert, on Studs, with no scripts, joints or server effects. Each lid sits on its hinge and swings up, and each label sits LabelGap above the open lid. Neighbours are ≥ 7 studs apart, and the pads, sign posts and Spawn<slot> stay clear.
+- `tests/studio/StationChestsFx.spec.luau` (client, run with eval_client_runtime): **248 checks**, 0 failures. At the player's own Offline Chest the lid opens to 100° while the prompt shows and the other three stay shut. Only that camp's 5 emitters and 4 lights run, with rates per graphics 3 / 2 / 1 and lights from 2. Reduced motion stops the emitters and shuts the lid at once; the lights stay. The lid reopens without reduced motion and shuts when the player walks away. At a neighbour's camp that camp lights up and the player's own goes dark; from the launch pad every camp is dark.
+- Live prompts at Base 1: Sell, Collect All and Offline Chest reach their handlers (reason "nothing" for an empty profile, never too_far or not_your_base), and Storage opens the Manage panel.
+- `build/SpitABrainrot.rbxlx` from the final sources except one unused client field (SHA-256 8c49c4bb…, new Config and spec checked first): StationChests 1157, ZoneAssetParts 4085, ShopModels 55952, the eight gameplay specs with 0 failures. On the build just before (same game code, spec tolerances only), WorldVisuals structural PASS (176 fence pieces, 12 themes, 2 shops), the client spec and the live prompts.
+- Rebuilt after removing that unused field from the client's chest record (SHA-256 22ea2a12…, 7,019,491 bytes); not rerun, because no behaviour changed.
+- Not checked: physical mobile hardware, live DataStore, a two-player session (the lids and effects are local to each player), frame-time profiling, the other client specs (no shared code changed).
