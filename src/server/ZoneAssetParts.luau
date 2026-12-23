@@ -1105,11 +1105,11 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
    if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then top = math.max(top, wall.Position.Y + wall.Size.Y / 2) end
   end
   local floor = zoneFolder:FindFirstChild("Floor") :: BasePart
-  local hw = inner - 0.01
+  local hw = inner - sky.Inset
   local bottomY = floor.Position.Y + floor.Size.Y / 2 + sky.FloorLift
   local ceilY = top + sky.CeilingAbove
   local doorY = bottomY + sky.DoorHeight
-  local zStart, zEnd, t = zMid + span / 2, zMid - span / 2, 0.05
+  local zStart, zEnd, t = zMid + span / 2, zMid - span / 2, sky.Thickness
   local function face(name, image, size, at, inward)
    local p = Instance.new("Part")
    p.Name = name
@@ -1125,7 +1125,7 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
    gui.LightInfluence = 0
    gui.Brightness = sky.Glow[#sky.Glow]
    gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-   gui.PixelsPerStud = 20
+   gui.PixelsPerStud = sky.PixelsPerStud
    gui.ClipsDescendants = true
    local img = Instance.new("ImageLabel")
    img.Name = "Image"
@@ -1133,7 +1133,7 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
    img.Size = UDim2.fromScale(1, 1)
    img.Image = image
    img.ScaleType = Enum.ScaleType.Tile
-   img.TileSize = UDim2.fromOffset(sky.TileSize * 20, sky.TileSize * 20)
+   img.TileSize = UDim2.fromOffset(sky.TileSize * gui.PixelsPerStud, sky.TileSize * gui.PixelsPerStud)
    img.Parent = gui
    gui.Parent = p
    p.Parent = box

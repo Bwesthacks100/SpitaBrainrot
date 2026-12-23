@@ -1485,7 +1485,7 @@ do
  for _, p in infV.FadeWalls:GetChildren() do
   if string.match(p.Name, "^FadeIn") then fadeInner = math.min(fadeInner, math.abs(p.Position.X) - p.Size.X / 2) end
  end
- local hw, ceilY = fadeInner - 0.01, 14 + sCfg.CeilingAbove
+ local hw, ceilY = fadeInner - sCfg.Inset, 14 + sCfg.CeilingAbove
  local floorY = inf.Floor.Position.Y + inf.Floor.Size.Y / 2 + sCfg.FloorLift
  local doorY = floorY + sCfg.DoorHeight
  local inward = {SkyLf = Enum.NormalId.Right, SkyRt = Enum.NormalId.Left, SkyUp = Enum.NormalId.Bottom, SkyDn = Enum.NormalId.Top, SkyBk = Enum.NormalId.Front, SkyFt = Enum.NormalId.Back}
@@ -1493,10 +1493,10 @@ do
   local p = box:FindFirstChild(name)
   assert(p and p:IsA("Part") and p:GetAttribute("SourceModelId") == "122988610792524", name .. " is a skybox face")
   assert(p.Anchored and not p.CanCollide and not p.CanTouch and not p.CanQuery and not p.CastShadow, name .. " is visual only")
-  assert(p.Transparency == 0 and p.Color == Color3.new(0, 0, 0) and p.CFrame.Rotation == CFrame.identity and math.min(p.Size.X, p.Size.Y, p.Size.Z) <= 0.06, name .. " is a thin black panel")
+  assert(p.Transparency == 0 and p.Color == Color3.new(0, 0, 0) and p.CFrame.Rotation == CFrame.identity and near(math.min(p.Size.X, p.Size.Y, p.Size.Z), sCfg.Thickness), name .. " is a thin black panel")
   local guis = p:GetChildren()
   local gui = p:FindFirstChildOfClass("SurfaceGui")
-  assert(#guis == 1 and gui and gui.Face == face and near(gui.LightInfluence, 0) and gui.Brightness >= 1, name .. ": one unlit SurfaceGui facing in")
+  assert(#guis == 1 and gui and gui.Face == face and near(gui.LightInfluence, 0) and gui.Brightness >= 1 and near(gui.PixelsPerStud, sCfg.PixelsPerStud), name .. ": one unlit SurfaceGui facing in")
   local img = gui:FindFirstChildOfClass("ImageLabel")
   assert(img and img.Image == sCfg[string.sub(name, 4)] and img.ImageTransparency == 0 and img.BackgroundTransparency == 1 and img.Size == UDim2.fromScale(1, 1), name .. " shows its skybox face")
   assert(img.ScaleType == Enum.ScaleType.Tile and img.TileSize.X.Offset == img.TileSize.Y.Offset and img.TileSize.X.Offset == sCfg.TileSize * gui.PixelsPerStud, name .. " tiles square")

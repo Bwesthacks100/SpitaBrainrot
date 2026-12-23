@@ -96,3 +96,14 @@ agent_reco deferred choosing a music track. Keep `Config.BackgroundMusic.AssetId
 ## 2026-12-20 — Supplied music ID supersedes deferral
 
 agent_reco supplied `rbxassetid://1837465295` and requested looping music. Config uses that ID; usage rights and access for the eventual experience remain unverified. T-039 records local playback checks and their limits.
+
+
+## 2026-12-23 — ASK-45 Infinity Realm: Neon Dimension skybox as a box (supersedes ASK-44's client sky swap)
+
+agent_reco replaced PR #12's local sky swap with a box: the real sky (Lighting) never changes in any zone, and Neon Dimension Skybox 122988610792524's six faces line the Infinity Realm walkway (`Config.ZoneSkybox`, `ZoneAssetParts` `SkyboxBox`, client `ZoneSkybox`). Reversible choices made within that request (details and captures: docs/ZONE-ASSET-AUDIT.md ASK-45, state/TESTS.md T-066):
+
+- Tiled faces: each image repeats in TileSize (15-stud) squares instead of stretching once over a 100-stud face. Seams between tiles show. Revert: TileSize = the face's length.
+- End bands: the Ft and Bk faces show only above a DoorHeight (12) doorway, the full walkway width, so both entrances stay open and the sign (from y 16.5) stays clear. Revert: DoorHeight 0 for full end faces, which would close the entrances visually.
+- Box wins inside the walkway: the sides stand Inset in front of the Black Fade Wall stacks, and the floor face sits above the fade floor. The fade still shows outside the walls, at the wall tops and in the strip between a side face and its wall.
+- Opaque black panels: invisible panels let the fade slabs and gold rays draw over the faces (transparent-pass sorting). Because the panels are opaque, the client hides a face locally while the camera is behind it: the ceiling fades over FadeTime (instant under reduced motion or graphics 1), and sides and end bands switch at once.
+- Opaque ceiling hides the centrepiece from inside: Golden Of The Void stays floating high (bottom 26) above the 16-stud ceiling, seen approaching, from the next zone and zoomed out. An opening over it was not cut because the normal blue sky would show through. Revisit if agent_reco wants it visible from inside.

@@ -1078,8 +1078,9 @@ Config.ZoneVoid = {
 -- CeilingAbove studs over the wall top, Dn the floor FloorLift studs above the zone's floor, and Ft / Bk are the two
 -- ends (Ft ahead, at the zone's far end; Bk behind, at its start). The ends stay open: Ft and Bk show only above a
 -- DoorHeight-stud opening the full width of the walkway, as if the doorway were cut out of the face. Each face is a
--- thin anchored black part with an unlit SurfaceGui (LightInfluence 0) on its inward side, the image tiled in squares
--- TileSize studs across so it isn't stretched. The floor face's top stays under the distance marker strips (1.1), so
+-- Thickness-stud anchored black part with an unlit SurfaceGui (LightInfluence 0) on its inward side, drawn at
+-- PixelsPerStud, the image tiled in squares TileSize studs across so it isn't stretched; the sides stand Inset studs in
+-- front of the fade stacks' inner ends. The floor face's top stays under the distance marker strips (1.1), so
 -- they still show. Glow[graphics] is the SurfaceGui Brightness, set on the client. Collision, touch and query are off,
 -- so players, spits and the camera pass through. A SurfaceGui draws only on its front, so from behind a face is a black
 -- panel: the client hides a face locally while the camera is behind it (Margin studs of slack before it counts as back
@@ -1098,6 +1099,9 @@ Config.ZoneSkybox = {
 	CeilingAbove = 2,
 	FloorLift = 0.05,
 	DoorHeight = 12,
+	Thickness = 0.05,
+	Inset = 0.01,
+	PixelsPerStud = 20,
 	TileSize = 15,
 	Glow = { 1, 1.5, 2 },
 	Margin = 1,

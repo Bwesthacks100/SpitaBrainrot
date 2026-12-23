@@ -2591,6 +2591,10 @@ test('Infinity Realm: fade walls and floor, a high Golden Of The Void centrepiec
   const boxSrc = zap.slice(zap.indexOf('local sky = Config.ZoneSkybox'), zap.indexOf('-- Palms outside the walls'));
   assert.ok(/p\.Anchored, p\.CanCollide, p\.CanTouch, p\.CanQuery, p\.CastShadow = true, false, false, false, false/.test(boxSrc) && /gui\.LightInfluence = 0/.test(boxSrc));
   for (const f of ['Up', 'Dn', 'Ft', 'Bk', 'Lf', 'Rt']) assert.ok(new RegExp(`face\\("Sky${f}", sky\\.${f},`).test(boxSrc), 'face ' + f);
+  // Tuning lives in Config (docs/ARCHITECTURE.md): panel thickness, inset, canvas density; the tile size follows the density.
+  assert.ok(num(sky, 'Thickness') > 0 && num(sky, 'Thickness') <= 0.1 && num(sky, 'Inset') >= 0 && num(sky, 'Inset') < 0.1 && num(sky, 'PixelsPerStud') > 0 && num(sky, 'TileSize') > 0);
+  assert.ok(/sky\.Inset\b/.test(boxSrc) && /sky\.Thickness\b/.test(boxSrc) && /gui\.PixelsPerStud = sky\.PixelsPerStud/.test(boxSrc) && /sky\.TileSize \* gui\.PixelsPerStud/.test(boxSrc));
+  assert.ok(!/PixelsPerStud = \d|TileSize \* \d|inner - \d|zMid - span \/ 2, \d/.test(boxSrc), 'no box tuning hard-coded in ZoneAssetParts');
   // The real sky never changes: no source makes, moves or edits a Sky or the Clouds apart from WorldBuilder's one
   // normal Sky; the old swap and its spec are gone.
   assert.ok(!fs.existsSync(path.join(root, 'src/client/ZoneSky.luau')) && !fs.existsSync(path.join(root, 'tests/studio/ZoneSky.spec.luau')));
