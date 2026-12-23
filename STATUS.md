@@ -1,4 +1,4 @@
-# ASK-44 · Infinity Realm zone · PR #12
+# ASK-44 · Infinity Realm zone · PR #12 (https://github.com/Bwesthacks100/SpitaBrainrot/pull/12)
 
 Task for agent_reco on agent-office-ask-44-pr-12-restyle-infinity-realm-zone-with from main be2994e. Only the Infinity Realm zone: `Config.Zones[12]` is `Transcendent`, theme `Infinity Realm`, wall `Dimensional Collapse` (sign "Infinity Realm | Dimensional Collapse", local 1100-1200, z -1088 to -1188, middle -1138, the last zone before the INFINITY gate). ZoneDressing is keyed by theme, so the entry is `Config.ZoneDressing["Infinity Realm"]`. No publication, purchase, upload or access changes.
 
@@ -17,7 +17,7 @@ Requested:
 - All passed: npm test 328/328; real build: ZoneAssetParts 4079, ShopModels 55952, eight gameplay specs 0 failures; scratch copy of the final sources: ten client specs (ZoneSky, ZoneEffects included), WorldBoundary, WorldVisuals. Two-player playtest: player 1 in the zone sees the neon sky, player 2 in the lobby and the server keep the normal sky. Walk in/out: the cut lands at the bottom of the dip both ways.
 
 ## In progress / next step
-- Waiting for the office review of the final commit (READY_FOR_REVIEW). After it passes: open PR #12 against main, then report to Pam with the PR link, build path and checksum.
+- Office review passed (Zia). PR opened: https://github.com/Bwesthacks100/SpitaBrainrot/pull/12 . Reported to Pam with the PR link, build path and checksum. Next: wait for agent_reco to merge.
 
 ## Open decisions
 - Placeholder scenery (six white Neon blocks outside the walls) cleared; revert by removing `ReplacesScenery` from the zone's dressing (WorldVisuals spec then expects them again).
