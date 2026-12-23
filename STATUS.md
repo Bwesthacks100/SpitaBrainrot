@@ -12,8 +12,10 @@ Requested: (1) Light (wall) 1211457946 on the whole walking floor and both faces
 - All passed: npm test 326/326; on the final build ZoneAssetParts 3985, ShopModels 55952, eight gameplay specs 0 failures; WorldBoundary, WorldVisuals and nine client specs on a scratch copy from the same sources.
 - Particle budget: at most 12 / 60 / 135 live star particles at graphics 1 / 2 / 3; none moving under reduced motion.
 
+- Review round 1 (Rex): star lane range, bob-rate range and update cadence moved from client code into `Config.ZoneCelestial` (`Lane`, `BobRate`, `UpdateHz`) with a Node check; same seeded paths. Re-ran npm test 326/326, all Studio specs and the eight gameplay specs: pass.
+
 ## In progress / next step
-- Printed READY_FOR_REVIEW; waiting for the office review. After it passes: open the PR against main (end with the Created by line), then report to Pam with the PR link, the build path and the SHA-256 below.
+- Printed READY_FOR_REVIEW after review round 1; waiting for the office re-check. After it passes: open the PR against main (end with the Created by line), then report to Pam with the PR link, the build path and the SHA-256 below.
 
 ## Open decisions
 - Neon tint (walls 130, floor 124 of 255): the published 237 clipped to flat white. Raise toward 136 for brighter (clips there), lower toward 120 for greyer. World events that tint the screen make the zone a little darker.
@@ -29,4 +31,4 @@ npm test; python3 tools/build_place.py; open build/SpitABrainrot.rbxlx in a sepa
 ## Verified build
 `/home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-42-restyle-celestial-realm-zone-in-spit-a/build/SpitABrainrot.rbxlx`
 
-SHA-256 `17f1e326691181c3feb05c45e5d10278d734615393704f24bb16d21643298725` (6,865,804 bytes). The specs ran on the build just before (`3dfd51cf…`), which differs only in one reflowed Config comment.
+SHA-256 `56c99765567db5f27b17102f8b14d74cb8a9d8fe6f8c524b36cde8a8911e5b65` (6,866,131 bytes); all specs ran on this exact build (server) or a scratch copy from the same sources (client and world).

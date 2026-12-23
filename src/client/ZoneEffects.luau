@@ -293,9 +293,9 @@ function ZoneEffects.celestialPaths(): { any }
 			phase = rng:NextNumber(0, 2 * math.pi),
 			dir = if i % 2 == 0 then 1 else -1,
 			speed = rng:NextNumber(CEL.Speed[1], CEL.Speed[2]),
-			lane = rng:NextNumber(0.4, 1),
+			lane = rng:NextNumber(CEL.Lane[1], CEL.Lane[2]),
 			bob = rng:NextNumber(0, 2 * math.pi),
-			bobRate = rng:NextNumber(0.3, 0.6),
+			bobRate = rng:NextNumber(CEL.BobRate[1], CEL.BobRate[2]),
 		})
 	end
 	return paths
@@ -399,7 +399,7 @@ local function startCelestial(zones: Instance)
 			return
 		end
 		pending += math.min(dt, 0.1)
-		if pending >= 1 / 30 then
+		if pending >= 1 / CEL.UpdateHz then
 			t += pending
 			angle += math.rad(CEL.CircleSpin) * pending
 			pending = 0

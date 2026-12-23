@@ -970,8 +970,8 @@ Config.ZoneBlackHole = {
 -- speed 2, size 0.37 -> 0, spread 360, rotation and spin 0-360). Its halo ring (7142136429) sits under the
 -- wearer's feet and is not used. Here each star is a small Neon ball with those two emitters (sizes x Scale,
 -- trail speed TrailSpeed), tinted Color and unlit (white stars vanish against the white walls), flying a closed
--- oval over the walkway: across within HalfWidth of the centre, along within EndMargin of the zone's ends, up and
--- down between Bottom and Top (ball centres). With the
+-- oval over the walkway: across within Lane x HalfWidth of the centre (Lane at most 1), along within EndMargin of
+-- the zone's ends, up and down between Bottom and Top (ball centres) at BobRate, moved UpdateHz times a second. With the
 -- emitters' reach (Scale x 1.69 / 2 for the glow, TrailSpeed x 1 s + the sparkle's radius for the trail)
 -- everything stays above HeadHeight and below WallTop. Counts and rates per graphics level 1, 2, 3; live
 -- particles at most Counts x (CoreRates x 0.25 + TrailRates x 1): 12 / 60 / 135. Reduced motion: the stars hold
@@ -997,6 +997,9 @@ Config.ZoneCelestial = {
 	HalfWidth = 8,
 	EndMargin = 4,
 	Speed = { 6, 10 }, -- studs per second along the oval
+	Lane = { 0.4, 1 }, -- share of HalfWidth each star's oval reaches across
+	BobRate = { 0.3, 0.6 }, -- radians per second of each star's rise and fall
+	UpdateHz = 30, -- how often the stars and circles are moved
 	Seed = 9,
 }
 -- Zone-only snow recreated from Snow Particles (Realistic) 243533538 (client/ZoneEffects). One box over the

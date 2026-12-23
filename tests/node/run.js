@@ -2464,6 +2464,10 @@ test('Celestial Realm: white Light skins, circles 1 stud over the floor, stars b
   assert.ok(num('Bottom') - reach > num('HeadHeight') && num('HeadHeight') >= 6.5, 'stars stay above heads');
   assert.ok(num('Top') + reach < num('WallTop') && num('WallTop') === 14, 'stars stay below the wall top');
   assert.ok(num('HalfWidth') + reach < 12 - dnum('LightDepth'), 'stars stay inside the white walls');
+  // Motion tuning lives in Config: a star's oval reaches at most HalfWidth across (Lane <= 1), and the bob and update rate are bounded.
+  const lane = list('Lane'), bob = list('BobRate');
+  assert.ok(lane[0] > 0 && lane[0] <= lane[1] && lane[1] <= 1 && bob[0] > 0 && bob[0] <= bob[1] && bob[1] <= 2 && num('UpdateHz') >= 10 && num('UpdateHz') <= 60, 'bounded star motion tuning');
+  assert.ok(/CEL\.Lane\[1\], CEL\.Lane\[2\]/.test(read('src/client/ZoneEffects.luau')) && /1 \/ CEL\.UpdateHz/.test(read('src/client/ZoneEffects.luau')), 'the client reads them from Config');
   const counts = list('Counts'), glow = list('CoreRates'), trail = list('TrailRates');
   const budget = counts.map((c, i) => c * (glow[i] * 0.25 + trail[i] * 1));
   assert.deepStrictEqual(budget, [12, 60, 135], 'live particle budget per graphics level');
