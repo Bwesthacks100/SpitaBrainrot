@@ -1,17 +1,32 @@
 # ASK-43 · Dimensional Rift glitch zone · PR #11
 
-Task for agent_reco on agent-office-ask-43-restyle-dimensional-rift-glitch-zone-in from main 99332db. Only the Dimensional Rift zone: `Config.Zones[11]` is `Eternal`, theme `Dimensional Rift`, wall `Reality Glitch` (sign "Dimensional Rift | Reality Glitch", local 1030-1100, z -1018 to -1088). ZoneDressing is keyed by theme, so the entry is `Config.ZoneDressing["Dimensional Rift"]`. No publication, purchase, upload or access changes.
+Task for agent_reco on agent-office-ask-43-restyle-dimensional-rift-glitch-zone-in from main 99332db. Only the Dimensional Rift zone: `Config.Zones[11]` is `Eternal`, theme `Dimensional Rift`, wall `Reality Glitch` (sign "Dimensional Rift | Reality Glitch", local 1030-1100, z -1018 to -1088, middle -1053). ZoneDressing is keyed by theme, so the entry is `Config.ZoneDressing["Dimensional Rift"]`. No publication, purchase, upload or access changes.
 
 Requested: walls and floor that look like they glitch, and the air over the walkway (floor to wall top) full of glitch effects, judged and combined from ERROR_GLITCH 13233898728, Glitch Effect 10947935377 (already in assets/zone-models, outside the walls) and Glitch Particles 13435646872, plus our own effects. Visual only; photosensitivity limits (at most about 3 bright flashes a second, no large strobing areas, reduced motion = calm static look); scaled by graphics level with a particle budget.
 
 ## Done
-- Inspected the three assets in an isolated Studio baseplate (findings go to docs/ZONE-ASSET-AUDIT.md).
+- a473a99 status start. Inspected the three assets in an isolated Studio baseplate; ERROR_GLITCH and Glitch Particles exported and converted by tools/rbxm_to_rbxmx.py: nothing visible survives (empty Model / one transparent part), so nothing committed. No permission error.
+- 9bb4a65 code: glitch skins (pixel + streak layers) on both faces and the top of every wall and over the floor, 24 wall slices, 8 floor slices and 6 colour-split panels (`src/server/ZoneAssetParts.luau`); dark base look (`src/server/WorldBuilder.luau`); new `src/client/GlitchMotion.luau` (scroll, jitter, blink, shared flash limiter) started from Bootstrap; streak, noise and pixel-burst emitters in `src/client/ZoneEffects.luau` (the zone's 6 outside boxes removed); `Config.ZoneDressing["Dimensional Rift"]`, `Config.ZoneGlitch`.
+- 00ee917 ghosts as pixel-texture-only parts (solid Neon ghosts swung a big area dark ↔ cyan up close); specs (ZoneAssetParts Rift section, part count 4048; ZoneEffects Rift section, LocalZoneEffects 41) and Node test.
+- 44c5fe4 / 4173c49 denser air within bounds (streaks 4 studs, 10 / 20 / 40 a second), slices 0.05 inside the zone ends, float-safe spec checks, panel bounds check.
+- Docs commit: audit (docs/ZONE-ASSET-AUDIT.md ASK-43, what each asset contains and where it is used), state/TESTS.md T-064, state/CURRENT.md, captures `docs/screenshots/ask-43` (1 hallway g3, 2 air, 3 graphics 1, 4 reduced motion).
+- All passed: npm test 327/327; on the final build ZoneAssetParts 4048, ShopModels 55952, eight gameplay specs 0 failures; on a scratch copy from the same sources WorldBoundary, WorldVisuals and the nine client specs (ZoneEffects included).
+- Particle budget: at most 13 / 27.2 / 52.4 live particles at graphics 1 / 2 / 3; none under reduced motion. Flash cap 3 per rolling second across the zone (measured 12 in 4 s, never more than 3 in a second).
 
 ## In progress / next step
-- Converter check of the two new assets, then code (ZoneAssetParts, ZoneEffects, Config, WorldBuilder palette).
+- Waiting for the office review. Then push, open PR #11 against main (description ends with the Created by line), report to Pam with the PR link, the build path and the checksum below.
 
 ## Open decisions
-- (none yet)
+- Glitch Effect figures stay outside the walls (x ±67) where task #6 put them; only their pixel texture moved in (as the skins). Moving the figures in would put human shapes in the walkway.
+- White and black pixel colours from Glitch Particles are dropped (white = brightest flash, black invisible on the dark zone).
+- Tints (`PixelTint`, `StreakTint`, `FloorTint`) and transparencies are mid-tone on a dark base; raise them for a louder look, but the large surfaces must stay non-flashing (they only scroll).
+- Panels between y 8.8 and 13.2, 5-10.6 studs from the centre: the centre and head height stay open.
+- The router skill (gamedev-skills) is not installed; the house rule against installing packages without asking won out (same as earlier zones).
 
 ## How to test
-npm test; python3 tools/build_place.py; open the build in a separate Studio, Play, require ZoneAssetPartsSpec and ShopModelsSpec on the server, the eight gameplay specs, then WorldBoundary, WorldVisuals and the client specs from a scratch build. Walk to z about -1053 (the Dimensional Rift zone).
+npm test; python3 tools/build_place.py; open build/SpitABrainrot.rbxlx in a separate Studio, check `require(game.ReplicatedStorage.Shared.Config).ZoneGlitch` exists (Studio can open a stale copy), Play, require ZoneAssetPartsSpec and ShopModelsSpec on the server, then the eight gameplay specs (`require(...)()`, each returns 0 failures); WorldBoundary, WorldVisuals and the nine client specs from a scratch build with those specs embedded. Walk to z about -1053 (the Dimensional Rift zone).
+
+## Verified build
+`/home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-43-restyle-dimensional-rift-glitch-zone-in/build/SpitABrainrot.rbxlx`
+
+SHA-256 `86f011c0855a23c3974554d07047f05a9de86db33fcfd07b22cd413d94da53a9` (6,907,629 bytes), built from 4173c49 (the docs commit after it changes no source); server specs ran on this exact file, client and world specs on a scratch copy from the same sources.
