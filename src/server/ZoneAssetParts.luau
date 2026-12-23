@@ -921,6 +921,7 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
   end
   local floorPart = box(glitch, "GlitchFloor", Vector3.new(halfWidth * 2, 0.04, span), Vector3.new(0, 1.055, zMid), dressing.FloorColor, dressing.SkinSource)
   layer(floorPart, Enum.NormalId.Top, dressing.PixelTexture, dressing.FloorTile, dressing.FloorTint, dressing.FloorTransparency, "Pixels")
+  layer(floorPart, Enum.NormalId.Top, dressing.StreakTexture, dressing.StreakTile, dressing.StreakTint, dressing.FloorStreakTransparency, "Streaks")
   local depth = dressing.SkinDepth
   for _, wall in zoneFolder:GetChildren() do
    if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
@@ -977,9 +978,14 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
    for _, face in {Enum.NormalId.Front, Enum.NormalId.Back} do
     layer(base, face, dressing.PixelTexture, size.Y, dressing.PixelTint, 0, "Pixels")
    end
+   -- The ghosts are invisible parts carrying only the pixel layer tinted red or cyan, so just the pixels split apart
+   -- (no solid coloured sheet that could swing a large area from dark to bright as it shifts).
    for g, colour in dressing.GhostColors do
     local ghost = box(set, "Ghost" .. g, size, Vector3.new(side * x + (if g == 1 then -split else split), y, z + (if g == 1 then -0.06 else 0.06)), colour, dressing.StreakSource)
-    ghost.Material, ghost.Transparency = Enum.Material.Neon, dressing.GhostTransparency
+    ghost.Transparency = 1
+    for _, face in {Enum.NormalId.Front, Enum.NormalId.Back} do
+     layer(ghost, face, dressing.PixelTexture, size.Y, colour, dressing.GhostTransparency, "Pixels")
+    end
    end
   end
  end

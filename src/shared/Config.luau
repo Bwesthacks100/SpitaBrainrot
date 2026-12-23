@@ -917,11 +917,12 @@ Config.ZoneDressing = {
 	-- faces of every chase wall (full height from the ground) and a cap over its top carries two tiled layers: the pixel
 	-- blocks of Glitch Effect 10947935377 (texture 10216168173, the 3-stud tiles on its figures) and the colour-split
 	-- streaks of ERROR_GLITCH 13233898728 (its emitter's texture 6214195404). A thin floor overlay over the whole walking
-	-- floor carries the pixel layer. The client (client/GlitchMotion) scrolls the layers. Tints keep the patterns mid-
+	-- floor carries both layers, fainter. The client (client/GlitchMotion) scrolls the layers. Tints keep the patterns mid-
 	-- tone on the dark base, so the large surfaces never read as high-contrast stripes. In the air: Neon slices
 	-- (WallSlices along the inner skins, from SliceBottom to SliceTop, standing SliceGap studs proud of the skin;
 	-- FloorSlices flat on the floor overlay) and colour-split panels (PanelCount pixel panels facing along the alley,
-	-- each with a red and a cyan ghost PanelSplit to either side) high over the outer walkway, between PanelBottom and
+	-- each with a red and a cyan ghost PanelSplit to either side: invisible parts carrying only the pixel layer in that
+	-- colour, so only sparse pixels split apart) high over the outer walkway, between PanelBottom and
 	-- PanelTop and within PanelReach of the centre, so the centre and head height stay open. Everything is placed from
 	-- Seed, anchored with collision, touch and query off; collision stays with the unchanged walls and floor. The Glitch
 	-- Effect figures stay outside the walls (ZoneAssetParts fullModels). Visual only.
@@ -942,6 +943,7 @@ Config.ZoneDressing = {
 		FloorTile = 8,
 		FloorTint = Color3.fromRGB(120, 90, 200),
 		FloorTransparency = 0.45,
+		FloorStreakTransparency = 0.55,
 		WallSlices = 24,
 		FloorSlices = 8,
 		SliceBottom = 1.6,
@@ -967,7 +969,7 @@ Config.ZoneDressing = {
 		PanelReach = 10.6,
 		PanelSplit = 0.25,
 		PanelTransparency = 0.35,
-		GhostTransparency = 0.6,
+		GhostTransparency = 0.15,
 		GhostColors = { Color3.fromRGB(255, 50, 80), Color3.fromRGB(40, 230, 255) },
 		Seed = 43,
 	},

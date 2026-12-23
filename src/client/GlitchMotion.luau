@@ -81,9 +81,14 @@ function GlitchMotion.start()
 			local ghosts = {}
 			for g = 1, #dressing.GhostColors do
 				local ghost = set:WaitForChild("Ghost" .. g, 10) :: BasePart?
-				if ghost then table.insert(ghosts, { part = ghost, base = ghost.Position, home = panel.Position + (ghost.Position - panel.Position) * Vector3.new(0, 0, 1), transparency = ghost.Transparency }) end
+				if ghost then table.insert(ghosts, { part = ghost, base = ghost.Position, home = panel.Position + (ghost.Position - panel.Position) * Vector3.new(0, 0, 1) }) end
 			end
-			table.insert(panels, { panel = panel, ghosts = ghosts, transparency = panel.Transparency, nextAt = 0 })
+			-- Textures draw even on an invisible part, so showing and hiding a set covers every part and its textures.
+			local looks = {}
+			for _, item in set:GetDescendants() do
+				if item:IsA("BasePart") or item:IsA("Texture") then table.insert(looks, { item = item, transparency = item.Transparency }) end
+			end
+			table.insert(panels, { panel = panel, ghosts = ghosts, looks = looks, shown = false, nextAt = 0 })
 		end
 	end
 	-- A new place for a slice inside its bounds: a wall slice along the alley, up and down and nearer or farther
@@ -114,10 +119,9 @@ function GlitchMotion.start()
 			if not moving then s.part.Position = s.base end
 		end
 		for i, c in panels do
-			local shown = i <= (G.PanelShown[g] or 0)
-			c.panel.Transparency = if shown then c.transparency else 1
+			c.shown = i <= (G.PanelShown[g] or 0)
+			for _, l in c.looks do l.item.Transparency = if c.shown then l.transparency else 1 end
 			for _, gh in c.ghosts do
-				gh.part.Transparency = if shown then gh.transparency else 1
 				if not moving then gh.part.Position = gh.base end
 			end
 		end
@@ -170,7 +174,7 @@ function GlitchMotion.start()
 		end
 		local split = dressing.PanelSplit
 		for _, c in panels do
-			if c.panel.Transparency < 1 and clock >= c.nextAt then
+			if c.shown and clock >= c.nextAt then
 				c.nextAt = clock + rng:NextNumber(G.GhostEvery[1], G.GhostEvery[2])
 				-- Each ghost lands within PanelSplit of the panel, on its own side of it.
 				for g, gh in c.ghosts do

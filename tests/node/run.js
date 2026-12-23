@@ -2480,6 +2480,58 @@ test('Celestial Realm: white Light skins, circles 1 stud over the floor, stars b
   assert.ok(!/Remotes|FireServer|\bHumanoid\b|Velocity|Touched/.test(cel), 'local and visual only');
 });
 
+test('Dimensional Rift: glitch skins and floor, bounded slices and panels, three sources recreated, flash cap and budget', () => {
+  assert.strictEqual(M.zones[10].theme, 'Dimensional Rift');
+  assert.strictEqual(M.zones[10].wall, 'Reality Glitch');
+  const cfg = read('src/shared/Config.luau');
+  const start = cfg.indexOf('\t["Dimensional Rift"] = {', cfg.indexOf('Config.ZoneDressing = {'));
+  const dressing = cfg.slice(start, cfg.indexOf('\n\t},', start));
+  const dnum = (k) => Number(dressing.match(new RegExp(`\\n\\t\\t${k} = ([\\d.]+),`))[1]);
+  const dpair = (k) => dressing.match(new RegExp(`\\n\\t\\t${k} = \\{ ([\\d.]+), ([\\d.]+) \\}`)).slice(1).map(Number);
+  // The surface textures come from the supplied assets: Glitch Effect's pixel tiles and ERROR_GLITCH's streaks.
+  assert.ok(/PixelTexture = "rbxassetid:\/\/10216168173",/.test(dressing) && /StreakTexture = "rbxassetid:\/\/6214195404",/.test(dressing));
+  assert.ok(/SkinSource = "10947935377",/.test(dressing) && /StreakSource = "13233898728",/.test(dressing));
+  assert.ok(read('assets/zone-models/10947935377.rbxmx').includes('10216168173'), 'the pixel tile is the Glitch Effect figures\' texture');
+  // Air parts: wall slices hug the skins, floor slices lie on the floor, panels stay above heads and off the centre.
+  const inner = 12 - dnum('SkinDepth');
+  const gap = dpair('SliceGap');
+  assert.ok(inner - gap[1] - 0.05 >= 11 && gap[0] > 0, 'wall slices within a stud of the skins');
+  assert.ok(dnum('SliceBottom') >= 1.1 && dnum('SliceTop') <= 14, 'slices between the floor and the wall top');
+  assert.ok(dnum('PanelBottom') >= 8.5 && dnum('PanelTop') <= 14 && dnum('PanelInner') >= 4 && dnum('PanelReach') <= inner, 'panels above heads, off the centre, inside the skins');
+  const g = cfg.slice(cfg.indexOf('Config.ZoneGlitch = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.ZoneGlitch = {')));
+  const num = (k) => Number(g.match(new RegExp(`\\n\\t${k} = (-?[\\d.]+),`))[1]);
+  const list = (k) => g.match(new RegExp(`\\n\\t${k} = \\{ ([\\d., ]+) \\}`))[1].split(',').map(Number);
+  assert.ok(/StreakSource = "13233898728",/.test(g) && /NoiseSource = "10947935377",/.test(g) && /PixelSource = "13435646872",/.test(g), 'all three supplied assets recreated');
+  assert.ok(/NoiseTexture = "rbxassetid:\/\/10216044269",/.test(g) && /PixelTexture = "rbxassetid:\/\/5352896021",/.test(g));
+  assert.strictEqual(num('FlashCap'), 3, 'at most three sudden bright changes a second');
+  // Particle reach keeps the air effects between the floor (1.04) and the wall top (14) and inside the skins.
+  const streakReach = num('StreakSize') * (1 + Math.abs(num('StreakSquash'))) / 2;
+  assert.ok(num('StreakBottom') - streakReach >= 1.04 && num('StreakTop') + streakReach <= 14 && num('StreakHalfWidth') + streakReach <= inner, 'streaks bounded');
+  assert.ok(num('NoiseX') + 0.2 + num('NoiseSize') / 2 <= inner, 'noise inside the skins');
+  const speed = list('PixelSpeed')[1], life = list('PixelLife')[1];
+  const reach = Math.min(speed * life, speed / (num('PixelDrag') * Math.log(2))) + num('PixelSize') / 2;
+  assert.ok(num('BurstBottom') - reach >= 1.04 && num('BurstTop') + reach <= 14 && num('BurstHalfWidth') + reach <= inner, 'pixel bursts bounded');
+  // Rates rise with graphics and the live particle budget is 9 / 19.2 / 36.4.
+  const sr = list('StreakRates'), nr = list('NoiseRates'), br = list('BurstRates'), bs = list('BurstSize');
+  const budget = [0, 1, 2].map((i) => sr[i] * list('StreakLife')[1] + 2 * nr[i] * list('NoiseLife')[1] + br[i] * bs[i] * life);
+  assert.deepStrictEqual(budget.map((b) => Math.round(b * 10) / 10), [9, 19.2, 36.4], 'live glitch particle budget per graphics level');
+  for (const k of ['StreakRates', 'NoiseRates', 'BurstRates', 'BurstSize', 'SliceShown', 'FloorSliceShown', 'PanelShown']) {
+    const v = list(k);
+    assert.ok(v.length === 3 && v[0] > 0 && v[0] < v[1] && v[1] < v[2], k + ' rises with graphics');
+  }
+  assert.ok(list('SliceShown')[2] <= dnum('WallSlices') && list('FloorSliceShown')[2] <= dnum('FloorSlices') && list('PanelShown')[2] <= dnum('PanelCount'));
+  assert.ok(list('StreakLife')[0] * 0.25 >= 0.1, 'streaks fade in over at least a tenth of a second');
+  // The old outside Rift emitters are gone; the client gates everything on reduced motion and the flash limiter.
+  const fx = read('src/client/ZoneEffects.luau');
+  assert.ok(!/\["Dimensional Rift"\]/.test(fx), 'no old outside Rift emitters');
+  const glitch = fx.slice(fx.indexOf('local function startGlitch'), fx.indexOf('local started = false'));
+  assert.ok(/not ClientState\.reducedMotion/.test(glitch) && /GlitchMotion\.tryFlash\(\)/.test(glitch) && /:Clear\(\)/.test(glitch));
+  const motion = read('src/client/GlitchMotion.luau');
+  assert.ok(/not ClientState\.reducedMotion/.test(motion) && /#recent >= G\.FlashCap/.test(motion) && /if GlitchMotion\.tryFlash\(\) then/.test(motion));
+  for (const src of [glitch, motion]) assert.ok(!/Remotes|FireServer|\bHumanoid\b|Velocity|Touched|Lighting|ScreenGui/.test(src), 'local and visual only');
+  assert.ok(/task\.spawn\(GlitchMotion\.start\)/.test(read('src/client/Bootstrap.client.luau')));
+});
+
 console.log('Shop models and workers (ASK-33)');
 const SHOP = require('./shopmirror');
 const SHOP_IDS = { building: ['113237302623779', '9405571711'], worker: ['7315192066', '7907970704'] };
