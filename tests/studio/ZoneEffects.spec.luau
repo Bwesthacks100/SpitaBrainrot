@@ -6,9 +6,10 @@ local settings = require(client.SettingsApply)
 local state = require(client.ClientState)
 local old = table.clone(state.settings)
 local fx = workspace:WaitForChild("LocalZoneEffects")
--- 28 zone effect boxes, plus one flame box on each of Grassland's 18 tiki torches and the black hole's flow box.
--- (Celestial Realm's two outside boxes became the flying stars in LocalCelestialStars, checked below.)
-assert(#fx:GetChildren() == 47, "bounded source-derived zone emitters")
+-- 22 zone effect boxes, plus one flame box on each of Grassland's 18 tiki torches and the black hole's flow box.
+-- (Celestial Realm's two outside boxes became the flying stars in LocalCelestialStars, and Dimensional Rift's six
+-- outside boxes the glitch air in LocalGlitch, both checked below.)
+assert(#fx:GetChildren() == 41, "bounded source-derived zone emitters")
 local snow = fx:FindFirstChild("Frozen WastelandSnow") :: BasePart
 local totalRate = 0
 for _, part in fx:GetChildren() do
@@ -24,7 +25,7 @@ for _, part in fx:GetChildren() do
 		totalRate += emitter.Rate
 	end
 end
--- The other 12 emitters stay within their earlier budget; the zone snow and fire are capped separately.
+-- The other 6 emitters stay within their earlier budget; the zone snow and fire are capped separately.
 assert(totalRate <= 80, "aggregate rate")
 -- Snow Particles (Realistic) 243533538: one box over the Frozen Wasteland zone only, source texture and size.
 local frozen
@@ -453,4 +454,234 @@ assert(circles[1].CFrame == farCircle and stars[1].Position == farStar and not (
 settings.apply(old)
 root.CFrame = prior
 print(("Celestial Realm: stars %.2f-%.2f (reach %.2f, head %d, wall top %d), budget %d live particles"):format(yLo, yHi, reach, cel.HeadHeight, cel.WallTop, budget))
+-- Dimensional Rift: the glitch air (streaks, noise along both inner skins, pixel bursts) stays between the floor and the
+-- wall top, inside the skins and the zone, particle reach included; rates follow graphics within the live budget; a
+-- slice coming back and a burst are the only sudden bright changes and never more than FlashCap in any second; the
+-- surfaces scroll and the slices and ghosts jitter, and reduced motion or distance holds everything still and stops
+-- the particles (a calm, static glitch look). Everything is local and noninteractive.
+do
+	local G = Config.ZoneGlitch
+	local rd = Config.ZoneDressing[G.Theme]
+	local GlitchMotion = require(client.GlitchMotion)
+	local riftZone
+	for _, z in workspace.Alley.Zones:GetChildren() do if z:GetAttribute("Theme") == G.Theme then riftZone = z end end
+	local rLo, rHi = riftZone:GetAttribute("LocalLo"), riftZone:GetAttribute("LocalHi")
+	local rMid, rSpan = Config.World.SafeLineZ - (rLo + rHi) / 2, rHi - rLo
+	local inner = Config.World.AlleyWidth / 2 - rd.SkinDepth
+	local glitch = workspace:WaitForChild("LocalGlitch")
+	assert(#glitch:GetChildren() == 4, "streaks, two noise boxes and the burst point")
+	local function within(part: BasePart, reach: number, what: string, up: number?)
+		local lo, hi = part.Position - part.Size / 2, part.Position + part.Size / 2
+		local reachY = up or reach
+		assert(part.Orientation == Vector3.zero, what .. " unrotated")
+		assert(lo.Y - reachY >= 1.04 and hi.Y + reachY <= 14, ("%s between the floor and the wall top (%.2f-%.2f)"):format(what, lo.Y - reachY, hi.Y + reachY))
+		assert(lo.X - reach >= -inner and hi.X + reach <= inner, what .. " inside the glitch skins")
+		assert(lo.Z - reach >= rMid - rSpan / 2 - 1e-3 and hi.Z + reach <= rMid + rSpan / 2 + 1e-3, what .. " inside the zone")
+	end
+	local emitters = {}
+	for _, part in glitch:GetChildren() do
+		assert(part:IsA("BasePart") and part.Anchored and not part.CanCollide and not part.CanTouch and not part.CanQuery and part.Transparency == 1, part.Name .. " is an invisible noninteractive carrier")
+		for _, e in part:GetChildren() do
+			assert(e:IsA("ParticleEmitter") and not e.LockedToPart and e.Acceleration == Vector3.zero and e.ZOffset == 0 and e.LightInfluence == 0, e:GetFullName() .. " frame")
+			table.insert(emitters, e)
+		end
+	end
+	local streakBox, streaks = glitch.GlitchStreaks :: BasePart, (glitch.GlitchStreaks :: any).Streaks :: ParticleEmitter
+	assert(streaks.Texture == G.StreakTexture and streaks:GetAttribute("SourceModelId") == "13233898728" and streaks.Speed.Max == 0, "streaks from ERROR_GLITCH")
+	-- Facing the camera with world up, the (negative) squash widens a streak sideways but never makes it taller.
+	assert(streaks.Orientation == Enum.ParticleOrientation.FacingCameraWorldUp and G.StreakSquash <= 0, "streaks stay upright")
+	within(streakBox, G.StreakSize * (1 + math.abs(G.StreakSquash)) / 2, "streak box", G.StreakSize / 2)
+	-- Never fully opaque, never white, and fading in and out over at least a tenth of a second.
+	local tk = streaks.Transparency.Keypoints
+	assert(tk[1].Value == 1 and tk[#tk].Value == 1 and tk[2].Time * G.StreakLife[1] >= 0.1 and (1 - tk[#tk - 1].Time) * G.StreakLife[1] >= 0.1, "streaks fade")
+	for _, k in tk do assert(k.Value >= 0.35 - 1e-3, "streaks stay translucent") end
+	for _, side in { -1, 1 } do
+		local box = glitch:FindFirstChild("GlitchNoise" .. side) :: BasePart
+		local noise = box and box:FindFirstChild("Noise") :: ParticleEmitter
+		assert(noise and noise.Texture == G.NoiseTexture and noise:GetAttribute("SourceModelId") == "10947935377" and noise.Speed.Max == 0, "noise from Glitch Effect")
+		within(box, G.NoiseSize / 2, "noise box " .. side)
+	end
+	local burst = glitch.GlitchPixels :: BasePart
+	local pixels = {}
+	for _, e in burst:GetChildren() do
+		local pe = e :: ParticleEmitter
+		assert(pe.Texture == G.PixelTexture and pe:GetAttribute("SourceModelId") == "13435646872" and pe.Rate == 0 and pe.Drag == G.PixelDrag and math.abs(pe.Speed.Max - G.PixelSpeed[2]) < 1e-4 and math.abs(pe.Lifetime.Max - G.PixelLife[2]) < 1e-4, pe.Name .. " from Glitch Particles")
+		local c = pe.Color.Keypoints[1].Value
+		assert(not (c.R > 0.9 and c.G > 0.9 and c.B > 0.9) and not (c.R < 0.1 and c.G < 0.1 and c.B < 0.1), pe.Name .. " is neither white nor black")
+		table.insert(pixels, pe)
+	end
+	assert(#pixels == #G.PixelColors and #pixels == 7, "seven pixel colours (white and black dropped)")
+	-- Bursts land between BurstBottom and BurstTop, within BurstHalfWidth, and drag keeps each pixel within its reach.
+	local reach = ZoneEffects.glitchPixelReach()
+	assert(G.BurstBottom - reach >= 1.04 and G.BurstTop + reach <= 14 and G.BurstHalfWidth + reach <= inner and reach < 3, ("pixel reach %.2f"):format(reach))
+	-- The looks come from Config: every emitter's transparency keypoints, colour and light emission.
+	local function sameSequence(seq: NumberSequence, points: { { number } }, what: string)
+		assert(#seq.Keypoints == #points, what .. " keypoints")
+		for i, k in seq.Keypoints do assert(math.abs(k.Time - points[i][1]) < 1e-4 and math.abs(k.Value - points[i][2]) < 1e-4, what .. " keypoint " .. i) end
+	end
+	local function sameColour(c: Color3, want: Color3): boolean
+		return math.abs(c.R - want.R) + math.abs(c.G - want.G) + math.abs(c.B - want.B) < 0.01
+	end
+	sameSequence(streaks.Transparency, G.StreakTransparency, "streak transparency")
+	assert(sameColour(streaks.Color.Keypoints[1].Value, G.StreakColor) and math.abs(streaks.LightEmission - G.StreakLightEmission) < 1e-4, "streak look from Config")
+	for _, side in { -1, 1 } do
+		local box = (glitch :: any)["GlitchNoise" .. side] :: BasePart
+		local noise = (box :: any).Noise :: ParticleEmitter
+		assert(math.abs(box.Size.X - G.NoiseDepth) < 1e-4, "noise box depth from Config")
+		sameSequence(noise.Transparency, G.NoiseTransparency, "noise transparency")
+		assert(sameColour(noise.Color.Keypoints[1].Value, G.NoiseColor) and math.abs(noise.LightEmission - G.NoiseLightEmission) < 1e-4, "noise look from Config")
+	end
+	for i, pe in pixels do
+		sameSequence(pe.Transparency, G.PixelTransparency, pe.Name .. " transparency")
+		assert(math.abs(pe.LightEmission - G.PixelLightEmission) < 1e-4, pe.Name .. " light emission from Config")
+		local found = false
+		for _, c in G.PixelColors do found = found or sameColour(pe.Color.Keypoints[1].Value, c) end
+		assert(found, pe.Name .. " colour from Config")
+	end
+	-- Conservative peak of live particles (ZoneEffects.glitchPeak), recomputed here from the emitters' own settings:
+	-- each continuous emitter ceil(rate x longest life) + 1, and floor(PixelLife[2] x BurstRates) + 1 overlapping bursts.
+	local budgets = {}
+	for g = 1, 3 do
+		budgets[g] = ZoneEffects.glitchPeak(g)
+		local bursts = math.floor(G.PixelLife[2] * G.BurstRates[g] + 1e-9) + 1
+		local own = (math.ceil(G.StreakRates[g] * streaks.Lifetime.Max - 1e-4) + 1) + 2 * (math.ceil(G.NoiseRates[g] * G.NoiseLife[2] - 1e-4) + 1) + bursts * G.BurstSize[g]
+		assert(budgets[g] == own, ("peak at graphics %d: %d vs %d"):format(g, budgets[g], own))
+	end
+	assert(budgets[1] == 18 and budgets[2] == 31 and budgets[3] == 65, ("glitch peak %d / %d / %d"):format(budgets[1], budgets[2], budgets[3]))
+	-- Live: the slices and panels the server built, and the scrolling layers.
+	local visuals = riftZone.ImportedStaticVisuals
+	local slices, panels = visuals.GlitchSlices, visuals.GlitchPanels
+	local textures = {}
+	for _, part in visuals.GlitchSkins:GetChildren() do
+		for _, t in part:GetChildren() do if t:IsA("Texture") then table.insert(textures, t) end end
+	end
+	assert(#textures == 2 * #visuals.GlitchSkins:GetChildren(), "two layers on every skin")
+	local function snapshot()
+		local at, offsets, ghosts = {}, {}, {}
+		for _, s in slices:GetChildren() do at[s.Name] = (s :: BasePart).Position end
+		for i, t in textures do offsets[i] = t.OffsetStudsU end
+		for _, set in panels:GetChildren() do ghosts[set.Name] = (set :: any).Ghost1.Position end
+		return at, offsets, ghosts
+	end
+	local function shownCounts(): (number, number, number)
+		local wall, floor, sets = 0, 0, 0
+		for _, s in slices:GetChildren() do
+			local index = tonumber(string.match(s.Name, "%d+$")) :: number
+			local wallSlice = string.match(s.Name, "^WallSlice") ~= nil
+			local limit = if wallSlice then G.SliceShown[state.graphics] else G.FloorSliceShown[state.graphics]
+			-- Past the graphics share a slice stays hidden; within it, visible or briefly blinked off.
+			if index > limit then assert((s :: BasePart).Transparency == 1, s.Name .. " hidden at this graphics level") elseif wallSlice then wall += 1 else floor += 1 end
+		end
+		for _, set in panels:GetChildren() do if (set :: any).Panel.Transparency < 1 then sets += 1 end end
+		return wall, floor, sets
+	end
+	root.CFrame = CFrame.new(0, 4, rMid)
+	local function rift(graphics: number, reduced: boolean)
+		changed.graphics = graphics
+		changed.reducedCameraMotion = reduced
+		settings.apply(changed)
+		task.wait(0.3)
+	end
+	for g = 1, 3 do
+		rift(g, false)
+		assert(streaks.Rate == G.StreakRates[g] and streaks.Enabled, "streak rate at graphics " .. g)
+		for _, side in { -1, 1 } do
+			local noise = (glitch :: any)["GlitchNoise" .. side].Noise :: ParticleEmitter
+			assert(noise.Rate == G.NoiseRates[g] and noise.Enabled, "noise rate at graphics " .. g)
+		end
+		local wall, floor, sets = shownCounts()
+		assert(wall == G.SliceShown[g] and floor == G.FloorSliceShown[g] and sets == G.PanelShown[g], ("graphics %d: %d wall slices, %d floor slices, %d panels"):format(g, wall, floor, sets))
+		local at, offsets = snapshot()
+		task.wait(1)
+		local at2, offsets2 = snapshot()
+		local moved, scrolled = 0, 0
+		for name, p in at do if (at2[name] - p).Magnitude > 1e-3 then moved += 1 end end
+		for i, o in offsets do if o ~= offsets2[i] then scrolled += 1 end end
+		assert(moved > 0 and scrolled == #textures, ("graphics %d: %d slices jittered, %d of %d layers scrolled"):format(g, moved, scrolled, #textures))
+	end
+	-- The flash cap over a few seconds at the busiest level: no rolling second holds more than FlashCap sudden changes.
+	local from = os.clock()
+	task.wait(4)
+	local flashes = {}
+	for _, t in GlitchMotion.flashLog() do if t >= from then table.insert(flashes, t) end end
+	local worst = 0
+	for i, t in flashes do
+		local n = 0
+		for j = i, #flashes do if flashes[j] - t < 1 then n += 1 end end
+		worst = math.max(worst, n)
+	end
+	assert(#flashes > 0 and worst <= G.FlashCap and G.FlashCap <= 3, ("%d flashes in 4 s, at most %d in a second"):format(#flashes, worst))
+	-- The peak's burst assumption holds live: bursts at least 1 / BurstRates apart, and the pixels of the bursts alive at
+	-- any moment (fired within PixelLife[2] of each other) never exceed its burst share.
+	local bursts = {}
+	for _, b in ZoneEffects.glitchBurstLog() do if b.at >= from then table.insert(bursts, b) end end
+	local burstShare = (math.floor(G.PixelLife[2] * G.BurstRates[3] + 1e-9) + 1) * G.BurstSize[3]
+	local worstPixels = 0
+	for i, b in bursts do
+		assert(b.size == G.BurstSize[3], "burst size at graphics 3")
+		if i > 1 then assert(b.at - bursts[i - 1].at >= 1 / G.BurstRates[3] - 0.02, ("bursts %.3f s apart"):format(b.at - bursts[i - 1].at)) end
+		local alive = 0
+		for j = 1, i do if b.at - bursts[j].at < G.PixelLife[2] then alive += bursts[j].size end end
+		worstPixels = math.max(worstPixels, alive)
+	end
+	assert(#bursts > 0 and worstPixels <= burstShare, ("%d bursts, at most %d pixels alive (share %d)"):format(#bursts, worstPixels, burstShare))
+	-- Every slice and panel part stays in its bounds while it jitters.
+	for _, s in slices:GetChildren() do
+		local b = s :: BasePart
+		assert(b.Position.Y - b.Size.Y / 2 >= 1.04 and b.Position.Y + b.Size.Y / 2 <= 14 and math.abs(b.Position.X) + b.Size.X / 2 <= inner + 1e-3, b.Name .. " in bounds live")
+	end
+	for _, set in panels:GetChildren() do
+		for _, part in set:GetChildren() do
+			local b = part :: BasePart
+			assert(b.Position.Y - b.Size.Y / 2 >= rd.PanelBottom - 1e-3 and b.Position.Y + b.Size.Y / 2 <= rd.PanelTop + 1e-3 and math.abs(b.Position.X) + b.Size.X / 2 <= rd.PanelReach + 1e-3, b:GetFullName() .. " in bounds live")
+		end
+	end
+	-- Reduced motion: nothing scrolls, jitters, blinks or bursts; every shown slice is on (a calm, static look).
+	rift(3, true)
+	local at, offsets, ghosts = snapshot()
+	local quietFrom = os.clock()
+	task.wait(1)
+	local at2, offsets2, ghosts2 = snapshot()
+	for name, p in at do assert(at2[name] == p, name .. " holds still under reduced motion") end
+	for i, o in offsets do assert(offsets2[i] == o, "layers hold still under reduced motion") end
+	for name, p in ghosts do assert(ghosts2[name] == p, name .. " ghost holds still under reduced motion") end
+	for _, e in emitters do assert(not e.Enabled, e:GetFullName() .. " off under reduced motion") end
+	for _, t in GlitchMotion.flashLog() do assert(t < quietFrom, "no flashes under reduced motion") end
+	for i = 1, rd.WallSlices do assert(math.abs((slices :: any)["WallSlice" .. i].Transparency - rd.SliceTransparency) < 1e-4, "every shown slice is on under reduced motion") end
+	-- The jitter ranges come from Config: from the base places reduced motion restored, floor strips move at most
+	-- FloorJitter across and FloorJitterAlong along, and each ghost lands GhostShift x PanelSplit to its own side.
+	local bases = at
+	rift(3, false)
+	local ghostsSeen = 0
+	for _ = 1, 8 do
+		task.wait(0.2)
+		for i = 1, rd.FloorSlices do
+			local s = (slices :: any)["FloorSlice" .. i] :: BasePart
+			local b = bases[s.Name]
+			assert(math.abs(s.Position.X - b.X) <= G.FloorJitter + 1e-3 and math.abs(s.Position.Z - b.Z) <= G.FloorJitterAlong + 1e-3 and s.Position.Y == b.Y, s.Name .. " jitter within Config")
+		end
+		for _, set in panels:GetChildren() do
+			local panel = (set :: any).Panel :: BasePart
+			for g = 1, #rd.GhostColors do
+				local ghost = (set :: any)["Ghost" .. g] :: BasePart
+				local dx = (ghost.Position.X - panel.Position.X) * (if g == 1 then -1 else 1)
+				if math.abs(dx - rd.PanelSplit) > 1e-3 then ghostsSeen += 1 end
+				assert(dx >= G.GhostShift[1] * rd.PanelSplit - 1e-3 and dx <= G.GhostShift[2] * rd.PanelSplit + 1e-3 and math.abs(ghost.Position.Y - panel.Position.Y) <= rd.PanelSplit + 1e-3, ghost:GetFullName() .. " shift within Config")
+			end
+		end
+	end
+	assert(ghostsSeen > 0, "ghosts moved")
+	-- Far away the zone pauses and its particles stop.
+	root.CFrame = CFrame.new(0, 4, rMid + G.Distance + 40)
+	task.wait(0.3)
+	local farAt, farOffsets = snapshot()
+	task.wait(0.5)
+	local farAt2, farOffsets2 = snapshot()
+	for name, p in farAt do assert(farAt2[name] == p, name .. " holds still far away") end
+	for i, o in farOffsets do assert(farOffsets2[i] == o, "layers hold still far away") end
+	assert(not streaks.Enabled, "far away the glitch particles stop")
+	settings.apply(old)
+	root.CFrame = prior
+	print(("Dimensional Rift: peak %d / %d / %d live particles, %d flashes in 4 s (at most %d a second), %d bursts (at most %d pixels alive), pixel reach %.2f"):format(budgets[1], budgets[2], budgets[3], #flashes, worst, #bursts, worstPixels, reach))
+end
 print("ZoneEffects bounded geometry, stars and motion/graphics PASS")

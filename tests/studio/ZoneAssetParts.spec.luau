@@ -1143,6 +1143,185 @@ for _, z in {cStart - cLen / 6, cMid, cEnd + cLen / 6, cEnd - 200} do
 end
 assert(lowSamples > 0, "a spit comes down inside the white walls")
 print(("Celestial Realm: %d Light parts, 3 circles %.1f studs across at underside %.3f, %d spit samples inside the walls"):format(#light:GetChildren(), cCfg.CircleDiameter, 1.075 + cCfg.CircleLift, lowSamples))
-assert(partCount == 3985, "Unexpected visual part count " .. partCount)
+-- Dimensional Rift (the eleventh zone, Eternal, wall Reality Glitch): glitch skins on both faces and the top of every
+-- chase wall and over the whole walking floor, each with the pixel and streak layers; Neon slices along the inner skins
+-- and flat on the floor; colour-split panels high over the outer walkway. All anchored and invisible to every query,
+-- between the floor and the wall top, so the collision walls and floor underneath are what players touch, the walkway
+-- stays clear and spits fly through. (A do block keeps the spec's top-level locals under the register limit.)
+do
+ local rift
+ for _, zone in workspace.Alley.Zones:GetChildren() do
+  if zone:GetAttribute("Theme") == "Dimensional Rift" then rift = zone end
+ end
+ assert(rift and rift.Name == "Zone11_Eternal" and rift:GetAttribute("Wall") == "Reality Glitch", "Dimensional Rift is the Eternal zone")
+ local rCfg = gCfg.ZoneDressing["Dimensional Rift"]
+ local riftV = rift.ImportedStaticVisuals
+ local rLen, rMid = rift.Floor.Size.Z, rift.Floor.Position.Z
+ local rStart, rEnd = rMid + rLen / 2, rMid - rLen / 2
+ local depth = rCfg.SkinDepth
+ local inner = 12 - depth
+ local function close(a: Color3, b: Color3): boolean
+  return math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B) < 0.01
+ end
+ assert((rift.Floor.Size - Vector3.new(24, 0.04, rLen)).Magnitude < 1e-3 and rift.Floor.Position.X == 0 and math.abs(rift.Floor.Position.Y - 1.02) < 1e-4 and not rift.Floor.CanCollide, "rift floor shape unchanged")
+ local walls = {}
+ for _, wall in rift:GetChildren() do
+  if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
+   assert(wall.CanCollide and wall.CanQuery and wall.Anchored and wall.Transparency == 0 and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == 13 and wall.Position.Y == 7, wall.Name .. " keeps its collision")
+   table.insert(walls, wall)
+  end
+ end
+ assert(#walls == 4, "four rift wall blocks")
+ -- A face carries the two configured layers, tiles set explicitly (a template with no saved size cannot change them).
+ local function layers(p: BasePart, face: Enum.NormalId, pixelTile: number, streakTile: number?)
+  local pixels, streaks = p:FindFirstChild("Pixels") :: Texture, p:FindFirstChild("Streaks") :: Texture
+  assert(pixels and pixels:IsA("Texture") and pixels.Texture == rCfg.PixelTexture and pixels.Face == face and pixels.StudsPerTileU == pixelTile and pixels.StudsPerTileV == pixelTile, p.Name .. " pixel layer")
+  if streakTile then
+   assert(streaks and streaks:IsA("Texture") and streaks.Texture == rCfg.StreakTexture and streaks.Face == face and streaks.StudsPerTileU == streakTile and streaks.StudsPerTileV == streakTile, p.Name .. " streak layer")
+  end
+ end
+ local skins = riftV:FindFirstChild("GlitchSkins")
+ local gFloor = skins and skins:FindFirstChild("GlitchFloor") :: BasePart
+ assert(gFloor and gFloor:GetAttribute("SourceModelId") == rCfg.SkinSource, "glitch floor")
+ assert((gFloor.Size - Vector3.new(24, 0.04, rLen)).Magnitude < 1e-3 and gFloor.Position.X == 0 and math.abs(gFloor.Position.Z - rMid) < 1e-3 and math.abs(gFloor.Position.Y - 1.055) < 1e-3, "the glitch floor covers the walking floor")
+ layers(gFloor, Enum.NormalId.Top, rCfg.FloorTile, rCfg.StreakTile)
+ for _, wall in walls do
+  local wLo, wHi = cornerExtent({wall})
+  for _, normal in {-1, 1} do
+   local skin = skins:FindFirstChild(wall.Name .. (if normal == 1 then "Right" else "Left")) :: BasePart
+   assert(skin and skin:GetAttribute("SourceModelId") == rCfg.SkinSource and close(skin.Color, rCfg.SkinColor), wall.Name .. " glitch skin " .. normal)
+   local lo, hi = cornerExtent({skin})
+   assert(lo.Y <= 0.001 and hi.Y >= 13.999 and hi.Y <= 14.001 and math.abs(lo.Z - wLo.Z) < 1e-3 and math.abs(hi.Z - wHi.Z) < 1e-3, skin.Name .. " is full height and length, grounded")
+   local face = if normal == 1 then wHi.X else wLo.X
+   local near = if normal == 1 then lo.X else hi.X
+   assert(math.abs(near - face) <= 0.011 and math.abs(skin.Size.X - depth) < 1e-3, skin.Name .. " lies on the wall face")
+   layers(skin, if normal == 1 then Enum.NormalId.Right else Enum.NormalId.Left, rCfg.PixelTile, rCfg.StreakTile)
+  end
+  local cap = skins:FindFirstChild(wall.Name .. "Top") :: BasePart
+  assert(cap, wall.Name .. " glitch cap")
+  local lo, hi = cornerExtent({cap})
+  assert(lo.X <= wLo.X - depth + 1e-3 and hi.X >= wHi.X + depth - 1e-3 and math.abs(lo.Y - wHi.Y) <= 0.011, wall.Name .. " cap covers the top")
+  assert(math.min(math.abs(lo.X), math.abs(hi.X)) >= inner - 0.02, wall.Name .. " skins leave the walkway")
+  layers(cap, Enum.NormalId.Top, rCfg.PixelTile, rCfg.StreakTile)
+ end
+ assert(#skins:GetChildren() == 1 + 3 * #walls, "one floor, two faces and a cap per wall")
+ -- Every air part (slices and panels) lies between the floor and the wall top, inside the walls and the zone.
+ local air = {}
+ local function bounded(p: BasePart, margin: number)
+  local lo, hi = cornerExtent({p})
+  assert(lo.Y - margin >= 1.04 and hi.Y + margin <= 14, ("%s between the floor and the wall top (%.2f-%.2f)"):format(p.Name, lo.Y, hi.Y))
+  assert(lo.X - margin >= -inner and hi.X + margin <= inner and lo.Z > rEnd and hi.Z < rStart, p.Name .. " inside the walls and the zone")
+  table.insert(air, p)
+  return lo, hi
+ end
+ local slices = riftV:FindFirstChild("GlitchSlices")
+ assert(slices and #slices:GetChildren() == rCfg.WallSlices + rCfg.FloorSlices and rCfg.WallSlices == 24 and rCfg.FloorSlices == 8, "rift slices")
+ local sides = {[-1] = 0, [1] = 0}
+ for i = 1, rCfg.WallSlices do
+  local s = slices:FindFirstChild("WallSlice" .. i) :: BasePart
+  assert(s and s.Material == Enum.Material.Neon and math.abs(s.Size.X - 0.05) < 1e-4 and s:GetAttribute("SourceModelId") == rCfg.StreakSource, "wall slice " .. i)
+  local lo, hi = bounded(s, 0)
+  -- Within SliceGap of the inner skin, from SliceBottom to SliceTop: a jitter stays inside the same bounds.
+  assert(math.min(math.abs(lo.X), math.abs(hi.X)) >= inner - rCfg.SliceGap[2] - 0.05 - 1e-3 and math.max(math.abs(lo.X), math.abs(hi.X)) <= inner - rCfg.SliceGap[1] + 1e-3, s.Name .. " stands just proud of the skin")
+  assert(lo.Y >= rCfg.SliceBottom - 1e-3 and hi.Y <= rCfg.SliceTop + 1e-3, s.Name .. " height band")
+  sides[math.sign(s.Position.X)] += 1
+ end
+ assert(sides[-1] == 12 and sides[1] == 12, "slices on both walls")
+ for i = 1, rCfg.FloorSlices do
+  local s = slices:FindFirstChild("FloorSlice" .. i) :: BasePart
+  assert(s and s.Material == Enum.Material.Neon and s.Size.Y <= 0.02 + 1e-4, "floor slice " .. i)
+  local lo, hi = bounded(s, 0)
+  assert(lo.Y >= 1.075 - 1e-3 and hi.Y <= 1.1, s.Name .. " lies flat on the floor overlay")
+ end
+ local panels = riftV:FindFirstChild("GlitchPanels")
+ assert(panels and #panels:GetChildren() == rCfg.PanelCount and rCfg.PanelCount == 6, "six colour-split panels")
+ local split = rCfg.PanelSplit
+ for i = 1, rCfg.PanelCount do
+  local set = panels:FindFirstChild("GlitchPanel" .. i)
+  local panel = set and set:FindFirstChild("Panel") :: BasePart
+  assert(panel and #set:GetChildren() == 3, "panel set " .. i)
+  assert(math.abs(panel.CFrame.ZVector.Z) > 0.99999 and panel.Size == rCfg.PanelSize, panel:GetFullName() .. " faces along the alley")
+  for _, face in {Enum.NormalId.Front, Enum.NormalId.Back} do
+   local n = 0
+   for _, t in panel:GetChildren() do if t:IsA("Texture") and t.Face == face and t.Texture == rCfg.PixelTexture then n += 1 end end
+   assert(n == 1, panel:GetFullName() .. " pixel faces")
+  end
+  for g, colour in rCfg.GhostColors do
+   local ghost = set:FindFirstChild("Ghost" .. g) :: BasePart
+   assert(ghost and ghost.Transparency == 1 and ghost.Size == panel.Size, "ghost " .. g)
+   local tinted = 0
+   for _, t in ghost:GetChildren() do if t:IsA("Texture") and t.Texture == rCfg.PixelTexture and close(t.Color3, colour) then tinted += 1 end end
+   assert(tinted == 2, ghost:GetFullName() .. " is only its tinted pixel layer, front and back")
+   assert(math.abs(math.abs(ghost.Position.X - panel.Position.X) - split) < 1e-3 and math.abs(ghost.Position.Y - panel.Position.Y) < 1e-3, ghost:GetFullName() .. " split")
+  end
+  -- The whole set stays high over the outer walkway: the client keeps each ghost within PanelSplit of the panel (same
+  -- size, same plane), so the panel's box grown by PanelSplit holds both ghosts at any jitter.
+  local lo, hi = bounded(panel, split)
+  assert(lo.Y - split >= rCfg.PanelBottom - 1e-3 and hi.Y + split <= rCfg.PanelTop + 1e-3 and rCfg.PanelBottom >= 8.5, panel:GetFullName() .. " stays above head height")
+  assert(math.min(math.abs(lo.X), math.abs(hi.X)) - split >= rCfg.PanelInner - 1e-3 and math.max(math.abs(lo.X), math.abs(hi.X)) + split <= rCfg.PanelReach + 1e-3, panel:GetFullName() .. " leaves the centre open")
+  for g = 1, #rCfg.GhostColors do bounded(set:FindFirstChild("Ghost" .. g) :: BasePart, 0) end
+ end
+ -- Nothing else in the zone's visuals but the Glitch Effect figures outside the walls (checked with the full models).
+ for _, item in riftV:GetChildren() do
+  assert(item == skins or item == slices or item == panels or string.match(item.Name, "^Model_10947935377_%-?1$"), item:GetFullName() .. " is extra")
+ end
+ -- The players' space stays clear: the wall slices stand within SliceGap + 0.05 of the skins (outside |x| = 11.1),
+ -- floor slices are 0.02 thick strips on the overlay and every panel starts above head height (8.8).
+ for _, p in air do
+  local lo, hi = cornerExtent({p})
+  local nearWall = math.min(math.abs(lo.X), math.abs(hi.X)) >= inner - rCfg.SliceGap[2] - 0.05 - 1e-3
+  local onFloor = hi.Y <= 1.1
+  local overhead = lo.Y >= 8.5
+  assert(nearWall or onFloor or overhead, p:GetFullName() .. " stands in the players' space")
+ end
+ -- In the live world nothing here can be queried or collided with: an overlap query of the whole walkway from just over
+ -- the floor to the wall top finds nothing; rays lengthwise along both slice bands, through the panels and at foot,
+ -- waist and head height, and across at every panel, pass straight through; and the walking surface is still the flat
+ -- alley floor (or a distance marker strip on it) everywhere.
+ local overlap = OverlapParams.new()
+ overlap.FilterDescendantsInstances = bodies
+ assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, rMid), Vector3.new(23.5, 12.5, rLen - 0.2), overlap) == 0, "rift walkway blocked")
+ local rays = RaycastParams.new()
+ rays.FilterDescendantsInstances = bodies
+ for _, y in {1.15, 1.5, 2.1, 3, 5, 7, 9, 10, 11, 12, 13, 13.5} do
+  for _, x in {-11.75, -11.5, -11.2, -9, -7, 0, 7, 9, 11.2, 11.5, 11.75} do
+   local hit = workspace:Raycast(Vector3.new(x, y, rStart - 0.1), Vector3.new(0, 0, 0.2 - rLen), rays)
+   assert(not hit, ("rift lengthwise ray at x=%.2f y=%.2f hits %s"):format(x, y, hit and hit.Instance:GetFullName() or ""))
+  end
+  for i = 1, rCfg.PanelCount do
+   local z = (panels:FindFirstChild("GlitchPanel" .. i) :: Model).Panel.Position.Z
+   for _, dz in {-0.06, 0, 0.06, 4} do
+    local hit = workspace:Raycast(Vector3.new(-11.75, y, z + dz), Vector3.new(23.5, 0, 0), rays)
+    assert(not hit, ("rift crosswise ray at y=%.2f z=%.2f hits %s"):format(y, z + dz, hit and hit.Instance:GetFullName() or ""))
+   end
+  end
+ end
+ for z = rStart - 0.5, rEnd + 0.5, -3.5 do
+  for _, x in {-11.5, -6, 0, 6, 11.5} do
+   local hit = workspace:Raycast(Vector3.new(x, 10, z), Vector3.new(0, -20, 0), solid)
+   local flat = hit and (hit.Instance == workspace.Alley.Floor and math.abs(hit.Position.Y - 1) < 0.01 or string.match(hit.Instance.Name, "^Marker_") and hit.Instance.Parent == workspace.Alley and hit.Position.Y <= 1.11)
+   assert(flat, ("the rift walking surface at x=%.1f z=%.1f is %s"):format(x, z, hit and hit.Instance:GetFullName() or "missing"))
+  end
+ end
+ -- Spits fly through unchanged: along the arcs of spits landing in the zone and beyond it, rays and ball-sized
+ -- overlaps filtered to the zone's new parts find nothing.
+ local spitRays, spitLane = RaycastParams.new(), OverlapParams.new()
+ spitRays.FilterType, spitLane.FilterType = Enum.RaycastFilterType.Include, Enum.RaycastFilterType.Include
+ spitRays.FilterDescendantsInstances, spitLane.FilterDescendantsInstances = {skins, slices, panels}, {skins, slices, panels}
+ local low = 0
+ for _, z in {rStart - rLen / 6, rMid, rEnd + rLen / 6, rEnd - 100} do
+  local target, previous = Vector3.new(2, 1, z), spitFrom
+  for step = 1, 500 do
+   local point = LaunchMath.arcPoint(spitFrom, target, LaunchMath.apexHeight(-z), step / 500)
+   assert(not workspace:Raycast(previous, point - previous, spitRays), "rift spit ray")
+   assert(#workspace:GetPartBoundsInRadius(point, ballSize, spitLane) == 0, "rift spit overlap")
+   if point.Z < rStart and point.Z > rEnd and point.Y < 14 then low += 1 end
+   previous = point
+  end
+ end
+ assert(low > 0, "a spit comes down inside the glitch walls")
+ print(("Dimensional Rift: %d skins, %d slices, %d panel sets, %d air parts bounded, %d spit samples inside the walls"):format(#skins:GetChildren(), #slices:GetChildren(), #panels:GetChildren(), #air, low))
+end
+assert(partCount == 4048, "Unexpected visual part count " .. partCount)
 print("ZoneAssetParts structural PASS: " .. partCount .. " anchored, noninteractive visual parts (" .. tunnelParts .. " in the ice tunnel)")
 return partCount

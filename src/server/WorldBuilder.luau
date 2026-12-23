@@ -240,7 +240,8 @@ local THEME_LOOK = {
 	-- All white (agent_reco): the Light (wall) skins cover the floor and walls; the rims and pillars match them.
 	["Celestial Realm"] = { Color3.fromRGB(245, 245, 248), Color3.fromRGB(250, 250, 252), Color3.fromRGB(238, 238, 244), Enum.Material.SmoothPlastic, "Pillar" },
 	["Black Hole"] = { Color3.fromRGB(39, 29, 60), Color3.fromRGB(27, 42, 53), Color3.fromRGB(17, 15, 26), Enum.Material.Brick, "Rift" },
-	["Dimensional Rift"] = { Color3.fromRGB(138, 76, 180), Color3.fromRGB(213, 142, 241), Color3.fromRGB(82, 49, 135), Enum.Material.SmoothPlastic, "Rift" },
+	-- Dark glitch base (agent_reco): the glitch skins cover the floor and walls; the rims and outside blocks match them.
+	["Dimensional Rift"] = { Color3.fromRGB(26, 18, 42), Color3.fromRGB(44, 28, 72), Color3.fromRGB(30, 20, 52), Enum.Material.SmoothPlastic, "Rift" },
 	["Infinity Realm"] = { Color3.fromRGB(128, 205, 207), Color3.fromRGB(221, 255, 244), Color3.fromRGB(100, 141, 214), Enum.Material.Marble, "Crystal" },
 }
 

@@ -1,9 +1,9 @@
 # Current handoff
 
-ASK-42 (PR #10, https://github.com/Bwesthacks100/SpitaBrainrot/pull/10): the Celestial Realm zone only (`Config.Zones[9]`, name Divine, theme Celestial Realm, wall Celestial Wave), all white: Light (wall) 1211457946 over the floor and both faces of every wall, three spinning Celestial Circles 137388531247424 on the walkway, and flying stars rebuilt from Celestial Body 10208390271's emitters. Branch `agent-office-ask-42-restyle-celestial-realm-zone-in-spit-a` from main fb218b3.
+ASK-43 (PR #11, https://github.com/Bwesthacks100/SpitaBrainrot/pull/11): the Dimensional Rift zone only (`Config.Zones[11]`, name Eternal, theme Dimensional Rift, wall Reality Glitch) glitches: scrolling pixel and streak skins on the walls and floor (textures from Glitch Effect 10947935377 and ERROR_GLITCH 13233898728), jittering Neon slices and colour-split panels in the air, and streak, noise and pixel-burst particles recreated from all three supplied assets (Glitch Particles 13435646872 included). Branch `agent-office-ask-43-restyle-dimensional-rift-glitch-zone-in` from main 99332db.
 
-Tuning: `Config.ZoneDressing["Celestial Realm"]` (Neon tint walls 130, floor 124; circle size and height) and `Config.ZoneCelestial` (spin, stars, budget 12 / 60 / 135). Placement: `src/server/ZoneAssetParts.luau`; spin and stars: `src/client/ZoneEffects.luau`. Collision walls and floor unchanged. Rights remain unverified. No publication, upload, purchase or access changes.
+Tuning: `Config.ZoneDressing["Dimensional Rift"]` (skins, slices, panels) and `Config.ZoneGlitch` (scroll, jitter, flash cap 3 a second, rates, peak 18 / 31 / 65 live particles). Placement: `src/server/ZoneAssetParts.luau`; motion and flash limiter: `src/client/GlitchMotion.luau`; particles: `src/client/ZoneEffects.luau`. Collision walls and floor unchanged. Rights remain unverified. No publication, upload, purchase or access changes.
 
-Evidence: `state/TESTS.md` T-063, `docs/screenshots/ask-42`, audit in `docs/ZONE-ASSET-AUDIT.md` (ASK-42). Earlier zones: their T-0xx entries and git log.
+Evidence: `state/TESTS.md` T-064, `docs/screenshots/ask-43`, audit in `docs/ZONE-ASSET-AUDIT.md` (ASK-43). Earlier zones: their T-0xx entries and git log.
 
-Next action: wait for agent_reco to merge PR #10; the next zone starts from the merged main.
+Next action: wait for agent_reco to merge PR #11; the next zone starts from the merged main.
