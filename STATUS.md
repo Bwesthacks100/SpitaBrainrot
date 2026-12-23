@@ -27,7 +27,7 @@ Approved:
   - ZoneAssetParts 4085, ShopModels 55952, eight gameplay specs 0 failures, WorldVisuals PASS.
 
 ## In progress / next step
-- Office review (READY_FOR_REVIEW printed). After it passes: push, open PR #14, report to Pam with the build path and checksum.
+- Office review passed. PR opened: https://github.com/Bwesthacks100/SpitaBrainrot/pull/14 . Reported to Pam with the PR link, build path and checksum. Next: wait for agent_reco to merge.
 
 ## Open decisions (judgement calls, in state/DECISIONS.md)
 - The lid opens locally while the station's prompt is shown and shuts when hidden. Under reduced motion it stays shut; lights stay on.
