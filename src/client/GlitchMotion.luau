@@ -10,13 +10,14 @@ local ClientState = require(script.Parent:WaitForChild("ClientState"))
 
 local G = Config.ZoneGlitch
 local GlitchMotion = {}
--- Times (os.clock) of the sudden bright changes granted in the last second, and a longer log for the spec.
+-- Times (os.clock) of the sudden bright changes granted in the last second, and a longer log for the spec. A caller
+-- passing a reserve leaves that many of the FlashCap slots free for others (the slices leave BurstReserve to bursts).
 local recent: { number } = {}
 local log: { number } = {}
-function GlitchMotion.tryFlash(): boolean
+function GlitchMotion.tryFlash(reserve: number?): boolean
 	local now = os.clock()
 	while recent[1] and now - recent[1] >= 1 do table.remove(recent, 1) end
-	if #recent >= G.FlashCap then return false end
+	if #recent >= G.FlashCap - (reserve or 0) then return false end
 	table.insert(recent, now)
 	table.insert(log, now)
 	if #log > 200 then table.remove(log, 1) end
@@ -157,7 +158,7 @@ function GlitchMotion.start()
 			if s.shown and clock >= s.nextAt then
 				if s.hidden then
 					-- Coming back is a sudden bright change: only when the flash limiter allows, else try again soon.
-					if GlitchMotion.tryFlash() then
+					if GlitchMotion.tryFlash(G.BurstReserve) then
 						jitter(s)
 						s.part.Transparency, s.hidden = s.transparency, false
 						s.nextAt = clock + rng:NextNumber(G.SliceEvery[1], G.SliceEvery[2])

@@ -2541,7 +2541,10 @@ test('Dimensional Rift: glitch skins and floor, bounded slices and panels, three
   for (const k of ['FloorJitterAlong', 'BlinkRetry', 'GhostShift'])
     assert.ok(new RegExp(`\\n\\t${k} = `).test(g) && new RegExp(`G\\.${k}\\b`).test(motion), k + ' from Config');
   assert.ok(!/NextNumber\(-?0\.\d|clock \+ 0\.\d/.test(motion), 'no motion ranges hard-coded in GlitchMotion');
-  assert.ok(/not ClientState\.reducedMotion/.test(motion) && /#recent >= G\.FlashCap/.test(motion) && /if GlitchMotion\.tryFlash\(\) then/.test(motion));
+  assert.ok(/not ClientState\.reducedMotion/.test(motion) && /#recent >= G\.FlashCap - \(reserve or 0\)/.test(motion) && /if GlitchMotion\.tryFlash\(G\.BurstReserve\) then/.test(motion));
+  assert.ok(num('BurstReserve') >= 1 && num('BurstReserve') < num('FlashCap'), 'slices leave room for bursts');
+  // A refused burst keeps its timer (asks again next frame); the timer restarts only after it fires.
+  assert.ok(/if not GlitchMotion\.tryFlash\(\) then return end\n\t\tsinceBurst = 0/.test(glitch), 'bursts are not starved and stay 1 / rate apart');
   for (const src of [glitch, motion]) assert.ok(!/Remotes|FireServer|\bHumanoid\b|Velocity|Touched|Lighting|ScreenGui/.test(src), 'local and visual only');
   assert.ok(/task\.spawn\(GlitchMotion\.start\)/.test(read('src/client/Bootstrap.client.luau')));
 });

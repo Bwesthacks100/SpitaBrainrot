@@ -539,8 +539,10 @@ local function startGlitch(zones: Instance)
 		local rate = GLITCH.BurstRates[g] or 0
 		sinceBurst += math.min(dt, 0.1)
 		if rate <= 0 or sinceBurst < 1 / rate then return end
-		sinceBurst = 0
+		-- Refused by the flash limiter: ask again next frame. The timer only restarts when a burst fires, so bursts
+		-- stay at least 1 / rate apart (glitchPeak relies on it).
 		if not GlitchMotion.tryFlash() then return end
+		sinceBurst = 0
 		local h = GLITCH.BurstHalfWidth
 		burstPart.Position = Vector3.new(rng:NextNumber(-h, h), rng:NextNumber(GLITCH.BurstBottom, GLITCH.BurstTop), rng:NextNumber(zMid - span / 2 + reach, zMid + span / 2 - reach))
 		-- Two of the source's colours per burst, splitting its pixels between them.

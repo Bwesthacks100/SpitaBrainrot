@@ -1068,7 +1068,8 @@ Config.ZoneCelestial = {
 -- base every SliceEvery seconds, staying inside the bounds the server placed it in) and the panels' colour-split
 -- ghosts (within PanelSplit), and blinks a share of the slices (BlinkShare of the events, off for BlinkOff seconds).
 -- Photosensitivity: a slice coming back and a pixel burst are the only sudden bright changes, and together they are
--- held to FlashCap per rolling second across the zone (GlitchMotion.tryFlash); nothing is white or full-screen, the
+-- held to FlashCap per rolling second across the zone (GlitchMotion.tryFlash; slices may only fill FlashCap -
+-- BurstReserve of it, and a refused burst asks again next frame); nothing is white or full-screen, the
 -- streaks fade in and out over at least a tenth of a second, and the big surfaces only scroll, never flash.
 -- client/ZoneEffects recreates the emitters: Streaks from ERROR_GLITCH 13233898728 (read in Studio: one box emitter,
 -- texture 6214195404, rate 1000, life 0.05 s, speed 5, size 1, squash 0 -> -3, white, FacingCameraWorldUp), slowed to
@@ -1091,6 +1092,7 @@ Config.ZoneGlitch = {
 	Distance = 220,
 	UpdateHz = 15,
 	FlashCap = 3,
+	BurstReserve = 1, -- slots of FlashCap a blinking slice may never take, so the bursts are not starved
 	PixelScroll = 1.2,
 	StreakScroll = 2.5,
 	FloorScroll = 0.8,
