@@ -18,7 +18,6 @@ local started = false
 
 type Emitter = { emitter: ParticleEmitter, rates: { number } }
 type Chest = {
-	visual: Model,
 	camp: Instance,
 	base: BasePart,
 	lid: BasePart,
@@ -89,7 +88,7 @@ local function build(visual: Model): Chest?
 	if not (spec and camp and base and base:IsA("BasePart") and lid and lid:IsA("BasePart") and typeof(c0) == "CFrame" and typeof(c1) == "CFrame" and type(k) == "number") then
 		return nil
 	end
-	local chest: Chest = { visual = visual, camp = camp, base = base, lid = lid, c0 = c0, c1inv = c1:Inverse(), open = 0, target = 0, emitters = {}, light = nil }
+	local chest: Chest = { camp = camp, base = base, lid = lid, c0 = c0, c1inv = c1:Inverse(), open = 0, target = 0, emitters = {}, light = nil }
 	for _, e in spec.Emitters do
 		local entry = addEmitter(base, e, k)
 		if entry then

@@ -19,8 +19,8 @@ end
 local studs = MaterialService:FindFirstChild("Studs")
 check(studs ~= nil and studs:IsA("MaterialVariant"), "MaterialService.Studs exists")
 local mv = studs :: MaterialVariant
+-- (ColorMap and NormalMap need Plugin capability to read; the Node test checks them in the file.)
 check(mv.BaseMaterial == Enum.Material.Plastic and mv.StudsPerTile == 1, "Studs is Plastic, 1 stud per tile")
-check(string.find(mv.ColorMap, "10509831729", 1, true) ~= nil and string.find(mv.NormalMap, "10509831753", 1, true) ~= nil, "Studs keeps the source's maps")
 
 local library = ReplicatedStorage.Assets.StationChests:FindFirstChild(CHESTS.Source)
 check(library ~= nil, "StationChests library holds " .. CHESTS.Source)
@@ -91,8 +91,11 @@ for slot = 1, Config.World.SpawnSlots do
 		check((pad.Position - part.Position):Dot(toPads) > 0, where .. " pads are in front of the chest")
 		-- The collider is the chest's box, at the old box's spot (x, frontZ) in the base frame.
 		check((part.Size - size).Magnitude < 1e-2 and (part.Position - box.Position).Magnitude < 1e-2, where .. " collider wraps the chest")
+		local pivot = frame:PointToObjectSpace(visual:GetPivot().Position)
+		check(near(pivot.X, d.x, 1e-2) and near(pivot.Y, 1, 1e-2) and near(pivot.Z, frontZ, 1e-2), where .. " chest stands on the old box's spot")
+		-- The source's box centre sits a little off its pivot (0.135 source studs toward the back).
 		local lp = frame:PointToObjectSpace(part.Position)
-		check(near(lp.X, d.x, 0.05) and near(lp.Z, frontZ, 0.05), where .. " stays at the old box's spot")
+		check(near(lp.X, d.x, 0.25) and near(lp.Z, frontZ, 0.25), where .. " collider stays around the old box's spot")
 		check(part.CFrame.LookVector:Dot(frame.LookVector) > 0.999, where .. " collider keeps the base frame's facing")
 		table.insert(spans, { name = d.name, lo = lp.X - part.Size.X / 2, hi = lp.X + part.Size.X / 2, front = lp.Z - part.Size.Z / 2, back = lp.Z + part.Size.Z / 2 })
 		-- Hinge: the closed lid matches the stored hinge, and the label clears the open lid.
