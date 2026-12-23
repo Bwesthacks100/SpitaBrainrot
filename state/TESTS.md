@@ -693,3 +693,20 @@ Captures in `docs/screenshots/ask-45` (HUD hidden; no world event running):
 
 - Not checked: physical mobile hardware, live DataStore, frame-time profiling, how the box looks during each world event, a two-player session (nothing in the box is per-player except the local hiding, which the spec checks never reaches the server's parts).
 
+### T-066a · Review round 1 (Wren) · 2026-12-23
+
+The findings:
+- Box tuning was hard-coded in `ZoneAssetParts`.
+- The decision log had no ASK-45 entry.
+
+The fixes:
+- `Config.ZoneSkybox` gains Thickness 0.05, Inset 0.01 and PixelsPerStud 20; the server reads them, and the tile size is `TileSize * gui.PixelsPerStud`. The values are unchanged, so the box is identical.
+- The ZoneAssetParts spec now checks the panel thickness, inset and canvas density against Config.
+- The Node test checks the server reads them and that none of them is hard-coded.
+- `state/DECISIONS.md` gains the ASK-45 entry.
+
+Results:
+- `npm test` 328/328.
+- Rebuilt `build/SpitABrainrot.rbxlx` (SHA-256 80fb63ba…, new Config checked first): ZoneAssetParts 4085, ShopModels 55952, the eight gameplay specs with 0 failures.
+- Not rerun: the client and world specs, because no client code or tuning value changed.
+

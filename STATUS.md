@@ -17,8 +17,10 @@ Requested:
 - Docs: audit ASK-45, state/TESTS.md T-066, state/CURRENT.md, a Config comment fix (fade floor now under the box), in the commit after 69db198; the build and its server specs were redone on it.
 - All passed: npm test 328/328; final `build/SpitABrainrot.rbxlx`: ZoneAssetParts 4085, ShopModels 55952, eight gameplay specs 0 failures; scratch copies from the same sources: ten client specs (ZoneSkybox included), WorldBoundary, WorldVisuals.
 
+- a213117 review round 1 (Wren): box tuning moved into Config.ZoneSkybox (Thickness, Inset, PixelsPerStud; TileSize now multiplies gui.PixelsPerStud), spec and Node test read them; ASK-45 entry in state/DECISIONS.md. Rebuilt; ZoneAssetParts 4085, ShopModels 55952, eight gameplay specs 0 failures on the new file; npm test 328/328.
+
 ## In progress / next step
-- Waiting for the office review (READY_FOR_REVIEW printed). After it passes: push, open the PR against main, report to Pam with the PR link and the build path and checksum below.
+- Waiting for the office re-check of review round 1. After it passes: push, open the PR against main, report to Pam with the PR link and the build path and checksum below.
 
 ## Open decisions (judgement calls, reported)
 - Box vs. fade: the box wins on the walls and floor inside the walkway (sides just inside the fade stacks, floor face above the fade floor); the fade still shows outside the walls, at the wall tops and in the 1.15-stud strip between a side face and its wall.
@@ -33,4 +35,4 @@ npm test; python3 tools/build_place.py; launch build/SpitABrainrot.rbxlx in a se
 ## Verified build
 `/home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-45-neon-dimension-skybox-as-a-box-follow/build/SpitABrainrot.rbxlx`
 
-SHA-256 `2e1ab2061abaf054c4709d0d4ee41aba97a43ca07b4a6d30c3be64e9d390a653` (6,949,749 bytes), built from the docs commit that ends ASK-45 (its Config comment fix is in the build); server specs ran on this exact file; client and world specs on scratch copies from the same sources before a comment-only Config fix.
+SHA-256 `80fb63bad94fe2ace6e9d92262d257145c3190ae7b2cb601e975f09ccbcd5274` (6,950,037 bytes), built from a213117 (review round 1); server specs ran on this exact file; client and world specs on scratch copies before review round 1, which changed no client code and no tuning value.
