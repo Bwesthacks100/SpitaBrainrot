@@ -1086,6 +1086,68 @@ function ZoneAssetParts.build(zoneFolder, theme, halfWidth, zMid, span)
    end
   end
  end
+ -- Infinity Realm: Neon Dimension Skybox's six faces as a box around the walkway (Config.ZoneSkybox). The sides stand
+ -- just inside the fade stacks' inner ends (so the faces, not the fade, are what a runner sees), the ceiling CeilingAbove
+ -- over the wall top, the floor FloorLift over the zone floor (above the fade floor), the ends flush with the zone's
+ -- start and end and open below DoorHeight. Each face is a thin invisible part with an unlit SurfaceGui on its inward
+ -- side; the client sets the glow and fades the ceiling while the camera is above it (client/ZoneSkybox).
+ local sky = Config.ZoneSkybox
+ if sky and theme == sky.Theme then
+  local box = Instance.new("Folder")
+  box.Name = "SkyboxBox"
+  box.Parent = group
+  local inner, top = halfWidth, 0
+  local fade = group:FindFirstChild("FadeWalls")
+  for _, p in fade and fade:GetChildren() or {} do
+   if string.match(p.Name, "^FadeIn") then inner = math.min(inner, math.abs(p.Position.X) - p.Size.X / 2) end
+  end
+  for _, wall in zoneFolder:GetChildren() do
+   if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then top = math.max(top, wall.Position.Y + wall.Size.Y / 2) end
+  end
+  local floor = zoneFolder:FindFirstChild("Floor") :: BasePart
+  local hw = inner - 0.01
+  local bottomY = floor.Position.Y + floor.Size.Y / 2 + sky.FloorLift
+  local ceilY = top + sky.CeilingAbove
+  local doorY = bottomY + sky.DoorHeight
+  local zStart, zEnd, t = zMid + span / 2, zMid - span / 2, 0.05
+  local function face(name, image, size, at, inward)
+   local p = Instance.new("Part")
+   p.Name = name
+   p.Size, p.CFrame = size, CFrame.new(at)
+   p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+   p.Transparency = 1
+   p:SetAttribute("SourceModelId", sky.Source)
+   local gui = Instance.new("SurfaceGui")
+   gui.Name = "SkyFace"
+   gui.Face = inward
+   gui.LightInfluence = 0
+   gui.Brightness = sky.Glow[#sky.Glow]
+   gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+   gui.PixelsPerStud = 20
+   gui.ClipsDescendants = true
+   local img = Instance.new("ImageLabel")
+   img.Name = "Image"
+   img.BackgroundTransparency = 1
+   img.Size = UDim2.fromScale(1, 1)
+   img.Image = image
+   img.ScaleType = Enum.ScaleType.Tile
+   img.TileSize = UDim2.fromOffset(sky.TileSize * 20, sky.TileSize * 20)
+   img.Parent = gui
+   gui.Parent = p
+   p.Parent = box
+   return p
+  end
+  local h = ceilY - bottomY
+  face("SkyLf", sky.Lf, Vector3.new(t, h, span), Vector3.new(-hw - t / 2, bottomY + h / 2, zMid), Enum.NormalId.Right)
+  face("SkyRt", sky.Rt, Vector3.new(t, h, span), Vector3.new(hw + t / 2, bottomY + h / 2, zMid), Enum.NormalId.Left)
+  face("SkyUp", sky.Up, Vector3.new(hw * 2, t, span), Vector3.new(0, ceilY + t / 2, zMid), Enum.NormalId.Bottom)
+  face("SkyDn", sky.Dn, Vector3.new(hw * 2, t, span), Vector3.new(0, bottomY - t / 2, zMid), Enum.NormalId.Top)
+  -- The ends: only the band above the doorway, outside the zone by their thickness so their faces lie on its ends.
+  face("SkyBk", sky.Bk, Vector3.new(hw * 2, ceilY - doorY, t), Vector3.new(0, (doorY + ceilY) / 2, zStart + t / 2), Enum.NormalId.Front)
+  face("SkyFt", sky.Ft, Vector3.new(hw * 2, ceilY - doorY, t), Vector3.new(0, (doorY + ceilY) / 2, zEnd - t / 2), Enum.NormalId.Back)
+  box:SetAttribute("CeilingY", ceilY)
+  box:SetAttribute("HalfWidth", hw)
+ end
  -- Palms outside the walls and in front of the gate, their nearest point Inner studs from the centre, standing
  -- on the ground. A Variant keeps one tree of a multi-tree pack. A palm beside the zone stays within its length
  -- (clear of the gate and the next zone); one in front of the gate stays PalmFrontClear studs past it, off the

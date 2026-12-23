@@ -975,7 +975,7 @@ Config.ZoneDressing = {
 		Seed = 43,
 	},
 	-- The Infinity Realm zone (Transcendent, wall Dimensional Collapse), the last before the INFINITY gate: a black void
-	-- under the Neon Dimension sky (Config.ZoneSky, swapped in on the client). Black Fade Wall Big 105836608538550 is seven
+	-- inside the Neon Dimension skybox box (Config.ZoneSkybox). Black Fade Wall Big 105836608538550 is seven
 	-- stacked black slabs, opaque at one end and fading to see-through at the other (its recipe is in ZoneAssetParts).
 	-- The whole stack, scaled evenly to the chase walls' height so it keeps its depth, runs along both faces of each
 	-- side's walls from their base on the ground to their top, the opaque slab against the wall and the fade toward the
@@ -1071,32 +1071,34 @@ Config.ZoneVoid = {
 	RayColor = Color3.fromRGB(255, 220, 60),
 	RayCalm = 0.5,
 }
--- The Infinity Realm's sky, swapped in on the client (client/ZoneSky). Neon Dimension Skybox 122988610792524 (Liquse)
--- is one Sky with these six faces (read in Studio; the converter drops Sky objects, so only the ids are kept here). Roblox
--- draws one Sky per client, from Lighting, so while this player's character or camera is in the zone (its length, and
--- HalfWidth studs either side of the centre) the client puts this Sky in Lighting and the normal one aside, and puts
--- the normal one back on leaving. Leaving needs Margin studs past the zone's edge, so standing on the line never
--- flickers. A Sky has no transparency, so the cut happens at the bottom of a short dip of the screen's brightness
--- (FadeOut seconds down to FadeBrightness, FadeIn back), drawn by a local ColorCorrectionEffect; with reduced motion
--- the cut is instant. The terrain's Clouds (drawn in front of any sky) are hidden locally while the zone's sky is up.
--- Each client decides for itself: no other player's sky, and no other zone, changes.
-Config.ZoneSky = {
+-- The Infinity Realm's sky as a box (server: ZoneAssetParts; client: client/ZoneSkybox). Neon Dimension Skybox
+-- 122988610792524 (Liquse) is one Sky with these six faces (read in Studio; the converter drops Sky objects, so only the
+-- ids are kept here). The real sky is never touched: the faces are shrunk into a box around the zone's walkway instead.
+-- Left and Right line the two walls (flush with the inner end of the Black Fade Wall stacks), Up is the ceiling
+-- CeilingAbove studs over the wall top, Dn the floor FloorLift studs above the zone's floor, and Ft / Bk are the two
+-- ends (Ft ahead, at the zone's far end; Bk behind, at its start). The ends stay open: Ft and Bk show only above a
+-- DoorHeight-stud opening the full width of the walkway, as if the doorway were cut out of the face. Each face is a
+-- thin anchored part, Transparency 1, with an unlit SurfaceGui (LightInfluence 0) on its inward side, the image tiled
+-- in squares TileSize studs across so it isn't stretched. Glow[graphics] is the SurfaceGui Brightness, set on the
+-- client. Collision, touch and query are off, so players, spits and the camera pass through. While this player's
+-- camera is above the ceiling over the zone (Margin studs of slack before it counts as back inside), the client fades
+-- the ceiling out over FadeTime seconds (at once under reduced motion or graphics 1) and back in when it comes down.
+Config.ZoneSkybox = {
 	Theme = "Infinity Realm",
 	Source = "122988610792524",
-	SkyboxBk = "rbxassetid://95326668766504",
-	SkyboxDn = "rbxassetid://71338459040195",
-	SkyboxFt = "rbxassetid://100399867879564",
-	SkyboxLf = "rbxassetid://80800073451994",
-	SkyboxRt = "rbxassetid://114788781015895",
-	SkyboxUp = "rbxassetid://136071993579760",
-	StarCount = 3000,
-	CelestialBodiesShown = false,
-	HalfWidth = 60,
-	Margin = 2,
-	CheckHz = 10,
-	FadeOut = 0.25,
-	FadeIn = 0.35,
-	FadeBrightness = -0.35,
+	Up = "rbxassetid://136071993579760",
+	Dn = "rbxassetid://71338459040195",
+	Ft = "rbxassetid://100399867879564",
+	Bk = "rbxassetid://95326668766504",
+	Lf = "rbxassetid://80800073451994",
+	Rt = "rbxassetid://114788781015895",
+	CeilingAbove = 2,
+	FloorLift = 0.08,
+	DoorHeight = 12,
+	TileSize = 15,
+	Glow = { 1, 1.5, 2 },
+	Margin = 1,
+	FadeTime = 0.3,
 }
 -- Celestial Realm motion, made on the client (client/ZoneEffects). The circles (Config.ZoneDressing["Celestial
 -- Realm"]) turn about the vertical at CircleSpin degrees per second, neighbours in opposite directions.
