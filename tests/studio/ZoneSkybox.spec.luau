@@ -124,11 +124,12 @@ assert(ZoneSkybox.state().fade == 0 and ceiling.LocalTransparencyModifier == 0, 
 for _, mode in { "reduced", "graphics1" } do
 	graded.reducedCameraMotion, graded.graphics = mode == "reduced", if mode == "graphics1" then 1 else 3
 	settings.apply(graded)
+	-- Two frames: the spec may resume before ZoneSkybox's handler in the first; a smooth fade would be near 0.1 by then.
 	cam.CFrame = CFrame.lookAt(Vector3.new(0, ceilY + 25, mid + 20), Vector3.new(0, 3, mid))
-	frames(1)
+	frames(2)
 	assert(ZoneSkybox.state().fade == 1 and ceiling.LocalTransparencyModifier == 1, mode .. ": instant fade out")
 	cam.CFrame = CFrame.lookAt(Vector3.new(0, 9, mid + 12), Vector3.new(0, 3, mid))
-	frames(1)
+	frames(2)
 	assert(ZoneSkybox.state().fade == 0 and ceiling.LocalTransparencyModifier == 0, mode .. ": instant fade in")
 end
 settings.apply(old)
