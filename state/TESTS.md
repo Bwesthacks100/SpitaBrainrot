@@ -778,3 +778,12 @@ Final build `build/ASK50-Signage-20261223-round2.rbxlx` (7,517,600 bytes, SHA-25
 - Live release: uncharged release refused with no shot; charged release sent one shot at SpitTarget.
 - Not checked: listening, sign-stat lifecycle across rejoin, fallback rerun after round 1. Details: docs/ASK-50-VERIFICATION.md.
 - Follow-up (agent_reco play-test): camp sign outside the fence on brown pillars, stats left-aligned in the panel; gate totems on brown pillars. On `build/ASK50-Signage-20261224-final.rbxlx` (7,520,069 bytes, SHA-256 `3888abc8ee6d5bca3e332d3dd9e7cf3cca0eb8fe844f081f2d25142ee70dcfcd`): all eight bases clear the fence by about 1 stud with pillars Y0-8.5; walk-through between the pillars reached its goal; 13 embedded specs pass; npm test 357/0.
+
+## T-070 ASK-51 Tiered treadmill looks and sign
+Final build `build/ASK51-Treadmill-final.rbxlx` (7,534,137 bytes, SHA-256 `109981ef6df16039f6edd13e096d530e4068ba24809cd2522a8e0ad47a13e5e9`; byte-identical to the `check3` build used for the client spec, screenshots and purchase run). Managed Studio, solo Play, 1 client.
+- npm test 361/0. New checks: each look's fields and mobile budget, sign text against every tier row and the purchase gate, WorldBuilder dressing, and TrainingFx gating.
+- Live Config had GradeRate, so the build was not stale. Embedded specs: nine function specs 0 failures; TrainingStations 2,749 (adds paint, pad, sign and bolt checks for tiers 1, 6, 11, 16, 20 and 2); StationChests 1,157; ZoneAssetParts 4,085; ShopModels 55,952.
+- Client spec TrainingFx: 23 checks pass. It covers emitters, outline and light per look, graphics 1 (no particles or light) and reduced motion (no particles, light stays).
+- Live run: standing on the treadmill set Training = Treadmill and speed rose 0 -> 13. Buying with $0 gave `unaffordable`. Speed 0.5 with $1,000,000 gave `needs_training`. Speed 400 with $1e9 bought tiers 2-11 in order, then got `needs_training` at tier 12 (needs 428). The sign text and look followed every purchase.
+- Screenshots: docs/screenshots/ask-51 (tiers 1, 6, 11, 16). No errors in the session logs.
+- Not checked: a real phone or tablet frame rate, two players, save/rejoin of a bought tier (unchanged ASK-47 code), tiers 17-19 visually.

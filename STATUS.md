@@ -6,20 +6,28 @@ tier-coloured bolt, "X{n} SPEED" and "Requirement: N". Approved plan: extend the
 the model swaps on upgrade, confirmed by agent_reco), no new remotes, no economy changes. Branched from origin/main 4bf4ed2.
 
 ## Done
-- (this commit) Config.Training.Looks full visual spec + GradeRate + Sign; TrainingMath.signText; WorldBuilder paints the
-  treadmill per look, builds the look-4 pad and the TreadmillSign billboard; TrainingFx orbit wisps, Highlight (look 3),
-  PointLight (look 4), graphics/near gating; Node tests (361/0).
+- e266fad: Config.Training.Looks full visual spec, GradeRate and Sign; TrainingMath.signText; WorldBuilder paints the treadmill
+  per look, builds the look-4 pad and the TreadmillSign billboard; TrainingFx orbit wisps, Highlight (look 3), PointLight (look 4),
+  graphics and near gating; Node tests.
+- bc99dd5: tuned after the first Studio look (vivid outline, larger sparkles, sign Lift 1); TrainingStations and TrainingFx specs
+  extended for each look's paint, pad, sign and effects, graphics 1 and reduced motion.
+- Screenshots docs/screenshots/ask-51 (tiers 1, 6, 11, 16), shared with agent_reco.
+- Docs: state/DECISIONS.md (ASK-51), state/TESTS.md T-070, state/CURRENT.md, state/TASKS.md, docs/ARCHITECTURE.md.
+- Verified on build/ASK51-Treadmill-final.rbxlx (7,534,137 bytes, SHA-256 109981ef6df16039f6edd13e096d530e4068ba24809cd2522a8e0ad47a13e5e9):
+  npm test 361/0; nine function specs 0 failures; TrainingStations 2,749, StationChests 1,157, ZoneAssetParts 4,085,
+  ShopModels 55,952; TrainingFx client spec 23; live training and purchase gate. Managed Studio closed.
 
 ## Next step
-Studio: build to a fresh name, launch a managed copy, check Config.Training.Sign exists in the running place, run
-TrainingStations/TrainingFx specs (update the specs for the sign, pad and effects), playtest tiers 1/6/11/16, check the
-bolt glyph renders, screenshots, graphics 1 and reduced motion. Then docs (DECISIONS, TESTS, CURRENT), READY_FOR_REVIEW.
+Office review of the READY_FOR_REVIEW commit. After it passes: push and open "PR #17: ..." against Bwesthacks100/SpitaBrainrot main.
 
 ## Open decisions
-- Bolt is a text glyph (Config.Training.Sign.Bolt) so it can be tinted; verify it renders in Studio.
+- Real-device frame rate not measured (budget: at most 3 emitters, ~20 particles/s, 1 Highlight, 1 light per near station).
+- The bolt is the glyph "ϟ" (renders in Studio through the font fallback); swap Config.Training.Sign.Bolt if a device lacks it.
 
 ## How to test
-npm test; python3 tools/build_place.py build/<fresh>.rbxlx; managed Studio; specs; tiers via WorldBuilder.setTrainingTier.
+npm test; python3 tools/build_place.py build/<fresh>.rbxlx; launch a managed Studio copy; in Play require TrainingStationsSpec
+(server); add tests/studio/TrainingFx.spec.luau as a ModuleScript in ReplicatedStorage in edit mode, then require it from the
+client. Look at tiers with WorldBuilder.setTrainingTier(slot, "Treadmill", 1/6/11/16).
 
 ## Previous task handoff (ASK-50, inherited)
 

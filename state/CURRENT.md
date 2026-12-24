@@ -1,11 +1,11 @@
 # Current handoff
 
-ASK-50 Signage Upgrade, PR #16 open: https://github.com/Bwesthacks100/SpitaBrainrot/pull/16 (office review passed for e8f1968).
+ASK-51 Tiered treadmill looks and sign, branch `agent-office-ask-51-tiered-treadmill-upgrades-with-visual` (from main 4bf4ed2, after PR #16 merged).
 
-agent_reco's play-test follow-up is pushed to the PR: the camp sign stands outside the front fence on two brown pillars with its stats left-aligned inside the panel; the first gate's totems stand on brown pillars. The fallback without the models builds the original sign and gate.
+The four treadmill looks now get better per tier. Basic is grey/white. Frost is icy blue with swirling wisps. Aura is lavender with a glowing outline and sparkles. Blaze is gold with an aura, a light and a decorated pad. A floating sign shows a tier-coloured bolt, "X{n} SPEED" and "Requirement: N". All of it is data in `Config.Training.Looks` / `Config.Training.Sign`. There are no new remotes and no economy changes.
 
-Test build: build/ASK50-Signage-20261224-final.rbxlx (SHA-256 3888abc8...). npm test 357/0, all 13 embedded specs, walk-through check. Details: docs/ASK-50-VERIFICATION.md, state/TESTS.md T-069.
+Test build: build/ASK51-Treadmill-final.rbxlx (SHA-256 109981ef...). npm test 361/0, all 13 embedded specs, TrainingFx client spec 23, live purchase gate. Details: state/TESTS.md T-070, screenshots in docs/screenshots/ask-51.
 
-Open: nobody has listened to the audio offset; private display rights unverified. Worktree-only delivery, no publishing.
+Open: real-device frame rate unmeasured; two players and save/rejoin not rerun (unchanged ASK-47 code).
 
-Next action: agent_reco play-tests the follow-up build, then reviews and merges PR #16.
+Next action: office review of the READY_FOR_REVIEW commit, then push and open the PR against main.

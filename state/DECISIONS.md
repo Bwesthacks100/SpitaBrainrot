@@ -138,3 +138,25 @@ agent_reco approved the Phase 1 plan: cash buys tiers, pads and upgrades; the tr
 - Migration v7 -> v8 gives each save the highest tiers its stats already meet, so veterans keep their progress without paying for tiers again.
 - The tutorial's last step became "Train at your base" (any training gain completes it; the arrows point at the treadmill).
 - Spit sound level is 10 x the spit platform tier (on SpitAudio's 0-200 level scale).
+
+## 2026-12-24 — ASK-51 tiered treadmill looks and sign (supersedes the ASK-47 "Station looks" grade rule)
+
+agent_reco asked for four treadmill tiers that look better as they go up, and for a sign over each one. The approved plan extends the ASK-47 treadmill (one per base; the model is swapped on upgrade, which agent_reco confirmed). It adds no new system, no remotes and no economy changes.
+
+- Looks stay mapped to tiers 1-5, 6-10, 11-15 and 16-20. Each look in `Config.Training.Looks` now carries the full visual spec: `Frame`, `Trim`, `Material`, `IconColor`, `Emitters`, plus `Highlight` (look 3), and `Light` and `Pad` (look 4).
+  - Basic: grey/white, SmoothPlastic, no effects.
+  - Frost: icy blue Ice. Two wisp emitters orbit the footprint, using the pack's 4x4 smoke flipbook, so the wisps leave a rising spiral. Sparkles too.
+  - Aura: lavender, with a vivid purple Highlight outline and floating sparkles. The pale outline first tried did not show against the light slab.
+  - Blaze: gold Foil, with a soft glow aura, rising sparkles, one shadowless PointLight and a plum-and-gold pad under the treadmill.
+- Grade now scales particle rates by `GradeRate` = 0.6/0.7/0.8/0.9/1, replacing Grade / 5. Grade 1 of a new look must still show the look at once; 0.2x was too sparse. Grade still raises the outline, light and glow.
+- The look's paint goes on the source's lightest frame colour (Frame) and on the other frame parts (Trim). The belt and screens keep their own colours. The pad is server geometry inside the Visual, so a look change removes it.
+- Emitters, the outline and the light are client-only, like ASK-47's FX. They show only within `FxDistance` (80 studs) and only from graphics 2 up. Graphics 1 shows none of them, and reduced motion stops the particles but leaves the static outline and light.
+  - Mobile budget, checked by the Node test: at most 3 emitters a station and about 20 particles a second at full rate.
+  - One Highlight is used per look-3 station near the camera, well inside Roblox's 31-Highlight limit.
+- The look palette is shared, so the spit platform's trim and emitters follow it too. Look 3's glow trim is now lavender instead of white; look 1's blue screen and trim are unchanged.
+- The treadmill's sign is a BillboardGui `TreadmillSign`, sized in studs. It shows a bolt glyph ("ϟ", tinted with `IconColor`), "X{n} SPEED" and "Requirement: N".
+  - n is `SpeedGainPerTick` relative to tier 1 (X1 to X10.2). N is the tier's `MinSpeedRequirement`, which is the speed `TrainingLogic.buyTier` checks before selling that tier.
+  - The text comes from `TrainingMath.signText` and is rewritten on every tier change.
+  - The platform keeps its plain label.
+- The upgrade path is unchanged: cash at the station prompt or the lobby counter, gated by the trained speed. Costs, gains and requirements keep their ASK-47 values.
+- There is no lobby showcase of all four tiers. agent_reco confirmed one treadmill per base.

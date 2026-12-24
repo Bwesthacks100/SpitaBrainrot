@@ -13,7 +13,9 @@ Principle: the server owns money, run outcomes, rewards, movement validation and
 | shared/LaunchMath | Launch | Pure distance / risk / rarity / arc math, used by server and client prediction |
 | server/Bootstrap.server | Foundation | Single server entry; guarded once; starts services |
 | server/DataService | Foundation | Versioned profiles, session lock, dev namespace, read-only after failed load |
-| server/WorldBuilder | Launch / World | Lobby, alley, 12 zone segments, plaza + spit fountain, 8 bases, shops, station markers, sky |
+| server/WorldBuilder | Launch / World | Lobby, alley, 12 zone segments, plaza + spit fountain, 8 bases, shops, station markers, sky, training stations (treadmill paint, pad and sign per look) |
+| shared/TrainingMath | Progression | Pure training tiers, gains, purchase checks and the treadmill sign text |
+| client/TrainingFx | Progression | Station belt, look emitters, outline and light (near only, graphics and reduced motion), run animation, popups, HUD |
 | server/ShotLogic | Launch | Pure shot session rules (validation, tiers, cooldown) |
 | server/ShotService | Launch | Remote wiring, pad check, rate limit, impact computation |
 | client/Bootstrap.client | Foundation | Single client entry; wires controllers |
