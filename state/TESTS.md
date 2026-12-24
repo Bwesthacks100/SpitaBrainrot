@@ -751,3 +751,12 @@ Review round (Wren's findings):
 - `npm test` 345/345.
 - Final `build/SpitABrainrot.rbxlx` (SHA-256 `12353f07cfae375c4937f198acff0ef7081b55dad2b0c0978d140a231a1f2aec`, 7,432,079 bytes; supersedes 1b0ce662…): eight gameplay specs and TrainingSpec 0 failures; TrainingStationsSpec 2373; StationChestsSpec 1157; ZoneAssetPartsSpec 4085; ShopModelsSpec 55952. On a scratch copy of the same sources, WorldBoundary and WorldVisuals passed, and so did the TrainingFx client spec.
 - Docs: `docs/ASK-47-PHASE1-AUDIT.md` was written during review (treadmill inventory, current-system audit, module choice, scaling units, pacing table). It is not the original Phase 1 message.
+
+## T-068a | 2026-12-23 | ASK-47 rebirth pacing follow-up on PR #15
+
+- `npm test` passed 345/345 on Node 22.22.1. The panel regression failed before the fix because the text still said 15 min. Run 1 reached Zone 3 at 4.3 min, Zone 12 at 51.5 and rebirth at 53.7 (previously 66.7). Run 2 opened Zone 12 sooner.
+- With all pads filled, eight Epic creatures needed 8.3 min of income to meet the base goal. The three high-income scenarios needed 2 min each. In a separate training simulation with unlimited tier cash, immediate purchases, 0.99 s Super Perfect holds, cooldowns and no travel, the Zone 12 targets took 12.3, 7.1, 6.2 and 4.1 min at 0, 3, 4 and 8 rebirths respectively.
+- `python3 tools/build_place.py build/SpitABrainrot-ASK47-120s.rbxlx` produced 7,432,361 bytes, SHA-256 `2da4c75ab0840274a36cb8c9e28ffcf99bc9e94f127787eff35ca9b494fbde9a`. The original file was open in Studio.
+- Studio 0.751.0.7511598, separate local solo Play session, 1 client. Live Config read 120. All eight gameplay specs and TrainingSpec returned 0 failures. TrainingStations 2,373, StationChests 1,157, ZoneAssetParts 4,085 and ShopModels 55,952 checks passed.
+- Opened the rebirth panel via Menus. The $500,000 base goal had no duration label. For a cloned profile with a Transcendent catch at 60,000, the server preview failed at $5,859,374,999 and passed at $5,859,375,000. Sending its economy snapshot to the client showed both goals met and “2 min of your best creatures’ income”.
+- Studio logged TexturePack HTTP 429 responses, a content warning for platform texture 119498279830581, unavailable DataStore access in the unpublished place and simulated save failures in specs. No progression errors. Closed the test copy without saving. Texture appearance, a full timed playthrough, multiplayer and persistence were not retested in this round.

@@ -37,7 +37,7 @@ The approved plan:
 - 1861468: client TrainingFx (popups, HUD, belt, look/grade FX, run animation), platform hits routed from the input,
   tier panel in ShopClient (lobby shops + station prompts), rebirth warning, tutorial step "Train at your base".
 - 80c79c8: Node mirror + tests, 344/344. Platform requirements start from the starting power.
-  Pacing sim (Run 1): Z3 4.3 min, Z12 51.5 min, rebirth 66.7 min (cash goal incl. the 900 s pacing floor).
+  Pacing sim (Run 1): Z3 4.3 min, Z12 51.5 min, rebirth 66.7 min at the time (cash goal incl. the 900 s pacing floor; now 120 s, see below).
 - 1ca7f33, 23c8ca4: Studio specs (Training, TrainingStations; Economy/Progression/Chase updated), HUD moved off the guide card.
 - 9ac16ed + final commit: screenshots (docs/screenshots/ask-47), one-decimal popups, asset audit, TESTS T-068, DECISIONS, CURRENT.
 - Verified (state/TESTS.md T-068): npm test 344/344; on the final build the eight gameplay specs and TrainingSpec 0 failures,
@@ -52,17 +52,17 @@ The approved plan:
   GATE-EVIDENCE.md with the timeline and the approval messages verbatim. The income deviation (cost x3.2/tier, income x5/zone,
   about x2.5-2.8/tier) was approved by agent_reco as decision 5 before Phase 2. Docs only; no code changed.
 
-## In progress / next step
-- Office review passed. PR opened against main: https://github.com/Bwesthacks100/SpitaBrainrot/pull/15 ("PR #16" in the title;
-  GitHub numbered it #15). Next: agent_reco reviews and merges; address any PR comments on this branch.
+- 23eeb1d added the Phase 1 evidence. bd6ceca recorded [PR #15](https://github.com/Bwesthacks100/SpitaBrainrot/pull/15).
+- The PR follow-up lowers `RebirthPaceSeconds` from 900 to 120 and derives the panel text from Config.
+  Run 1 opens Zone 12 at 51.5 min and reaches rebirth at 53.7 min. All 345 Node tests and 13 embedded Studio specs passed.
+  See `state/TESTS.md` T-068a for the cash threshold, client display and retraining estimates.
 
-## Open decisions (for agent_reco)
-1. RebirthPaceSeconds (900 s) keeps the rebirth ~15 min after the Zone 12 catch (sim: Z12 51.5 min, rebirth 66.7 min).
-   Recommendation: lower it to ~120 s now that creatures reset (rebirth ~53 min).
-2. Veterans' saves get the highest tiers their stats meet for free (approved migration). Alternative: start everyone on tier 1.
-3. The platform is one model; its four "looks" are a glow trim colour. A per-look model would need new art.
-4. Prestige keeps creatures (as on main); only rebirth resets them. Resolved in review; say if prestige should reset too.
-5. Below WalkMin (20) a slow runner and the wall are both sped up (fast loss on hopeless far shots). Revert: WalkMin = 0.
+## Next step
+agent_reco reviews the pacing update on GitHub PR #15 (titled PR #16) for merge.
+
+## Decisions
+No open decisions. Through Pam, agent_reco confirmed the two-minute cash floor, free qualifying tiers for veteran saves,
+glow-trim platform colours, WalkMin 20 and the approved income scaling. Prestige keeps creatures. Rebirth resets non-exclusives.
 
 ## Play-test checklist
 - Zones 1-3 onboarding: a new player reaches Zone 3 in about 4-5 minutes by alternating treadmill, platform and short spits.
@@ -72,10 +72,10 @@ The approved plan:
 - Rejoin persistence: speed, power and both tiers come back after leaving (published place with DataStore access).
 
 ## How to test
-npm test (345); python3 tools/build_place.py; launch build/SpitABrainrot.rbxlx in a separate Studio, Play, then on the server:
+npm test (345); python3 tools/build_place.py build/SpitABrainrot-ASK47-120s.rbxlx; launch that file in a separate Studio, Play, then on the server:
 require(ServerScriptService.TrainingStationsSpec) (2373), StationChestsSpec (1157), ZoneAssetPartsSpec (4085), ShopModelsSpec (55952),
 and require(...)() for TrainingSpec and the eight gameplay specs (0 failures). Stand on your treadmill / platform behind your base.
 
 ## Verified build
-`/home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-47-spit-a-brainrot-pr-16-progression-and/build/SpitABrainrot.rbxlx`,
-SHA-256 `12353f07cfae375c4937f198acff0ef7081b55dad2b0c0978d140a231a1f2aec` (7,432,079 bytes).
+`/home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-47-spit-a-brainrot-pr-16-progression-and/build/SpitABrainrot-ASK47-120s.rbxlx`,
+SHA-256 `2da4c75ab0840274a36cb8c9e28ffcf99bc9e94f127787eff35ca9b494fbde9a` (7,432,361 bytes).

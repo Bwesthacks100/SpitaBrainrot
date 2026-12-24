@@ -274,7 +274,11 @@ local function liveGoals(): any
 end
 
 local function moneyLine(g: any): string
-	return ("%s  Have $%s / need $%s%s"):format(if g.moneyMet then "[OK]" else "[  ]", fmt(snap.money or 0), fmt(g.money), if g.floor > ProgressionMath.rebirthMoney(snap.rebirths or 0) then " (15 min of your best creatures' income)" else "")
+	local note = ""
+	if g.floor > ProgressionMath.rebirthMoney(snap.rebirths or 0) then
+		note = (" (%g min of your best creatures' income)"):format(Config.Progression.RebirthPaceSeconds / 60)
+	end
+	return ("%s  Have $%s / need $%s%s"):format(if g.moneyMet then "[OK]" else "[  ]", fmt(snap.money or 0), fmt(g.money), note)
 end
 
 local function buildRebirth()

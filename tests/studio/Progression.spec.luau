@@ -169,6 +169,11 @@ return function(): number
 	-- pacing floor: the goal is at least RebirthPaceSeconds of the income the best creatures could earn
 	local pot = ProgressionMath.potentialRate({ 1e9, 1e9, 5 }, 2, 1, 1)
 	local gf = ProgressionMath.goalState(0, 0, false, pot)
+	local target = pot * 120
+	check("two minutes of potential income and a Zone 12 catch unlock rebirth",
+		not ProgressionMath.goalState(0, target - 1, true, pot).met
+		and not ProgressionMath.goalState(0, target, false, pot).met
+		and ProgressionMath.goalState(0, target, true, pot).met)
 	check("pacing floor lifts the cash goal for high income", pot == 2e9 and gf.money == 2e9 * Config.Progression.RebirthPaceSeconds and gf.money > ProgressionMath.rebirthMoney(0) and ProgressionMath.goalState(0, 0, false, 0).money == ProgressionMath.rebirthMoney(0))
 	local pvp = ProgressionLogic.prestigePreview((function()
 		local q: any = rich()

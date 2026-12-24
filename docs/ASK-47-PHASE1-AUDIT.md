@@ -144,6 +144,7 @@ Config.Treadmill = { Source = "138368737963225", Tiers = { { Tier, CashCost, Min
 Config.SpitPlatform = { Source = "88287668295893", Tiers = { { Tier, CashCost, MinPowerRequirement, PowerGainPerHit, SuperWindow, Look, Grade }, ... x20 } }
 Config.Progression.TrainingPerRebirth = 0.25 -- training x (1 + 0.25 n)
 Config.Progression.RebirthZone = 12
+Config.Progression.RebirthPaceSeconds = 120
 Config.Data.Version = 8 -- treadmillTier, spitPlatformTier
 ```
 
@@ -203,7 +204,11 @@ Model/FX reference: Look 1-4 = `Treadmill1..4` in `assets/training/1383687379632
 | 10 Black Hole | 34.5 min | 2,131 | 954 | 12/12 | 975,000 | ×5.0 |
 | 11 Dimensional Rift | 44.3 min | 3,358 | 1,635 | 14/13 | 4,875,000 | ×5.0 |
 | 12 Infinity Realm | 51.5 min | 4,187 | 2,259 | 15/15 | 24,375,000 | ×5.0 |
-| Rebirth available | 66.7 min | | | | | |
+| Rebirth available | 53.7 min | | | | | |
+
+The cash goal is the larger of $500,000 × 6ⁿ and 120 seconds of potential income from the best creatures that fit on the pads. Cash already earned counts. There is no timer after the catch. The simulated first rebirth moves from 66.7 to 53.7 minutes, with no change to when Zone 12 opens.
+
+With unlimited cash for tiers, 0.99 s Super Perfect holds, cooldowns and no travel, `retrainSeconds` estimates 12.3 minutes of training at zero rebirths, 6.2 at four and 4.1 at eight. These estimates use the same distance and spare time targets as Run 1. They exclude the catch itself.
 
 **Scaling, with units:**
 - Cost is **×3.2 per tier**; 1.27 tiers are bought per zone on average, so about ×4.4 per zone.
@@ -214,14 +219,14 @@ The brief's target of income ×1.6–2.0 can therefore not hold per tier while z
 
 **This deviation was approved before Phase 2.** The original report's decision 5 recommended accepting it, because income ×1.6–2.0 per tier would push Run 1 past 60 minutes. agent_reco answered through Pam at 23:28:56Z: "Pacing accepted: cost x3.2 per tier, income about x2.5 per tier / x5 per zone, a ~57 min Run 1." See `docs/ask-47-phase1/GATE-EVIDENCE.md`.
 
-The per-tier figure measured here (×2.8) is higher than the Phase 1 estimate (×2.5) only because the final rows buy fewer tiers per zone (1.27 against 1.8). `Config.Income` is the same ×5 per zone, and Run 1 is 51.5 min.
+The per-tier figure measured here (×2.8) is higher than the Phase 1 estimate (×2.5) only because the final rows buy fewer tiers per zone (1.27 against 1.8). `Config.Income` is the same ×5 per zone, and Run 1 opens Zone 12 at 51.5 min.
 
-## 5. Open decisions for agent_reco (with recommendations)
+## 5. Decisions approved by agent_reco
 
 1. **Old Power/Speed shops: retire or keep?** Recommended and approved: retire them. Stats come only from training; the lobby shop counters sell treadmill and platform tiers; old levels stay readable in saves.
 2. **Rebirth reset scope.** Recommended and approved: reset cash, Power, Speed, both tiers and non-exclusive creatures. Keep the Index, base level and pads, Luck, Offline, Storage, Mutation, Assist, Income, cosmetics and chests. Advanced prestige keeps its old contract: creatures stay.
 3. **Rebirth multiplier.** Recommended and approved: 1 + 0.25n on income (existing) and on training (new).
 4. **Migration of existing saves.** Approved: keep the stats and grant the highest tiers they already meet. The alternative is tier 1 for everyone.
-5. **Rebirth pacing floor (`RebirthPaceSeconds` 900).** It puts the rebirth 15 min after the Zone 12 catch (66.7 min). Recommendation: lower it to about 120 s now that creatures reset, giving about 53 min.
-6. **Slow-runner floor (WalkMin 20).** Hopeless far shots by slow runners end quickly. Recommendation: keep it; `WalkMin = 0` reverts it.
-7. **Platform looks.** One model, so the four looks are glow-trim colours. Recommendation: commission per-look models later if wanted.
+5. **Rebirth pacing floor.** Set `RebirthPaceSeconds` to 120 on PR #15. The panel reads the duration from Config.
+6. **Slow-runner floor.** Keep `WalkMin` at 20.
+7. **Platform looks.** Keep one model with four glow-trim colours.

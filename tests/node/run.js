@@ -1682,7 +1682,8 @@ test('simulated Run 1 (ASK-47 pacing): zones 1-3 in 3-5 minutes, Zone 12 in 45-6
   assert.ok(run1.unlock[2] >= 2 * 60 && run1.unlock[2] <= 5 * 60, `Zone 3 at ${run1.unlock[2]}s`);
   assert.ok(run1.unlock[11] >= 45 * 60 && run1.unlock[11] <= 60 * 60, `Zone 12 at ${run1.unlock[11]}s`);
   for (let z = 1; z < 12; z++) assert.ok(run1.unlock[z] >= run1.unlock[z - 1], 'zones unlock in order ' + z);
-  assert.ok(Number.isFinite(run1.rebirthAt) && run1.rebirthAt >= run1.unlock[11], 'the rebirth follows the Zone 12 catch');
+  assert.ok(run1.rebirthAt > run1.unlock[11] && run1.rebirthAt <= run1.unlock[11] + 3 * 60,
+    'Run 1 reaches the cash goal within three minutes of opening Zone 12, including the catch');
   assert.ok(run2.unlock[11] < run1.unlock[11], `Run 2 reaches Zone 12 sooner (${run2.unlock[11]}s vs ${run1.unlock[11]}s)`);
   assert.ok(run1.maxJump <= 1, 'no single training gain or tier purchase skips a zone');
 });
@@ -2111,9 +2112,27 @@ test('guide animation rates are Config values', () => {
 
 console.log('Review fixes 4 (Dee): Index text, prestige contract, retained-income pacing, guide cadence');
 const slotsOf = (lvl) => M.slotCount(lvl);
-test('retained high-income profiles: the pacing floor keeps every rebirth >= 14 minutes; without it they would be seconds', () => {
+// Use the same Zone 12 target as runPacing. Estimate training alone with unlimited cash,
+// immediate tier purchases, 0.99 s Super Perfect holds and no travel between stations.
+function retrainSeconds(rebirths) {
+  const T = M.C.training, d = M.rebirthZone().lower * 1.08 + 5;
+  const p = M.newProfile(); p.progression.rebirths = rebirths; p.money = 1e300;
+  const buy = () => { while (M.buyTier(p, 'Treadmill').ok || M.buyTier(p, 'SpitPlatform').ok); };
+  let t = 0; buy();
+  while (M.distance(p.power, M.C.tiers.SuperPerfect.multiplier) < d) {
+    const hit = M.trainHit(p, 0.99, 0);
+    assert.ok(hit.tier === 'SuperPerfect' && hit.added > 0, 'a Super Perfect hit must advance toward Zone 12');
+    t += 0.99 + T.HitCooldownSeconds; buy();
+  }
+  while (M.spareSeconds(d, p.speedLevel) < M.C.risk.close) {
+    assert.ok(M.trainTick(p) > 0, 'the treadmill must advance toward the Zone 12 speed target');
+    t += T.TrainTickSeconds; buy();
+  }
+  return t;
+}
+test('retained income: the cash floor and Zone 12 retraining both constrain the simulated profiles', () => {
   const cases = [
-    ['normal: 8 Rare-tier pads kept', Array(8).fill(M.C.income.Epic), 1, 0, 0],
+    ['normal: 8 Epic pads', Array(8).fill(M.C.income.Epic), 1, 0, 0],
     ['expanded base: 64 pads of mutated Godly/Mythic', [...Array(32).fill(M.C.income.Mythic * 2), ...Array(32).fill(M.C.income.Godly * 15)], 7, 10, 3],
     ['8 Celestial Transcendents, Income 10', Array(8).fill(M.C.income.Transcendent * 50), 1, 10, 4],
     ['post-prestige: 64 Celestial Transcendents, Income 60', Array(64).fill(M.C.income.Transcendent * 50), 7, 60, 8],
@@ -2123,14 +2142,17 @@ test('retained high-income profiles: the pacing floor keeps every rebirth >= 14 
     const perm = M.permanentMultiplier(rebirths, name.startsWith('post') ? 1 : 0), um = M.incomeMultiplier(incomeLvl);
     const slots = slotsOf(baseLevel), pot = M.potentialRate(incomes, slots, um, perm);
     const actual = incomes.slice(0, slots).reduce((a, b) => a + b, 0) * um * perm; // everything placed
-    const withFloor = M.goalState(rebirths, 0, ['Transcendent'], pot).money;
+    const withFloor = M.goalState(rebirths, 0, true, pot).money;
     const curveOnly = M.rebirthMoney(rebirths);
-    const secs = withFloor / actual, secsNoFloor = curveOnly / actual;
-    table.push({ name, withFloorMin: +(secs / 60).toFixed(1), noFloorSeconds: +secsNoFloor.toFixed(2) });
-    assert.ok(secs >= 14 * 60 - 1e-6, `${name}: ${secs}s`);
+    const cashSecs = withFloor / actual, secsNoFloor = curveOnly / actual, retrain = retrainSeconds(rebirths);
+    const secs = Math.max(cashSecs, retrain);
+    table.push({ name, cashMin: +(cashSecs / 60).toFixed(1), retrainMin: +(retrain / 60).toFixed(1), rebirthMin: +(secs / 60).toFixed(1), noFloorSeconds: +secsNoFloor.toFixed(2) });
+    assert.strictEqual(withFloor, Math.max(curveOnly, Math.floor(pot * 120)), name);
+    assert.ok(secs >= 4 * 60, `${name}: ${secs}s`);
   }
-  assert.ok(table[2].noFloorSeconds < 60 && table[3].noFloorSeconds < 60, 'without the floor the endgame profiles rebirth in under a minute');
-  assert.ok(table[0].withFloorMin >= 14 && table[0].withFloorMin <= 25, 'ordinary play is not slowed much by the floor');
+  assert.ok(table[2].noFloorSeconds < 60 && table[3].noFloorSeconds < 60, 'without the floor the endgame profiles would meet the cash goal in under a minute');
+  assert.ok(table[0].rebirthMin <= 25, 'ordinary play is not slowed much by the floor');
+  assert.ok(table[0].retrainMin > table[3].retrainMin && table[3].retrainMin >= 4, 'rebirths shorten the simulated retrain but it stays minutes');
   global.__pacingTable = table;
 });
 test('the pacing floor cannot be lowered by unplacing creatures, and the client evaluates the same number', () => {
@@ -2142,7 +2164,10 @@ test('the pacing floor cannot be lowered by unplacing creatures, and the client 
   assert.strictEqual(M.goals(p).money, Math.max(M.rebirthMoney(0), Math.floor(pot * PR.RebirthPaceSeconds)));
   const c = read('src/client/ProgressionClient.luau'), lg = read('src/server/ProgressionLogic.luau');
   assert.ok(/ProgressionMath\.potentialRate\(incomes, snap\.slots or 8, EconomyMath\.incomeMultiplier\(snap\.incomeLevel or 0\), snap\.income or 1\)/.test(c) && /ProgressionMath\.potentialRate\(incomes, EconomyMath\.slotCount/.test(lg));
-  assert.ok(PR.RebirthPaceSeconds >= 600, 'configured, at least ten minutes');
+  assert.strictEqual(PR.RebirthPaceSeconds, 120, 'configured: two minutes (agent_reco, PR #15)');
+  const label = c.slice(c.indexOf('local function moneyLine'), c.indexOf('local function buildRebirth'));
+  assert.ok(label.includes('Config.Progression.RebirthPaceSeconds / 60') && !/\d+ min of your best/.test(label),
+    'the rebirth panel must show the configured minutes of potential income');
 });
 test('prestige preview: shards are listed as lost and not as kept, and the gain says what the balance becomes', () => {
   const lg = read('src/server/ProgressionLogic.luau');
