@@ -3,6 +3,7 @@
 local Debris = game:GetService("Debris")
 local SettingsApply = require(script.Parent:WaitForChild("SettingsApply"))
 
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local SpitAudio = {}
 local IDS = {
 	"rbxassetid://1370363170",
@@ -36,6 +37,8 @@ function SpitAudio.play(level: any, origin: Vector3?): Sound?
 	local sound = Instance.new("Sound")
 	sound.Name = "SpitRelease"
 	sound.SoundId = id
+	sound.Volume = Config.SpitAudio.ReleaseVolume -- raised from the default 0.5
+	sound.TimePosition = Config.SpitAudio.ReleaseOffsetSeconds -- requested earlier onset; audible alignment needs confirmation
 	sound.SoundGroup = SettingsApply.effectsGroup()
 	sound.RollOffMaxDistance = 80
 	sound.Parent = emitter

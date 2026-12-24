@@ -652,6 +652,8 @@ Config.MutationLooks = {
 Config.MutationShimmer = { LifeMin = 0.6, LifeMax = 1.2, SpeedMin = 1, SpeedMax = 3, Size = 0.35 }
 -- Fusion reveal card and mutation machine spin (client/ProgressionClient).
 Config.Reveal = { PopSeconds = 0.55, HoldSeconds = 3, CardWidth = 220, CardHeight = 240, SpinSteps = 12, SpinStep = 0.1 }
+-- Spit release sound (client/SpitAudio): gain and playback start in seconds. The 0.5 s offset is provisional until heard.
+Config.SpitAudio = { ReleaseVolume = 0.7, ReleaseOffsetSeconds = 0.5 }
 -- Supplied by agent_reco; rights and access for the eventual experience remain unverified.
 Config.BackgroundMusic = { AssetId = "rbxassetid://1837465295", Volume = 0.4 }
 -- Zone dressing from cleaned Creator Store models (src/server/ZoneAssetParts, docs/ZONE-ASSET-AUDIT.md).

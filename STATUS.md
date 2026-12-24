@@ -1,29 +1,25 @@
 # ASK-50 — Signage Upgrade
 
-## Task
-Implement the user-approved signage, training projectile and existing spit audio upgrade; deliver a unique Windows rbxlx and one PR titled Signage Upgrade after office review. Do not publish or disturb existing Studio sessions.
+Task: signage replacements, training projectile and existing release audio; one PR after office review.
 
 ## Done
-- Starting main verified against GitHub: fe30225b7e93c632b7251c0e818fa0edbc87f180, merge of PR #15.
-- Installed required gamedev router with explicit user approval; read router, roblox-studio-workflow, diagnose and self-review.
-- Read office memory and existing training/audio/sign code. No gameplay source edits yet.
-- Isolated Studio audited and closed (relaunch for next step): launch c9259624-32ee-44a1-8471-abea3e45ab58, instance:iqj-oba. Do NOT touch existing instance:pzx-58k.
-- All three assets inserted into isolated ServerStorage; zero scripts removed. Campsite model had one package link removed.
-- 6775243627: Fences, model, Dubious_20; public catalog listing, 70 Wood Parts, 49 x 7.2 x 49. Existing perimeter already uses Wood. Visual improvement not evaluated.
-- 127389812355991: PLAYER_DISPLAY, model, VitalSpacefun; private catalog metadata returns 404 but insertion and MarketplaceService product info succeed. One MeshPart, three nested Models; bounds 1.921 x 1.354 x 0.346. Renamed CampsiteDisplay in isolated Studio.
-- 133655695525445: MAIN_ENTRANCE, model, VitalSpacefun; same metadata limitation, loads successfully. One MeshPart, two nested Models; bounds 19.230 x 14.040 x 4. Renamed AlleyDisplay.
-- Rights of both private displays remain unverified. No assets exported/integrated yet.
+- 4ec4624: asset audit and scope checkpoint; base fe30225 includes merged #15.
+- Implementation: sanitized two display assets, existing live GUI paths preserved, eight raised inert campsite displays, first alley gate only; server-authorized training projectile and existing launch SFX; configurable gain and offset.
+- Fence candidate visually compared in isolated Studio; existing Wood perimeter retained.
+- 354 Node tests pass; eight Studio gameplay specs pass; new client projectile spec passes; two-client successful/rejected releases and duplicate-start checks pass; fallback and bounds checks pass.
+- Screenshots saved and shared. All isolated sessions closed; original user session untouched.
+- Full evidence and limitations: docs/ASK-50-VERIFICATION.md.
 
-## In progress / exact next step
-Inspect the two display meshes visually in isolated Studio and export sanitized geometry into this worktree. Preserve named Sign/GUI fields and first alley display live bindings. Reproduce training FX and audio symptoms before fixes per diagnose skill. TrainingGain currently only creates a popup; main SpitAudio plays at FlightController release.
+## Artifact
+build/ASK50-Signage-20261223-review.rbxlx (7,514,214 bytes).
+SHA256 3bf10079cc23b2877c405604d786cae5f05bc30620b5aba790e4f20841aa5f55.
+User selected worktree-only delivery; do not copy outside worktree.
 
-## Open decisions / gates
-- User selected worktree-only delivery when asked about the conflicting Windows destination. Do not copy outside the worktree; Windows delivery remains pending.
-- Final commit must receive office review before push/PR; earlier checkpoint push instruction conflicts with final review gate, so do not open PR prematurely.
-- No public publishing. Private display rights must be flagged; preserve fallbacks.
+## Exact next step / open decisions
+Office re-check of implementation. Audible alignment and clipping are unverified; 0.5-second playback offset needs listening confirmation and may trim useful audio. Private display rights remain unverified. Browser and Windows checks not performed. After review passes, push and open one PR titled Signage Upgrade; report actual number/link. No publishing.
 
-## Tests
-No tests run or changes verified yet. Next: npm test, build via tools/build_place.py, isolated Studio solo/two-client regression, visual clearance/readability and audio timing. Share screenshots before PR; browser verification remains pending.
+## How to test
+npm test; python3 tools/build_place.py build/<fresh-name>.rbxlx. Launch isolated Studio. Run embedded gameplay specs, and tests/studio/TrainingShot.spec.luau as a client ModuleScript. Charge/release on own base platform in two clients. Inspect all camp signs and only first alley gate.
 
 ## Previous task handoff (inherited)
 

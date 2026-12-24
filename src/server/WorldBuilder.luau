@@ -13,6 +13,28 @@ local PhysicsService = game:GetService("PhysicsService")
 
 local WorldBuilder = {}
 
+-- Keep the existing named text carrier and all live GUI bindings. Missing templates retain the original sign.
+local function dressSign(sign: BasePart, id: string, height: number, offsetY: number?)
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local library = assets and assets:FindFirstChild("Signage")
+	local template = library and library:FindFirstChild(id)
+	if not template or not template:IsA("Model") then return end
+	local visual = template:Clone()
+	visual.Name = "SignVisual"
+	local _, size = visual:GetBoundingBox()
+	if size.Y <= 0 then visual:Destroy() return end
+	visual:ScaleTo(height / size.Y)
+	local center = visual:GetBoundingBox()
+	visual:PivotTo(sign.CFrame * CFrame.new(0, offsetY or 0, 2) * center:Inverse() * visual:GetPivot())
+	for _, part in visual:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery = true, false, false, false
+		end
+	end
+	visual.Parent = sign
+	sign.Transparency = 1
+end
+
 -- Alley runs along -Z from the pad. Forward is exported so server and client agree.
 WorldBuilder.Forward = Config.World.Forward
 
@@ -294,6 +316,11 @@ function WorldBuilder.buildZones(alley: Folder)
 			scenery(cpart(f, "Post" .. sx, Vector3.new(2, 20, 2), CFrame.new(sx * (halfW + 1), 10, zStart), zone.color, Enum.Material.Neon))
 		end
 		local beam = scenery(cpart(f, "Gate", Vector3.new(W.AlleyWidth + 6, 5, 2), CFrame.new(0, 19, zStart), zone.color:Lerp(Color3.new(0, 0, 0), 0.4)))
+		if zone.index == 1 then
+			beam.Size = Vector3.new(24, 3, 16)
+			beam.CFrame += Vector3.new(0, 5, 0)
+			dressSign(beam, "133655695525445", 24, -5)
+		end
 		surfaceText(beam, Enum.NormalId.Front, ("%s  |  %s"):format(zone.theme, zone.wall), nil)
 		surfaceText(beam, Enum.NormalId.Back, ("%s  |  %s"):format(zone.theme, zone.wall), "B")
 		-- Six bounded, static props per zone, outside the chase walls and never queryable.
@@ -650,6 +677,8 @@ local function buildTraining(model: Model, slot: number, at: (number, number, nu
 		hitbox.Transparency = 1
 		if track == "SpitPlatform" then
 			local deck = cpart(station, "Deck", Vector3.new(4, 0.4, length), at(x, 1, back + TRAIN.BackGap + length / 2), Color3.new(1, 1, 1))
+			local target = scenery(cpart(station, "SpitTarget", Vector3.new(4, 4, 0.5), at(x, 5, back + TRAIN.BackGap + length + 5), Color3.fromRGB(255, 180, 70)))
+			target.Shape = Enum.PartType.Block
 			deck.Transparency = 1
 			deck.CanQuery, deck.CanTouch, deck.CastShadow = false, false, false
 		end
@@ -783,7 +812,9 @@ function WorldBuilder.buildBase(bases: Folder, slot: number)
 	for _, sx in { -1, 1 } do
 		cpart(model, "SignPost" .. sx, Vector3.new(1, 12, 1), at(sx * 13, 6, signZ), Color3.fromRGB(70, 60, 80))
 	end
-	local sign = cpart(model, "Sign", Vector3.new(26, 8, 1), at(0, 14, signZ), Color3.fromRGB(35, 35, 60))
+	local sign = cpart(model, "Sign", Vector3.new(26, 8, 1), at(0, 18, signZ), Color3.fromRGB(35, 35, 60))
+	sign.CanCollide, sign.CanTouch, sign.CanQuery = false, false, false
+	dressSign(sign, "127389812355991", 20)
 	sign:SetAttribute("Slot", slot)
 	surfaceText(sign, Enum.NormalId.Front, ("BASE %d"):format(slot), "Title", Color3.fromRGB(255, 220, 90)).Size = UDim2.fromScale(0.6, 0.45)
 	surfaceText(sign, Enum.NormalId.Front, "Open base", "Owner", Color3.new(1, 1, 1))

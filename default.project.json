@@ -11,7 +11,8 @@
         "ZoneModels": { "$path": "assets/zone-models" },
         "ShopModels": { "$path": "assets/shop-models" },
         "StationChests": { "$path": "assets/station-chests" },
-        "Training": { "$path": "assets/training" }
+        "Training": { "$path": "assets/training" },
+        "Signage": { "$path": "assets/signage" }
       }
     },
     "MaterialService": {

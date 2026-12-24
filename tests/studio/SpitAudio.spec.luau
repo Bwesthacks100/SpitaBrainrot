@@ -18,6 +18,7 @@ changed.effects = 0
 settings.apply(changed)
 local s = audio.play(26, Vector3.new(0, 4, 0))
 assert(s and s.SoundId == "rbxassetid://80823876684258" and s.SoundGroup == settings.effectsGroup())
+assert(s.Volume == 0.7, "raised release gain")
 assert(s.SoundGroup.Volume == 0)
 changed.effects = 0.7
 settings.apply(changed)

@@ -191,6 +191,16 @@ local function handle(player: Player, action: any, a: any)
 			hooks.stats(player)
 			TrainingService.sync(player)
 		end
+		local root = rootOf(player)
+		local station = WorldBuilder.trainingStation(slotOf[player], "SpitPlatform")
+		local target = station and station:FindFirstChild("SpitTarget")
+		if root and target and target:IsA("BasePart") then
+			Remotes.get("TrainingShot"):FireAllClients({
+				origin = root.Position + Vector3.new(0, 1.5, 0), impact = target.Position,
+				powerLevel = math.clamp((profile.spitPlatformTier or 1) * 10, 0, 200),
+				duration = 0.4,
+			})
+		end
 		Remotes.get("TrainingGain"):FireClient(player, "SpitPlatform", r.added, r.total, r.tier)
 		return reply(player, action, true, nil, r)
 	elseif action == "buy" then

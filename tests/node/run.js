@@ -3134,5 +3134,26 @@ test('pacing table (ASK-47 Run 1)', () => {
   assert.ok(r.rows.length === 11);
 });
 
+test('ASK-50 signage templates are inert and both build mappings include them', () => {
+  for (const id of ['127389812355991', '133655695525445']) {
+    const xml = read(`assets/signage/${id}.rbxmx`);
+    assert.ok(!/class="(?:Script|LocalScript|ModuleScript|PackageLink)"/.test(xml));
+    assert.ok(xml.includes('MeshPart'));
+  }
+  assert.ok(read('tools/build_place.py').includes("model_items('signage')"));
+  assert.ok(mapped.some(m => m.p === 'assets/signage'));
+});
+test('ASK-50 training shot is broadcast only after successful server grading', () => {
+  const source = read('src/server/TrainingService.luau');
+  const release = source.slice(source.indexOf('elseif action == "hitRelease"'), source.indexOf('elseif action == "buy"'));
+  assert.ok(release.indexOf('if not r.ok') < release.indexOf('"TrainingShot"'));
+  assert.strictEqual((release.match(/TrainingShot/g) || []).length, 1);
+  assert.ok(release.includes('FireAllClients'));
+  const client = read('src/client/TrainingFx.luau');
+  assert.strictEqual((client.match(/SpitAudio.play/g) || []).length, 1);
+  assert.ok(client.includes('connection:Disconnect()'));
+  assert.ok(client.includes('TrainingImpact'));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
