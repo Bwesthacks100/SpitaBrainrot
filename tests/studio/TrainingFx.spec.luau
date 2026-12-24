@@ -102,6 +102,37 @@ check(on == 0 and lit, "reduced motion: particles stop, the light stays")
 ClientState.graphics, ClientState.reducedMotion = graphics0, reduced0
 cam.CameraType, cam.CFrame = camType, camCf
 
+-- Review (ASK-51): the spit platform keeps its ASK-47 looks: glow colour, emitter count, Grade / 5 rate and no spin.
+local plat = (st.Parent :: Instance):FindFirstChild("SpitPlatform") :: Model
+local pGrade0, pLook0 = plat:GetAttribute("Grade"), plat:GetAttribute("Look")
+for look = 1, 4 do
+	local spec = Config.Training.PlatformLooks[look]
+	plat:SetAttribute("Grade", 2)
+	plat:SetAttribute("Look", look)
+	plat:SetAttribute("Grade", 1)
+	task.wait(0.2)
+	local glow = plat:FindFirstChild("TrainingGlow") :: BasePart
+	local want = Color3.new(0.12, 0.12, 0.16):Lerp(spec.Glow, 0.52)
+	check(glow ~= nil and math.abs(glow.Color.R - want.R) + math.abs(glow.Color.G - want.G) + math.abs(glow.Color.B - want.B) < 0.02, "platform glow keeps its ASK-47 colour at look " .. look)
+	local emitters = {}
+	for _, d in plat:GetDescendants() do
+		if d:IsA("ParticleEmitter") then
+			table.insert(emitters, d)
+		end
+	end
+	check(#emitters == #spec.Emitters, "platform keeps its ASK-47 emitters at look " .. look)
+	for _, e in emitters do
+		check(e.RotSpeed.Max == 0 and e.LockedToPart, "platform particles neither spin nor orbit at look " .. look)
+	end
+	if spec.Emitters[1] then
+		local first = (plat:FindFirstChild("TrainingFx1") :: BasePart):FindFirstChildOfClass("ParticleEmitter") :: ParticleEmitter
+		check(math.abs(first.Rate - spec.Emitters[1].Rates[ClientState.graphics] * 0.2) < 1e-6, "platform grade 1 rate is Grade / 5 at look " .. look)
+	end
+	check(plat:FindFirstChild("TrainingHighlight") == nil and plat:FindFirstChild("TrainingLight") == nil, "no treadmill outline or light on the platform")
+end
+plat:SetAttribute("Look", pLook0)
+plat:SetAttribute("Grade", pGrade0)
+
 st:SetAttribute("Grade", grade0)
 st:SetAttribute("Look", look0)
 task.wait(0.2)

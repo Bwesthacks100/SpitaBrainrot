@@ -519,13 +519,13 @@ Config.Training = {
 	BeltTexture = "rbxassetid://4733841640", -- the source's belt beam
 	BeltSpeed = 2, -- texture scroll; look 4 runs at twice this
 	-- The four looks (ASK-51): basic grey/white, icy blue with swirling wisps, lavender with a glowing outline and
-	-- floating sparkles, gold with a shine aura, a light and a decorated pad. Glow tints the platform's glow trim and
-	-- the treadmill's screen. Frame / Trim / Material repaint the treadmill (Frame on its lightest parts: posts and
-	-- crossbar; Trim on the rails, base and console). IconColor colours the bolt on the treadmill's sign. Emitters are
-	-- rebuilt on the client for both stations, at graphics 1/2/3 (graphics 1 shows none) times GradeRate[Grade];
-	-- Orbit emitters ride points circling the footprint, so their wisps leave a rising spiral. Highlight (look 3),
-	-- Light (look 4) and Pad (look 4) are the treadmill's. Mobile budget: at most 3 emitters, 1 Highlight and 1 light
-	-- per station, about 20 particles a second at full rate, and only within FxDistance.
+	-- floating sparkles, gold with a shine aura, a light and a decorated pad. These are the treadmill's only; the spit
+	-- platform keeps its ASK-47 look in PlatformLooks below. Glow tints the treadmill's screen. Frame / Trim / Material
+	-- repaint the treadmill (Frame on its lightest parts: posts and crossbar; Trim on the rails, base and console).
+	-- IconColor colours the bolt on the treadmill's sign. Emitters are rebuilt on the client at graphics 1/2/3
+	-- (graphics 1 shows none) times GradeRate[Grade]; Orbit emitters ride points circling the footprint, so their
+	-- wisps leave a rising spiral. Highlight (look 3), Light (look 4) and Pad (look 4). Mobile budget: at most
+	-- 3 emitters, 1 Highlight and 1 light per station, about 20 particles a second at full rate, only within FxDistance.
 	GradeRate = { 0.6, 0.7, 0.8, 0.9, 1 },
 	Looks = {
 		{
@@ -582,6 +582,35 @@ Config.Training = {
 	-- SpeedGainPerTick relative to tier 1) and "Requirement: N" (the tier's MinSpeedRequirement, the gate TrainingLogic
 	-- checks before selling it). The size is in studs, so it shrinks with distance like the rest of the station.
 	Sign = { Width = 8, Height = 3.4, Lift = 1, MaxDistance = 60, Bolt = "ϟ" },
+	-- The spit platform's looks, unchanged from ASK-47: Glow tints its glow trim, and the source emitters (look 1 has
+	-- none) run at graphics 1/2/3 times PlatformGradeRate[Grade] (Grade / 5).
+	PlatformGradeRate = { 0.2, 0.4, 0.6, 0.8, 1 },
+	PlatformLooks = {
+		{ Name = "Basic", Glow = Color3.fromRGB(85, 132, 219), Emitters = {} },
+		{
+			Name = "Frost",
+			Glow = Color3.fromRGB(146, 240, 255),
+			Emitters = {
+				{ Texture = "rbxassetid://16664715772", Rates = { 0, 10, 20 }, Life = { 1, 1 }, Speed = { 0, 0 }, Size = 0.9, Color = Color3.fromRGB(146, 240, 255), LightEmission = 0.3 },
+			},
+		},
+		{
+			Name = "Aura",
+			Glow = Color3.fromRGB(255, 255, 255),
+			Emitters = {
+				{ Texture = "rbxassetid://1851669703", Rates = { 0, 2, 4 }, Life = { 1, 1 }, Speed = { 0, 0 }, Size = 2, Color = Color3.fromRGB(255, 255, 255), LightEmission = 1 },
+				{ Texture = "rbxassetid://1075864321", Rates = { 0, 1, 2 }, Life = { 1, 1 }, Speed = { 0, 0 }, Size = 4.5, Color = Color3.fromRGB(255, 255, 255), LightEmission = 1 },
+			},
+		},
+		{
+			Name = "Blaze",
+			Glow = Color3.fromRGB(255, 193, 49),
+			Emitters = {
+				{ Texture = "rbxassetid://1075864321", Rates = { 0, 3, 6 }, Life = { 1, 1 }, Speed = { 0, 0 }, Size = 3, Color = Color3.fromRGB(255, 255, 255), LightEmission = 1 },
+				{ Texture = "rbxassetid://10598374841", Rates = { 0, 4, 8 }, Life = { 1, 2 }, Speed = { 2.5, 2.5 }, Size = 0.75, Color = Color3.fromRGB(255, 193, 49), LightEmission = 1 },
+			},
+		},
+	},
 }
 
 Config.Treadmill = {

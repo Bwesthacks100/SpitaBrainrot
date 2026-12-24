@@ -3118,7 +3118,7 @@ test('stations: one treadmill and one platform per base behind the back fence, i
 test('training effects: belt, glow and emitters per look and grade, nearby only, calm under reduced motion; run animation from the server attribute', () => {
   const c = read('src/client/TrainingFx.luau');
   assert.ok(/if ClientState\.reducedMotion then\s*return/.test(c), 'the belt stops under reduced motion');
-  assert.ok(/local close = near\(st\.model\)\s+local on = close and not ClientState\.reducedMotion/.test(c) && /\(entry\.rates\[g\] or 0\) \* \(T\.GradeRate\[st\.grade\] or 1\)/.test(c), 'emitters by graphics and grade, off with reduced motion');
+  assert.ok(/local close = near\(st\.model\)\s+local on = close and not ClientState\.reducedMotion/.test(c) && /\(entry\.rates\[g\] or 0\) \* \(st\.gradeRate\[st\.grade\] or 1\)/.test(c), 'emitters by graphics and grade, off with reduced motion');
   assert.ok(/if ClientState\.reducedMotion then\s*-- Calm/.test(c), 'popups do not bounce under reduced motion');
   assert.ok(/GetAttribute\("Training"\) == "Treadmill"/.test(c) && /T\.RunAnimation/.test(c) && /Enum\.AnimationPriority\.Action/.test(c));
   assert.ok(/task\.spawn\(TrainingFx\.start\)/.test(read('src/client/Bootstrap.client.luau')));
@@ -3151,6 +3151,30 @@ test('four treadmill looks: each has its colours, material, icon colour and emit
   assert.ok(/Orbit = \{ Points = \d, Speed = [\d.]+, Margin = [\d.]+ \}/.test(looks[1]) && /Flipbook = true/.test(looks[1]), 'frost wisps swirl');
   assert.ok(/Material = Enum\.Material\.Ice/.test(looks[1]) && /Material = Enum\.Material\.Foil/.test(looks[3]));
   assert.ok(/\n\tGradeRate = \{ 0\.6, 0\.7, 0\.8, 0\.9, 1 \},/.test(t), 'five grade rates');
+});
+test('ASK-51 changes the treadmill only: the spit platform keeps its ASK-47 glow colours, emitters and Grade / 5 rates (review)', () => {
+  const cfg = read('src/shared/Config.luau'), t = cfg.slice(cfg.indexOf('Config.Training = {'), cfg.indexOf('Config.Treadmill = {'));
+  const pl = t.slice(t.indexOf('\tPlatformLooks = {'));
+  assert.ok(/\n\tPlatformGradeRate = \{ 0\.2, 0\.4, 0\.6, 0\.8, 1 \},/.test(t), 'Grade / 5');
+  const ask47 = [
+    '{ Name = "Basic", Glow = Color3.fromRGB(85, 132, 219), Emitters = {} },',
+    'Glow = Color3.fromRGB(146, 240, 255),',
+    '{ Texture = "rbxassetid://16664715772", Rates = { 0, 10, 20 }, Life = { 1, 1 }, Speed = { 0, 0 }, Size = 0.9, Color = Color3.fromRGB(146, 240, 255), LightEmission = 0.3 },',
+    'Glow = Color3.fromRGB(255, 255, 255),',
+    '{ Texture = "rbxassetid://1851669703", Rates = { 0, 2, 4 }, Life = { 1, 1 }, Speed = { 0, 0 }, Size = 2, Color = Color3.fromRGB(255, 255, 255), LightEmission = 1 },',
+    '{ Texture = "rbxassetid://1075864321", Rates = { 0, 1, 2 }, Life = { 1, 1 }, Speed = { 0, 0 }, Size = 4.5, Color = Color3.fromRGB(255, 255, 255), LightEmission = 1 },',
+    'Glow = Color3.fromRGB(255, 193, 49),',
+    '{ Texture = "rbxassetid://1075864321", Rates = { 0, 3, 6 }, Life = { 1, 1 }, Speed = { 0, 0 }, Size = 3, Color = Color3.fromRGB(255, 255, 255), LightEmission = 1 },',
+    '{ Texture = "rbxassetid://10598374841", Rates = { 0, 4, 8 }, Life = { 1, 2 }, Speed = { 2.5, 2.5 }, Size = 0.75, Color = Color3.fromRGB(255, 193, 49), LightEmission = 1 },'];
+  let at = 0;
+  for (const line of ask47) { const i = pl.indexOf(line, at); assert.ok(i >= 0, 'platform keeps ' + line); at = i + line.length; }
+  assert.strictEqual((pl.match(/\{ Texture = /g) || []).length, 5, 'no extra platform emitters');
+  assert.ok(!/Orbit|Highlight|Light = \{|Pad = \{/.test(pl), 'no treadmill-only effects on the platform');
+  const c = read('src/client/TrainingFx.luau');
+  assert.ok(/local looks = if platform then T\.PlatformLooks else T\.Looks/.test(c) && /lookOf\(st\.look, not treadmill\)/.test(c));
+  assert.ok(/st\.gradeRate = if treadmill then T\.GradeRate else T\.PlatformGradeRate/.test(c));
+  assert.ok(/emitter\(spec, holder, treadmill\)/.test(c) && /if spin then\s+e\.Rotation/.test(c), 'platform particles do not spin, as before');
+  assert.ok(/refreshStation\(st\) -- on at once after a redress/.test(c), 'effects switch on with the redress (review)');
 });
 test('treadmill sign text: X{gain relative to tier 1} SPEED and the purchase requirement, for every tier', () => {
   assert.deepStrictEqual(M.signText(1), ['X1 SPEED', 'Requirement: 0']);

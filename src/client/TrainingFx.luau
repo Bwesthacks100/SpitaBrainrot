@@ -2,8 +2,8 @@
 -- Training feedback (ASK-47), all local and display only; the server decides every gain.
 --  * Stations: the treadmill belt scrolls (the source's belt image as a top-face texture), the console screens and
 --    the platform's glow trim take the tier's Look colour, brighter with its Grade, and the Look's emitters
---    (Config.Training.Looks) are built at rates per graphics level times GradeRate[Grade]; orbit emitters circle the
---    footprint. The treadmill also gets the look's Highlight outline (look 3) and light (look 4). Only stations within
+--    (Config.Training.Looks for the treadmill, PlatformLooks for the platform) are built at rates per graphics level
+--    times the track's grade rate; orbit emitters circle the footprint. The treadmill also gets the look's Highlight outline (look 3) and light (look 4). Only stations within
 --    FxDistance of the camera move, emit, outline or light; graphics 1 shows none of these, and reduced motion stops
 --    the belt and the particles.
 --  * The player: the pack's run animation while the server says you stand on your treadmill (attribute "Training"),
@@ -71,11 +71,39 @@ end
 
 type Entry = { emitter: ParticleEmitter, rates: { number } }
 type Orbit = { attachment: Attachment, phase: number, speed: number, rx: number, rz: number }
-type Station = { model: Model, belt: Texture?, holders: { BasePart }, emitters: { Entry }, orbits: { Orbit }, highlight: Highlight?, light: PointLight?, grade: number, look: number }
+type Station = { model: Model, belt: Texture?, holders: { BasePart }, emitters: { Entry }, orbits: { Orbit }, highlight: Highlight?, light: PointLight?, gradeRate: { number }, grade: number, look: number }
 local stations: { [Model]: Station } = {}
 
-local function lookOf(n: number): any
-	return T.Looks[math.clamp(n, 1, #T.Looks)]
+-- The treadmill's looks (ASK-51) or the spit platform's unchanged ASK-47 looks.
+local function lookOf(n: number, platform: boolean): any
+	local looks = if platform then T.PlatformLooks else T.Looks
+	return looks[math.clamp(n, 1, #looks)]
+end
+
+local function near(model: Model): boolean
+	local cam = workspace.CurrentCamera
+	local hb = model:FindFirstChild("Hitbox") :: BasePart?
+	return cam ~= nil and hb ~= nil and (cam.CFrame.Position - hb.Position).Magnitude <= T.FxDistance
+end
+
+-- Graphics 1 shows no particles, outline or light; reduced motion stops the particles (the outline and light stay).
+local function refreshStation(st: Station)
+	local g = ClientState.graphics
+	local close = near(st.model)
+	local on = close and not ClientState.reducedMotion
+	for _, entry in st.emitters do
+		entry.emitter.Rate = (entry.rates[g] or 0) * (st.gradeRate[st.grade] or 1)
+		entry.emitter.Enabled = on and entry.emitter.Rate > 0
+		if not entry.emitter.Enabled then
+			entry.emitter:Clear()
+		end
+	end
+	if st.highlight then
+		st.highlight.Enabled = close and g >= 2
+	end
+	if st.light then
+		st.light.Enabled = close and g >= 2
+	end
 end
 
 local function clearFx(st: Station)
@@ -105,7 +133,7 @@ local function clearFx(st: Station)
 	st.belt = nil
 end
 
-local function emitter(spec: any, parent: Instance): ParticleEmitter
+local function emitter(spec: any, parent: Instance, spin: boolean): ParticleEmitter
 	local e = Instance.new("ParticleEmitter")
 	e.Texture = spec.Texture
 	e.Shape = Enum.ParticleEmitterShape.Box
@@ -116,8 +144,10 @@ local function emitter(spec: any, parent: Instance): ParticleEmitter
 	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.2), NumberSequenceKeypoint.new(1, 1) })
 	e.Color = ColorSequence.new(spec.Color)
 	e.LightEmission = spec.LightEmission
-	e.Rotation = NumberRange.new(0, 360)
-	e.RotSpeed = NumberRange.new(-40, 40)
+	if spin then
+		e.Rotation = NumberRange.new(0, 360)
+		e.RotSpeed = NumberRange.new(-40, 40)
+	end
 	if spec.Flipbook then
 		e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
 		e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
@@ -152,10 +182,12 @@ local function dress(st: Station)
 	end
 	st.look = (model:GetAttribute("Look") :: number?) or 1
 	st.grade = (model:GetAttribute("Grade") :: number?) or 1
-	local look = lookOf(st.look)
+	local treadmill = model:GetAttribute("Track") == "Treadmill"
+	local look = lookOf(st.look, not treadmill)
+	st.gradeRate = if treadmill then T.GradeRate else T.PlatformGradeRate
 	local glowColour = Color3.new(0.12, 0.12, 0.16):Lerp(look.Glow, 0.4 + 0.12 * st.grade)
 	local floor = hitbox.CFrame * CFrame.new(0, -hitbox.Size.Y / 2 + 0.3, 0)
-	if model:GetAttribute("Track") == "Treadmill" then
+	if treadmill then
 		local belt = visual:FindFirstChild("Conveyor") :: BasePart?
 		if belt then
 			local tex = Instance.new("Texture")
@@ -217,23 +249,24 @@ local function dress(st: Station)
 			for k = 1, spec.Orbit.Points do
 				local a = Instance.new("Attachment")
 				a.Parent = holder
-				table.insert(st.emitters, { emitter = emitter(spec, a), rates = spec.Rates })
+				table.insert(st.emitters, { emitter = emitter(spec, a, treadmill), rates = spec.Rates })
 				table.insert(st.orbits, {
 					attachment = a, phase = 2 * math.pi * (k - 1) / spec.Orbit.Points, speed = spec.Orbit.Speed,
 					rx = hitbox.Size.X / 2 + spec.Orbit.Margin, rz = hitbox.Size.Z / 2 + spec.Orbit.Margin,
 				})
 			end
 		else
-			table.insert(st.emitters, { emitter = emitter(spec, holder), rates = spec.Rates })
+			table.insert(st.emitters, { emitter = emitter(spec, holder, treadmill), rates = spec.Rates })
 		end
 	end
+	refreshStation(st) -- on at once after a redress, not at the next refresh tick
 end
 
 local function add(model: Instance)
 	if not (model:IsA("Model") and model:GetAttribute("Track")) or stations[model] then
 		return
 	end
-	local st: Station = { model = model, belt = nil, holders = {}, emitters = {}, orbits = {}, highlight = nil, light = nil, grade = 1, look = 1 }
+	local st: Station = { model = model, belt = nil, holders = {}, emitters = {}, orbits = {}, highlight = nil, light = nil, gradeRate = T.GradeRate, grade = 1, look = 1 }
 	stations[model] = st
 	model:WaitForChild("Hitbox", 10)
 	dress(st)
@@ -248,31 +281,9 @@ local function add(model: Instance)
 	end)
 end
 
-local function near(model: Model): boolean
-	local cam = workspace.CurrentCamera
-	local hb = model:FindFirstChild("Hitbox") :: BasePart?
-	return cam ~= nil and hb ~= nil and (cam.CFrame.Position - hb.Position).Magnitude <= T.FxDistance
-end
-
--- Graphics 1 shows no particles, outline or light; reduced motion stops the particles (the outline and light stay).
 local function refreshEmitters()
-	local g = ClientState.graphics
 	for _, st in stations do
-		local close = near(st.model)
-		local on = close and not ClientState.reducedMotion
-		for _, entry in st.emitters do
-			entry.emitter.Rate = (entry.rates[g] or 0) * (T.GradeRate[st.grade] or 1)
-			entry.emitter.Enabled = on and entry.emitter.Rate > 0
-			if not entry.emitter.Enabled then
-				entry.emitter:Clear()
-			end
-		end
-		if st.highlight then
-			st.highlight.Enabled = close and g >= 2
-		end
-		if st.light then
-			st.light.Enabled = close and g >= 2
-		end
+		refreshStation(st)
 	end
 end
 
