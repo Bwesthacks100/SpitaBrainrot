@@ -90,7 +90,7 @@ Config.Flight = {
 
 Config.World = {
 	AlleyLength = 1200,
-	AlleyWidth = 24,
+	AlleyWidth = 32, -- the chase hallway's inner width (ASK-52: was 24); the walls, floors, chase wall, effects and dressing follow it
 	MarkerEvery = 25,
 	PadPosition = Vector3.new(0, 1, 0),
 	SafeLineZ = 12, -- the visible safe line (lobby side of the pad): the one finish line for runner and wall
@@ -105,6 +105,10 @@ Config.World = {
 	BaseRingOffsetDegrees = 22.5,
 	Forward = Vector3.new(0, 0, -1), -- alley direction away from home (server and client agree)
 }
+-- Half the hallway's width. Effect and dressing widths across the alley are written as a share of it or an offset from
+-- it (the wall's inner face is at HALF, its outer face at HALF + 2), so World.AlleyWidth alone resizes them (ASK-52).
+-- Keep these expressions to plain arithmetic without commas: tests/node/mirror.js evaluates them.
+local HALF = Config.World.AlleyWidth / 2
 
 -- Shop workers (Creator Store rigs behind each counter) pace locally on each client; see ShopIdleMath.
 Config.ShopWorker = {
@@ -290,7 +294,7 @@ Config.Chase = {
 	RevealSeconds = 2.5,
 	CinematicSeconds = 1.2, -- client camera move to the impact point (inside RevealSeconds)
 	WallSpawnOffset = 0, -- extra studs behind the balance lead (LaunchMath.lead); 0 keeps balance.md exact
-	WallWidth = 24, -- equals World.AlleyWidth
+	WallWidth = Config.World.AlleyWidth, -- spans the hallway
 	WallHeight = 30,
 	WallThickness = 4,
 	TieEpsilon = 0.0167, -- one frame at 60 Hz; a tie goes to the runner
@@ -736,12 +740,13 @@ Config.Signage = {
 	SignCampOutset = 9, -- studs the dressed sign stands outside the camp's entrance edge, clear of the front fence
 	SignCampLegShare = 0.36, -- leg centres at +-share x model width (measured on the mesh)
 	SignCampPillarSize = 3.5,
-	SignGateSize = Vector3.new(24, 3, 16),
-	SignGateRaise = 5,
-	SignGateHeight = 24,
-	SignGateDrop = -5,
+	-- The gate sign scales with the alley (ASK-52): its totems stand on the walls' inner faces (+-HALF), as they did at 24 wide.
+	SignGateSize = Vector3.new(HALF * 2, HALF / 4, HALF * 4 / 3),
+	SignGateRaise = HALF * 5 / 12,
+	SignGateHeight = HALF * 2,
+	SignGateDrop = -HALF * 5 / 12,
 	SignGateLegShare = 0.365, -- totem centres at +-share x model width (measured on the mesh)
-	SignGatePillarSize = 5,
+	SignGatePillarSize = HALF * 5 / 12,
 	SignPillarColor = Color3.fromRGB(105, 64, 38), -- brown pillars from each leg down into the ground
 	SignFrontOffset = 2,
 }
@@ -787,19 +792,19 @@ Config.ZoneDressing = {
 		-- than down the middle); its dirt side images are dropped.
 		GrassFloorModel = "90969435372168",
 		GrassFloorPart = "Baseplate",
-		GrassFloorTile = 24,
+		GrassFloorTile = Config.World.AlleyWidth,
 		-- Two Tiki Idols at the front, one against each wall, facing the walkway: TikiHeight tall, the face's
 		-- front TikiInner studs from the centre, centred TikiAt studs past the gate.
 		TikiModel = "134817609305868",
 		TikiHeight = 6,
-		TikiInner = 8.2,
+		TikiInner = HALF - 3.8,
 		TikiAt = 6,
 		-- Tiki Torches lining both walls behind the idols: TorchCount per side from TorchFrom to TorchTo studs
 		-- past the gate, TorchHeight tall, inner edge TorchInner studs from the centre. Their flames are
 		-- Config.ZoneTorchFire (client); the source's emitters, light and sound are dropped by the cleaner.
 		TorchModel = "660798597",
 		TorchHeight = 7,
-		TorchInner = 8.6,
+		TorchInner = HALF - 3.4,
 		TorchFrom = 13,
 		TorchTo = 95,
 		TorchCount = 9,
@@ -809,22 +814,22 @@ Config.ZoneDressing = {
 		-- Variant names one tree of a multi-tree pack. Big Palm Tree 94670173895645 (4 per side) with
 		-- Realistic Palm Trees 99808919561383 mixed in.
 		Palms = {
-			{ Id = "94670173895645", Height = 54, Side = -1, Inner = 13, At = 16, Yaw = 0 },
-			{ Id = "94670173895645", Height = 62, Side = -1, Inner = 13, At = 39, Yaw = 140 },
-			{ Id = "94670173895645", Height = 56, Side = -1, Inner = 13, At = 62, Yaw = 250 },
-			{ Id = "94670173895645", Height = 60, Side = -1, Inner = 13, At = 84, Yaw = 70 },
-			{ Id = "94670173895645", Height = 60, Side = 1, Inner = 13, At = 16, Yaw = 200 },
-			{ Id = "94670173895645", Height = 54, Side = 1, Inner = 13, At = 39, Yaw = 310 },
-			{ Id = "94670173895645", Height = 62, Side = 1, Inner = 13, At = 62, Yaw = 30 },
-			{ Id = "94670173895645", Height = 56, Side = 1, Inner = 13, At = 84, Yaw = 110 },
-			{ Id = "99808919561383", Variant = "Palm tree 7", Height = 34, Side = -1, Inner = 22, At = 28, Yaw = 90 },
-			{ Id = "99808919561383", Variant = "Trimmed Palm Tree 8", Height = 30, Side = -1, Inner = 22, At = 73, Yaw = 200 },
-			{ Id = "99808919561383", Variant = "Trimmed Palm Tree 8", Height = 30, Side = 1, Inner = 22, At = 28, Yaw = 20 },
-			{ Id = "99808919561383", Variant = "Palm tree 3", Height = 38, Side = 1, Inner = 22, At = 73, Yaw = 300 },
+			{ Id = "94670173895645", Height = 54, Side = -1, Inner = HALF + 1, At = 16, Yaw = 0 },
+			{ Id = "94670173895645", Height = 62, Side = -1, Inner = HALF + 1, At = 39, Yaw = 140 },
+			{ Id = "94670173895645", Height = 56, Side = -1, Inner = HALF + 1, At = 62, Yaw = 250 },
+			{ Id = "94670173895645", Height = 60, Side = -1, Inner = HALF + 1, At = 84, Yaw = 70 },
+			{ Id = "94670173895645", Height = 60, Side = 1, Inner = HALF + 1, At = 16, Yaw = 200 },
+			{ Id = "94670173895645", Height = 54, Side = 1, Inner = HALF + 1, At = 39, Yaw = 310 },
+			{ Id = "94670173895645", Height = 62, Side = 1, Inner = HALF + 1, At = 62, Yaw = 30 },
+			{ Id = "94670173895645", Height = 56, Side = 1, Inner = HALF + 1, At = 84, Yaw = 110 },
+			{ Id = "99808919561383", Variant = "Palm tree 7", Height = 34, Side = -1, Inner = HALF + 10, At = 28, Yaw = 90 },
+			{ Id = "99808919561383", Variant = "Trimmed Palm Tree 8", Height = 30, Side = -1, Inner = HALF + 10, At = 73, Yaw = 200 },
+			{ Id = "99808919561383", Variant = "Trimmed Palm Tree 8", Height = 30, Side = 1, Inner = HALF + 10, At = 28, Yaw = 20 },
+			{ Id = "99808919561383", Variant = "Palm tree 3", Height = 38, Side = 1, Inner = HALF + 10, At = 73, Yaw = 300 },
 			-- In front of the gate, either side of the way in: outside the gate posts and the sign, past the safe
 			-- line and short of the shops.
-			{ Id = "99808919561383", Variant = "Palm tree 7", Height = 16, Side = -1, Inner = 17, At = -10, Yaw = 270 },
-			{ Id = "99808919561383", Variant = "Trimmed Palm Tree 8", Height = 16, Side = 1, Inner = 17, At = -10, Yaw = 90 },
+			{ Id = "99808919561383", Variant = "Palm tree 7", Height = 16, Side = -1, Inner = HALF * 17 / 12, At = -10, Yaw = 270 },
+			{ Id = "99808919561383", Variant = "Trimmed Palm Tree 8", Height = 16, Side = 1, Inner = HALF * 17 / 12, At = -10, Yaw = 90 },
 		},
 		-- A palm beside the zone is kept within its length; one in front of the gate keeps PalmFrontClear studs
 		-- past it, so it stands off the safe line (z 11 to 13).
@@ -835,14 +840,14 @@ Config.ZoneDressing = {
 		PalmRootSink = { ["Palm tree 7"] = 0.22, ["Trimmed Palm Tree 8"] = 0.23, ["Palm tree 3"] = 0.16 },
 		-- The old placeholder blob trees (WorldBuilder Scenery) give way to the palms.
 		ReplacesScenery = true,
-		LaneHalfWidth = 8, -- studs either side of the alley centre kept clear of decorations
+		LaneHalfWidth = HALF - 4, -- studs either side of the alley centre kept clear of decorations
 	},
 	["Candy Valley"] = {
 		-- Two Cotton Candy Stands frame the entrance outside the walls, past the wall-top pads and the
 		-- sign's ends: StandHeight tall, inner edge StandInner studs from the centre, StandAt studs past the gate.
 		StandModel = "1912827351",
 		StandHeight = 26,
-		StandInner = 23,
+		StandInner = HALF + 11,
 		StandAt = 2,
 		-- Cotton candy pads along both wall tops, scaled evenly by WallTopScale and sitting on the rim
 		-- (WallTopBase). Their inner edge reaches at most WallTopReach studs past the walls over the walkway.
@@ -1138,7 +1143,7 @@ Config.ZoneDressing = {
 				Height = 0.6,
 			},
 		},
-		LaneHalfWidth = 8, -- studs either side of the alley centre kept clear of decorations
+		LaneHalfWidth = HALF - 4, -- studs either side of the alley centre kept clear of decorations
 		WallModel = "5533397292",
 		FloorModel = "11687409605",
 		FloorSnow = "16164235601",
@@ -1171,7 +1176,7 @@ Config.ZoneDressing = {
 				Id = "144047304",
 				Size = 10,
 				Side = -1,
-				Gap = -4.8,
+				Gap = -HALF * 0.4,
 				At = 0.08,
 				Yaw = 0,
 				WalkThrough = true,
@@ -1180,7 +1185,7 @@ Config.ZoneDressing = {
 				Id = "144047304",
 				Size = 10,
 				Side = 1,
-				Gap = -4.8,
+				Gap = -HALF * 0.4,
 				At = 0.2,
 				Yaw = 45,
 				WalkThrough = true,
@@ -1189,7 +1194,7 @@ Config.ZoneDressing = {
 				Id = "144047304",
 				Size = 10,
 				Side = -1,
-				Gap = -4.8,
+				Gap = -HALF * 0.4,
 				At = 0.32,
 				Yaw = 90,
 				WalkThrough = true,
@@ -1198,7 +1203,7 @@ Config.ZoneDressing = {
 				Id = "144047304",
 				Size = 10,
 				Side = 1,
-				Gap = -4.8,
+				Gap = -HALF * 0.4,
 				At = 0.44,
 				Yaw = 135,
 				WalkThrough = true,
@@ -1207,7 +1212,7 @@ Config.ZoneDressing = {
 				Id = "144047304",
 				Size = 10,
 				Side = -1,
-				Gap = -4.8,
+				Gap = -HALF * 0.4,
 				At = 0.56,
 				Yaw = 180,
 				WalkThrough = true,
@@ -1216,7 +1221,7 @@ Config.ZoneDressing = {
 				Id = "144047304",
 				Size = 10,
 				Side = 1,
-				Gap = -4.8,
+				Gap = -HALF * 0.4,
 				At = 0.68,
 				Yaw = 225,
 				WalkThrough = true,
@@ -1225,7 +1230,7 @@ Config.ZoneDressing = {
 				Id = "144047304",
 				Size = 10,
 				Side = -1,
-				Gap = -4.8,
+				Gap = -HALF * 0.4,
 				At = 0.8,
 				Yaw = 270,
 				WalkThrough = true,
@@ -1234,14 +1239,14 @@ Config.ZoneDressing = {
 				Id = "144047304",
 				Size = 10,
 				Side = 1,
-				Gap = -4.8,
+				Gap = -HALF * 0.4,
 				At = 0.92,
 				Yaw = 315,
 				WalkThrough = true,
 			},
 		},
-		LaneHalfWidth = 8,
-		TreeLaneHalfWidth = 2,
+		LaneHalfWidth = HALF - 4,
+		TreeLaneHalfWidth = HALF / 6,
 		RockWallModel = "3108354047",
 		RockSink = 0.5, -- studs the lowest rock reaches below the ground
 		RockAbove = 0.2, -- studs the lowest rock top stands above the wall top
@@ -1271,7 +1276,7 @@ Config.ZoneDressing = {
 		-- FloorTileRelief studs on the zone floor, FloorTileWidth across (its jagged edge under the ice walls),
 		-- whole tiles end to end in the mesh's own length-to-width ratio. Players walk on the real floor beneath.
 		FloorTileModel = "5533397292",
-		FloorTileWidth = 28,
+		FloorTileWidth = Config.World.AlleyWidth + 4,
 		FloorTileRelief = 0.3,
 	},
 	-- The Celestial Realm zone (Divine, wall Celestial Wave): all white. Light (wall) 1211457946, a white Neon
@@ -1294,7 +1299,7 @@ Config.ZoneDressing = {
 		CircleModel = "137388531247424",
 		CircleSize = Vector3.new(50.067, 50.080, 0.356),
 		CircleCount = 3,
-		CircleDiameter = 20,
+		CircleDiameter = 20, -- set by the zone's length, not its width: three circles share 70 studs (each slot 23.3)
 		CircleLift = 1,
 	},
 	-- The Black Hole zone (Cosmic): a swirling black hole lying flat in the middle of the walkway (the middle of the
@@ -1306,7 +1311,7 @@ Config.ZoneDressing = {
 	-- on the disc's top. Spin, flow and distance gating: Config.ZoneBlackHole (client). Visual only.
 	["Black Hole"] = {
 		BlackHoleModel = "118326031",
-		BlackHoleDiameter = 12,
+		BlackHoleDiameter = HALF,
 		BlackHoleBottom = 1.1,
 		PillarHeight = 1500,
 		PillarColor = Color3.fromRGB(150, 150, 158),
@@ -1365,8 +1370,8 @@ Config.ZoneDressing = {
 		PanelSize = Vector3.new(4, 1.6, 0.05),
 		PanelBottom = 8.8,
 		PanelTop = 13.2,
-		PanelInner = 5,
-		PanelReach = 10.6,
+		PanelInner = HALF * 5 / 12,
+		PanelReach = HALF - 1.4,
 		PanelSplit = 0.25,
 		PanelTransparency = 0.6,
 		PanelTint = Color3.fromRGB(255, 255, 255),
@@ -1399,7 +1404,7 @@ Config.ZoneDressing = {
 		},
 		-- The zone's six placeholder white Neon blocks outside the walls glare against the sky; they go.
 		ReplacesScenery = true,
-		LaneHalfWidth = 8,
+		LaneHalfWidth = HALF - 4,
 	},
 }
 -- Cloud Kingdom only. One shared pulse drives every lightning surface and the sky bolt.
@@ -1430,7 +1435,7 @@ Config.ZoneStars = {
 	Size = 3,
 	HeightMin = 20,
 	HeightMax = 28,
-	HalfWidth = 9, -- stars stay within this many studs of the alley centre
+	HalfWidth = HALF * 0.75, -- stars stay within this many studs of the alley centre
 	Spin = 90,
 	Seed = 5,
 }
@@ -1539,7 +1544,7 @@ Config.ZoneCelestial = {
 	WallTop = 14,
 	Bottom = 8.5,
 	Top = 11.5,
-	HalfWidth = 8,
+	HalfWidth = HALF * 2 / 3,
 	EndMargin = 4,
 	Speed = { 6, 10 }, -- studs per second along the oval
 	Lane = { 0.4, 1 }, -- share of HalfWidth each star's oval reaches across
@@ -1604,13 +1609,13 @@ Config.ZoneGlitch = {
 	StreakLightEmission = 0.3,
 	StreakBottom = 3.2,
 	StreakTop = 11.8,
-	StreakHalfWidth = 7.5,
+	StreakHalfWidth = HALF * 0.625,
 	NoiseSource = "10947935377",
 	NoiseTexture = "rbxassetid://10216044269",
 	NoiseRates = { 2, 4, 6 },
 	NoiseLife = { 0.3, 0.5 },
 	NoiseSize = 2,
-	NoiseX = 10.4,
+	NoiseX = HALF - 1.6,
 	NoiseDepth = 0.4, -- the boxes' thickness across the alley
 	NoiseColor = Color3.fromRGB(220, 200, 255),
 	NoiseTransparency = { { 0, 1 }, { 0.2, 0.3 }, { 0.8, 0.3 }, { 1, 1 } },
@@ -1636,7 +1641,7 @@ Config.ZoneGlitch = {
 	PixelLightEmission = 0.4,
 	BurstBottom = 3.5,
 	BurstTop = 11.5,
-	BurstHalfWidth = 8,
+	BurstHalfWidth = HALF * 2 / 3,
 	Seed = 43,
 }
 -- Zone-only snow recreated from Snow Particles (Realistic) 243533538 (client/ZoneEffects). One box over the
@@ -1726,7 +1731,7 @@ Config.ZoneFire = {
 			Source = "8615444063",
 			Texture = "rbxassetid://248625108",
 			Rates = { 15, 40, 80 },
-			Width = 20,
+			Width = Config.World.AlleyWidth - 4,
 			Height = 3,
 			Bottom = 26,
 			Inset = 3,
@@ -1751,7 +1756,7 @@ Config.ZoneFire = {
 			Source = "6888930318",
 			Texture = "rbxassetid://2683896539",
 			Rates = { 30, 60, 120 }, -- source 999 on an 8 x 8 plate
-			Width = 24,
+			Width = Config.World.AlleyWidth,
 			Height = 0.5,
 			Bottom = 1.1,
 			Inset = 0, -- the whole walking floor, end to end
@@ -1776,7 +1781,7 @@ Config.ZoneFire = {
 			Source = "6888930318",
 			Texture = "rbxassetid://1233990104",
 			Rates = { 0, 10, 20 }, -- source 200
-			Width = 24,
+			Width = Config.World.AlleyWidth,
 			Height = 0.5,
 			Bottom = 1.1,
 			Inset = 0, -- the whole walking floor, end to end

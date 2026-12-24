@@ -14,7 +14,8 @@ function test(name, fn) {
 }
 const near = (a, b, eps, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg || ''} expected ${b}, got ${a}`);
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
-const num = (k) => Number(read('src/shared/Config.luau').match(new RegExp('^\\s*' + k + '\\s*=\\s*(-?[0-9.]+),', 'm'))[1]);
+const num = (k) => M.value(read('src/shared/Config.luau').match(new RegExp('^\\s*' + k + '\\s*=\\s*' + M.NUM + ',', 'm'))[1]);
+const HALF_W = M.C.alleyWidth / 2; // the walls' inner faces stand at +-HALF_W (ASK-52: 16 since the 32-stud alley)
 const STATION_CHESTS_SHA = 'b361e6f451fc'; // assets/station-chests on main after PR #14: ASK-47 must not change the camp chests
 
 console.log('Project mapping');
@@ -311,6 +312,43 @@ test('Config: wall width equals the alley width, countdown 3 s, tie epsilon is o
   assert.strictEqual(CH.WallWidth, M.C.alleyWidth);
   assert.strictEqual(CH.CountdownSeconds, 3);
   assert.ok(CH.TieEpsilon > 0 && CH.TieEpsilon <= 1 / 59);
+});
+test('ASK-52 alley width: 32 studs; every width across the alley is derived from AlleyWidth and equals the old tuning at 24', () => {
+  const cfg = read('src/shared/Config.luau');
+  assert.strictEqual(M.C.alleyWidth, 32);
+  assert.ok(/\n\tWallWidth = Config\.World\.AlleyWidth,/.test(cfg), 'the chase wall spans the hallway');
+  const half = cfg.indexOf('\nlocal HALF = Config.World.AlleyWidth / 2\n');
+  assert.ok(half > cfg.indexOf('Config.World = {') && half < cfg.indexOf('Config.Chase = {'), 'HALF is set right after Config.World');
+  // Each key's lines in file order (palm rows carry Inner and Gap inline), evaluated at the live width and at 24.
+  const at24 = cfg.replace(/^(\s*AlleyWidth\s*=\s*)32,/m, '$124,');
+  const rows = (k) => [...cfg.matchAll(new RegExp(`\\b${k} = ${M.NUM},`, 'g'))].map((m) => m[1]);
+  // Before ASK-52 these were literals tuned for the 24-stud alley; now one setting moves them all.
+  const old = {
+    HalfWidth: [9, 8], StreakHalfWidth: [7.5], BurstHalfWidth: [8], NoiseX: [10.4], LaneHalfWidth: [8, 8, 8, 8], TreeLaneHalfWidth: [2],
+    TikiInner: [8.2], TorchInner: [8.6], StandInner: [23], GrassFloorTile: [24], FloorTileWidth: [28],
+    BlackHoleDiameter: [12], PanelInner: [5], PanelReach: [10.6], WallWidth: [24],
+    SignGateRaise: [5], SignGateHeight: [24], SignGateDrop: [-5], SignGatePillarSize: [5],
+  };
+  for (const [k, want] of Object.entries(old)) {
+    const found = rows(k);
+    assert.strictEqual(found.length, want.length, k + ' rows');
+    found.forEach((expr, i) => {
+      assert.ok(/\bHALF\b|Config\.World\.AlleyWidth/.test(expr), `${k} is written from AlleyWidth: ${expr}`);
+      near(M.value(expr, at24), want[i], 1e-9, `${k}[${i}] at 24`);
+    });
+  }
+  // Palms (outside the walls), the lava trees (in from the walls) and the fire boxes across the walkway.
+  const inner = [...cfg.matchAll(new RegExp(`\\bInner = ${M.NUM}, At`, 'g'))].map((m) => M.value(m[1], at24));
+  assert.deepStrictEqual([...new Set(inner)].sort((a, b) => a - b), [13, 17, 22], 'palm Inner at 24');
+  const lava = cfg.slice(cfg.indexOf('\t["Lava Canyon"] = {'), cfg.indexOf('\n\t},', cfg.indexOf('\t["Lava Canyon"] = {')));
+  const gaps = [...lava.matchAll(new RegExp(`\\bGap = ${M.NUM},`, 'g'))].map((m) => m[1]);
+  assert.ok(gaps.length === 8 && gaps.every((g) => /HALF/.test(g) && Math.abs(M.value(g, at24) + 4.8) < 1e-9), 'lava trees at 24');
+  const fire = cfg.slice(cfg.indexOf('Config.ZoneFire = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.ZoneFire = {')));
+  assert.deepStrictEqual([...fire.matchAll(new RegExp(`\\bWidth = ${M.NUM},`, 'g'))].map((m) => M.value(m[1], at24)), [3, 3, 20, 24, 24], 'fire box widths at 24');
+  // No width across the alley is written as the old literal anywhere in the code either.
+  for (const f of ['src/server/WorldBuilder.luau', 'src/server/ZoneAssetParts.luau', 'src/client/ZoneEffects.luau', 'src/client/GlitchMotion.luau', 'src/client/CloudLightning.luau']) {
+    assert.ok(!/AlleyWidth\s*=|halfW(?:idth)?\s*=\s*12\b|\b(?:-?12|13)\s*\*\s*side|side \* (?:12|13)\b/.test(read(f)), f + ' has no hard-coded alley width');
+  }
 });
 test('crossing time interpolates inside the step and ignores non-crossing steps', () => {
   near(M.crossingTime(10, 0, 0, 1, 5), 0.5, 1e-9);
@@ -2316,7 +2354,7 @@ test('cleaned zone models: allowlisted classes, static parts, provenance, and ev
 test('zone snow: rate per graphics level, and no spread or acceleration along the alley, so flakes stay in their zone', () => {
   const cfg = read('src/shared/Config.luau');
   const block = cfg.slice(cfg.indexOf('Config.ZoneSnow = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.ZoneSnow = {')));
-  const num = (k) => Number(block.match(new RegExp(`\\b${k} = ([\\d.]+),`))[1]);
+  const num = (k) => M.value(block.match(new RegExp(`\\b${k} = ${M.NUM},`))[1]);
   const rates = block.match(/Rates = \{ ([\d, ]+) \}/)[1].split(',').map(Number);
   assert.strictEqual(rates.length, 3, 'one rate per graphics level');
   assert.deepStrictEqual(rates, [12, 24, 48], 'tripled rates per graphics level (agent_reco)');
@@ -2334,7 +2372,7 @@ test('Lava Canyon fire: three sources, rates per graphics level within a particl
   const block = cfg.slice(start, cfg.indexOf('\n}\n', start));
   assert.ok(/Theme = "Lava Canyon",/.test(block));
   const emitters = block.split(/\n\t\t\{\n/).slice(1).map((e) => {
-    const num = (k) => { const m = e.match(new RegExp(`\\b${k} = ([\\d.-]+),`)); return m && Number(m[1]); };
+    const num = (k) => { const m = e.match(new RegExp(`\\b${k} = ${M.NUM},`)); return m && M.value(m[1]); };
     const pair = (k) => e.match(new RegExp(`\\b${k} = \\{ ([\\d.-]+), ([\\d.-]+) \\}`)).slice(1).map(Number);
     return { name: e.match(/Name = "(\w+)"/)[1], source: e.match(/Source = "(\d+)"/)[1], rates: e.match(/Rates = \{ ([\d, ]+) \}/)[1].split(',').map(Number),
       columns: num('Columns'), width: num('Width'), height: num('Height'), bottom: num('Bottom'), inset: num('Inset'), spread: num('SpreadAcross'),
@@ -2357,7 +2395,7 @@ test('Lava Canyon fire: three sources, rates per graphics level within a particl
   const byName = Object.fromEntries(emitters.map((e) => [e.name, e]));
   // Sky columns climb about 200 studs; the dense layer stays above players and the camera (floor ~1, camera ~13).
   assert.ok(byName.SkyFire.columns >= 2 && byName.SkyFire.bottom >= 15 && byName.SkyFire.speed[1] * byName.SkyFire.life[1] >= 150, 'tall sky columns');
-  assert.ok(byName.OverFire.bottom >= 24 && byName.OverFire.width <= 24, 'dense fire high over the walkway');
+  assert.ok(byName.OverFire.bottom >= 24 && byName.OverFire.width <= M.C.alleyWidth, 'dense fire high over the walkway');
   // The floor flames cover the walkway at low opacity: never more than 20 % opaque.
   // The fire effect covers the entire walking area: the full 24-stud width and the zone's whole length (no inset).
   assert.ok(byName.FloorFire.width >= 24 && byName.FloorFire.inset === 0 && Math.min(...byName.FloorFire.transparency) >= 0.8, 'faint floor flames over the whole walkway');
@@ -2391,7 +2429,7 @@ test('Candy Valley: the six supplied IDs, bounded tuning, static models and no p
   const cfg = read('src/shared/Config.luau');
   const start = cfg.indexOf('\t["Candy Valley"] = {', cfg.indexOf('Config.ZoneDressing = {'));
   const block = cfg.slice(start, cfg.indexOf('\n\t},', start));
-  const num = (k) => Number(block.match(new RegExp(`\\n\\t\\t${k} = ([\\d.]+),`))[1]);
+  const num = (k) => M.value(block.match(new RegExp(`\\n\\t\\t${k} = ${M.NUM},`))[1]);
   const id = (k) => block.match(new RegExp(`\\n\\t\\t${k} = "(\\d+)",`))[1];
   assert.deepStrictEqual(['StandModel', 'WallTopModel', 'BrickFloorModel', 'WallSkinModel', 'CloudModel', 'SkySource'].map(id),
     ['1912827351', '5665068710', '423398288', '1262979664', '14450337905', '142465452']);
@@ -2401,7 +2439,7 @@ test('Candy Valley: the six supplied IDs, bounded tuning, static models and no p
   const flight = cfg.slice(cfg.indexOf('Config.Flight = {'), cfg.indexOf('\n}', cfg.indexOf('Config.Flight = {')));
   const apex = Number(flight.match(/ApexMax = (\d+)/)[1]), ball = Number(flight.match(/BallSize = (\d+)/)[1]);
   assert.ok(num('WallTopScale') >= 1.5 && num('WallTopReach') <= 2 && num('WallTopBase') >= 14.6, 'big pads on the rim');
-  assert.ok(num('StandInner') > 15 && num('StandInner') > 12 - num('WallTopReach') + 6.82 * num('WallTopScale'), 'stands clear of the sign and pads');
+  assert.ok(num('StandInner') > 15 && num('StandInner') > HALF_W - num('WallTopReach') + 6.82 * num('WallTopScale'), 'stands clear of the sign and pads');
   assert.ok(num('StandHeight') > 14 && num('StandAt') >= 1, 'stands rise above the walls just past the gate');
   assert.ok(num('CloudBottom') >= 31.5 && num('SkyHeight') - 0.5 > apex + ball, 'clouds and sky stay high');
   assert.ok(num('BrickFloorScale') > 0 && num('WallSkinTile') > 0);
@@ -2428,25 +2466,25 @@ test('Grassland (first zone): the six supplied IDs, palms outside the walls, ido
   assert.strictEqual(M.zones[0].localHi - M.zones[0].localLo, 100);
   const start = cfg.indexOf('\t["Grassland"] = {', cfg.indexOf('Config.ZoneDressing = {'));
   const block = cfg.slice(start, cfg.indexOf('\n\t},', start));
-  const num = (k) => Number(block.match(new RegExp(`\\n\\t\\t${k} = ([\\d.]+),`))[1]);
+  const num = (k) => M.value(block.match(new RegExp(`\\n\\t\\t${k} = ${M.NUM},`))[1]);
   const id = (k) => block.match(new RegExp(`\\n\\t\\t${k} = "(\\d+)",`))[1];
   assert.deepStrictEqual(['VineModel', 'GrassFloorModel', 'TikiModel', 'TorchModel'].map(id), ['92105242', '90969435372168', '134817609305868', '660798597']);
-  // The idols and torches stand between the clear lane and the walls (inner face 12), the walls full height.
+  // The idols and torches stand between the clear lane and the walls (inner face HALF_W), the walls full height.
   const lane = num('LaneHalfWidth');
   assert.ok(lane >= 8 && num('TikiInner') >= lane && num('TorchInner') >= lane, 'centre lane clear');
-  assert.ok(num('TikiInner') + num('TikiHeight') * 3.74 / 6.96 <= 12, 'idols fit in front of the walls');
+  assert.ok(num('TikiInner') + num('TikiHeight') * 3.74 / 6.96 <= HALF_W, 'idols fit in front of the walls');
   assert.ok(num('VineHeight') === 14 && num('VineBottom') <= 1 && num('TorchFrom') > num('TikiAt') && num('TorchTo') <= 100 && num('TorchCount') >= 6, 'vines full height; torches behind the idols');
   // Palms: four Big Palm Trees per side, Realistic Palm Trees mixed in, all outside the walls; the ones in front
   // of the gate are outside the 30-stud sign.
-  const palms = [...block.matchAll(/\{ Id = "(\d+)",(?: Variant = "([^"]+)",)? Height = ([\d.]+), Side = (-?1), Inner = ([\d.]+), At = (-?[\d.]+), Yaw = ([\d.]+) \}/g)]
-    .map((m) => ({ id: m[1], variant: m[2], height: Number(m[3]), side: Number(m[4]), inner: Number(m[5]), at: Number(m[6]) }));
+  const palms = [...block.matchAll(/\{ Id = "(\d+)",(?: Variant = "([^"]+)",)? Height = ([\d.]+), Side = (-?1), Inner = ((?:HALF [+*] )?[\d./ ]+), At = (-?[\d.]+), Yaw = ([\d.]+) \}/g)]
+    .map((m) => ({ id: m[1], variant: m[2], height: Number(m[3]), side: Number(m[4]), inner: M.value(m[5]), at: Number(m[6]) }));
   const big = palms.filter((p) => p.id === '94670173895645');
   assert.strictEqual(big.filter((p) => p.side === -1).length, 4);
   assert.strictEqual(big.filter((p) => p.side === 1).length, 4);
   assert.ok(big.every((p) => p.height >= 50), 'big palms');
   const mixed = palms.filter((p) => p.id === '99808919561383');
   assert.ok(mixed.length >= 4 && mixed.every((p) => p.variant) && mixed.some((p) => p.at < 0), 'mixed palms, some in front of the gate');
-  assert.ok(palms.every((p) => p.inner >= 13) && palms.filter((p) => p.at < 0).every((p) => p.inner > 15), 'outside the walls and the sign');
+  assert.ok(palms.every((p) => p.inner >= HALF_W + 1) && palms.filter((p) => p.at < 0).every((p) => p.inner > 15 * HALF_W / 12), 'outside the walls and the sign (it scales with the alley)');
   const model = read('assets/zone-models/99808919561383.rbxmx');
   for (const v of new Set(mixed.map((p) => p.variant))) assert.ok(model.includes(`<string name="Name">${v}</string>`), v);
   // Their splayed roots are buried: every kept tree sinks a share of its height below the ground.
@@ -2514,13 +2552,13 @@ test('Crystal Caves tunnel: tuning in Config, the cave model only, and hidden wa
   const cfg = read('src/shared/Config.luau');
   const start = cfg.indexOf('\t["Crystal Caves"] = {', cfg.indexOf('Config.ZoneDressing = {'));
   const block = cfg.slice(start, cfg.indexOf('\n\t},', start));
-  const num = (k) => Number(block.match(new RegExp(`\\n\\t\\t${k} = ([\\d.]+),`))[1]);
+  const num = (k) => M.value(block.match(new RegExp(`\\n\\t\\t${k} = ${M.NUM},`))[1]);
   assert.ok(/\n\t\tTunnelModel = "108938727946471",/.test(block), 'the Ice Cave Entrance model');
   const skip = [...block.match(/TunnelSkip = \{ ([^}]*) \}/)[1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
   assert.ok(skip.includes('CavernBack') && skip.includes('CaveFloor'), 'the closed back wall and the floor never go into the tunnel');
   assert.ok(num('TunnelInset') >= 0 && num('TunnelOverlap') > 0 && num('TunnelOverlap') < 1 && num('TunnelOverrun') > 0 && num('TunnelOverrun') < 1 && num('TunnelClearHeight') >= 13, 'bounded tuning');
   // The Ice wall floor: low relief only (players walk on the real floor), at least the walkway's width.
-  assert.ok(/\n\t\tFloorTileModel = "5533397292",/.test(block) && num('FloorTileRelief') > 0 && num('FloorTileRelief') <= 0.5 && num('FloorTileWidth') >= 24, 'ice wall floor tuning');
+  assert.ok(/\n\t\tFloorTileModel = "5533397292",/.test(block) && num('FloorTileRelief') > 0 && num('FloorTileRelief') <= 0.5 && num('FloorTileWidth') >= M.C.alleyWidth, 'ice wall floor tuning');
   // The hidden walls change their look only: nothing in the hide step writes collision, query, size or position.
   const src = read('src/server/ZoneAssetParts.luau');
   const hide = src.match(/if dressing\.TunnelHidesWalls then([\s\S]*?)\n   end\n/)[1];
@@ -2552,7 +2590,7 @@ test('spits pass through the Crystal Caves roof: no hit detection on the spit pa
   const cfg = read('src/shared/Config.luau');
   const start = cfg.indexOf('Config.TunnelBreach = {');
   const block = cfg.slice(start, cfg.indexOf('\n}\n', start));
-  const num = (k) => Number(block.match(new RegExp(`\\n\\t${k} = ([\\d.]+),`))[1]);
+  const num = (k) => M.value(block.match(new RegExp(`\\n\\t${k} = ${M.NUM},`))[1]);
   assert.ok(num('HealSeconds') >= 10 && num('HealSeconds') <= 15 && num('MaxHoles') >= 1 && num('MaxHoles') <= 8 && num('HoleRadius') <= 15, 'heal time and cap');
   assert.ok(/Source = "10248927232",/.test(block));
   const emitters = block.split(/\n\t\t\{\n/).slice(1).map((e) => ({
@@ -2579,20 +2617,21 @@ test('Celestial Realm: white Light skins, circles 1 stud over the floor, stars b
   const start = cfg.indexOf('\t["Celestial Realm"] = {', cfg.indexOf('Config.ZoneDressing = {'));
   const dressing = cfg.slice(start, cfg.indexOf('\n\t},', start));
   assert.ok(/LightModel = "1211457946",/.test(dressing) && /CircleModel = "137388531247424",/.test(dressing));
-  const dnum = (k) => Number(dressing.match(new RegExp(`\\n\\t\\t${k} = ([\\d.]+),`))[1]);
+  const dnum = (k) => M.value(dressing.match(new RegExp(`\\n\\t\\t${k} = ${M.NUM},`))[1]);
   assert.strictEqual(dnum('CircleCount'), 3);
   assert.strictEqual(dnum('CircleLift'), 1);
-  assert.ok(dnum('CircleDiameter') <= 24 - 2 * dnum('LightDepth'), 'the circles fit between the white wall faces');
+  assert.ok(dnum('CircleDiameter') <= M.C.alleyWidth - 2 * dnum('LightDepth'), 'the circles fit between the white wall faces');
+  assert.ok(dnum('CircleDiameter') < (M.zones[8].localHi - M.zones[8].localLo) / dnum('CircleCount'), 'each circle fits its share of the zone length');
   const cs = cfg.indexOf('Config.ZoneCelestial = {');
   const block = cfg.slice(cs, cfg.indexOf('\n}\n', cs));
-  const num = (k) => Number(block.match(new RegExp(`\\n\\t${k} = ([\\d.]+),`))[1]);
+  const num = (k) => M.value(block.match(new RegExp(`\\n\\t${k} = ${M.NUM},`))[1]);
   const list = (k) => block.match(new RegExp(`\\n\\t${k} = \\{ ([\\d., ]+) \\}`))[1].split(',').map(Number);
   assert.ok(/Source = "10208390271",/.test(block) && /Texture = "rbxassetid:\/\/10195338040",/.test(block));
   // Glow reach (published end size 1.69 x Scale, half of it) and trail reach (speed x 1 s life + sparkle radius).
   const reach = Math.max(1.69 * num('Scale') / 2, num('TrailSpeed') * 1 + 0.37 * num('Scale') / 2, num('BallSize') / 2);
   assert.ok(num('Bottom') - reach > num('HeadHeight') && num('HeadHeight') >= 6.5, 'stars stay above heads');
   assert.ok(num('Top') + reach < num('WallTop') && num('WallTop') === 14, 'stars stay below the wall top');
-  assert.ok(num('HalfWidth') + reach < 12 - dnum('LightDepth'), 'stars stay inside the white walls');
+  assert.ok(num('HalfWidth') + reach < HALF_W - dnum('LightDepth'), 'stars stay inside the white walls');
   // Motion tuning lives in Config: a star's oval reaches at most HalfWidth across (Lane <= 1), and the bob and update rate are bounded.
   const lane = list('Lane'), bob = list('BobRate');
   assert.ok(lane[0] > 0 && lane[0] <= lane[1] && lane[1] <= 1 && bob[0] > 0 && bob[0] <= bob[1] && bob[1] <= 2 && num('UpdateHz') >= 10 && num('UpdateHz') <= 60, 'bounded star motion tuning');
@@ -2615,20 +2654,20 @@ test('Dimensional Rift: glitch skins and floor, bounded slices and panels, three
   const cfg = read('src/shared/Config.luau');
   const start = cfg.indexOf('\t["Dimensional Rift"] = {', cfg.indexOf('Config.ZoneDressing = {'));
   const dressing = cfg.slice(start, cfg.indexOf('\n\t},', start));
-  const dnum = (k) => Number(dressing.match(new RegExp(`\\n\\t\\t${k} = ([\\d.]+),`))[1]);
+  const dnum = (k) => M.value(dressing.match(new RegExp(`\\n\\t\\t${k} = ${M.NUM},`))[1]);
   const dpair = (k) => dressing.match(new RegExp(`\\n\\t\\t${k} = \\{ ([\\d.]+), ([\\d.]+) \\}`)).slice(1).map(Number);
   // The surface textures come from the supplied assets: Glitch Effect's pixel tiles and ERROR_GLITCH's streaks.
   assert.ok(/PixelTexture = "rbxassetid:\/\/10216168173",/.test(dressing) && /StreakTexture = "rbxassetid:\/\/6214195404",/.test(dressing));
   assert.ok(/SkinSource = "10947935377",/.test(dressing) && /StreakSource = "13233898728",/.test(dressing));
   assert.ok(read('assets/zone-models/10947935377.rbxmx').includes('10216168173'), 'the pixel tile is the Glitch Effect figures\' texture');
   // Air parts: wall slices hug the skins, floor slices lie on the floor, panels stay above heads and off the centre.
-  const inner = 12 - dnum('SkinDepth');
+  const inner = HALF_W - dnum('SkinDepth');
   const gap = dpair('SliceGap');
-  assert.ok(inner - gap[1] - 0.05 >= 11 && gap[0] > 0, 'wall slices within a stud of the skins');
+  assert.ok(inner - gap[1] - 0.05 >= HALF_W - 1 && gap[0] > 0, 'wall slices within a stud of the skins');
   assert.ok(dnum('SliceBottom') >= 1.1 && dnum('SliceTop') <= 14, 'slices between the floor and the wall top');
   assert.ok(dnum('PanelBottom') >= 8.5 && dnum('PanelTop') <= 14 && dnum('PanelInner') >= 4 && dnum('PanelReach') <= inner, 'panels above heads, off the centre, inside the skins');
   const g = cfg.slice(cfg.indexOf('Config.ZoneGlitch = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.ZoneGlitch = {')));
-  const num = (k) => Number(g.match(new RegExp(`\\n\\t${k} = (-?[\\d.]+),`))[1]);
+  const num = (k) => M.value(g.match(new RegExp(`\\n\\t${k} = ${M.NUM},`))[1]);
   const list = (k) => g.match(new RegExp(`\\n\\t${k} = \\{ ([\\d., ]+) \\}`))[1].split(',').map(Number);
   assert.ok(/StreakSource = "13233898728",/.test(g) && /NoiseSource = "10947935377",/.test(g) && /PixelSource = "13435646872",/.test(g), 'all three supplied assets recreated');
   assert.ok(/NoiseTexture = "rbxassetid:\/\/10216044269",/.test(g) && /PixelTexture = "rbxassetid:\/\/5352896021",/.test(g));
@@ -2689,10 +2728,10 @@ test('Infinity Realm: fade walls and floor, a high Golden Of The Void centrepiec
   const slabs = JSON.parse(read('assets/zone-safe-parts.json'))['105836608538550'];
   assert.strictEqual(slabs.length, 7);
   assert.deepStrictEqual(slabs.map((s) => s.trans).sort(), [0, 0.2, 0.4, 0.6, 0.7, 0.85, 0.9].map((t) => Math.fround(t)).sort());
-  // Depth kept: scaled evenly to the 14-stud wall, the stack stays clear of the 8-stud centre lane.
+  // Depth kept: scaled evenly to the 14-stud wall, the stack stays clear of the centre lane.
   const xs = slabs.map((s) => s.cf[0]);
   const depth = (Math.max(...xs) - Math.min(...xs) + 1) * 14 / slabs[0].size[2];
-  assert.ok(12 - depth >= Number(dressing.match(/LaneHalfWidth = (\d+)/)[1]), 'fade stays out of the centre lane');
+  assert.ok(HALF_W - depth >= M.value(dressing.match(new RegExp(`LaneHalfWidth = ${M.NUM},`))[1]), 'fade stays out of the centre lane');
   // Measured FileMesh sizes for both visible meshes; the copy is high over the walls and the chase camera, inside the zone.
   assert.ok(/\["1185246"\] = Vector3\.new/.test(dressing) && /\["9982590"\] = Vector3\.new/.test(dressing));
   for (const m of dressing.matchAll(/\{ Size = ([\d.]+), Bottom = ([\d.]+), At = ([\d.]+) \}/g)) {
