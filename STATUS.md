@@ -20,12 +20,13 @@ setting. Stay out of treadmill code (Nia, PR #17, now merged). PR title: "PR #18
   (ZoneAssetParts 3,932); client ZoneEffects, ZoneSkybox, WaterMotion, TunnelBreachFx pass; live chase wall 32 wide
   catches a runner at x -15. Details: state/TESTS.md T-071. Managed Studio closed.
 - d9057cf: docs: DECISIONS, TESTS T-071, CURRENT, ARCHITECTURE, ZONE-ASSET-AUDIT, STATUS.
-- (this commit) review (Mo): two-client run on build/ASK52-b.rbxlx recorded in T-071: both clients see the 32-wide world
+- 61d5caa: review (Mo): two-client run on build/ASK52-b.rbxlx recorded in T-071: both clients see the 32-wide world
   and both 32-wide chase walls during simultaneous runs; both edge runners captured; no game-script errors.
+- Office review (Mo, Ada): implementation clean. Opened [PR #18](https://github.com/Bwesthacks100/SpitaBrainrot/pull/18) against main
+  with the retuned-value tables, test results and 24 vs 32 screenshots.
 
 ## Next step
-Office re-check of Mo's review. After it passes: push and open "PR #18: widen the alley from 24 to 32 studs (ASK-52)" against main,
-listing the retuned values (state/DECISIONS.md) and the 24 vs 32 screenshots.
+agent_reco reviews and merges [PR #18](https://github.com/Bwesthacks100/SpitaBrainrot/pull/18). No publishing.
 
 ## Open decisions
 - Candy clouds (CloudX +-3) left as they were: high over the walkway, they still read as centred. Can spread them if wanted.

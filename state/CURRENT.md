@@ -10,4 +10,6 @@ Review (Mo): a two-client session on the same build showed both clients the 32-w
 
 Open: real-device frame rate unmeasured.
 
-Next action: office review of the branch, then open "PR #18: widen the alley from 24 to 32 studs (ASK-52)".
+PR #18 open: https://github.com/Bwesthacks100/SpitaBrainrot/pull/18 (office review by Mo and Ada passed on the implementation).
+
+Next action: agent_reco reviews PR #18, then merges.
