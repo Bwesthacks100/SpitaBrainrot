@@ -815,4 +815,15 @@ Final build `build/ASK52-b.rbxlx` (7,605,256 bytes, SHA-256 `55fa4d29d84608789a2
   - the zone 1 gate at both widths;
   - the chase camera at 32.
 - Lighting had no SpitWorldEvent during the captures. No errors seen.
-- Not checked: a real phone or tablet; two players; save/rejoin (no data change).
+- Review round (Mo): two-client Studio session (server + 2 clients) on the same `build/ASK52-b.rbxlx`. A fresh build of
+  d9057cf is byte-identical (SHA-256 55fa4d29...).
+  - Both clients saw the widened world: 12 zone floors 32 wide, walls at x +-17, alley floor 32, Cloud Kingdom mist 32,
+    skybox box half-width 14.85, Chase.WallWidth 32.
+  - Simultaneous runs: Player1 and Player2 spat from the pad about a second apart (holds 0.95 s and 0.6 s). Each client
+    saw both chase walls, `Wall_-1` and `Wall_-2`, at 32 x 30 x 4 on x 0 (z -81 and -63). Both clients received both runs'
+    Reveal / Countdown / Escape / Resolved.
+  - Player1 was held at x -15 and Player2 at x +15, each 1 stud from a wall face. Both runs resolved "captured".
+  - Output on every peer: no errors from game scripts. Server: DataStore-unavailable and asset-content warnings (local
+    file). Client 1: Roblox CoreGui PlayerList/TopBar "Invalid value for enum CreatorType" errors from Studio's local test
+    player, not game code. Client 2: asset-content warnings only.
+- Not checked: a real phone or tablet; save/rejoin (no data change).

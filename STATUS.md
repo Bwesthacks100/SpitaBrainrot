@@ -19,10 +19,12 @@ setting. Stay out of treadmill code (Nia, PR #17, now merged). PR title: "PR #18
 - Final verification on build/ASK52-b.rbxlx (SHA-256 55fa4d29...): npm test 363/0; 15 server/world specs pass
   (ZoneAssetParts 3,932); client ZoneEffects, ZoneSkybox, WaterMotion, TunnelBreachFx pass; live chase wall 32 wide
   catches a runner at x -15. Details: state/TESTS.md T-071. Managed Studio closed.
-- (this commit) docs: DECISIONS, TESTS T-071, CURRENT, ARCHITECTURE, ZONE-ASSET-AUDIT, STATUS.
+- d9057cf: docs: DECISIONS, TESTS T-071, CURRENT, ARCHITECTURE, ZONE-ASSET-AUDIT, STATUS.
+- (this commit) review (Mo): two-client run on build/ASK52-b.rbxlx recorded in T-071: both clients see the 32-wide world
+  and both 32-wide chase walls during simultaneous runs; both edge runners captured; no game-script errors.
 
 ## Next step
-Office review. After it passes: push and open "PR #18: widen the alley from 24 to 32 studs (ASK-52)" against main,
+Office re-check of Mo's review. After it passes: push and open "PR #18: widen the alley from 24 to 32 studs (ASK-52)" against main,
 listing the retuned values (state/DECISIONS.md) and the 24 vs 32 screenshots.
 
 ## Open decisions

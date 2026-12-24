@@ -6,6 +6,8 @@ ASK-52 Widen the spit alley from 24 to 32 studs, branch `agent-office-ask-52-wid
 
 Test build: build/ASK52-b.rbxlx (SHA-256 55fa4d29...). npm test 363/0. All 15 server/world specs (ZoneAssetParts 3,932) and the 4 client zone specs pass. A live chase showed the wall at 32 wide catching a runner at the edge. Details: state/TESTS.md T-071, decisions in state/DECISIONS.md, screenshots in docs/screenshots/ask-52 (24 vs 32 per zone).
 
-Open: real-device frame rate unmeasured; two-player run not repeated (no network change).
+Review (Mo): a two-client session on the same build showed both clients the 32-wide world and each other's 32-wide chase walls during simultaneous runs, with no game-script errors (T-071).
+
+Open: real-device frame rate unmeasured.
 
 Next action: office review of the branch, then open "PR #18: widen the alley from 24 to 32 studs (ASK-52)".
