@@ -828,6 +828,12 @@ function qualifiedTier(track, stat) {
   let best = 1; rows.forEach((r, i) => { if (stat >= r.need) best = i + 1; });
   return best;
 }
+// The treadmill sign's lines (TrainingMath.signText, ASK-51): the gain relative to tier 1 to one decimal and the requirement.
+function signText(t) {
+  const row = tierRow('Treadmill', t), n = Math.floor(row.gain / C.treadmill[0].gain * 10 + 0.5) / 10;
+  const x = n % 1 === 0 ? String(Math.floor(n)) : n.toFixed(1);
+  return [`X${x} SPEED`, 'Requirement: ' + (row.need >= 1e12 ? row.need.toExponential(2) : String(Math.floor(row.need + 0.5)).replace(/\B(?=(\d{3})+(?!\d))/g, ','))];
+}
 const tierOf = (p, track) => cleanTier(track, track === 'Treadmill' ? p.treadmillTier : p.spitPlatformTier);
 const rebirthsOf = (p) => (p.progression && Number.isFinite(p.progression.rebirths) ? p.progression.rebirths : 0);
 function trainTick(p) { const [after, added] = trainAdd('Treadmill', p.speedLevel, tickGain(tierOf(p, 'Treadmill'), rebirthsOf(p))); p.speedLevel = after; return added; }
@@ -849,7 +855,7 @@ function buyTier(p, track) {
 }
 
 module.exports = {
-  walkSpeed, compression, capFactor, physicalSpare, runPlan, trackRows, cleanTier, tierRow, trackCap, trainingMultiplier, tickGain, hitTier, hitGain, trainAdd, canBuyTier, qualifiedTier, trainTick, trainHit, buyTier, tradeLocked,
+  walkSpeed, compression, capFactor, physicalSpare, runPlan, trackRows, cleanTier, tierRow, trackCap, trainingMultiplier, tickGain, hitTier, hitGain, trainAdd, canBuyTier, qualifiedTier, signText, trainTick, trainHit, buyTier, tradeLocked,
   exclusive, entryOf, rarityIndex, rebirthMoney, rebirthZone, zoneCaught, permanentMultiplier, shardsFor, perkCost, perkEffect, titlesFor, effectFor, exclusivesFor, LADDER, nextMutation, machineCostFor, machineOdds, machineRoll,
   goalState, potentialRate, discover, indexSummary, progIncomeMultiplier, luckLevels, goals, rebirthLossIds, rebirthPreview, rebirth, prestigePreview, prestige, buyPerk, setTitle, machineCostOf, machine, fusePlan, fuse, defaultProgression, transact,
   wallSpeedFor, wallStart, wallPos, wallCrossTime, gapOf, progress, crossingTime, decide, isCaught,

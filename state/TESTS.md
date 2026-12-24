@@ -778,3 +778,20 @@ Final build `build/ASK50-Signage-20261223-round2.rbxlx` (7,517,600 bytes, SHA-25
 - Live release: uncharged release refused with no shot; charged release sent one shot at SpitTarget.
 - Not checked: listening, sign-stat lifecycle across rejoin, fallback rerun after round 1. Details: docs/ASK-50-VERIFICATION.md.
 - Follow-up (agent_reco play-test): camp sign outside the fence on brown pillars, stats left-aligned in the panel; gate totems on brown pillars. On `build/ASK50-Signage-20261224-final.rbxlx` (7,520,069 bytes, SHA-256 `3888abc8ee6d5bca3e332d3dd9e7cf3cca0eb8fe844f081f2d25142ee70dcfcd`): all eight bases clear the fence by about 1 stud with pillars Y0-8.5; walk-through between the pillars reached its goal; 13 embedded specs pass; npm test 357/0.
+
+## T-070 ASK-51 Tiered treadmill looks and sign
+Final build `build/ASK51-Treadmill-final.rbxlx` (7,534,137 bytes, SHA-256 `109981ef6df16039f6edd13e096d530e4068ba24809cd2522a8e0ad47a13e5e9`; byte-identical to the `check3` build used for the client spec, screenshots and purchase run). Managed Studio, solo Play, 1 client.
+- npm test 361/0. New checks: each look's fields and mobile budget, sign text against every tier row and the purchase gate, WorldBuilder dressing, and TrainingFx gating.
+- Live Config had GradeRate, so the build was not stale. Embedded specs: nine function specs 0 failures; TrainingStations 2,749 (adds paint, pad, sign and bolt checks for tiers 1, 6, 11, 16, 20 and 2); StationChests 1,157; ZoneAssetParts 4,085; ShopModels 55,952.
+- Client spec TrainingFx: 23 checks pass. It covers emitters, outline and light per look, graphics 1 (no particles or light) and reduced motion (no particles, light stays).
+- Live run: standing on the treadmill set Training = Treadmill and speed rose 0 -> 13. Buying with $0 gave `unaffordable`. Speed 0.5 with $1,000,000 gave `needs_training`. Speed 400 with $1e9 bought tiers 2-11 in order, then got `needs_training` at tier 12 (needs 428). The sign text and look followed every purchase.
+- Screenshots: docs/screenshots/ask-51 (tiers 1, 6, 11, 16). No errors in the session logs.
+- Not checked in this first round: a real phone or tablet frame rate, two players (done in the review round below), save/rejoin of a bought tier (unchanged ASK-47 code), tiers 17-19 visually.
+- Review round (Dee), on `build/ASK51-Treadmill-review.rbxlx` (7,536,199 bytes, SHA-256 `c077f7a4f2636db73fcae730ba816943c2bb94dccdd897acbdf391f6cf28080e`): npm test 362/0. A new test pins the platform to its ASK-47 glow, emitters and Grade / 5 rates.
+- Two-client Studio session (server plus 2 clients, MASTER.md multiplayer check):
+  - Player1 bought treadmill tiers up to 16 through the real remote, and Player2 up to 11. Both got `needs_training` at the next tier.
+  - Client 2 looking at Player1's tier 16: replicated sign "X6.3 SPEED / Requirement: 930" with the gold bolt; 37 frame parts in gold Foil; a 9-piece pad. Client 2 built its own 2 emitters and the light, and both were on.
+  - Client 1 looking at Player2's tier 11: sign "X3.4 SPEED / Requirement: 338" with the purple bolt; 15 frame parts in lavender; no pad. Client 1 built its own outline (adorning the Visual) and 2 emitters, all on.
+  - In the same session: nine function specs 0 failures. TrainingStations 2,855 (its per-base pass now includes the live tier-16 pad and tier 11). StationChests 1,157, ZoneAssetParts 4,085, ShopModels 55,952. TrainingFx client spec 43 checks, adding the platform's look 1-4 glow, emitter count, Grade / 5 rate and no spin.
+  - No errors on any peer. Studio can't capture screenshots in multi-client mode, so these checks are data only.
+- Still not checked: frame rate on a real phone or tablet, save/rejoin of a bought tier (unchanged ASK-47 code).

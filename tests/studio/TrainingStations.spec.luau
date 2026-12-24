@@ -136,6 +136,50 @@ WorldBuilder.setTrainingTier(8, "Treadmill", 16)
 check(st8:GetAttribute("Tier") == 16 and st8:GetAttribute("Look") == 4 and st8:GetAttribute("Grade") == 1 and st8:FindFirstChild("Visual") ~= nil, "tier 16 shows treadmill look 4")
 local belt = (st8:FindFirstChild("Visual") :: Model):FindFirstChild("Conveyor") :: BasePart
 check(belt ~= nil and belt.CanCollide, "the new look's belt is walkable")
+-- ASK-51: every look's paint, pad and sign (tiers 1, 6, 11, 16 and the top tier), and the sign follows grade changes.
+local TrainingMath = require(ReplicatedStorage.Shared.TrainingMath)
+local slab8 = (st8.Parent :: Instance).Parent:FindFirstChild("TrainingSlab") :: Part
+local slab8Lo, slab8Hi = bounds(slab8.CFrame, slab8)
+for _, tier in { 1, 6, 11, 16, 20, 2 } do
+	WorldBuilder.setTrainingTier(8, "Treadmill", tier)
+	local row = Config.Treadmill.Tiers[tier]
+	local look = T.Looks[row.Look]
+	local label = "treadmill tier " .. tier
+	local visual = st8:FindFirstChild("Visual") :: Model
+	local painted = { Frame = 0, Trim = 0 }
+	local pad = visual:FindFirstChild("Pad") :: Model?
+	for _, d in visual:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 and d.Name ~= "Conveyor" and d.Name ~= "Screen" and not (pad and d:IsDescendantOf(pad)) then
+			check(d.Material == look.Material, label .. ": material " .. tostring(d.Material))
+			local which = if d.Color == look.Frame then "Frame" elseif d.Color == look.Trim then "Trim" else nil
+			check(which ~= nil, label .. ": painted in the look's colours")
+			painted[which :: string] += 1
+		end
+	end
+	check(painted.Frame > 0 and painted.Trim > 0, label .. ": both frame and trim colours used")
+	check((pad ~= nil) == (look.Pad ~= nil), label .. ": a pad only on the look with one")
+	if pad then
+		local lo, hi = bounds(slab8.CFrame, pad)
+		check(lo.X >= slab8Lo.X - 0.05 and hi.X <= slab8Hi.X + 0.05 and lo.Z >= slab8Lo.Z - 0.05 and hi.Z <= slab8Hi.Z + 0.05, label .. ": pad on the slab")
+		check(math.abs(lo.Y - slab8Hi.Y) < 0.05, label .. ": pad sits on the slab top")
+		local vLo, vHi = bounds(slab8.CFrame, (visual:FindFirstChild("Conveyor") :: BasePart))
+		check(lo.X < vLo.X and hi.X > vHi.X and lo.Z < vLo.Z and hi.Z > vHi.Z, label .. ": pad reaches past the belt on every side")
+		for _, p in pad:GetChildren() do
+			check(p:IsA("BasePart") and p.Anchored and not p.CanCollide and not p.CanQuery and not p.CanTouch, label .. ": pad piece inert " .. p.Name)
+		end
+	end
+	local hitbox = st8:FindFirstChild("Hitbox") :: Part
+	check(hitbox:FindFirstChild("Billboard") == nil, label .. ": no plain label on the treadmill")
+	local sign = hitbox:FindFirstChild("TreadmillSign") :: BillboardGui
+	check(sign ~= nil and sign:IsA("BillboardGui") and sign.MaxDistance == T.Sign.MaxDistance, label .. ": sign")
+	local speed, requirement = TrainingMath.signText(tier)
+	check((sign:FindFirstChild("Speed") :: TextLabel).Text == speed and (sign:FindFirstChild("Requirement") :: TextLabel).Text == requirement, label .. ": sign text " .. speed .. " / " .. requirement)
+	local bolt = sign:FindFirstChild("Bolt") :: TextLabel
+	check(bolt.Text == T.Sign.Bolt and bolt.TextColor3 == look.IconColor, label .. ": bolt in the look's colour")
+	check(#hitbox:GetChildren() == 2, label .. ": one sign and one prompt on the hitbox")
+end
+check((st8:FindFirstChild("Visual") :: Model):FindFirstChild("Pad") == nil, "the pad goes with the gold look")
+check((((st8.Parent :: Instance).SpitPlatform :: Model).Hitbox :: Part):FindFirstChild("Billboard") ~= nil, "the platform keeps its label")
 WorldBuilder.setTrainingTier(8, "Treadmill", 1)
 check(st8:GetAttribute("Look") == 1 and #st8:GetChildren() >= 2, "back to look 1")
 WorldBuilder.setTrainingTier(8, "SpitPlatform", 20)

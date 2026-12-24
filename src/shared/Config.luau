@@ -518,9 +518,74 @@ Config.Training = {
 	HitboxHeight = 7, -- studs above the deck a standing player still counts as on the station
 	BeltTexture = "rbxassetid://4733841640", -- the source's belt beam
 	BeltSpeed = 2, -- texture scroll; look 4 runs at twice this
-	-- Look colours (tints for the platform's glow trim and the treadmill's screen) and the source emitters per look
-	-- (look 1 has none), at graphics 1/2/3. Grade scales the rate (Grade / 5) and the glow.
+	-- The four looks (ASK-51): basic grey/white, icy blue with swirling wisps, lavender with a glowing outline and
+	-- floating sparkles, gold with a shine aura, a light and a decorated pad. These are the treadmill's only; the spit
+	-- platform keeps its ASK-47 look in PlatformLooks below. Glow tints the treadmill's screen. Frame / Trim / Material
+	-- repaint the treadmill (Frame on its lightest parts: posts and crossbar; Trim on the rails, base and console).
+	-- IconColor colours the bolt on the treadmill's sign. Emitters are rebuilt on the client at graphics 1/2/3
+	-- (graphics 1 shows none) times GradeRate[Grade]; Orbit emitters ride points circling the footprint, so their
+	-- wisps leave a rising spiral. Highlight (look 3), Light (look 4) and Pad (look 4). Mobile budget: at most
+	-- 3 emitters, 1 Highlight and 1 light per station, about 20 particles a second at full rate, only within FxDistance.
+	GradeRate = { 0.6, 0.7, 0.8, 0.9, 1 },
 	Looks = {
+		{
+			Name = "Basic",
+			Glow = Color3.fromRGB(85, 132, 219),
+			Frame = Color3.fromRGB(232, 234, 238),
+			Trim = Color3.fromRGB(176, 180, 188),
+			Material = Enum.Material.SmoothPlastic,
+			IconColor = Color3.fromRGB(230, 232, 238),
+			Emitters = {},
+		},
+		{
+			Name = "Frost",
+			Glow = Color3.fromRGB(146, 240, 255),
+			Frame = Color3.fromRGB(205, 242, 255),
+			Trim = Color3.fromRGB(120, 200, 245),
+			Material = Enum.Material.Ice,
+			IconColor = Color3.fromRGB(120, 225, 255),
+			Emitters = {
+				{ Texture = "rbxassetid://16664715772", Flipbook = true, Orbit = { Points = 2, Speed = 1.6, Margin = 0.6 }, Rates = { 0, 3, 6 }, Life = { 1.4, 1.8 }, Speed = { 1.2, 1.6 }, Size = 1.6, Color = Color3.fromRGB(180, 240, 255), LightEmission = 0.4 },
+				{ Texture = "rbxassetid://10598374841", Rates = { 0, 3, 6 }, Life = { 1, 1.6 }, Speed = { 0.4, 1 }, Size = 0.45, Color = Color3.fromRGB(210, 248, 255), LightEmission = 1 },
+			},
+		},
+		{
+			Name = "Aura",
+			Glow = Color3.fromRGB(205, 170, 255),
+			Frame = Color3.fromRGB(205, 185, 255),
+			Trim = Color3.fromRGB(150, 115, 240),
+			Material = Enum.Material.SmoothPlastic,
+			IconColor = Color3.fromRGB(190, 140, 255),
+			Emitters = {
+				{ Texture = "rbxassetid://10598374841", Rates = { 0, 4, 8 }, Life = { 1.5, 2.2 }, Speed = { 0.5, 1 }, Size = 0.8, Color = Color3.fromRGB(225, 200, 255), LightEmission = 1 },
+				{ Texture = "rbxassetid://1075864321", Rates = { 0, 1, 2 }, Life = { 1.5, 1.5 }, Speed = { 0, 0 }, Size = 4, Color = Color3.fromRGB(175, 130, 255), LightEmission = 1 },
+			},
+			Highlight = { Fill = Color3.fromRGB(170, 120, 255), FillTransparency = 0.7, Outline = Color3.fromRGB(175, 95, 255), OutlineTransparency = 0 },
+		},
+		{
+			Name = "Blaze",
+			Glow = Color3.fromRGB(255, 193, 49),
+			Frame = Color3.fromRGB(255, 214, 92),
+			Trim = Color3.fromRGB(235, 165, 30),
+			Material = Enum.Material.Foil,
+			IconColor = Color3.fromRGB(255, 200, 40),
+			Emitters = {
+				{ Texture = "rbxassetid://1075864321", Rates = { 0, 2, 3 }, Life = { 1.2, 1.6 }, Speed = { 0, 0 }, Size = 5, Color = Color3.fromRGB(255, 220, 120), LightEmission = 1 },
+				{ Texture = "rbxassetid://10598374841", Rates = { 0, 5, 10 }, Life = { 1, 2 }, Speed = { 2, 3 }, Size = 0.6, Color = Color3.fromRGB(255, 210, 70), LightEmission = 1 },
+			},
+			Light = { Color = Color3.fromRGB(255, 205, 90), Brightness = 1.2, Range = 14 },
+			-- A plum plate inside a gold rim with a gold stud on each corner, under the whole treadmill (built by the server).
+			Pad = { Margin = 1.6, Height = 0.3, Rim = 0.7, Plate = Color3.fromRGB(70, 30, 70), RimColor = Color3.fromRGB(255, 196, 60), Stud = 1.1 },
+		},
+	},
+	-- The treadmill's floating sign (WorldBuilder): a bolt in the look's IconColor, "X{n} SPEED" (n = the tier's
+	-- SpeedGainPerTick relative to tier 1) and "Requirement: N" (the tier's MinSpeedRequirement, the gate TrainingLogic
+	-- checks before selling it). The size is in studs, so it shrinks with distance like the rest of the station.
+	Sign = { Width = 8, Height = 3.4, Lift = 1, MaxDistance = 60, Bolt = "ϟ" },
+	-- The spit platform's looks, unchanged from ASK-47: Glow tints its glow trim, and the source emitters (look 1 has
+	-- none) run at graphics 1/2/3 times PlatformGradeRate[Grade] (Grade / 5).
+	PlatformGradeRate = { 0.2, 0.4, 0.6, 0.8, 1 },
+	PlatformLooks = {
 		{ Name = "Basic", Glow = Color3.fromRGB(85, 132, 219), Emitters = {} },
 		{
 			Name = "Frost",

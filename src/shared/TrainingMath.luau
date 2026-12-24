@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Util = require(Shared:WaitForChild("Util"))
+local EconomyText = require(Shared:WaitForChild("EconomyText"))
 
 local T = Config.Training
 local TrainingMath = {}
@@ -145,6 +146,15 @@ function TrainingMath.qualifiedTier(track: string, stat: number): number
 		end
 	end
 	return best
+end
+
+-- The treadmill sign's two lines for `tier` (ASK-51): "X{n} SPEED", n being the tier's gain per tick relative to
+-- tier 1 to one decimal ("X2", "X1.1"), and "Requirement: N", the MinSpeedRequirement that tier's purchase checks.
+function TrainingMath.signText(tier: number): (string, string)
+	local row = TrainingMath.row("Treadmill", tier) :: any
+	local n = math.floor(row.SpeedGainPerTick / Config.Treadmill.Tiers[1].SpeedGainPerTick * 10 + 0.5) / 10
+	local x = if n % 1 == 0 then tostring(math.floor(n)) else ("%.1f"):format(n)
+	return ("X%s SPEED"):format(x), "Requirement: " .. EconomyText.fmt(row.MinSpeedRequirement)
 end
 
 -- Display data for one track (the shop panel and the training HUD).

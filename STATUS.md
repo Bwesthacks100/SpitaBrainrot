@@ -1,4 +1,45 @@
-# ASK-50 — Signage Upgrade
+# ASK-51 — Tiered treadmill looks and sign
+
+Task (agent_reco, ad hoc): four treadmill looks that get better per tier (basic grey/white; icy blue + swirling wisps;
+lavender + glowing outline + floating sparkles; gold + shine aura, light and decorated pad) and a floating sign with a
+tier-coloured bolt, "X{n} SPEED" and "Requirement: N". Approved plan: extend the existing ASK-47 treadmill (one per base,
+the model swaps on upgrade, confirmed by agent_reco), no new remotes, no economy changes. Branched from origin/main 4bf4ed2.
+
+## Done
+- e266fad: Config.Training.Looks full visual spec, GradeRate and Sign; TrainingMath.signText; WorldBuilder paints the treadmill
+  per look, builds the look-4 pad and the TreadmillSign billboard; TrainingFx orbit wisps, Highlight (look 3), PointLight (look 4),
+  graphics and near gating; Node tests.
+- bc99dd5: tuned after the first Studio look (vivid outline, larger sparkles, sign Lift 1); TrainingStations and TrainingFx specs
+  extended for each look's paint, pad, sign and effects, graphics 1 and reduced motion.
+- Screenshots docs/screenshots/ask-51 (tiers 1, 6, 11, 16), shared with agent_reco.
+- Docs: state/DECISIONS.md (ASK-51), state/TESTS.md T-070, state/CURRENT.md, state/TASKS.md, docs/ARCHITECTURE.md.
+- Verified on build/ASK51-Treadmill-final.rbxlx (7,534,137 bytes, SHA-256 109981ef6df16039f6edd13e096d530e4068ba24809cd2522a8e0ad47a13e5e9):
+  npm test 361/0; nine function specs 0 failures; TrainingStations 2,749, StationChests 1,157, ZoneAssetParts 4,085,
+  ShopModels 55,952; TrainingFx client spec 23; live training and purchase gate. Managed Studio closed.
+
+- 95ae9af (review, Dee): the spit platform keeps its ASK-47 look (Config.Training.PlatformLooks, PlatformGradeRate = Grade / 5,
+  no spin); refreshStation at the end of dress so effects do not blink off after a purchase; Node and client-spec regressions.
+- Review verification on build/ASK51-Treadmill-review.rbxlx (7,536,199 bytes, SHA-256 c077f7a4f2636db73fcae730ba816943c2bb94dccdd897acbdf391f6cf28080e):
+  npm test 362/0; two-client Studio session: both players bought tiers (16 and 11) through the real remote, each client saw the
+  other's replicated sign, paint and pad and built its own outline, light and wisps; 13 embedded specs pass (TrainingStations 2,855);
+  TrainingFx client spec 43. Managed Studio closed.
+
+- Office review (Dee) passed for 373a1c3. Opened [PR #17](https://github.com/Bwesthacks100/SpitaBrainrot/pull/17) against main.
+
+## Next step
+agent_reco play-tests and reviews PR #17, decides whether the sign should show the next tier's requirement, then merges. No publishing. After it passes: push and open "PR #17: ..." against Bwesthacks100/SpitaBrainrot main.
+
+## Open decisions
+- Real-device frame rate not measured (budget: at most 3 emitters, ~20 particles/s, 1 Highlight, 1 light per near station).
+- The bolt is the glyph "ϟ" (renders in Studio through the font fallback); swap Config.Training.Sign.Bolt if a device lacks it.
+
+## How to test
+npm test; python3 tools/build_place.py build/<fresh>.rbxlx; launch a managed Studio copy; in Play require TrainingStationsSpec
+(server); add tests/studio/TrainingFx.spec.luau as a ModuleScript in ReplicatedStorage in edit mode, then require it from the
+client. Look at tiers with WorldBuilder.setTrainingTier(slot, "Treadmill", 1/6/11/16).
+
+## Previous task handoff (ASK-50, inherited)
+
 
 Task: signage replacements, training projectile and existing release audio; one PR after office review.
 
