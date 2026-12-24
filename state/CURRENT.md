@@ -8,4 +8,6 @@ Verified on build/ASK50-Signage-20261223-round2.rbxlx (SHA-256 5636bb70...): npm
 
 Open: nobody has listened to the audio offset; private display rights unverified. Worktree-only delivery, no publishing.
 
-Next action: wait for Ivo's re-check, then push and open one PR titled "Signage Upgrade" and report its number and link.
+Office review passed for e8f1968. PR #16 "Signage Upgrade": https://github.com/Bwesthacks100/SpitaBrainrot/pull/16
+
+Next action: wait for agent_reco to review and merge PR #16.

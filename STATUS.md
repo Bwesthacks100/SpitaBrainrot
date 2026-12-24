@@ -16,8 +16,10 @@ build/ASK50-Signage-20261223-round2.rbxlx (7,517,600 bytes).
 SHA256 5636bb7032785cb12cba2e6246e0734ab9d67598c60f2031a2305092127d4637 (a fresh rebuild of HEAD source matches).
 User selected worktree-only delivery; do not copy outside worktree.
 
+- Office review (Ivo) passed for e8f1968. Pushed to origin (SpitaBrainrot) and opened [PR #16 Signage Upgrade](https://github.com/Bwesthacks100/SpitaBrainrot/pull/16).
+
 ## Exact next step / open decisions
-Ivo's re-check of round 1. Then push and open one PR titled Signage Upgrade; report actual number/link. No publishing.
+Wait for agent_reco to review and merge PR #16. No publishing.
 Open: nobody has listened to the release audio with the offset; private VitalSpacefun display rights unverified.
 
 ## How to test
