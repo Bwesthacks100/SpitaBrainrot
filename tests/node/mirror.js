@@ -8,10 +8,20 @@ const path = require('path');
 const root = path.resolve(__dirname, '..', '..');
 const cfgSrc = fs.readFileSync(path.join(root, 'src/shared/Config.luau'), 'utf8');
 
+// A Config number: a literal, or plain arithmetic on World.AlleyWidth or its half (the HALF local, ASK-52).
+// NUM is the regex source for either (no commas: a derived value ends at the first one); value() evaluates it.
+const alleyWidthOf = (src) => Number(src.match(/^\s*AlleyWidth\s*=\s*([0-9.]+),/m)[1]);
+const NUM = '(-?[0-9.]+|[^,\\n]*?\\b(?:HALF|Config\\.World\\.AlleyWidth)\\b[^,\\n]*)';
+function value(expr, src = cfgSrc) {
+  const w = alleyWidthOf(src);
+  const e = String(expr).replace(/Config\.World\.AlleyWidth/g, String(w)).replace(/\bHALF\b/g, String(w / 2));
+  if (!/^[-+*/().0-9\s]+$/.test(e)) throw new Error('Config value is not plain arithmetic: ' + expr);
+  return Number(Function('"use strict"; return (' + e + ');')());
+}
 function num(key) {
-  const m = cfgSrc.match(new RegExp('^\\s*' + key + '\\s*=\\s*(-?[0-9.]+),', 'm'));
+  const m = cfgSrc.match(new RegExp('^\\s*' + key + '\\s*=\\s*' + NUM + ',', 'm'));
   if (!m) throw new Error('Config.luau is missing numeric key ' + key);
-  return Number(m[1]);
+  return value(m[1]);
 }
 function tier(name) {
   const m = cfgSrc.match(new RegExp('^\\s*' + name + ' = \\{ Multiplier = ([0-9.]+), Meter = ([0-9.]+)', 'm'));
@@ -866,4 +876,4 @@ module.exports = {
   offlineCapSeconds, offlineAmount, effectiveRate, timeToFirstUpgrades, dailyEstimate, newProfile, ePlace, eSwap, eUnplace, eCollect, eCollectAll,
   eFavorite, eSell, eBuyUpgrade, eAccrue, eAccountOffline, eClaimOffline, totalRate, padRate, slug, recipeFor, signature, roster, zones, zoneFor,
   localDistance, padLocal, baseRows, compressRun, ORDER, meterValue, tierForMeter, distance, wallSpeed, runnerSpeed, lead, spareSeconds,
-  riskLabel, rarityFor, isOnPad, predict, newState, begin, cancel, release, flightTime };
+  riskLabel, rarityFor, isOnPad, predict, newState, begin, cancel, release, flightTime, NUM, value };
