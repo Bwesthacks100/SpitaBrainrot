@@ -45,10 +45,22 @@ const rarityFor = (d) => (C.rarity.find((r) => d <= r.bound) || C.rarity[C.rarit
 const flightTime = (d) => Math.max(C.flight.MinTime, Math.min(C.flight.MaxTime, C.flight.MinTime + d * C.flight.TimePerStud));
 const isOnPad = (x, z, px, pz, slack) => Number.isFinite(x) && Number.isFinite(z) &&
   (x - px) ** 2 + (z - pz) ** 2 <= (C.shot.PadRadius + slack) ** 2;
-function predict(power, level, meter) {
+// WalkSpeed soft cap (LaunchMath.walkSpeed / compression / capFactor / physicalSpare).
+C.walk = { min: num('WalkMin'), knee: num('WalkKnee'), max: num('WalkMax') };
+function walkSpeed(v) {
+  const W = C.walk;
+  if (!Number.isFinite(v) || v <= W.min) return W.min;
+  if (v <= W.knee) return v;
+  const room = W.max - W.knee;
+  return W.knee + room * (1 - Math.exp(-(v - W.knee) / room));
+}
+const compression = (logical, landing) => (logical > 0 ? Math.min(1, landing / logical) : 1);
+const capFactor = (logical, landing, level) => { const v = runnerSpeed(level) * compression(logical, landing); return v > 0 ? walkSpeed(v) / v : 1; };
+const physicalSpare = (logical, landing, level) => spareSeconds(logical, level) / capFactor(logical, landing, level);
+function predict(power, level, meter, localOf) {
   const t = tierForMeter(meter);
   const d = Math.min(distance(power, C.tiers[t].multiplier), C.shot.MaxDistance);
-  const spare = spareSeconds(d, level);
+  const spare = localOf ? physicalSpare(d, localOf(d), level) : spareSeconds(d, level);
   return { tier: t, distance: d, spare, risk: riskLabel(spare), rarity: rarityFor(d) };
 }
 
@@ -227,7 +239,12 @@ C.world = Object.fromEntries(['PadColumns', 'PadSpacing', 'IdleAnimateDistance',
 
 const pblock = (h) => block(h);
 C.prog = Object.fromEntries([...pblock('Config.Progression = {').matchAll(/^\t(\w+) = (-?[0-9.]+),/gm)].map((m) => [m[1], Number(m[2])]));
-C.prog.goals = [...cfgSrc.match(/RebirthRarityGoals = \{ ([^}]*) \}/)[1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
+// Training (Config.Training / Config.Treadmill / Config.SpitPlatform), ASK-47.
+C.training = Object.fromEntries(['TrainTickSeconds', 'TrainPollSeconds', 'HitCooldownSeconds', 'HitMaxHoldSeconds', 'SuperPerfectBonus', 'MaxSpeedLevel', 'MaxPower', 'TrainRange', 'TrainRateCount', 'TrainRateWindow'].map((k) => [k, num(k)]));
+C.treadmill = [...block('Config.Treadmill = {').matchAll(/\{ Tier = (\d+), CashCost = (\d+), MinSpeedRequirement = (\d+), SpeedGainPerTick = ([0-9.]+), Look = (\d), Grade = (\d) \},/g)]
+  .map((m) => ({ tier: +m[1], cost: +m[2], need: +m[3], gain: +m[4], look: +m[5], grade: +m[6] }));
+C.platform = [...block('Config.SpitPlatform = {').matchAll(/\{ Tier = (\d+), CashCost = (\d+), MinPowerRequirement = (\d+), PowerGainPerHit = ([0-9.]+), SuperWindow = ([0-9.]+), Look = (\d), Grade = (\d) \},/g)]
+  .map((m) => ({ tier: +m[1], cost: +m[2], need: +m[3], gain: +m[4], window: +m[5], look: +m[6], grade: +m[7] }));
 C.perks = Object.fromEntries([...pblock('Config.Perks = {').matchAll(/^\t(\w+) = \{ Cost = ([0-9.]+), Growth = ([0-9.]+), MaxLevel = (\d+), Step = ([0-9.]+) \},$/gm)].map((m) => [m[1], { cost: Number(m[2]), growth: Number(m[3]), max: Number(m[4]), step: Number(m[5]) }]));
 C.achievements = [...cfgSrc.matchAll(/\{ Id = "(\w+)", Name = "([^"]+)", Stat = "(\w+)", Goal = (\d+), Reward = (\d+)(?:, Title = "([^"]+)")? \}/g)]
   .map((m) => ({ id: m[1], name: m[2], stat: m[3], goal: Number(m[4]), reward: Number(m[5]), title: m[6] }));
@@ -236,7 +253,7 @@ C.effects = [...pblock('Config.RebirthEffects = {').matchAll(/\{ Id = "(\w+)", R
 C.exclusive = [...pblock('Config.Exclusive = {').matchAll(/\{ Name = "([^"]+)", Rarity = "(\w+)", Rebirths = (\d+), Prestige = (\d+) \}/g)].map((m) => ({ name: m[1], rarity: m[2], rebirths: Number(m[3]), prestige: Number(m[4]) }));
 
 // ---- EconomyMath mirror (src/shared/EconomyMath.luau) ----
-const KINDS = ['Power', 'Speed', 'Luck', 'Offline', 'Storage', 'Base', 'Mutation', 'Assist', 'Income'];
+const KINDS = ['Luck', 'Offline', 'Storage', 'Base', 'Mutation', 'Assist', 'Income']; // Power and Speed are trained (ASK-47)
 const mutationFactor = (m) => (typeof C.mutations[m || 'Normal'] === 'number' ? C.mutations[m || 'Normal'] : 1);
 const itemIncome = (rarity, m) => (typeof C.income[rarity] === 'number' ? C.income[rarity] * mutationFactor(m) : 0);
 const sellPrice = (rarity, m) => (typeof C.econ.sell[rarity] === 'number' ? C.econ.sell[rarity] * mutationFactor(m) : 0);
@@ -268,7 +285,7 @@ function planUpgrade(kind, level, money, request) {
 const offlineCapSeconds = () => C.econ.OfflineCapHours * 3600;
 const offlineAmount = (rate, away, offRate, cap) => (!Number.isFinite(rate) || !Number.isFinite(away) || rate <= 0 || away <= 0 ? 0 : rate * offRate * Math.min(away, cap));
 const effectiveRate = (r) => r;
-const timeToFirstUpgrades = (rate) => ({ power: upgradeCost('Power', 0) / effectiveRate(rate), speed: upgradeCost('Speed', 0) / effectiveRate(rate) });
+const timeToFirstUpgrades = (rate) => ({ power: C.platform[1].cost / effectiveRate(rate), speed: C.treadmill[1].cost / effectiveRate(rate) });
 const dailyEstimate = (rate, offRate) => ({ perDay: offlineAmount(rate, 86400, offRate, offlineCapSeconds()), capHours: C.econ.OfflineCapHours });
 
 // ---- Social fields (SocialMath.defaults / clean, SocialLogic.noteRun) ----
@@ -302,7 +319,7 @@ const earned = (p, amount) => { if (p.records && amount > 0) p.records.lifetimeM
 
 // ---- EconomyLogic mirror (src/server/EconomyLogic.luau) ----
 const defaultProgression = () => ({ rebirths: 0, totalRebirths: 0, bestRebirths: 0, prestige: 0, shards: 0, perks: {}, title: C.titles[0].name, claimed: {}, txn: '', fuseTxn: '' });
-const newProfile = () => ({ version: C.dataVersion, money: 0, power: C.B.StartPower, speedLevel: 0, bestDistance: 0, settings: require('./uimirror').settingsDefaults(), tutorial: require('./uimirror').tutorialDefault(), progression: defaultProgression(), discovered: {},
+const newProfile = () => ({ version: C.dataVersion, money: 0, power: C.B.StartPower, speedLevel: 0, treadmillTier: 1, spitPlatformTier: 1, bestDistance: 0, settings: require('./uimirror').settingsDefaults(), tutorial: require('./uimirror').tutorialDefault(), progression: defaultProgression(), discovered: {},
   lastLogout: 0, inventory: [], placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic', ...socialDefaults(), events: require('./eventsmirror').defaults(), cosmetics: {}, store: { owned: {}, timed: {}, receipts: {} } });
 const eFail = (reason) => ({ ok: false, reason });
 const eSlots = (p) => Math.min(C.econ.slots[C.econ.slots.length - 1], slotCount(p.baseLevel) + storeHook.slots(p));
@@ -380,15 +397,13 @@ function eSell(p, id) {
   return { ok: true, price };
 }
 function eBuyUpgrade(p, kind, request) {
-  if (typeof kind !== 'string' || !C.upgrades[kind]) return eFail('bad_kind');
+  if (typeof kind !== 'string' || !KINDS.includes(kind)) return eFail('bad_kind');
   const level = kind === 'Base' ? p.baseLevel - 1 : (p.upgrades[kind] || 0);
   const plan = planUpgrade(kind, level, p.money, request);
   if (!plan.ok) return eFail(plan.reason || 'unaffordable');
   p.money -= plan.cost;
   if (kind === 'Base') p.baseLevel = plan.newLevel + 1;
   p.upgrades[kind] = plan.newLevel;
-  if (kind === 'Power') p.power += powerFor(plan.newLevel) - powerFor(level);
-  else if (kind === 'Speed') p.speedLevel += speedFor(plan.newLevel) - speedFor(level);
   return { ok: true, count: plan.count, cost: plan.cost, level: plan.newLevel };
 }
 function eAccrue(p, dt) {
@@ -436,13 +451,6 @@ function rollOutcome(zone, luckLevel, mutLevel, r1, r2, r3) {
   const up = nextRarity(zone);
   if (up && r1 < luckChance(luckLevel)) { rarity = up; jackpot = true; }
   return { rarity, mutation: r2 < mutationChance(mutLevel) ? pickMutation(r3) : null, jackpot };
-}
-// Mirror of the Power/Speed rows of EconomyLogic.snapshot: the real stat plus the level delta.
-function upgradeView(p, kind) {
-  const level = kind === 'Base' ? p.baseLevel - 1 : (p.upgrades[kind] || 0), atMax = level >= C.upgrades[kind].max;
-  if (kind === 'Power') return { current: p.power, next: atMax ? null : p.power + powerFor(level + 1) - powerFor(level) };
-  if (kind === 'Speed') return { current: p.speedLevel, next: atMax ? null : p.speedLevel + speedFor(level + 1) - speedFor(level) };
-  return { current: null, next: null };
 }
 const spitUnlocked = (p, i) => i <= 1 || (p.cosmetics && p.cosmetics[SPIT_IDS[i - 1]]) || p.bestDistance > zonesRaw()[i - 2].upper;
 const zonesRaw = () => zones;
@@ -505,6 +513,10 @@ function migrateProfile(raw) {
     }
     if (n === 5) require('./eventsmirror').clean(raw);
     if (n === 6) storeClean(raw);
+    if (n === 7) {
+      raw.treadmillTier = qualifiedTier('Treadmill', Number.isFinite(raw.speedLevel) ? raw.speedLevel : C.B.StartSpeedLevel);
+      raw.spitPlatformTier = qualifiedTier('SpitPlatform', Number.isFinite(raw.power) ? raw.power : C.B.StartPower);
+    }
     raw.version = n + 1;
   }
   if (raw.tutorial === undefined && ((Array.isArray(raw.inventory) && raw.inventory.length > 0) || (typeof raw.bestDistance === 'number' && raw.bestDistance > 0))) raw.tutorial = require('./uimirror').veteran();
@@ -521,6 +533,8 @@ function migrateProfile(raw) {
   if (typeof raw.offline !== 'object' || raw.offline === null) raw.offline = { accounted: 0, pending: 0, away: 0, claimedAt: 0 };
   for (const [k, val] of Object.entries({ accounted: 0, pending: 0, away: 0, claimedAt: 0 })) if (typeof raw.offline[k] !== 'number') raw.offline[k] = val;
   if (!Number.isFinite(raw.baseLevel)) raw.baseLevel = 1;
+  raw.treadmillTier = cleanTier('Treadmill', raw.treadmillTier);
+  raw.spitPlatformTier = cleanTier('SpitPlatform', raw.spitPlatformTier);
   return raw;
 }
 
@@ -555,9 +569,15 @@ const padLocal = (index, slots) => { const cols = C.world.PadColumns, row = Math
   const rowsTotal = Math.ceil(slots / cols), sp = C.world.PadSpacing; return { x: (col - (cols - 1) / 2) * sp, z: (row - (rowsTotal - 1) / 2) * sp }; };
 const baseRows = (slots) => Math.ceil(slots / C.world.PadColumns);
 // Compression applied to a run (ChaseService.onLaunch): same times in seconds, fewer physical studs.
+// ChaseMath.runPlan: compression, then the WalkSpeed cap factor k on the runner AND the wall.
+function runPlan(logical, landing, level) {
+  const scale = compression(logical, landing), k = capFactor(logical, landing, level);
+  const ws = wallSpeed(logical) * scale * k, start = wallStart(logical) * scale;
+  return { scale, k, runnerSpeed: walkSpeed(runnerSpeed(level) * scale), wallSpeed: ws, wallStart: start, wallTime: wallCrossTime(start, ws, 0), spare: spareSeconds(logical, level) / k };
+}
 function compressRun(logical, level) {
-  const landing = localDistance(logical), scale = logical > 0 ? Math.min(1, landing / logical) : 1;
-  return { landing, scale, wallSpeed: wallSpeed(logical) * scale, wallStart: wallStart(logical) * scale, runnerSpeed: runnerSpeed(level) * scale };
+  const landing = localDistance(logical);
+  return { landing, ...runPlan(logical, landing, level) };
 }
 
 // ---- Exclusive creatures (WorldData.exclusive) ----
@@ -572,7 +592,11 @@ function entryOf(idOrName) { return roster.find((e) => e.id === idOrName || e.id
 const PR = C.prog;
 const rarityIndex = (name) => C.rarity.findIndex((r) => r.name === name) + 1;
 const rebirthMoney = (done) => Math.floor(PR.RebirthMoneyBase * PR.RebirthMoneyGrowth ** done);
-const rebirthRarity = (done) => PR.goals[Math.min(done + 1, PR.goals.length) - 1];
+function rebirthZone() {
+  const i = Math.min(Math.max(PR.RebirthZone, 1), C.rarity.length);
+  return { index: i, rarity: C.rarity[i - 1].name, theme: C.zones[i - 1].theme, lower: i > 1 ? C.rarity[i - 2].bound : 0 };
+}
+const zoneCaught = (items) => items.some((it) => it.exclusive !== true && typeof it.distance === 'number' && it.distance > rebirthZone().lower);
 const permanentMultiplier = (rebirths, prestige) => (1 + PR.IncomePerRebirth * rebirths) * (1 + PR.PrestigeIncomePerLevel * prestige);
 const shardsFor = (done) => PR.ShardsBase + PR.ShardsPerRebirth * done;
 const perkCost = (id, level) => (!C.perks[id] || level >= C.perks[id].max ? null : Math.floor(C.perks[id].cost * C.perks[id].growth ** level));
@@ -611,19 +635,22 @@ function indexSummary(p) {
 const progIncomeMultiplier = (p) => (p.progression ? permanentMultiplier(p.progression.rebirths, p.progression.prestige) : 1);
 const luckLevels = (p) => (p.progression ? PR.LuckLevelsPerRebirth * p.progression.rebirths + perkEffect('Lucky', p.progression.perks.Lucky || 0) : 0);
 const potentialRate = (incomes, slots, incomeMult, permanent) => [...incomes].sort((a, b) => b - a).slice(0, slots).reduce((a, b) => a + b, 0) * incomeMult * permanent;
-function goalState(done, money, rarities, potential = 0) {
-  const rarity = rebirthRarity(done), floor = Math.floor(potential * PR.RebirthPaceSeconds), need = Math.max(rebirthMoney(done), floor);
-  const mm = money >= need, rm = rarities.some((r) => rarityIndex(r) >= rarityIndex(rarity));
-  return { money: need, rarity, moneyMet: mm, rarityMet: rm, met: mm && rm && done < PR.RebirthMaxCount, floor };
+function goalState(done, money, zoneMet, potential = 0) {
+  const z = rebirthZone(), floor = Math.floor(potential * PR.RebirthPaceSeconds), need = Math.max(rebirthMoney(done), floor);
+  const mm = money >= need;
+  return { money: need, zone: z.theme, rarity: z.rarity, moneyMet: mm, zoneMet, met: mm && zoneMet && done < PR.RebirthMaxCount, floor };
 }
-const goals = (p) => goalState(p.progression.rebirths, p.money, p.inventory.map((i) => i.rarity),
+const tradeLocked = (p) => p.inventory.some((it) => it.reserved !== undefined && it.reserved !== null) || (p.transfers && Object.keys(p.transfers).length > 0);
+const goals = (p) => goalState(p.progression.rebirths, p.money, zoneCaught(p.inventory),
   potentialRate(p.inventory.map((i) => itemIncome(i.rarity, i.mutation)), slotCount(p.baseLevel), incomeMultiplier(p.upgrades.Income || 0), progIncomeMultiplier(p)));
 const clone = (o) => JSON.parse(JSON.stringify(o));
 function transact(p, fn) {
-  const backup = clone({ money: p.money, power: p.power, speedLevel: p.speedLevel, pending: p.offline.pending, padCash: p.padCash, upgrades: p.upgrades, progression: p.progression, inventory: p.inventory, discovered: p.discovered });
+  const backup = clone({ money: p.money, power: p.power, speedLevel: p.speedLevel, pending: p.offline.pending, treadmillTier: p.treadmillTier, spitPlatformTier: p.spitPlatformTier,
+    padCash: p.padCash, upgrades: p.upgrades, progression: p.progression, inventory: p.inventory, discovered: p.discovered, placements: p.placements });
   try { return fn(); } catch (e) {
     p.money = backup.money; p.power = backup.power; p.speedLevel = backup.speedLevel; p.offline.pending = backup.pending;
-    for (const k of ['padCash', 'upgrades', 'progression', 'discovered']) { for (const x of Object.keys(p[k])) delete p[k][x]; Object.assign(p[k], backup[k]); }
+    p.treadmillTier = backup.treadmillTier; p.spitPlatformTier = backup.spitPlatformTier;
+    for (const k of ['padCash', 'upgrades', 'progression', 'discovered', 'placements']) { for (const x of Object.keys(p[k])) delete p[k][x]; Object.assign(p[k], backup[k]); }
     p.inventory.length = 0; p.inventory.push(...backup.inventory);
     return { ok: false, reason: 'failed' };
   }
@@ -639,11 +666,13 @@ function grantExclusives(p, ctx) {
   }
   return granted;
 }
-const lossOf = (p) => ({ money: p.money, padCash: Object.values(p.padCash).reduce((a, b) => a + b, 0), offlinePending: p.offline.pending, powerLevel: p.upgrades.Power || 0, speedLevel: p.upgrades.Speed || 0 });
+const lossOf = (p) => ({ money: p.money, padCash: Object.values(p.padCash).reduce((a, b) => a + b, 0), offlinePending: p.offline.pending,
+  power: p.power, speed: p.speedLevel, treadmillTier: p.treadmillTier, spitPlatformTier: p.spitPlatformTier, creatures: p.inventory.filter((i) => i.exclusive !== true).length });
 function rebirthPreview(p) {
-  const pr = p.progression, g = goals(p), after = pr.rebirths + 1, best = Math.max(pr.bestRebirths, after);
-  return { ok: g.met, reason: g.met ? undefined : (pr.rebirths >= PR.RebirthMaxCount ? 'max' : 'goals'), goals: g, lose: lossOf(p),
-    gain: { incomeBefore: permanentMultiplier(pr.rebirths, pr.prestige), incomeAfter: permanentMultiplier(after, pr.prestige), luckLevels: PR.LuckLevelsPerRebirth, shards: shardsFor(pr.rebirths),
+  const pr = p.progression, g = goals(p), after = pr.rebirths + 1, best = Math.max(pr.bestRebirths, after), locked = tradeLocked(p);
+  return { ok: g.met && !locked, reason: pr.rebirths >= PR.RebirthMaxCount ? 'max' : !g.met ? 'goals' : locked ? 'trade_locked' : undefined, goals: g, lose: lossOf(p),
+    gain: { incomeBefore: permanentMultiplier(pr.rebirths, pr.prestige), incomeAfter: permanentMultiplier(after, pr.prestige),
+      trainingBefore: 1 + PR.TrainingPerRebirth * pr.rebirths, trainingAfter: 1 + PR.TrainingPerRebirth * after, luckLevels: PR.LuckLevelsPerRebirth, shards: shardsFor(pr.rebirths),
       exclusives: exclusivesFor(best, pr.prestige).filter((ex) => !pr.claimed[slug(ex.name)]).map((ex) => ex.name), effect: effectFor(best, pr.prestige), startCash: perkEffect('StartCash', pr.perks.StartCash || 0) } };
 }
 function applyReset(p) {
@@ -652,6 +681,10 @@ function applyReset(p) {
   for (const k of Object.keys(p.padCash)) delete p.padCash[k];
   p.offline.pending = 0; delete p.upgrades.Power; delete p.upgrades.Speed;
   p.power = C.B.StartPower; p.speedLevel = C.B.StartSpeedLevel;
+  p.treadmillTier = 1; p.spitPlatformTier = 1;
+  const kept = new Set(p.inventory.filter((i) => i.exclusive === true).map((i) => i.id));
+  for (let i = p.inventory.length - 1; i >= 0; i--) if (!kept.has(p.inventory[i].id)) p.inventory.splice(i, 1);
+  for (const [pad, id] of Object.entries(p.placements)) if (!kept.has(id)) delete p.placements[pad];
 }
 const badTxn = (txn, last) => (typeof txn !== 'string' || txn === '' ? { ok: false, reason: 'bad_txn' } : last === txn ? { ok: false, reason: 'repeat' } : null);
 function rebirth(p, txn, ctx) {
@@ -659,6 +692,7 @@ function rebirth(p, txn, ctx) {
   if (bad) return bad;
   if (pr.rebirths >= PR.RebirthMaxCount) return { ok: false, reason: 'max' };
   if (!goals(p).met) return { ok: false, reason: 'goals' };
+  if (tradeLocked(p)) return { ok: false, reason: 'trade_locked' };
   return transact(p, () => {
     const done = pr.rebirths, shards = shardsFor(done);
     applyReset(p);
@@ -669,8 +703,8 @@ function rebirth(p, txn, ctx) {
   });
 }
 function prestigePreview(p) {
-  const pr = p.progression, can = PR.PrestigeEnabled === 1 && pr.rebirths >= PR.PrestigeRebirths;
-  return { ok: can, reason: can ? undefined : (PR.PrestigeEnabled === 1 ? 'goals' : 'disabled'), need: PR.PrestigeRebirths, have: pr.rebirths, lose: { ...lossOf(p), rebirths: pr.rebirths, shards: pr.shards },
+  const pr = p.progression, can = PR.PrestigeEnabled === 1 && pr.rebirths >= PR.PrestigeRebirths && !tradeLocked(p);
+  return { ok: can, reason: can ? undefined : PR.PrestigeEnabled !== 1 ? 'disabled' : pr.rebirths < PR.PrestigeRebirths ? 'goals' : 'trade_locked', need: PR.PrestigeRebirths, have: pr.rebirths, lose: { ...lossOf(p), rebirths: pr.rebirths, shards: pr.shards },
     gain: { incomeBefore: permanentMultiplier(pr.rebirths, pr.prestige), incomeAfter: permanentMultiplier(0, pr.prestige + 1), shards: PR.PrestigeShardBonus,
       exclusives: exclusivesFor(pr.bestRebirths, pr.prestige + 1).filter((ex) => !pr.claimed[slug(ex.name)]).map((ex) => ex.name) } };
 }
@@ -679,6 +713,7 @@ function prestige(p, txn, ctx) {
   if (bad) return bad;
   if (PR.PrestigeEnabled !== 1) return { ok: false, reason: 'disabled' };
   if (pr.rebirths < PR.PrestigeRebirths) return { ok: false, reason: 'goals' };
+  if (tradeLocked(p)) return { ok: false, reason: 'trade_locked' };
   return transact(p, () => {
     applyReset(p);
     pr.rebirths = 0; pr.prestige += 1; pr.shards = PR.PrestigeShardBonus; pr.txn = txn;
@@ -754,13 +789,64 @@ function fuse(p, ids, txn, ctx) {
   });
 }
 
+// ---- TrainingMath / TrainingLogic mirror (src/shared/TrainingMath.luau, src/server/TrainingLogic.luau) ----
+const trackRows = (track) => (track === 'Treadmill' ? C.treadmill : track === 'SpitPlatform' ? C.platform : null);
+const cleanTier = (track, t) => (Number.isFinite(t) ? Math.min(Math.max(Math.floor(t), 1), Math.max(1, trackRows(track).length)) : 1);
+const tierRow = (track, t) => trackRows(track)[cleanTier(track, t) - 1];
+const trackCap = (track) => (track === 'Treadmill' ? C.training.MaxSpeedLevel : C.training.MaxPower);
+const trainingMultiplier = (rebirths) => 1 + PR.TrainingPerRebirth * Math.max(0, rebirths);
+const tickGain = (t, rebirths) => tierRow('Treadmill', t).gain * trainingMultiplier(rebirths);
+function hitTier(meter, t) {
+  const m = Math.min(Math.max(meter, 0), 1);
+  if (m >= C.tiers.SuperPerfect.meter - tierRow('SpitPlatform', t).window) return 'SuperPerfect';
+  return tierForMeter(m);
+}
+const hitGain = (t, chargeTier, rebirths) => tierRow('SpitPlatform', t).gain * (C.tiers[chargeTier] ? C.tiers[chargeTier].multiplier : C.tiers.Weak.multiplier) * (chargeTier === 'SuperPerfect' ? C.training.SuperPerfectBonus : 1) * trainingMultiplier(rebirths);
+function trainAdd(track, stat, gain) { const after = Math.min(trackCap(track), Math.max(stat, stat + gain)); return [after, after - stat]; }
+function canBuyTier(track, t, stat, money) {
+  const rows = trackRows(track);
+  if (!rows) return { ok: false, reason: 'bad_track', cost: 0, need: 0 };
+  const next = rows[t]; // rows are 1-based tiers: rows[t] is tier t + 1
+  if (!next) return { ok: false, reason: 'max_level', cost: 0, need: 0 };
+  if (!Number.isFinite(stat) || !Number.isFinite(money)) return { ok: false, reason: 'bad_state', cost: next.cost, need: next.need };
+  if (stat < next.need) return { ok: false, reason: 'needs_training', cost: next.cost, need: next.need };
+  if (money < next.cost) return { ok: false, reason: 'unaffordable', cost: next.cost, need: next.need };
+  return { ok: true, cost: next.cost, need: next.need };
+}
+function qualifiedTier(track, stat) {
+  const rows = trackRows(track);
+  if (!rows || !Number.isFinite(stat)) return 1;
+  let best = 1; rows.forEach((r, i) => { if (stat >= r.need) best = i + 1; });
+  return best;
+}
+const tierOf = (p, track) => cleanTier(track, track === 'Treadmill' ? p.treadmillTier : p.spitPlatformTier);
+const rebirthsOf = (p) => (p.progression && Number.isFinite(p.progression.rebirths) ? p.progression.rebirths : 0);
+function trainTick(p) { const [after, added] = trainAdd('Treadmill', p.speedLevel, tickGain(tierOf(p, 'Treadmill'), rebirthsOf(p))); p.speedLevel = after; return added; }
+function trainHit(p, elapsed, assist) {
+  if (!Number.isFinite(elapsed) || elapsed < C.shot.MinHoldSeconds) return { ok: false, reason: 'too_short' };
+  if (elapsed > C.training.HitMaxHoldSeconds) return { ok: false, reason: 'timeout' };
+  const t = tierOf(p, 'SpitPlatform'), meter = Math.min(1, meterValue(elapsed) + Math.max(0, Number.isFinite(assist) ? assist : 0));
+  const chargeTier = hitTier(meter, t), [after, added] = trainAdd('SpitPlatform', p.power, hitGain(t, chargeTier, rebirthsOf(p)));
+  p.power = after;
+  return { ok: true, tier: chargeTier, meter, added, total: after };
+}
+function buyTier(p, track) {
+  if (!trackRows(track)) return { ok: false, reason: 'bad_track' };
+  const t = tierOf(p, track), stat = track === 'Treadmill' ? p.speedLevel : p.power, check = canBuyTier(track, t, stat, p.money);
+  if (!check.ok) return { ok: false, reason: check.reason, cost: check.cost, need: check.need };
+  p.money -= check.cost;
+  if (track === 'Treadmill') p.treadmillTier = t + 1; else p.spitPlatformTier = t + 1;
+  return { ok: true, track, tier: t + 1, cost: check.cost };
+}
+
 module.exports = {
-  exclusive, entryOf, rarityIndex, rebirthMoney, rebirthRarity, permanentMultiplier, shardsFor, perkCost, perkEffect, titlesFor, effectFor, exclusivesFor, LADDER, nextMutation, machineCostFor, machineOdds, machineRoll,
+  walkSpeed, compression, capFactor, physicalSpare, runPlan, trackRows, cleanTier, tierRow, trackCap, trainingMultiplier, tickGain, hitTier, hitGain, trainAdd, canBuyTier, qualifiedTier, trainTick, trainHit, buyTier, tradeLocked,
+  exclusive, entryOf, rarityIndex, rebirthMoney, rebirthZone, zoneCaught, permanentMultiplier, shardsFor, perkCost, perkEffect, titlesFor, effectFor, exclusivesFor, LADDER, nextMutation, machineCostFor, machineOdds, machineRoll,
   goalState, potentialRate, discover, indexSummary, progIncomeMultiplier, luckLevels, goals, rebirthPreview, rebirth, prestigePreview, prestige, buyPerk, setTitle, machineCostOf, machine, fusePlan, fuse, defaultProgression, transact,
   wallSpeedFor, wallStart, wallPos, wallCrossTime, gapOf, progress, crossingTime, decide, isCaught,
   suggestion, pickCreature, proximity, bankCap, applyPhaseEntry, acceptStep, stepEscapeMirror, newEscape, placeItem, canMove, isLive, newRun, beginRun, cancelRun, launchRun, advance, resolve,
   settle, finishRun, clearCooldown, migrateProfile, C, bonusHook, storeHook, eOfflineRate, socialDefaults, socialClean, noteRun, earned, titlesOf, achievementTitles,
-  luckChance, mutationChance, assistBonus, hasRoom, MUTATIONS, pickMutation, nextRarity, rollOutcome, upgradeView, IDLES, CARRY_KEYS, SOUND_KEYS,
+  luckChance, mutationChance, assistBonus, hasRoom, MUTATIONS, pickMutation, nextRarity, rollOutcome, IDLES, CARRY_KEYS, SOUND_KEYS,
   eSnapshotLite, textOf, KINDS, speedFor, spitUnlocked, eEquipSpit, SPIT_IDS, mutationFactor, itemIncome, sellPrice, baseTotal, slotCount, incomeMultiplier, offlineRateFor, storageCapacity, powerFor, upgradeCost, planUpgrade,
   offlineCapSeconds, offlineAmount, effectiveRate, timeToFirstUpgrades, dailyEstimate, newProfile, ePlace, eSwap, eUnplace, eCollect, eCollectAll,
   eFavorite, eSell, eBuyUpgrade, eAccrue, eAccountOffline, eClaimOffline, totalRate, padRate, slug, recipeFor, signature, roster, zones, zoneFor,

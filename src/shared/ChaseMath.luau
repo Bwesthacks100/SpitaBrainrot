@@ -131,7 +131,7 @@ function ChaseMath.runPlan(logical: number, landing: number, level: number): Run
 	return {
 		scale = scale,
 		k = k,
-		runnerSpeed = LaunchMath.runnerSpeed(level) * scale * k,
+		runnerSpeed = LaunchMath.walkSpeed(LaunchMath.runnerSpeed(level) * scale), -- = runner * scale * k, never past WalkMax
 		wallSpeed = wallSpeed,
 		wallStart = wallStart,
 		wallTime = ChaseMath.wallCrossTime(wallStart, wallSpeed, 0),

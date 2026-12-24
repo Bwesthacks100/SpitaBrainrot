@@ -247,7 +247,7 @@ end
 
 local function buildGui()
 	gui = Instance.new("ScreenGui")
-	gui.Name = "SpitTraining" -- not the pack's "TreadmillUI"
+	gui.Name = "SpitTraining" -- its own name: no clash with the pack's GUI
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")

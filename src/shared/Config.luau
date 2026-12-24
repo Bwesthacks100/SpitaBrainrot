@@ -485,7 +485,8 @@ Config.Progression = {
 -- standing on your treadmill adds SpeedGainPerTick every TrainTickSeconds; a charge released on your platform adds
 -- PowerGainPerHit times the charge tier's multiplier (a Super Perfect also times SuperPerfectBonus, and the tier's
 -- SuperWindow widens the Super Perfect band for platform hits only). Gains are times 1 + TrainingPerRebirth * rebirths.
--- A tier is bought with cash and needs the stat to have reached its Min*Requirement first. Costs grow x3.2 from
+-- A tier is bought with cash and needs the stat to have reached its Min*Requirement first (from the starting stat up
+-- to 70% of the cap on a 2.5-power curve, so trained stats gate the next tier). Costs grow x3.2 from
 -- $1,000 and gains x1.13 per tier (tests/node/run.js checks the rows and simulates the pacing). Look (1-4) picks the
 -- model and Grade (1-5) its effects: the Treadmill System 138368737963225 by SleeplessDev has four treadmill looks;
 -- the spit platform 88287668295893 (agent_reco's own) has one, tinted per look. Both are geometry only, cleaned by
@@ -577,25 +578,25 @@ Config.SpitPlatform = {
 	Source = "88287668295893",
 	Tiers = {
 		{ Tier = 1, CashCost = 0, MinPowerRequirement = 0, PowerGainPerHit = 2, SuperWindow = 0, Look = 1, Grade = 1 },
-		{ Tier = 2, CashCost = 1000, MinPowerRequirement = 2, PowerGainPerHit = 2.3, SuperWindow = 0.0015, Look = 1, Grade = 2 },
-		{ Tier = 3, CashCost = 3200, MinPowerRequirement = 11, PowerGainPerHit = 2.6, SuperWindow = 0.003, Look = 1, Grade = 3 },
-		{ Tier = 4, CashCost = 10240, MinPowerRequirement = 31, PowerGainPerHit = 2.9, SuperWindow = 0.0045, Look = 1, Grade = 4 },
-		{ Tier = 5, CashCost = 32768, MinPowerRequirement = 63, PowerGainPerHit = 3.3, SuperWindow = 0.006, Look = 1, Grade = 5 },
-		{ Tier = 6, CashCost = 104857, MinPowerRequirement = 110, PowerGainPerHit = 3.7, SuperWindow = 0.0075, Look = 2, Grade = 1 },
-		{ Tier = 7, CashCost = 335544, MinPowerRequirement = 173, PowerGainPerHit = 4.2, SuperWindow = 0.009, Look = 2, Grade = 2 },
-		{ Tier = 8, CashCost = 1073741, MinPowerRequirement = 254, PowerGainPerHit = 4.7, SuperWindow = 0.0105, Look = 2, Grade = 3 },
-		{ Tier = 9, CashCost = 3435973, MinPowerRequirement = 355, PowerGainPerHit = 5.3, SuperWindow = 0.012, Look = 2, Grade = 4 },
-		{ Tier = 10, CashCost = 10995116, MinPowerRequirement = 477, PowerGainPerHit = 6, SuperWindow = 0.0135, Look = 2, Grade = 5 },
-		{ Tier = 11, CashCost = 35184372, MinPowerRequirement = 620, PowerGainPerHit = 6.8, SuperWindow = 0.015, Look = 3, Grade = 1 },
-		{ Tier = 12, CashCost = 112589990, MinPowerRequirement = 787, PowerGainPerHit = 7.7, SuperWindow = 0.0165, Look = 3, Grade = 2 },
-		{ Tier = 13, CashCost = 360287970, MinPowerRequirement = 979, PowerGainPerHit = 8.7, SuperWindow = 0.018, Look = 3, Grade = 3 },
-		{ Tier = 14, CashCost = 1152921504, MinPowerRequirement = 1195, PowerGainPerHit = 9.8, SuperWindow = 0.0195, Look = 3, Grade = 4 },
-		{ Tier = 15, CashCost = 3689348814, MinPowerRequirement = 1439, PowerGainPerHit = 11.1, SuperWindow = 0.021, Look = 3, Grade = 5 },
-		{ Tier = 16, CashCost = 11805916207, MinPowerRequirement = 1710, PowerGainPerHit = 12.5, SuperWindow = 0.0225, Look = 4, Grade = 1 },
-		{ Tier = 17, CashCost = 37778931862, MinPowerRequirement = 2009, PowerGainPerHit = 14.1, SuperWindow = 0.024, Look = 4, Grade = 2 },
-		{ Tier = 18, CashCost = 120892581961, MinPowerRequirement = 2338, PowerGainPerHit = 16, SuperWindow = 0.0255, Look = 4, Grade = 3 },
-		{ Tier = 19, CashCost = 386856262276, MinPowerRequirement = 2697, PowerGainPerHit = 18, SuperWindow = 0.027, Look = 4, Grade = 4 },
-		{ Tier = 20, CashCost = 1237940039285, MinPowerRequirement = 3087, PowerGainPerHit = 20.4, SuperWindow = 0.0285, Look = 4, Grade = 5 },
+		{ Tier = 2, CashCost = 1000, MinPowerRequirement = 12, PowerGainPerHit = 2.3, SuperWindow = 0.0015, Look = 1, Grade = 2 },
+		{ Tier = 3, CashCost = 3200, MinPowerRequirement = 21, PowerGainPerHit = 2.6, SuperWindow = 0.003, Look = 1, Grade = 3 },
+		{ Tier = 4, CashCost = 10240, MinPowerRequirement = 41, PowerGainPerHit = 2.9, SuperWindow = 0.0045, Look = 1, Grade = 4 },
+		{ Tier = 5, CashCost = 32768, MinPowerRequirement = 73, PowerGainPerHit = 3.3, SuperWindow = 0.006, Look = 1, Grade = 5 },
+		{ Tier = 6, CashCost = 104857, MinPowerRequirement = 119, PowerGainPerHit = 3.7, SuperWindow = 0.0075, Look = 2, Grade = 1 },
+		{ Tier = 7, CashCost = 335544, MinPowerRequirement = 183, PowerGainPerHit = 4.2, SuperWindow = 0.009, Look = 2, Grade = 2 },
+		{ Tier = 8, CashCost = 1073741, MinPowerRequirement = 264, PowerGainPerHit = 4.7, SuperWindow = 0.0105, Look = 2, Grade = 3 },
+		{ Tier = 9, CashCost = 3435973, MinPowerRequirement = 364, PowerGainPerHit = 5.3, SuperWindow = 0.012, Look = 2, Grade = 4 },
+		{ Tier = 10, CashCost = 10995116, MinPowerRequirement = 486, PowerGainPerHit = 6, SuperWindow = 0.0135, Look = 2, Grade = 5 },
+		{ Tier = 11, CashCost = 35184372, MinPowerRequirement = 629, PowerGainPerHit = 6.8, SuperWindow = 0.015, Look = 3, Grade = 1 },
+		{ Tier = 12, CashCost = 112589990, MinPowerRequirement = 796, PowerGainPerHit = 7.7, SuperWindow = 0.0165, Look = 3, Grade = 2 },
+		{ Tier = 13, CashCost = 360287970, MinPowerRequirement = 986, PowerGainPerHit = 8.7, SuperWindow = 0.018, Look = 3, Grade = 3 },
+		{ Tier = 14, CashCost = 1152921504, MinPowerRequirement = 1203, PowerGainPerHit = 9.8, SuperWindow = 0.0195, Look = 3, Grade = 4 },
+		{ Tier = 15, CashCost = 3689348814, MinPowerRequirement = 1445, PowerGainPerHit = 11.1, SuperWindow = 0.021, Look = 3, Grade = 5 },
+		{ Tier = 16, CashCost = 11805916207, MinPowerRequirement = 1716, PowerGainPerHit = 12.5, SuperWindow = 0.0225, Look = 4, Grade = 1 },
+		{ Tier = 17, CashCost = 37778931862, MinPowerRequirement = 2014, PowerGainPerHit = 14.1, SuperWindow = 0.024, Look = 4, Grade = 2 },
+		{ Tier = 18, CashCost = 120892581961, MinPowerRequirement = 2342, PowerGainPerHit = 16, SuperWindow = 0.0255, Look = 4, Grade = 3 },
+		{ Tier = 19, CashCost = 386856262276, MinPowerRequirement = 2701, PowerGainPerHit = 18, SuperWindow = 0.027, Look = 4, Grade = 4 },
+		{ Tier = 20, CashCost = 1237940039285, MinPowerRequirement = 3090, PowerGainPerHit = 20.4, SuperWindow = 0.0285, Look = 4, Grade = 5 },
 	},
 }
 
