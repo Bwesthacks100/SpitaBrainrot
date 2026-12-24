@@ -56,7 +56,7 @@ end
 
 function EconomyText.padLine(i: number, pad: { [string]: any }?): string
 	if pad then
-		return ("%d. %s  $%s/s"):format(i, pad.creature, EconomyText.fmt(pad.income))
+		return ("%d. %s  $%s/s"):format(i, pad.creature, EconomyText.abbrev(pad.income))
 	end
 	return ("%d. (empty)"):format(i)
 end

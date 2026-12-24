@@ -3333,6 +3333,55 @@ test('EconomyText.abbrev source keeps the mirrored unit table and the same examp
   assert.ok(/if v < 1000 then/.test(t) && /\("%\.2e"\):format\(n\)/.test(t));
   for (const [n, want] of ABBREV_CASES) if (!Number.isNaN(n)) assert.ok(spec.includes(`{ ${n}, "${want}" }`), `Studio spec case ${n}`);
 });
+test('creature cash lines (pads, inventory, sale, trades, catch panel) use the short form', () => {
+  assert.strictEqual(M.textOf.padLine(3, { creature: 'Toasty Toado', income: 429687 }), '3. Toasty Toado  $429.7K/s');
+  assert.ok(read('src/shared/EconomyText.luau').includes('EconomyText.abbrev(pad.income)'));
+  const shop = read('src/client/ShopClient.luau');
+  assert.ok(shop.includes('it.rarity, EconomyText.abbrev(it.price))') && shop.includes('"Sold for $%s"):format(EconomyText.abbrev(data.price'));
+  assert.ok(read('src/client/SocialClient.luau').includes('format(EconomyText.abbrev(v.income), EconomyText.abbrev(v.sale))'));
+  assert.ok(read('src/client/ChaseHud.luau').includes('"Income: $%s / sec"):format(EconomyText.abbrev(state.income'));
+});
+test('creature label tuning: studs, 30-stud range, expand at 12, 0.35 pill', () => {
+  const cfg = read('src/shared/Config.luau');
+  const at = cfg.indexOf('Config.CreatureLabel = {');
+  const block = cfg.slice(at, cfg.indexOf('\n}', at));
+  const key = (k) => M.value(block.match(new RegExp('^\\s*' + k + '\\s*=\\s*' + M.NUM + ',', 'm'))[1]);
+  assert.strictEqual(key('MaxDistance'), 30);
+  assert.strictEqual(key('ExpandDistance'), 12);
+  assert.strictEqual(key('BackgroundTransparency'), 0.35);
+  assert.ok(key('CompactMaxWidth') < num('PadSpacing') && key('ExpandedWidth') < num('PadSpacing'), 'a label never spans two pads');
+});
+test('CreatureLabelView: Scale size, AlwaysOnTop off, short MaxDistance, pill with UICorner and UIStroke', () => {
+  const v = read('src/shared/CreatureLabelView.luau');
+  assert.ok(v.includes('gui.AlwaysOnTop = false') && v.includes('gui.MaxDistance = LABEL.MaxDistance'));
+  assert.ok(!/fromOffset/.test(v) && /gui\.Size = UDim2\.fromScale\(/.test(v), 'sizes in studs only');
+  assert.ok(v.includes('Instance.new("UICorner")') && v.includes('Instance.new("UIStroke")'));
+  assert.ok(v.includes('pill.BackgroundTransparency = LABEL.BackgroundTransparency'));
+  assert.ok(/function CreatureLabelView\.apply\(gui: BillboardGui, d: Data\?, expanded: boolean\)/.test(v));
+});
+test('pads publish attributes; each client draws the label and expands only the nearest and hovered pad', () => {
+  const svc = read('src/server/EconomyService.luau');
+  assert.ok(!svc.includes('Instance.new("BillboardGui")'), 'no server pad billboard');
+  assert.ok(svc.includes('local PAD_INFO = { "Creature", "Rarity", "Mutation", "Rate", "Stored", "Locked" }'));
+  assert.ok(svc.includes('padInfo(pad, { Locked = rowOpen and not unlocked or nil })') && svc.includes('padInfo(pad, {})'));
+  const c = read('src/client/CreatureLabels.luau');
+  assert.ok(/local want = pad == near or pad == hover/.test(c));
+  assert.ok(c.includes('LABEL.ExpandDistance') && c.includes('LABEL.HoverInterval'));
+  const boot = read('src/client/Bootstrap.client.luau');
+  assert.ok(boot.includes('task.spawn(CreatureLabels.start)'));
+});
+test('carried creature tag uses the same pill and is no longer AlwaysOnTop', () => {
+  const chase = read('src/server/ChaseService.luau');
+  const carry = chase.slice(chase.indexOf('p.Name = "CarriedCreature"'), chase.indexOf('rec.carry = p'));
+  assert.ok(carry.includes('CreatureLabelView.applyName(gui, pending.creature, pending.rarity, Config.CreatureLabel.CarryMaxWidth)'));
+  assert.ok(!/AlwaysOnTop = true/.test(carry) && !/fromOffset/.test(carry));
+});
+test('camp station signs and prompts are untouched (COLLECT ALL, OFFLINE CHEST)', () => {
+  const world = read('src/server/WorldBuilder.luau');
+  assert.ok(world.includes('station("CollectAll", -7, Color3.fromRGB(90, 220, 120), "COLLECT ALL", "Collect all", "CollectAll")'));
+  assert.ok(world.includes('local chest = station("Chest", 7, Color3.fromRGB(255, 205, 60), "OFFLINE CHEST", "Open", "Chest")'));
+  assert.ok(/gui\.AlwaysOnTop = false\n\t\tgui\.MaxDistance = 45/.test(world), 'station billboards keep their own range');
+});
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

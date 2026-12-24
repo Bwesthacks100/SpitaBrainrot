@@ -1,142 +1,180 @@
 --!strict
 -- Overhead labels for the creatures on base pads (ASK-53). The server keeps each pad's numbers as
--- attributes (Creature, Rarity, Mutation, Rate, Stored, Locked) and every client draws its own label,
--- so it can show a short "$/s" pill from afar and the full card when its player is near or hovering.
--- Sizes are studs (BillboardGui Scale), MaxDistance is short and AlwaysOnTop is off: labels shrink
--- with distance, hide behind nearer pets and never cover the camp station signs.
+-- attributes (Creature, Rarity, Mutation, Rate, Stored, Locked; EconomyService.refreshBase) and every
+-- client draws its own label (CreatureLabelView): a compact "$/s" pill, and the full card only for the
+-- one pad nearest its character (within Config.CreatureLabel.ExpandDistance) and the one under the mouse.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
-local EconomyText = require(Shared:WaitForChild("EconomyText"))
+local CreatureLabelView = require(Shared:WaitForChild("CreatureLabelView"))
 
 local CreatureLabels = {}
 
 local LABEL = Config.CreatureLabel
-local DETAIL = Color3.fromRGB(225, 225, 235)
-local LOCKED = Color3.fromRGB(170, 170, 185)
 
-export type Data = { creature: string, rarity: string, mutation: string?, rate: number, stored: number }
+type Entry = { pad: BasePart, base: Model, gui: BillboardGui?, model: Model?, height: number, expanded: boolean }
+local entries: { [BasePart]: Entry } = {}
 
--- Rarity colour for text on the dark pill: dark ones (Secret) are lifted toward white until readable.
-function CreatureLabels.textColor(rarity: string): Color3
-	local style = (Config.RarityStyle :: any)[rarity]
-	local c: Color3 = if style then style.Color else Color3.new(1, 1, 1)
-	local lum = 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B
-	if lum >= LABEL.MinLuminance then
-		return c
+-- The pad's creature, or nil for an empty or locked pad.
+function CreatureLabels.dataOf(pad: Instance): CreatureLabelView.Data?
+	local creature = pad:GetAttribute("Creature")
+	if type(creature) ~= "string" then
+		return nil
 	end
-	return c:Lerp(Color3.new(1, 1, 1), (LABEL.MinLuminance - lum) / (1 - lum))
+	return {
+		creature = creature,
+		rarity = pad:GetAttribute("Rarity") :: string? or "Common",
+		mutation = pad:GetAttribute("Mutation") :: string?,
+		rate = pad:GetAttribute("Rate") :: number? or 0,
+		stored = pad:GetAttribute("Stored") :: number? or 0,
+	}
 end
 
-function CreatureLabels.rateText(rate: number): string
-	return ("$%s/s"):format(EconomyText.abbrev(rate))
+local function creatureModel(e: Entry): Model?
+	local display = e.base:FindFirstChild("Display")
+	return display and display:FindFirstChild("Creature_" .. tostring(e.pad:GetAttribute("Pad"))) :: Model?
 end
 
-function CreatureLabels.rarityText(d: Data): string
-	return if d.mutation and d.mutation ~= "Normal" then d.mutation .. " " .. d.rarity else d.rarity
-end
-
-function CreatureLabels.storedText(stored: number): string
-	return ("Stored $%s"):format(EconomyText.abbrev(stored))
-end
-
--- Pill width in studs for a compact text, kept inside the pad spacing.
-function CreatureLabels.compactWidth(text: string): number
-	return math.min(#text * LABEL.CompactCharWidth + LABEL.CompactPad, LABEL.CompactMaxWidth)
-end
-
-local function text(parent: Instance, name: string, font: Enum.Font): TextLabel
-	local l = Instance.new("TextLabel")
-	l.Name = name
-	l.BackgroundTransparency = 1
-	l.Font = font
-	l.TextScaled = true
-	l.TextColor3 = DETAIL
-	l.TextStrokeColor3 = Color3.new(0, 0, 0)
-	l.TextStrokeTransparency = 0.75
-	l.Parent = parent
-	local cap = Instance.new("UITextSizeConstraint")
-	cap.MaxTextSize = LABEL.MaxTextSize
-	cap.Parent = l
-	return l
-end
-
--- An empty label; `apply` fills it.
-function CreatureLabels.build(): BillboardGui
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "CreatureLabel"
-	gui.AlwaysOnTop = false
-	gui.MaxDistance = LABEL.MaxDistance
-	gui.LightInfluence = 0
-	gui.ResetOnSpawn = false
-	local pill = Instance.new("Frame")
-	pill.Name = "Pill"
-	pill.Size = UDim2.fromScale(1, 1)
-	pill.BackgroundColor3 = LABEL.BackgroundColor
-	pill.BackgroundTransparency = LABEL.BackgroundTransparency
-	pill.BorderSizePixel = 0
-	pill.Parent = gui
-	local corner = Instance.new("UICorner")
-	corner.Parent = pill
-	local stroke = Instance.new("UIStroke")
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Thickness = 1.5
-	stroke.Transparency = LABEL.StrokeTransparency
-	stroke.Parent = pill
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft, pad.PaddingRight = UDim.new(0.06, 0), UDim.new(0.06, 0)
-	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.1, 0), UDim.new(0.1, 0)
-	pad.Parent = pill
-	text(pill, "Name", Enum.Font.FredokaOne)
-	text(pill, "Rarity", Enum.Font.GothamBold)
-	text(pill, "Rate", Enum.Font.FredokaOne)
-	text(pill, "Stored", Enum.Font.GothamBold)
-	return gui
-end
-
-local function row(l: TextLabel, y: number, h: number)
-	l.Position = UDim2.fromScale(0, y)
-	l.Size = UDim2.fromScale(1, h)
-	l.Visible = true
-end
-
--- Compact: one rarity-coloured "$/s". Expanded: name, rarity, $/s and stored cash.
--- `d == nil` draws a grey "Locked" pill.
-function CreatureLabels.apply(gui: BillboardGui, d: Data?, expanded: boolean)
-	local pill = gui:FindFirstChild("Pill") :: Frame
-	local name = pill:FindFirstChild("Name") :: TextLabel
-	local rarity = pill:FindFirstChild("Rarity") :: TextLabel
-	local rate = pill:FindFirstChild("Rate") :: TextLabel
-	local stored = pill:FindFirstChild("Stored") :: TextLabel
-	local color = if d then CreatureLabels.textColor(d.rarity) else LOCKED
-	rate.Text = if d then CreatureLabels.rateText(d.rate) else "Locked"
-	rate.TextColor3 = color
-	local stroke = pill:FindFirstChildOfClass("UIStroke") :: UIStroke
-	stroke.Color = color
-	local corner = pill:FindFirstChildOfClass("UICorner") :: UICorner
-	if d and expanded then
-		name.Text = d.creature
-		name.TextColor3 = Color3.new(1, 1, 1)
-		rarity.Text = CreatureLabels.rarityText(d)
-		rarity.TextColor3 = color
-		stored.Text = CreatureLabels.storedText(d.stored)
-		row(name, 0, 0.3)
-		row(rarity, 0.3, 0.2)
-		row(rate, 0.5, 0.3)
-		row(stored, 0.8, 0.2)
-		gui.Size = UDim2.fromScale(LABEL.ExpandedWidth, LABEL.ExpandedHeight)
-		corner.CornerRadius = UDim.new(0, 12)
-	else
-		name.Visible, rarity.Visible, stored.Visible = false, false, false
-		row(rate, 0, 1)
-		gui.Size = UDim2.fromScale(CreatureLabels.compactWidth(rate.Text), LABEL.CompactHeight)
-		corner.CornerRadius = UDim.new(0.5, 0)
+local function render(e: Entry)
+	local d = CreatureLabels.dataOf(e.pad)
+	local locked = e.pad:GetAttribute("Locked") == true
+	if not d and not locked then
+		if e.gui then
+			e.gui.Enabled = false
+		end
+		return
 	end
-	gui:SetAttribute("Expanded", d ~= nil and expanded)
+	local gui = e.gui or CreatureLabelView.build()
+	if not e.gui then
+		gui.Adornee = e.pad
+		gui.Parent = e.pad
+		e.gui = gui
+	end
+	gui.Enabled = true
+	CreatureLabelView.apply(gui, d, e.expanded and d ~= nil)
+	local top = e.pad.Size.Y / 2 + (if d then e.height else 0)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, top + LABEL.Gap + gui.Size.Y.Scale / 2, 0)
+end
+
+local function track(pad: Instance)
+	if not pad:IsA("BasePart") or pad:GetAttribute("Pad") == nil or entries[pad] then
+		return
+	end
+	local base = pad:FindFirstAncestorWhichIsA("Model")
+	if not base then
+		return
+	end
+	local e: Entry = { pad = pad, base = base, gui = nil, model = nil, height = 0, expanded = false }
+	entries[pad] = e
+	pad.AttributeChanged:Connect(function()
+		render(e)
+	end)
+	pad.AncestryChanged:Connect(function()
+		if not pad:IsDescendantOf(workspace) then
+			entries[pad] = nil
+		end
+	end)
+	render(e)
+end
+
+-- Pixels per stud at a world point, or nil when it is behind the camera.
+local function project(cam: Camera, at: Vector3): (Vector2?, number, number)
+	local p, onScreen = cam:WorldToViewportPoint(at)
+	if not onScreen then
+		return nil, 0, 0
+	end
+	local q = cam:WorldToViewportPoint(at + cam.CFrame.RightVector)
+	return Vector2.new(p.X, p.Y), (Vector2.new(q.X, q.Y) - Vector2.new(p.X, p.Y)).Magnitude, p.Z
+end
+
+-- The pad whose label or creature is under the mouse (nearest to the camera wins).
+local function hovered(cam: Camera): BasePart?
+	if not UserInputService.MouseEnabled or UserInputService.PreferredInput == Enum.PreferredInput.Touch then
+		return nil
+	end
+	local mouse = UserInputService:GetMouseLocation()
+	local best, bestDepth = nil, math.huge
+	for pad, e in entries do
+		local gui = e.gui
+		if gui and gui.Enabled and e.model and (cam.CFrame.Position - pad.Position).Magnitude <= LABEL.MaxDistance then
+			local centre = pad.Position + gui.StudsOffsetWorldSpace
+			local p, pps, depth = project(cam, centre)
+			local hit = p ~= nil
+				and math.abs(mouse.X - p.X) <= gui.Size.X.Scale / 2 * pps
+				and math.abs(mouse.Y - p.Y) <= gui.Size.Y.Scale / 2 * pps
+			if not hit then
+				local body = pad.Position + Vector3.new(0, pad.Size.Y / 2 + e.height / 2, 0)
+				local b, bpps, bdepth = project(cam, body)
+				hit = b ~= nil and (mouse - b).Magnitude <= math.max(e.height, 2) / 2 * bpps
+				depth = bdepth
+			end
+			if hit and depth < bestDepth then
+				best, bestDepth = pad, depth
+			end
+		end
+	end
+	return best
+end
+
+-- The creature pad nearest the character, within ExpandDistance.
+local function nearest(): BasePart?
+	local char = Players.LocalPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return nil
+	end
+	local best, bestDist = nil, LABEL.ExpandDistance
+	for pad, e in entries do
+		if e.model then
+			local dist = (root.Position - pad.Position).Magnitude
+			if dist <= bestDist then
+				best, bestDist = pad, dist
+			end
+		end
+	end
+	return best
+end
+
+function CreatureLabels.tick()
+	local cam = workspace.CurrentCamera
+	for _, e in entries do
+		-- A creature model replaced (new mutation) or arriving after its attributes moves the label.
+		local model = if e.pad:GetAttribute("Creature") ~= nil then creatureModel(e) else nil
+		if model ~= e.model then
+			e.model = model
+			e.height = if model then model:GetExtentsSize().Y else 0
+			render(e)
+		end
+	end
+	local near, hover = nearest(), cam and hovered(cam)
+	for pad, e in entries do
+		local want = pad == near or pad == hover
+		if want ~= e.expanded then
+			e.expanded = want
+			render(e)
+		end
+	end
+end
+
+function CreatureLabels.start()
+	local bases = workspace:WaitForChild("Bases")
+	bases.DescendantAdded:Connect(track)
+	for _, d in bases:GetDescendants() do
+		track(d)
+	end
+	local since = 0
+	RunService.Heartbeat:Connect(function(dt)
+		since += dt
+		if since >= LABEL.HoverInterval then
+			since = 0
+			CreatureLabels.tick()
+		end
+	end)
 end
 
 return CreatureLabels

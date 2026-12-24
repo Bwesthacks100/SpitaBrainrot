@@ -65,28 +65,17 @@ end
 
 -- ---- Base display: pad colours, creature models, labels, sign ----
 
-local function padLabel(pad: Part, text: string)
-	local gui = pad:FindFirstChild("Info") :: BillboardGui?
-	if not gui then
-		gui = Instance.new("BillboardGui")
-		gui.Name = "Info"
-		gui.Size = UDim2.fromOffset(190, 62)
-		gui.StudsOffset = Vector3.new(0, 7, 0)
-		gui.MaxDistance = 60
-		gui.Parent = pad
-		local l = Instance.new("TextLabel")
-		l.Name = "Text"
-		l.Size = UDim2.fromScale(1, 1)
-		l.BackgroundTransparency = 1
-		l.TextScaled = true
-		l.Font = Enum.Font.FredokaOne
-		l.TextColor3 = Color3.new(1, 1, 1)
-		l.TextStrokeTransparency = 0
-		l.Parent = gui
+-- What a pad shows, as attributes: each client draws its own label from them (client CreatureLabels),
+-- compact from afar and in full when near, instead of one server text billboard that every
+-- client sees at full size.
+local PAD_INFO = { "Creature", "Rarity", "Mutation", "Rate", "Stored", "Locked" }
+
+local function padInfo(pad: Part, info: { [string]: any })
+	for _, key in PAD_INFO do
+		if pad:GetAttribute(key) ~= info[key] then
+			pad:SetAttribute(key, info[key])
+		end
 	end
-	local l = (gui :: BillboardGui):FindFirstChild("Text") :: TextLabel
-	l.Text = text
-	;(gui :: BillboardGui).Enabled = text ~= ""
 end
 
 local function fmt(n: number): string
@@ -142,12 +131,15 @@ local function refreshBase(player: Player)
 				end
 			end
 			if item then
-				local cash = profile.padCash[tostring(i)] or 0
-				padLabel(pad, ("%s\n%s%s  $%s/s\nStored $%s"):format(
-					item.creature, (item.mutation and item.mutation ~= "Normal") and (item.mutation .. " ") or "",
-					item.rarity, fmt(EconomyLogic.padRate(profile, i)), fmt(cash)))
+				padInfo(pad, {
+					Creature = item.creature,
+					Rarity = item.rarity,
+					Mutation = item.mutation or "Normal",
+					Rate = EconomyLogic.padRate(profile, i),
+					Stored = profile.padCash[tostring(i)] or 0,
+				})
 			else
-				padLabel(pad, if unlocked or not rowOpen then "" else "Locked")
+				padInfo(pad, { Locked = rowOpen and not unlocked or nil })
 			end
 		end
 	end
@@ -182,9 +174,8 @@ local function clearBase(slot: number)
 	end
 	for i = 1, Config.Economy.Slots[#Config.Economy.Slots] do
 		local pad = WorldBuilder.padPart(slot, i)
-		local gui = pad and pad:FindFirstChild("Info")
-		if gui then
-			gui:Destroy()
+		if pad then
+			padInfo(pad, {})
 		end
 	end
 	local sign = model:FindFirstChild("Sign")

@@ -369,11 +369,12 @@ Config.RarityStyle = {
 -- so a label shrinks with distance instead of covering the camp signs. Pads stand 7 studs apart.
 Config.CreatureLabel = {
 	MaxDistance = 30, -- studs from the camera; farther labels are hidden
-	ExpandDistance = 12, -- studs from the player's character; nearer pads show the full card
+	ExpandDistance = 12, -- studs from the player's character; the nearest such pad (and the hovered one) shows the full card
 	CompactHeight = 0.8, -- studs
 	CompactCharWidth = 0.34, -- studs of pill per character of "$429.7K/s"
 	CompactPad = 0.7, -- studs of pill around the text
 	CompactMaxWidth = 4.2, -- studs; stays inside the 7-stud pad spacing
+	CarryMaxWidth = 6, -- studs; the carried creature's name tag during a chase run
 	ExpandedWidth = 4.4, -- studs
 	ExpandedHeight = 2.1, -- studs
 	Gap = 0.7, -- studs between the creature's top and the label

@@ -498,7 +498,7 @@ const textOf = {
   header: (s) => `Cash $${fmtN(s.money || 0)}  |  Base $${fmtN(s.rate || 0)}/s`,
   storage: (s) => `Stored creatures  (${s.storage.used} / ${s.storage.capacity})`,
   estimate: (s) => `Away for a day you would earn about $${fmtN(s.offline.estimate.perDay)}.\n${s.offline.estimate.explain}`,
-  padLine: (i, pad) => (pad ? `${i}. ${pad.creature}  $${fmtN(pad.income)}/s` : `${i}. (empty)`),
+  padLine: (i, pad) => (pad ? `${i}. ${pad.creature}  $${abbrevN(pad.income)}/s` : `${i}. (empty)`),
 };
 
 // ---- DataService migration mirror ----

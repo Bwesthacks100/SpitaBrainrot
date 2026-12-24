@@ -20,6 +20,7 @@ local RunLogic = require(script.Parent:WaitForChild("RunLogic"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local WorldData = require(Shared:WaitForChild("WorldData"))
 local CreatureModel = require(Shared:WaitForChild("CreatureModel"))
+local CreatureLabelView = require(Shared:WaitForChild("CreatureLabelView"))
 local EconomyMath = require(Shared:WaitForChild("EconomyMath"))
 local EconomyLogic = require(script.Parent:WaitForChild("EconomyLogic"))
 local StoreLogic = require(script.Parent:WaitForChild("StoreLogic"))
@@ -227,20 +228,11 @@ local function makeCarry(rec: Rec)
 	local w = Instance.new("WeldConstraint")
 	w.Part0, w.Part1 = head, p
 	w.Parent = p
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(180, 30)
+	-- Name tag in the creature label pill: sized in studs and not AlwaysOnTop, like the pad labels.
+	local gui = CreatureLabelView.build()
+	CreatureLabelView.applyName(gui, pending.creature, pending.rarity, Config.CreatureLabel.CarryMaxWidth)
 	gui.StudsOffset = Vector3.new(0, 3, 0)
-	gui.AlwaysOnTop = true
 	gui.Parent = p
-	local t = Instance.new("TextLabel")
-	t.Size = UDim2.fromScale(1, 1)
-	t.BackgroundTransparency = 1
-	t.Font = Enum.Font.FredokaOne
-	t.TextScaled = true
-	t.TextColor3 = style.Color
-	t.TextStrokeTransparency = 0
-	t.Text = pending.creature
-	t.Parent = gui
 	p.Parent = char
 	rec.carry = p
 end
