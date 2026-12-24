@@ -740,12 +740,13 @@ Config.Signage = {
 	SignCampOutset = 9, -- studs the dressed sign stands outside the camp's entrance edge, clear of the front fence
 	SignCampLegShare = 0.36, -- leg centres at +-share x model width (measured on the mesh)
 	SignCampPillarSize = 3.5,
-	SignGateSize = Vector3.new(24, 3, 16),
-	SignGateRaise = 5,
-	SignGateHeight = 24,
-	SignGateDrop = -5,
+	-- The gate sign scales with the alley (ASK-52): its totems stand on the walls' inner faces (+-HALF), as they did at 24 wide.
+	SignGateSize = Vector3.new(HALF * 2, HALF / 4, HALF * 4 / 3),
+	SignGateRaise = HALF * 5 / 12,
+	SignGateHeight = HALF * 2,
+	SignGateDrop = -HALF * 5 / 12,
 	SignGateLegShare = 0.365, -- totem centres at +-share x model width (measured on the mesh)
-	SignGatePillarSize = 5,
+	SignGatePillarSize = HALF * 5 / 12,
 	SignPillarColor = Color3.fromRGB(105, 64, 38), -- brown pillars from each leg down into the ground
 	SignFrontOffset = 2,
 }
@@ -827,8 +828,8 @@ Config.ZoneDressing = {
 			{ Id = "99808919561383", Variant = "Palm tree 3", Height = 38, Side = 1, Inner = HALF + 10, At = 73, Yaw = 300 },
 			-- In front of the gate, either side of the way in: outside the gate posts and the sign, past the safe
 			-- line and short of the shops.
-			{ Id = "99808919561383", Variant = "Palm tree 7", Height = 16, Side = -1, Inner = HALF + 5, At = -10, Yaw = 270 },
-			{ Id = "99808919561383", Variant = "Trimmed Palm Tree 8", Height = 16, Side = 1, Inner = HALF + 5, At = -10, Yaw = 90 },
+			{ Id = "99808919561383", Variant = "Palm tree 7", Height = 16, Side = -1, Inner = HALF * 17 / 12, At = -10, Yaw = 270 },
+			{ Id = "99808919561383", Variant = "Trimmed Palm Tree 8", Height = 16, Side = 1, Inner = HALF * 17 / 12, At = -10, Yaw = 90 },
 		},
 		-- A palm beside the zone is kept within its length; one in front of the gate keeps PalmFrontClear studs
 		-- past it, so it stands off the safe line (z 11 to 13).
@@ -1298,7 +1299,7 @@ Config.ZoneDressing = {
 		CircleModel = "137388531247424",
 		CircleSize = Vector3.new(50.067, 50.080, 0.356),
 		CircleCount = 3,
-		CircleDiameter = HALF * 5 / 3,
+		CircleDiameter = 20, -- set by the zone's length, not its width: three circles share 70 studs (each slot 23.3)
 		CircleLift = 1,
 	},
 	-- The Black Hole zone (Cosmic): a swirling black hole lying flat in the middle of the walkway (the middle of the

@@ -990,8 +990,9 @@ end
 local hOverlap = OverlapParams.new()
 hOverlap.FilterDescendantsInstances = bodies
 assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, hMid), Vector3.new(2 * HW - 1, 12.5, hLen - 0.2), hOverlap) == 0, "black hole walkway blocked")
--- (from just over the floor, whose own top is 1.04)
-assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 1.06 + pillar.Size.X / 2, hMid), Vector3.new(disc2.X + 2, pillar.Size.X, disc2.Z + 2), hOverlap) == 0, "black hole pillar column is queryable")
+-- (from just over the floor, whose own top is 1.04, and the distance marker strips, whose top is 1.1: the wider disc's
+-- box reaches a strip 8 studs from the zone's middle)
+assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 1.11 + pillar.Size.X / 2, hMid), Vector3.new(disc2.X + 2, pillar.Size.X, disc2.Z + 2), hOverlap) == 0, "black hole pillar column is queryable")
 local hRays = RaycastParams.new()
 hRays.FilterDescendantsInstances = bodies
 for _, y in {1.15, 1.2, 1.3, 2, 3, 5, 8, 12, 50, 300, 1400} do
@@ -1550,6 +1551,8 @@ do
  end
  print(("Infinity Realm: %d fade parts, %d centrepiece, %d skybox faces, %d spit samples inside the walls"):format(#infV.FadeWalls:GetChildren(), #voids, #box:GetChildren(), low))
 end
-assert(partCount == 4085, "Unexpected visual part count " .. partCount)
+-- 3932 since ASK-52 widened the alley to 32: 28 more candy floor bricks, 3 fewer ice tunnel copies (-180 parts, each
+-- copy scales with the walkway and so runs longer) and one fewer ice floor tile (a wider tile is longer too).
+assert(partCount == 3932, "Unexpected visual part count " .. partCount)
 print("ZoneAssetParts structural PASS: " .. partCount .. " anchored, noninteractive visual parts (" .. tunnelParts .. " in the ice tunnel)")
 return partCount

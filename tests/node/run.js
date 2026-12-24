@@ -325,8 +325,9 @@ test('ASK-52 alley width: 32 studs; every width across the alley is derived from
   // Before ASK-52 these were literals tuned for the 24-stud alley; now one setting moves them all.
   const old = {
     HalfWidth: [9, 8], StreakHalfWidth: [7.5], BurstHalfWidth: [8], NoiseX: [10.4], LaneHalfWidth: [8, 8, 8, 8], TreeLaneHalfWidth: [2],
-    TikiInner: [8.2], TorchInner: [8.6], StandInner: [23], GrassFloorTile: [24], FloorTileWidth: [28], CircleDiameter: [20],
+    TikiInner: [8.2], TorchInner: [8.6], StandInner: [23], GrassFloorTile: [24], FloorTileWidth: [28],
     BlackHoleDiameter: [12], PanelInner: [5], PanelReach: [10.6], WallWidth: [24],
+    SignGateRaise: [5], SignGateHeight: [24], SignGateDrop: [-5], SignGatePillarSize: [5],
   };
   for (const [k, want] of Object.entries(old)) {
     const found = rows(k);
@@ -2475,7 +2476,7 @@ test('Grassland (first zone): the six supplied IDs, palms outside the walls, ido
   assert.ok(num('VineHeight') === 14 && num('VineBottom') <= 1 && num('TorchFrom') > num('TikiAt') && num('TorchTo') <= 100 && num('TorchCount') >= 6, 'vines full height; torches behind the idols');
   // Palms: four Big Palm Trees per side, Realistic Palm Trees mixed in, all outside the walls; the ones in front
   // of the gate are outside the 30-stud sign.
-  const palms = [...block.matchAll(/\{ Id = "(\d+)",(?: Variant = "([^"]+)",)? Height = ([\d.]+), Side = (-?1), Inner = ((?:HALF \+ )?[\d.]+), At = (-?[\d.]+), Yaw = ([\d.]+) \}/g)]
+  const palms = [...block.matchAll(/\{ Id = "(\d+)",(?: Variant = "([^"]+)",)? Height = ([\d.]+), Side = (-?1), Inner = ((?:HALF [+*] )?[\d./ ]+), At = (-?[\d.]+), Yaw = ([\d.]+) \}/g)]
     .map((m) => ({ id: m[1], variant: m[2], height: Number(m[3]), side: Number(m[4]), inner: M.value(m[5]), at: Number(m[6]) }));
   const big = palms.filter((p) => p.id === '94670173895645');
   assert.strictEqual(big.filter((p) => p.side === -1).length, 4);
@@ -2483,7 +2484,7 @@ test('Grassland (first zone): the six supplied IDs, palms outside the walls, ido
   assert.ok(big.every((p) => p.height >= 50), 'big palms');
   const mixed = palms.filter((p) => p.id === '99808919561383');
   assert.ok(mixed.length >= 4 && mixed.every((p) => p.variant) && mixed.some((p) => p.at < 0), 'mixed palms, some in front of the gate');
-  assert.ok(palms.every((p) => p.inner >= HALF_W + 1) && palms.filter((p) => p.at < 0).every((p) => p.inner > 15), 'outside the walls and the sign');
+  assert.ok(palms.every((p) => p.inner >= HALF_W + 1) && palms.filter((p) => p.at < 0).every((p) => p.inner > 15 * HALF_W / 12), 'outside the walls and the sign (it scales with the alley)');
   const model = read('assets/zone-models/99808919561383.rbxmx');
   for (const v of new Set(mixed.map((p) => p.variant))) assert.ok(model.includes(`<string name="Name">${v}</string>`), v);
   // Their splayed roots are buried: every kept tree sinks a share of its height below the ground.
@@ -2620,6 +2621,7 @@ test('Celestial Realm: white Light skins, circles 1 stud over the floor, stars b
   assert.strictEqual(dnum('CircleCount'), 3);
   assert.strictEqual(dnum('CircleLift'), 1);
   assert.ok(dnum('CircleDiameter') <= M.C.alleyWidth - 2 * dnum('LightDepth'), 'the circles fit between the white wall faces');
+  assert.ok(dnum('CircleDiameter') < (M.zones[8].localHi - M.zones[8].localLo) / dnum('CircleCount'), 'each circle fits its share of the zone length');
   const cs = cfg.indexOf('Config.ZoneCelestial = {');
   const block = cfg.slice(cs, cfg.indexOf('\n}\n', cs));
   const num = (k) => M.value(block.match(new RegExp(`\\n\\t${k} = ${M.NUM},`))[1]);
