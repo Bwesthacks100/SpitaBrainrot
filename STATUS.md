@@ -1,7 +1,9 @@
 # ASK-47 · PR #16 Progression: treadmill, spit platform, 3-lane economy, WalkSpeed soft cap, Zone 12 rebirth
 
 Task for agent_reco on `agent-office-ask-47-spit-a-brainrot-pr-16-progression-and`, branched from origin/main bda25ee (PR #14 merged).
-Phase 1 (read-only audit and proposed config) was reported to Pam. Pam relayed agent_reco's approval of Phase 2 and Phase 3 with this plan:
+Phase 1 (read-only audit and proposed config) was reported to Pam at 23:26:27Z on 2026-12-23, and agent_reco's approval was relayed at 23:28:56Z,
+both before this branch existed. The original report and the messages are in docs/ask-47-phase1/ (GATE-EVIDENCE.md has the timeline).
+The approved plan:
 
 1. Models: Treadmill System 138368737963225 (geometry only) and spit platform 88287668295893 (agent_reco's own) exported with
    tools/rbxm_to_rbxmx.py into assets/training/. No pack scripts. Wired in default.project.json and tools/build_place.py.
@@ -46,6 +48,9 @@ Phase 1 (read-only audit and proposed config) was reported to Pam. Pam relayed a
   pacing table; written during review, not the original Phase 1 message). TrainingFx belt texture leak fixed, with a client
   spec (11 checks, failed on the old code). Prestige keeps creatures again (Node contract + Progression.spec check).
   npm test 345/345; final build specs all pass (state/TESTS.md T-068, review round).
+- Re-check round (Wren): docs/ask-47-phase1/ holds the original Phase 1 report (byte-for-byte, with its screenshot) and
+  GATE-EVIDENCE.md with the timeline and the approval messages verbatim. The income deviation (cost x3.2/tier, income x5/zone,
+  about x2.5-2.8/tier) was approved by agent_reco as decision 5 before Phase 2. Docs only; no code changed.
 
 ## In progress / next step
 - Waiting for the reviewer's re-check. After the office review: open PR #16 against main, report the PR link, build path and checksum to Pam.

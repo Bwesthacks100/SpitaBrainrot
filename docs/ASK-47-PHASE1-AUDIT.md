@@ -1,11 +1,11 @@
 # ASK-47 · Phase 1 audit and proposed config (written up for review)
 
-**Provenance.** Phase 1 was read-only and was reported to Pam with `tell_pam` in an earlier session of this job; Pam then relayed agent_reco's approval of the Phase 2/3 plan recorded in `STATUS.md`. The text of that message is not in the repository, and the worker that finished Phase 2 did not have it. This document was written during the office review (2026-12-23) so the phase gate can be checked. It comes from the same sources:
+**Provenance.** The original Phase 1 report, sent to Pam at 23:26:27Z on 2026-12-23 before any branch existed, is in `docs/ask-47-phase1/PHASE1-REPORT.md` as a byte-for-byte copy. `docs/ask-47-phase1/GATE-EVIDENCE.md` holds the timeline and agent_reco's approval messages verbatim. This document is a longer write-up made during the office review, from the same sources:
 - the Treadmill System re-inspected in a throwaway baseplate Studio (InsertService:LoadAsset into ServerStorage, every script disabled before reading, nothing ran, the baseplate closed unsaved);
 - the spit platform from the same kind of inspection;
 - the pre-change game read from `origin/main` at bda25ee.
 
-Where the approved plan fixed a number (costs ×3.2 from $1,000, gains ×1.13, the 20/60/120 curve, 0.25 per rebirth), that number is used here. The original report itself was asked for from Pam (see the end).
+Its numbers are the shipped ones (costs ×3.2 from $1,000, gains ×1.13, the 20/60/120 curve, 0.25 per rebirth), so its tables differ slightly from the original report's Phase 1 model.
 
 ## 1. Treadmill System, Creator Store asset 138368737963225 (SleeplessDev, created 2026-08-28)
 
@@ -210,7 +210,11 @@ Model/FX reference: Look 1-4 = `Treadmill1..4` in `assets/training/1383687379632
 - The training gain is **×1.13 per tier**.
 - Creature income is **×5 per zone**; this is `Config.Income`, unchanged and not part of this task. Measured per tier purchase across Run 1, income grows by a geometric mean of **×2.8 per tier** ($37/s at T2 to $24.4M/s at T15).
 
-The brief's target of income ×1.6–2.0 can therefore not hold per tier while zone income stays ×5. Per zone, cost (×4.4) stays just under income (×5), and the time per zone still grows because training needs (roughly ×1.6–2 per zone in power and speed) outgrow the ×1.13 gain per tier. Changing `Config.Income` would touch every zone's economy and is out of scope.
+The brief's target of income ×1.6–2.0 can therefore not hold per tier while zone income stays ×5. Per zone, cost (×4.4) stays just under income (×5), and the time per zone still grows because training needs (roughly ×1.6–2 per zone in power and speed) outgrow the ×1.13 gain per tier.
+
+**This deviation was approved before Phase 2.** The original report's decision 5 recommended accepting it, because income ×1.6–2.0 per tier would push Run 1 past 60 minutes. agent_reco answered through Pam at 23:28:56Z: "Pacing accepted: cost x3.2 per tier, income about x2.5 per tier / x5 per zone, a ~57 min Run 1." See `docs/ask-47-phase1/GATE-EVIDENCE.md`.
+
+The per-tier figure measured here (×2.8) is higher than the Phase 1 estimate (×2.5) only because the final rows buy fewer tiers per zone (1.27 against 1.8). `Config.Income` is the same ×5 per zone, and Run 1 is 51.5 min.
 
 ## 5. Open decisions for agent_reco (with recommendations)
 
