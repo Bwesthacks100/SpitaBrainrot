@@ -835,4 +835,10 @@ Build `build/SpitABrainrot.rbxlx` (SHA-256 `5b5e2b24294d382771f20b9879fe524a5c51
 - Server specs on the same build: Economy, Chase, Launch, Interface, Progression, Social, Events, Store and Training all 0 failures.
 - Live, with 12 creatures placed through the profile on Base 1: pads carry the Creature/Rarity/Mutation/Rate/Stored attributes and no Info billboard; 12 labels, with only Pad_8 expanded when standing between pads 7 and 8. No script errors in the runtime log.
 - Screenshots in docs/screenshots/ask-53: before-camp (the old labels over the camp signs), mockup-* (the Pam checkpoint), after-camp / after-compact / after-expanded.
+- Review round (Xan): multiplayer, `multiplayer_playtest` with 2 players on the same build (SHA-256 5b5e2b24...). Server placed creatures through the profiles: Player1 / Base1 Legendary, Secret, Cosmic; Player2 / Base2 Mythic, Epic.
+  - Both clients drew all five labels on both bases with the same text, each equal to "$" .. abbrev(Rate) .. "/s": Base1 $688/s, $85.9K/s, $2.1M/s; Base2 $3.4K/s, $138/s.
+  - Proximity is per client: Player1 at Base1 Pad_1 and Player2 at Base2 Pad_2. Client-1 expanded only Base1 Pad_1 ("Stored $1.4K"); client-2 expanded only Base2 Pad_2. Each saw the other player's pads compact.
+  - Server-side changes reached both clients: Player2 pad 1 made Golden ($3.4K/s -> $6.9K/s, model rebuilt); Player1 pad 3 emptied (label gone on both); Player2 pad 3 placed (Rare, $28/s, label and model on both). Stored kept climbing on the expanded cards ($1.4K -> $11.2K -> $19K) and dropped to $138 after Player2 walked over their pad (walk-over collect).
+  - Player2 left: Base2 attributes cleared and client-1 showed no Base2 labels.
+  - No errors on the server, client-1 or the edit peer.
 - Not checked: a real hover with a physical mouse (Studio's mouse sat at -1, -1 outside the viewport, so the spec feeds `padAt` a projected point); the carry tag during a live chase run; a phone or tablet.

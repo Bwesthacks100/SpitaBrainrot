@@ -23,8 +23,11 @@ Branched from origin/main 7025ada.
 - Verification on build/SpitABrainrot.rbxlx (SHA-256 5b5e2b24...): npm test 371/0; client spec 65 checks; Economy,
   Chase, Launch, Interface, Progression, Social, Events, Store, Training specs 0 failures; no runtime errors.
 
+- Review (Xan): two-client multiplayer run recorded in state/TESTS.md T-072: each client sees both bases' labels with
+  the same text, rate change / removal / placement / leave reach both, expansion is per client. No errors.
+
 ## In progress
-- Nothing. Waiting on the office review.
+- Nothing. Waiting on Xan's re-check.
 
 ## Next step
 - After the office says the review passed: push and open "PR #19: Compact creature labels..." against main.
