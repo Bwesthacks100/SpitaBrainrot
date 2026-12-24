@@ -3,9 +3,11 @@
 -- the mutation machine and fusion. Server authority; ProgressionService wires it to remotes.
 -- Every commit validates first and mutates after (or rolls back), so a failure never leaves a
 -- half-applied profile, and the txn stamps make a repeated confirmation a no-op.
--- A rebirth resets ONLY: money, stored pad cash, unclaimed offline earnings, spit power and speed
--- (their upgrade levels and stats). Everything else on the profile is untouched, including fields
--- later tasks add (passes, event items, achievements, cosmetics), so nothing protected can be lost.
+-- A rebirth resets ONLY: money, stored pad cash, unclaimed offline earnings, spit power and speed (stats and the old
+-- upgrade levels), both training tiers, and every creature that is not an exclusive (with its pad) (ASK-47).
+-- Everything else on the profile is untouched, including the index, base level and pads, the other upgrades and
+-- fields later tasks add (passes, event items, achievements, cosmetics), so nothing protected can be lost. A rebirth
+-- is refused while any creature is held by an unfinished trade or gift.
 -- tests/node/mirror.js mirrors this file.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -112,14 +114,23 @@ end
 
 -- ---- rebirth ----
 
-function ProgressionLogic.goals(profile: Types.Profile): { money: number, rarity: string, moneyMet: boolean, rarityMet: boolean, met: boolean, floor: number }
-	local rarities, incomes = {}, {}
+function ProgressionLogic.goals(profile: Types.Profile): { money: number, zone: string, rarity: string, moneyMet: boolean, zoneMet: boolean, met: boolean, floor: number }
+	local incomes = {}
 	for _, item in profile.inventory do
-		table.insert(rarities, item.rarity)
 		table.insert(incomes, EconomyMath.itemIncome(item.rarity, item.mutation))
 	end
 	local potential = ProgressionMath.potentialRate(incomes, EconomyMath.slotCount(profile.baseLevel), EconomyMath.incomeMultiplier(profile.upgrades.Income or 0), ProgressionLogic.incomeMultiplier(profile))
-	return ProgressionMath.goalState(profile.progression.rebirths, profile.money, rarities, potential)
+	return ProgressionMath.goalState(profile.progression.rebirths, profile.money, ProgressionMath.zoneCaught(profile.inventory), potential)
+end
+
+-- A creature held by an unfinished trade or gift (or a pending transfer record) blocks a reset that removes creatures.
+function ProgressionLogic.tradeLocked(profile: Types.Profile): boolean
+	for _, item in profile.inventory do
+		if item.reserved ~= nil then
+			return true
+		end
+	end
+	return profile.transfers ~= nil and next(profile.transfers) ~= nil
 end
 
 local function clearTable(t: any)
@@ -140,14 +151,17 @@ end
 local function transact(profile: Types.Profile, fn: () -> Result): Result
 	local backup = {
 		money = profile.money, power = profile.power, speedLevel = profile.speedLevel, pending = profile.offline.pending,
+		treadmillTier = profile.treadmillTier, spitPlatformTier = profile.spitPlatformTier,
 		padCash = Util.deepCopy(profile.padCash), upgrades = Util.deepCopy(profile.upgrades), progression = Util.deepCopy(profile.progression),
-		inventory = Util.deepCopy(profile.inventory), discovered = Util.deepCopy(profile.discovered),
+		inventory = Util.deepCopy(profile.inventory), discovered = Util.deepCopy(profile.discovered), placements = Util.deepCopy(profile.placements),
 	}
 	local ok, result = pcall(fn)
 	if ok then
 		return result :: Result
 	end
 	profile.money, profile.power, profile.speedLevel, profile.offline.pending = backup.money, backup.power, backup.speedLevel, backup.pending
+	profile.treadmillTier, profile.spitPlatformTier = backup.treadmillTier, backup.spitPlatformTier
+	restoreTable(profile.placements, backup.placements)
 	restoreTable(profile.padCash, backup.padCash)
 	restoreTable(profile.upgrades, backup.upgrades)
 	restoreTable(profile.progression, backup.progression)
@@ -173,8 +187,8 @@ local function grantExclusives(profile: Types.Profile, ctx: Ctx): { string }
 end
 
 local KEEP_COMMON = {
-	"Your creatures and their pads", "Index discoveries and mutations seen", "Cosmetics and spit styles", "Passes, event items and achievements",
-	"Base expansions and the other upgrades",
+	"Exclusive creatures", "Index discoveries and mutations seen", "Cosmetics, spit styles and chests", "Passes, event items and achievements",
+	"Base level and pads, Luck, Offline, Storage, Mutation, Charge Assist and Income upgrades",
 }
 local KEEP = table.clone(KEEP_COMMON)
 table.insert(KEEP, "Rebirth shards, perks, titles and effects")
@@ -187,9 +201,16 @@ local function lossOf(profile: Types.Profile): { [string]: number }
 	for _, v in profile.padCash do
 		cash += v
 	end
+	local creatures = 0
+	for _, item in profile.inventory do
+		if item.exclusive ~= true then
+			creatures += 1
+		end
+	end
 	return {
 		money = profile.money, padCash = cash, offlinePending = profile.offline.pending,
-		powerLevel = profile.upgrades.Power or 0, speedLevel = profile.upgrades.Speed or 0,
+		power = profile.power, speed = profile.speedLevel, treadmillTier = profile.treadmillTier, spitPlatformTier = profile.spitPlatformTier,
+		creatures = creatures,
 	}
 end
 
@@ -205,10 +226,13 @@ function ProgressionLogic.rebirthPreview(profile: Types.Profile): Result
 			table.insert(newExclusive, ex.Name)
 		end
 	end
+	local locked = ProgressionLogic.tradeLocked(profile)
 	return {
-		ok = g.met, reason = if g.met then nil else (if pr.rebirths >= P.RebirthMaxCount then "max" else "goals"), goals = g, lose = lossOf(profile), keep = KEEP,
+		ok = g.met and not locked, reason = if pr.rebirths >= P.RebirthMaxCount then "max" elseif not g.met then "goals" elseif locked then "trade_locked" else nil,
+		goals = g, lose = lossOf(profile), keep = KEEP,
 		gain = {
 			incomeBefore = ProgressionMath.incomeMultiplier(pr.rebirths, pr.prestige), incomeAfter = ProgressionMath.incomeMultiplier(after, pr.prestige),
+			trainingBefore = 1 + P.TrainingPerRebirth * pr.rebirths, trainingAfter = 1 + P.TrainingPerRebirth * after,
 			luckLevels = P.LuckLevelsPerRebirth, shards = ProgressionMath.shardsFor(pr.rebirths), exclusives = newExclusive,
 			effect = ProgressionMath.effect(best, pr.prestige), startCash = ProgressionMath.perkEffect("StartCash", pr.perks.StartCash or 0),
 		},
@@ -222,6 +246,22 @@ local function applyReset(profile: Types.Profile)
 	profile.offline.pending = 0
 	profile.upgrades.Power, profile.upgrades.Speed = nil, nil
 	profile.power, profile.speedLevel = Config.Balance.StartPower, Config.Balance.StartSpeedLevel
+	profile.treadmillTier, profile.spitPlatformTier = 1, 1
+	-- Creatures reset (ASK-47): only the exclusives stay, on the pads they had; the Index keeps every discovery.
+	local kept: { [string]: boolean } = {}
+	for i = #profile.inventory, 1, -1 do
+		local item = profile.inventory[i]
+		if item.exclusive == true then
+			kept[item.id] = true
+		else
+			table.remove(profile.inventory, i)
+		end
+	end
+	for pad, id in profile.placements do
+		if not kept[id] then
+			profile.placements[pad] = nil
+		end
+	end
 end
 
 local function checkTxn(pr: Types.Progression, txn: any, last: string): Result?
@@ -246,6 +286,9 @@ function ProgressionLogic.rebirth(profile: Types.Profile, txn: any, ctx: Ctx): R
 	if not ProgressionLogic.goals(profile).met then
 		return fail("goals")
 	end
+	if ProgressionLogic.tradeLocked(profile) then
+		return fail("trade_locked")
+	end
 	return transact(profile, function()
 		local done = pr.rebirths
 		local shards = ProgressionMath.shardsFor(done)
@@ -265,7 +308,7 @@ end
 
 function ProgressionLogic.prestigePreview(profile: Types.Profile): Result
 	local pr = profile.progression
-	local can = P.PrestigeEnabled == 1 and pr.rebirths >= P.PrestigeRebirths
+	local can = P.PrestigeEnabled == 1 and pr.rebirths >= P.PrestigeRebirths and not ProgressionLogic.tradeLocked(profile)
 	local after = pr.prestige + 1
 	local names = {}
 	for _, ex in ProgressionMath.exclusives(pr.bestRebirths, after) do
@@ -277,7 +320,7 @@ function ProgressionLogic.prestigePreview(profile: Types.Profile): Result
 	lose.rebirths = pr.rebirths
 	lose.shards = pr.shards
 	return {
-		ok = can, reason = if can then nil else (if P.PrestigeEnabled == 1 then "goals" else "disabled"), need = P.PrestigeRebirths, have = pr.rebirths, lose = lose, keep = KEEP_PRESTIGE,
+		ok = can, reason = if can then nil elseif P.PrestigeEnabled ~= 1 then "disabled" elseif pr.rebirths < P.PrestigeRebirths then "goals" else "trade_locked", need = P.PrestigeRebirths, have = pr.rebirths, lose = lose, keep = KEEP_PRESTIGE,
 		gain = {
 			incomeBefore = ProgressionMath.incomeMultiplier(pr.rebirths, pr.prestige), incomeAfter = ProgressionMath.incomeMultiplier(0, after),
 			shards = P.PrestigeShardBonus, exclusives = names, effect = ProgressionMath.effect(pr.bestRebirths, after),
@@ -297,6 +340,9 @@ function ProgressionLogic.prestige(profile: Types.Profile, txn: any, ctx: Ctx): 
 	end
 	if pr.rebirths < P.PrestigeRebirths then
 		return fail("goals")
+	end
+	if ProgressionLogic.tradeLocked(profile) then
+		return fail("trade_locked")
 	end
 	return transact(profile, function()
 		applyReset(profile)

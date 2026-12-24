@@ -540,6 +540,140 @@ local function dressStation(p: Part, name: string, ground: CFrame): number?
 	return top + CHESTS.LabelGap - p.Position.Y
 end
 
+-- Training stations (ASK-47): one treadmill and one spit platform per base on a slab behind the back fence. Each is
+-- a Model "Treadmill" / "SpitPlatform" under the base's "Training" folder holding an invisible, non-colliding,
+-- non-queryable Hitbox (the server's standing check, the label and the upgrade prompt), the Visual (the cleaned
+-- source for the tier's Look; everything inert) and, for walking on, the treadmill's belt or the platform's Deck.
+-- Attributes Track, Slot, Tier, Look and Grade tell the client which effects to draw.
+local TRAIN = Config.Training
+local TRAIN_CLASSES = { Model = true, Folder = true, Part = true, MeshPart = true }
+local TRAIN_NAMES = { Treadmill = "TREADMILL", SpitPlatform = "SPIT PLATFORM" }
+
+local function trainingSource(track: string, look: number): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local library = assets and assets:FindFirstChild("Training")
+	local id = if track == "Treadmill" then Config.Treadmill.Source else Config.SpitPlatform.Source
+	local pack = library and library:FindFirstChild(id)
+	local m = pack and pack:FindFirstChild(if track == "Treadmill" then "Treadmill" .. look else "SpitPlatform", true)
+	return if m and m:IsA("Model") then m else nil
+end
+
+-- Puts a model's bounding box on `ground` (the footprint centre on the floor, already turned).
+local function placeOnGround(v: Model, ground: CFrame)
+	local box, size = v:GetBoundingBox()
+	local rel = v:GetPivot():ToObjectSpace(box)
+	v:PivotTo(ground * CFrame.new(0, size.Y / 2, 0) * rel:Inverse())
+end
+
+local function rowFor(track: string, tier: number): any
+	local rows = if track == "Treadmill" then Config.Treadmill.Tiers else Config.SpitPlatform.Tiers
+	return rows[math.clamp(math.floor(tier), 1, #rows)]
+end
+
+local function trainLabel(track: string, tier: number): string
+	return ("%s  T%d"):format(TRAIN_NAMES[track], tier)
+end
+
+-- (Re)builds the station's Visual for `tier` and moves the hitbox and walkable surface onto it.
+local function dressTraining(station: Model, track: string, tier: number)
+	local row = rowFor(track, tier)
+	local ground = station:GetAttribute("Ground") :: CFrame
+	local hitbox = station:FindFirstChild("Hitbox") :: Part
+	station:SetAttribute("Tier", row.Tier)
+	station:SetAttribute("Grade", row.Grade)
+	billboard(hitbox, trainLabel(track, row.Tier), TRAIN.HitboxHeight / 2 + 1.5, 200)
+	if station:GetAttribute("Look") == row.Look and station:FindFirstChild("Visual") then
+		return
+	end
+	station:SetAttribute("Look", row.Look)
+	local old = station:FindFirstChild("Visual")
+	if old then
+		old:Destroy()
+	end
+	local source = trainingSource(track, row.Look)
+	if not source then
+		warn("WorldBuilder: missing training model for " .. track)
+		return
+	end
+	local v = source:Clone()
+	for _, item in v:GetDescendants() do
+		if not TRAIN_CLASSES[item.ClassName] then
+			item:Destroy()
+		elseif item:IsA("BasePart") then
+			item.Anchored, item.CanCollide, item.CanTouch, item.CanQuery = true, false, false, false
+		end
+	end
+	v.Name = "Visual"
+	if track == "Treadmill" then
+		-- The belt runs along the source's X with the console screen at one end: turn the screen to the far end (+Z).
+		local screen = v:FindFirstChild("Screen")
+		local sx = if screen and screen:IsA("Model") then v:GetPivot():PointToObjectSpace(screen:GetPivot().Position).X else 1
+		placeOnGround(v, ground * CFrame.Angles(0, if sx > 0 then -math.pi / 2 else math.pi / 2, 0))
+		local belt = v:FindFirstChild("Conveyor") :: BasePart?
+		if belt then
+			belt.CanCollide = true -- the one walkable part
+			hitbox.Size = Vector3.new(belt.Size.X, TRAIN.HitboxHeight, belt.Size.Z)
+			hitbox.CFrame = belt.CFrame * CFrame.new(0, belt.Size.Y / 2 + TRAIN.HitboxHeight / 2, 0)
+		end
+	else
+		v:ScaleTo(TRAIN.PlatformLength / v:GetExtentsSize().Z)
+		placeOnGround(v, ground * CFrame.Angles(0, math.rad(TRAIN.PlatformYaw), 0))
+		local _, size = v:GetBoundingBox()
+		local deck = station:FindFirstChild("Deck") :: Part
+		deck.Size = Vector3.new(size.X * 0.8, 0.4, size.Z)
+		deck.CFrame = ground * CFrame.new(0, TRAIN.PlatformDeck - 0.2, 0)
+		hitbox.Size = Vector3.new(size.X, TRAIN.HitboxHeight, size.Z)
+		hitbox.CFrame = ground * CFrame.new(0, TRAIN.PlatformDeck + TRAIN.HitboxHeight / 2, 0)
+	end
+	v.Parent = station
+end
+
+local function buildTraining(model: Model, slot: number, at: (number, number, number) -> CFrame, width: number, back: number)
+	local holder = model:FindFirstChild("Training") or Instance.new("Folder")
+	holder.Name = "Training"
+	holder.Parent = model
+	-- The slab continues the base floor (top y 1) past the back fence; the decorative rail stays walk-through.
+	cpart(model, "TrainingSlab", Vector3.new(width, 2, TRAIN.SlabDepth), at(0, 0, back - 1 + TRAIN.SlabDepth / 2), Color3.fromRGB(200, 200, 215))
+	for _, track in { "Treadmill", "SpitPlatform" } do
+		if holder:FindFirstChild(track) then
+			continue
+		end
+		local length = if track == "Treadmill" then TRAIN.TreadmillLength else TRAIN.PlatformLength
+		local x = if track == "Treadmill" then TRAIN.TreadmillX else TRAIN.PlatformX
+		local station = Instance.new("Model")
+		station.Name = track
+		station:SetAttribute("Track", track)
+		station:SetAttribute("Slot", slot)
+		station:SetAttribute("Ground", at(x, 1, back + TRAIN.BackGap + length / 2))
+		station.Parent = holder
+		local hitbox = scenery(cpart(station, "Hitbox", Vector3.new(4, TRAIN.HitboxHeight, length), at(x, 1 + TRAIN.HitboxHeight / 2, back + TRAIN.BackGap + length / 2), Color3.new(1, 1, 1)))
+		hitbox.Transparency = 1
+		if track == "SpitPlatform" then
+			local deck = cpart(station, "Deck", Vector3.new(4, 0.4, length), at(x, 1, back + TRAIN.BackGap + length / 2), Color3.new(1, 1, 1))
+			deck.Transparency = 1
+			deck.CanQuery, deck.CanTouch, deck.CastShadow = false, false, false
+		end
+		prompt(hitbox, "Upgrade", TRAIN_NAMES[track], { Kind = "Train", Track = track, Slot = slot })
+		dressTraining(station, track, 1)
+	end
+end
+
+-- The station model for a base slot ("Treadmill" or "SpitPlatform"), or nil.
+function WorldBuilder.trainingStation(slot: number, track: string): Model?
+	local m = WorldBuilder.baseModel(slot)
+	local holder = m and m:FindFirstChild("Training")
+	local st = holder and holder:FindFirstChild(track)
+	return if st and st:IsA("Model") then st else nil
+end
+
+-- Shows `tier`'s look and label on a base's station (the owner's tier; 1 for an empty base).
+function WorldBuilder.setTrainingTier(slot: number, track: string, tier: number)
+	local st = WorldBuilder.trainingStation(slot, track)
+	if st then
+		dressTraining(st, track, tier)
+	end
+end
+
 function WorldBuilder.buildBase(bases: Folder, slot: number)
 	if bases:FindFirstChild("Base" .. slot) then
 		return
@@ -606,6 +740,7 @@ function WorldBuilder.buildBase(bases: Folder, slot: number)
 		scenery(cpart(fence, "EntrancePost" .. sx, Vector3.new(1, 5, 1), at(sx * 10, 3, front), fenceColor, Enum.Material.Wood))
 	end
 	rail("Back", 0, back, width + 2, 0.6)
+	buildTraining(model, slot, at, width, back)
 	-- Path from the plaza ring to the base entrance.
 	local entranceZ = WorldData.padLocal(1, maxSlots).Z - 20
 	local pos, _ = WorldData.baseCenter(slot)

@@ -507,7 +507,9 @@ Config.Training = {
 	FxDistance = 80, -- stations farther than this from the camera show no belt motion or particles
 	-- Placement behind the back fence, in the base's own frame (x across, z away from the plaza).
 	BackGap = 4, -- studs from the back fence to the stations' near edge
-	SlabDepth = 20, -- the floor slab the stations stand on
+	SlabDepth = 24, -- the floor slab behind the base (from the last pad row's floor edge) the stations stand on
+	PlatformYaw = 0, -- degrees: turns the platform so its target board is at the far end
+	PlatformDeck = 0.6, -- studs above the slab of the platform lane's walkable top (an invisible collider)
 	TreadmillX = -14,
 	PlatformX = 14,
 	TreadmillLength = 12.8, -- the source treadmill's length (its frame and belt run along X)

@@ -128,6 +128,11 @@ function SocialService.snapshot(player: Player): { [string]: any }?
 	}
 end
 
+-- True while the player has a live trade session (offers may name their creatures).
+function SocialService.inTrade(player: Player): boolean
+	return activeOf[player.UserId] ~= nil
+end
+
 function SocialService.sync(player: Player)
 	local snap = SocialService.snapshot(player)
 	if snap then

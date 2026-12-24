@@ -26,7 +26,8 @@ local rng = Random.new()
 
 type Pending = { txn: string, expires: number, ids: { string }? }
 local pending: { [Player]: { [string]: Pending } } = {}
-local hooks: { changed: (Player) -> (), busy: (Player) -> boolean } = { changed = function() end, busy = function() return false end }
+type Hooks = { changed: (Player) -> (), busy: (Player) -> boolean, trading: ((Player) -> boolean)? }
+local hooks: Hooks = { changed = function() end, busy = function() return false end }
 
 local ACTIONS = {
 	sync = true, rebirthPreview = true, rebirthConfirm = true, rebirthCancel = true, prestigePreview = true, prestigeConfirm = true, prestigeCancel = true,
@@ -138,6 +139,10 @@ local function handle(player: Player, action: string, a: any, b: any)
 		return reply(player, action, r.ok, r.reason, r)
 	elseif action == "rebirthConfirm" or action == "prestigeConfirm" then
 		local key = if action == "rebirthConfirm" then "rebirth" else "prestige"
+		-- Creatures reset on a rebirth, so none may sit in an open trade window (reserved items are refused by the logic).
+		if hooks.trading and hooks.trading(player) then
+			return reply(player, action, false, "trade_locked")
+		end
 		if not take(player, key, a) then
 			return reply(player, action, false, "no_preview")
 		end
@@ -187,7 +192,7 @@ local function onPrompt(player: Player, pr: ProximityPrompt)
 	Remotes.get("ShopOpen"):FireClient(player, pr:GetAttribute("Station"))
 end
 
-function ProgressionService.start(h: { changed: (Player) -> (), busy: (Player) -> boolean })
+function ProgressionService.start(h: Hooks)
 	hooks = h
 	Remotes.get("ProgressionRequest").OnServerEvent:Connect(function(player, action: any, a: any, b: any)
 		if type(action) ~= "string" or not ACTIONS[action] or not limiter:allow(player, os.clock()) then

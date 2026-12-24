@@ -25,9 +25,23 @@ function ProgressionMath.rebirthMoney(done: number): number
 	return math.floor(P.RebirthMoneyBase * P.RebirthMoneyGrowth ^ done)
 end
 
-function ProgressionMath.rebirthRarity(done: number): string
-	local list = P.RebirthRarityGoals
-	return list[math.min(done + 1, #list)]
+-- The zone a rebirth needs a catch from (Config.Progression.RebirthZone) and its rarity and theme names.
+function ProgressionMath.rebirthZone(): { index: number, rarity: string, theme: string, lower: number }
+	local i = math.clamp(P.RebirthZone, 1, #Config.Rarity)
+	return { index = i, rarity = Config.Rarity[i].Name, theme = Config.Zones[i].Theme, lower = if i > 1 then Config.Rarity[i - 1].Bound else 0 }
+end
+
+-- True when one of `items` (inventory entries with distance and exclusive) was caught in the rebirth zone. A creature
+-- belongs to the zone its logical landing distance fell in, so a Luck jackpot from the zone before does not count, and
+-- neither does an exclusive (granted, never caught).
+function ProgressionMath.zoneCaught(items: { any }): boolean
+	local lower = ProgressionMath.rebirthZone().lower
+	for _, it in items do
+		if it.exclusive ~= true and type(it.distance) == "number" and it.distance > lower then
+			return true
+		end
+	end
+	return false
 end
 
 -- Income per second your best creatures could earn if they filled the base: the top `slots` incomes
@@ -47,20 +61,13 @@ end
 
 -- The goals for the next rebirth from plain numbers, so the server (profile) and the client (live
 -- snapshot) evaluate exactly the same rule: cash of at least the configured curve AND the pacing floor
--- (RebirthPaceSeconds of potential income), plus a creature of the goal rarity or better.
-function ProgressionMath.goalState(done: number, money: number, rarities: { string }, potential: number): { money: number, rarity: string, moneyMet: boolean, rarityMet: boolean, met: boolean, floor: number }
-	local rarity = ProgressionMath.rebirthRarity(done)
+-- (RebirthPaceSeconds of potential income), plus a creature caught in the rebirth zone (ProgressionMath.zoneCaught).
+function ProgressionMath.goalState(done: number, money: number, zoneMet: boolean, potential: number): { money: number, zone: string, rarity: string, moneyMet: boolean, zoneMet: boolean, met: boolean, floor: number }
+	local zone = ProgressionMath.rebirthZone()
 	local floor = math.floor(potential * P.RebirthPaceSeconds)
 	local need = math.max(ProgressionMath.rebirthMoney(done), floor)
-	local want = ProgressionMath.rarityIndex(rarity)
-	local mm, rm = money >= need, false
-	for _, r in rarities do
-		if ProgressionMath.rarityIndex(r) >= want then
-			rm = true
-			break
-		end
-	end
-	return { money = need, rarity = rarity, moneyMet = mm, rarityMet = rm, met = mm and rm and done < P.RebirthMaxCount, floor = floor }
+	local mm = money >= need
+	return { money = need, zone = zone.theme, rarity = zone.rarity, moneyMet = mm, zoneMet = zoneMet, met = mm and zoneMet and done < P.RebirthMaxCount, floor = floor }
 end
 
 -- Permanent income multiplier from rebirths and prestige.

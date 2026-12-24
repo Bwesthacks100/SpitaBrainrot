@@ -37,6 +37,10 @@ local NAMES = {
 	"StoreSync", -- server -> client (StoreLogic.snapshot); display only
 	"UiSync", -- server -> client ({ settings = Types.Settings, tutorial = Types.Tutorial }); display only
 	"TunnelBreach", -- server -> clients (at: Vector3); a spit blew a hole in the Crystal Caves roof; display only
+	"TrainingRequest", -- client -> server (action: "sync" | "hitBegin" | "hitRelease" | "hitCancel" | "buy", track: string?); timed, placed and priced by the server
+	"TrainingReply", -- server -> client (action: string, ok: boolean, reason: string?, data: table?)
+	"TrainingSync", -- server -> client (TrainingLogic.snapshot); display only
+	"TrainingGain", -- server -> client (track: string, added: number, total: number, chargeTier: string?); the "+N" popup
 }
 
 local Remotes = {}
