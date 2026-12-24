@@ -53,7 +53,8 @@ The approved plan:
   about x2.5-2.8/tier) was approved by agent_reco as decision 5 before Phase 2. Docs only; no code changed.
 
 ## In progress / next step
-- Waiting for the reviewer's re-check. After the office review: open PR #16 against main, report the PR link, build path and checksum to Pam.
+- Office review passed. PR opened against main: https://github.com/Bwesthacks100/SpitaBrainrot/pull/15 ("PR #16" in the title;
+  GitHub numbered it #15). Next: agent_reco reviews and merges; address any PR comments on this branch.
 
 ## Open decisions (for agent_reco)
 1. RebirthPaceSeconds (900 s) keeps the rebirth ~15 min after the Zone 12 catch (sim: Z12 51.5 min, rebirth 66.7 min).
