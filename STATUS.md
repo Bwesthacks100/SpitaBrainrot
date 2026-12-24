@@ -13,15 +13,21 @@ Branched from origin/main 7025ada.
   (tests/node/run.js "Creature labels (ASK-53)"), same table in tests/studio/Economy.spec.luau. npm test 365/0;
   the spec table run through the real Luau CLI: 0 failures.
 
+- Checkpoint draft: `src/client/CreatureLabels.luau` (build/apply only, NOT wired into Bootstrap yet) and
+  `Config.CreatureLabel` tuning. Mockup built from it in a managed Studio Play session (labels made by hand from
+  the server Info text): docs/screenshots/ask-53/{before-camp,mockup-compact,mockup-expanded,mockup-entrance}.png.
+  Sent to Pam with tell_pam.
+
 ## In progress
-- Mockup of the compact and expanded label for Pam (checkpoint).
+- WAITING for Pam's approval of the formatter + mockup. Do not roll out before it.
 
 ## Next step
-- Send formatter examples + mockup to Pam, wait for approval. Then: client `CreatureLabels` module, pad Info data
+- After approval: client `CreatureLabels` module, pad Info data
   as attributes, ChaseService carry label, `abbrev` in Shop/Social creature cash lines, Studio verification.
 
-## Open decisions
-- None yet.
+## Open decisions (asked Pam)
+- Expand every pad within 12 studs (as specified, up to ~9 cards) vs only the nearest pad + hovered one.
+- Locked pads: keep a grey compact "Locked" pill (default) or show nothing.
 
 ## How to test
 - `npm test`
