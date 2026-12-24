@@ -727,3 +727,20 @@ What it covers: the four station boxes in every camp become the approved Stud Ch
 - `build/SpitABrainrot.rbxlx` from the final sources except one unused client field (SHA-256 8c49c4bb…, new Config and spec checked first): StationChests 1157, ZoneAssetParts 4085, ShopModels 55952, the eight gameplay specs with 0 failures. On the build just before (same game code, spec tolerances only), WorldVisuals structural PASS (176 fence pieces, 12 themes, 2 shops), the client spec and the live prompts.
 - Rebuilt after removing that unused field from the client's chest record (SHA-256 22ea2a12…, 7,019,491 bytes); not rerun, because no behaviour changed.
 - Not checked: physical mobile hardware, live DataStore, a two-player session (the lids and effects are local to each player), frame-time profiling, the other client specs (no shared code changed).
+
+## T-068 | 2026-12-23 | ASK-47 progression: treadmill, spit platform, 3-lane economy, WalkSpeed soft cap, Zone 12 rebirth | Node v22 (WSL); separate managed Studio copies (baseplate for the asset audit and exports, then scratch and built places, a two-player session; closed afterwards, nothing saved)
+
+Automated:
+- `npm test` 344/344. New: tier rows (x3.2 costs from $1,000, x1.13 gains, rising requirements, looks and grades), the WalkSpeed curve, a fairness sweep (12 speed levels x 16 distances: same outcome, WalkSpeed within 20-120, spare keeps its sign, budget bounded), a 1.25x client gains at most the stall bank, training tick/hit/caps/rebirth multiplier, save v8, server authority source checks, no pack scripts/names in the assets or code, the camp chest file unchanged (checksum), station placement, client effects gates, and a Run 1 pacing simulation (Z3 4.3 min, Z12 51.5 min, rebirth 66.7 min; Run 2 sooner; no single gain skips a zone).
+- Final `build/SpitABrainrot.rbxlx` (SHA-256 `1b0ce66249445f77cd7218f823a35b127e3a4f7a62da437f58b0ffebd12e5d0b`, 7,430,812 bytes; new code checked first): eight gameplay specs (Chase, Launch, Economy, Interface, Progression, Social, Events, Store) and TrainingSpec 0 failures; TrainingStationsSpec 2373 checks over 8 bases; StationChestsSpec 1157 (unchanged); ZoneAssetPartsSpec 4085 (unchanged); ShopModelsSpec 55952 (unchanged).
+- Scratch copy from the same game sources (before the one-decimal popup text): WorldBoundary and WorldVisuals (176 fence pieces, 12 themes, 2 shops) passed; the 11 client specs (Animator, BackgroundMusic, CreatureMotion, RebirthEffects, ShopIdle, SpitAudio, StationChestsFx 248, TunnelBreachFx, WaterMotion, ZoneEffects, ZoneSkybox) passed.
+
+Live (Studio Play):
+- Treadmill: the server set `Training = Treadmill`; speed rose by the tier gain every second; run animation, "+N" popup and HUD showed.
+- Platform: a 0.97 s hold graded Super Perfect (+4.05), a 0.2 s hold Weak (+1.4); a hit inside the cooldown, a release without a charge, an unaffordable tier, a junk track and a junk action were refused or ignored.
+- Chase with speed level 2400 on a 424-stud shot: WalkSpeed 120 (capped from 4820), wall scaled by the same factor, risk "comfortable".
+- Two players: player 1 on player 2's treadmill gained nothing; player 2 on their own gained; player 2's tier purchase showed only on Base 2; when player 2 left, Base 2 went back to T1.
+- Save/rejoin through the real DataService with an in-memory backend: a v7 save (power 130, speed 70) migrated to v8 on Treadmill T6 / Platform T6; after training, leave and rejoin, speed, power, money and both tiers were identical and the logout was stamped.
+- Rebirth through the remotes: preview listed 2 creatures to reset; confirm reset cash, stats and tiers and kept only the exclusive; the replayed confirmation was refused.
+
+Not tested: a real DataStore (unpublished place), phones and consoles, more than two players, the GUI button click itself (simulated clicks did not reach any GUI button in this Studio, including Close; the same request was sent from the client instead).

@@ -117,3 +117,19 @@ agent_reco approved four chests from Stud Chest Value Pack 104611776904932 (boug
 - Graphics 1 shows no chest particles and no lights; graphics 2 shows half the source rates and the lights.
 - Only the nearest camp within 70 studs shows effects, so a player between two camps never runs both.
 - The collider is the chest's own bounding box, so players bump into what they see. It sits 0.08 studs off the old box's centre because the source's box isn't centred on its pivot.
+
+## 2026-12-23 — ASK-47 progression: treadmill, spit platform, 3-lane economy, WalkSpeed soft cap, Zone 12 rebirth (PR #16)
+
+agent_reco approved the Phase 1 plan: cash buys tiers, pads and upgrades; the treadmill raises the speed level; the spit platform raises spit power. The old Power and Speed shop upgrades are retired (their levels stay readable in saves). Tuning in `Config.WalkCap`, `Config.Training`, `Config.Treadmill`, `Config.SpitPlatform`, `Config.Progression` (RebirthZone, TrainingPerRebirth). Judgement calls made inside the approved plan:
+
+- WalkSpeed curve: exact from 20 to the knee (60), then `60 + 60 * (1 - exp(-(v - 60) / 60))` toward 120 (slope 1 at the knee, never above 120). Below 20 the physical WalkSpeed is raised to 20. The wall's speed is multiplied by the same factor, so outcomes are the logical ones and every time stretches or shrinks by the same amount. Revert the floor: `WalkMin = 0` (slow runners then keep their exact compressed speed).
+- The anti-cheat budget refills at the capped WalkSpeed, so a fast client gains at most the one-stall bank (about 1 s) as before.
+- Platform tier requirements start from the starting power (tier 2 needs 12), so every tier needs real training. Treadmill requirements start from 0.
+- A platform hit uses the shot tiers plus the charge assist; the tier's SuperWindow widens Super Perfect for hits only, and a Super Perfect hit is worth x1.5 more. A hit needs a 0.12 s hold, at most 10 s, and 0.5 s between hits.
+- Tiers are sold at the station prompt and at the lobby shop counters (Spit Power shop: platform tiers; Running Speed shop: treadmill tiers), within 30 studs.
+- Rebirth gate: a creature caught in Zone 12 (its logical distance above 50,000; jackpots from Zone 11 and exclusives do not count) plus the existing cash goal, including the 900 s pacing floor. The pacing simulation puts Zone 12 at about 51 min and the rebirth at about 67 min. Lowering RebirthPaceSeconds to about 120 would put the rebirth at about 53 min (open decision for agent_reco).
+- Rebirth (and prestige) is refused while any creature is reserved by an unfinished trade or gift, a transfer record is pending, or the player has an open trade window.
+- Station looks: the treadmill's four source looks map to tiers 1-5, 6-10, 11-15, 16-20; grades scale the source emitters' rates (Grade / 5) and the screen or trim colour. The platform has one model, so its looks are a glow trim colour.
+- Migration v7 -> v8 gives each save the highest tiers its stats already meet, so veterans keep their progress without paying for tiers again.
+- The tutorial's last step became "Train at your base" (any training gain completes it; the arrows point at the treadmill).
+- Spit sound level is 10 x the spit platform tier (on SpitAudio's 0-200 level scale).

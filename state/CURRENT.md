@@ -1,11 +1,9 @@
 # Current handoff
 
-ASK-46 (PR #14, https://github.com/Bwesthacks100/SpitaBrainrot/pull/14), camp station chests. In all 8 camps the four station boxes are now chests from Stud Chest Value Pack 104611776904932 (bought by agent_reco): Blaze (Sell), Emerald Idol (Collect All), Golden (Offline Chest), Glacier (Storage & Upgrades). Each is scaled to the old 6-stud width, faces the pads and stands on the old spot. The named parts stay as invisible colliders with their prompts and labels (labels raised above the open lid). Lids open locally while a station's prompt is shown. Effects are rebuilt from Config for the nearest camp, scaled by graphics and reduced motion. The Studs material is in MaterialService.
+ASK-47 (PR #16), progression: treadmill, spit platform, 3-lane economy, WalkSpeed soft cap and the Zone 12 rebirth. Every base has a treadmill (Treadmill System 138368737963225, geometry only) and a spit platform (88287668295893, agent_reco's own) on a slab behind its back fence. The server polls who stands on their own station: the treadmill adds speed every second, and a hold released on the platform is graded on the server clock and adds power. Twenty tiers per track are bought with cash after training reaches each requirement. Power and Speed left the cash shop. The chase WalkSpeed is capped (20 to 120) with the wall scaled by the same factor. A rebirth needs a Zone 12 catch and the cash goal, and resets cash, stats, tiers and creatures (exclusives kept).
 
-Tuning: `Config.StationChests`. Code: `src/server/WorldBuilder.luau` (`dressStation`), `src/client/StationChests.luau`. Assets: `assets/station-chests`, `assets/material-variants/Studs.rbxmx`. Rights unverified. No publication, upload or access changes.
+Tuning: `Config.WalkCap`, `Config.Training`, `Config.Treadmill`, `Config.SpitPlatform`, `Config.Progression`. Code: `src/shared/TrainingMath.luau`, `src/server/TrainingLogic.luau`, `src/server/TrainingService.luau`, `src/client/TrainingFx.luau`, `WorldBuilder.buildTraining`, `ChaseMath.runPlan`, `LaunchMath.walkSpeed`. Save v8 (`treadmillTier`, `spitPlatformTier`). Rights unverified. No publication, upload or access changes.
 
-Evidence: `state/TESTS.md` T-067 (per-camp pass 1157 checks; client 248), `docs/screenshots/ask-46`, audit ASK-46.
+Evidence: `state/TESTS.md` T-068, `docs/screenshots/ask-47`, audit ASK-47, `STATUS.md`.
 
-Office review passed; Pam has the build path and checksum.
-
-Next action: wait for agent_reco to merge PR #14; the next task starts from the merged main.
+Next action: office review, then PR #16; agent_reco decides the open questions in STATUS.md.

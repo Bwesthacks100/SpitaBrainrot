@@ -35,16 +35,34 @@ Phase 1 (read-only audit and proposed config) was reported to Pam. Pam relayed a
   tier panel in ShopClient (lobby shops + station prompts), rebirth warning, tutorial step "Train at your base".
 - 80c79c8: Node mirror + tests, 344/344. Platform requirements start from the starting power.
   Pacing sim (Run 1): Z3 4.3 min, Z12 51.5 min, rebirth 66.7 min (cash goal incl. the 900 s pacing floor).
+- 1ca7f33, 23c8ca4: Studio specs (Training, TrainingStations; Economy/Progression/Chase updated), HUD moved off the guide card.
+- 9ac16ed + final commit: screenshots (docs/screenshots/ask-47), one-decimal popups, asset audit, TESTS T-068, DECISIONS, CURRENT.
+- Verified (state/TESTS.md T-068): npm test 344/344; on the final build the eight gameplay specs and TrainingSpec 0 failures,
+  TrainingStations 2373, StationChests 1157, ZoneAssetParts 4085, ShopModels 55952; WorldBoundary, WorldVisuals and the 11
+  client specs on a scratch copy; live treadmill, platform, capped chase, two players, save/rejoin and rebirth.
 
 ## In progress / next step
-- Studio specs: update Economy/Progression/Chase specs; add Training.spec and the station-overlap spec; embed in build_place.
-- Then build, launch in a separate Studio, check placement/orientation of treadmill and platform (PlatformYaw, PlatformDeck),
-  run all specs, two-player session, save/rejoin, screenshots.
+- READY_FOR_REVIEW. After the office review: open PR #16 against main, report the PR link, build path and checksum to Pam.
 
-## Open decisions
-- RebirthPaceSeconds (900 s) keeps the rebirth ~15 min after the Zone 12 catch (66.7 min total). Lowering it to ~120 s would
-  put the rebirth at ~53 min. Kept as approved ("existing cash goal"); flagged for agent_reco.
-- Old Power/Speed shop levels stay in saves, unused; the lobby Power/Speed shops now sell platform/treadmill tiers.
+## Open decisions (for agent_reco)
+1. RebirthPaceSeconds (900 s) keeps the rebirth ~15 min after the Zone 12 catch (sim: Z12 51.5 min, rebirth 66.7 min).
+   Recommendation: lower it to ~120 s now that creatures reset (rebirth ~53 min).
+2. Veterans' saves get the highest tiers their stats meet for free (approved migration). Alternative: start everyone on tier 1.
+3. The platform is one model; its four "looks" are a glow trim colour. A per-look model would need new art.
+4. Below WalkMin (20) a slow runner and the wall are both sped up (fast loss on hopeless far shots). Revert: WalkMin = 0.
+
+## Play-test checklist
+- Zones 1-3 onboarding: a new player reaches Zone 3 in about 4-5 minutes by alternating treadmill, platform and short spits.
+- WalkSpeed cap: at high speed in early zones the run tops out near 120 studs/s and still feels controllable; the wall slows to match.
+- Upgrade gating: tier buttons show "Train to N" until the stat is reached, then the price; lobby shops and station prompts both sell.
+- Rebirth: needs a Zone 12 catch plus the cash goal; the warning lists the creature reset; only exclusives remain afterwards.
+- Rejoin persistence: speed, power and both tiers come back after leaving (published place with DataStore access).
 
 ## How to test
-npm test; python3 tools/build_place.py; launch the built place in a separate Studio (see state/TESTS.md).
+npm test; python3 tools/build_place.py; launch build/SpitABrainrot.rbxlx in a separate Studio, Play, then on the server:
+require(ServerScriptService.TrainingStationsSpec) (2373), StationChestsSpec (1157), ZoneAssetPartsSpec (4085), ShopModelsSpec (55952),
+and require(...)() for TrainingSpec and the eight gameplay specs (0 failures). Stand on your treadmill / platform behind your base.
+
+## Verified build
+`/home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-47-spit-a-brainrot-pr-16-progression-and/build/SpitABrainrot.rbxlx`,
+SHA-256 `1b0ce66249445f77cd7218f823a35b127e3a4f7a62da437f58b0ffebd12e5d0b` (7,430,812 bytes).
