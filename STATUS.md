@@ -8,18 +8,19 @@ Task: signage replacements, training projectile and existing release audio; one 
 - 44f6e2a: signage and shot tuning in Config.Signage / Config.TrainingShot, one key per line.
 - Ivo round 1: old camp SignPosts and Zone 1 neon gate Posts hidden only once a model dresses the sign (fallback keeps them); SpitTarget is an invisible aim point on the platform mesh's bullseye; release offset capped at 40% of each clip's TimeLength (0 while unknown); SpitAudio spec reads Config.
 - Fence candidate compared visually; existing Wood perimeter kept.
-- On the final build: npm test 356/0; all 13 embedded Studio specs pass; SpitAudio and TrainingShot client specs pass; live release check. Details: docs/ASK-50-VERIFICATION.md, state/TESTS.md T-069.
+- On the final build: npm test 357/0; all 13 embedded Studio specs pass; SpitAudio and TrainingShot client specs pass; live release check. Details: docs/ASK-50-VERIFICATION.md, state/TESTS.md T-069.
 - Screenshots: docs/screenshots/ask-50 (campsite, alley, platform-target). Managed Studio closed; user's own session untouched.
 
 ## Artifact
-build/ASK50-Signage-20261223-round2.rbxlx (7,517,600 bytes).
-SHA256 5636bb7032785cb12cba2e6246e0734ab9d67598c60f2031a2305092127d4637 (a fresh rebuild of HEAD source matches).
+build/ASK50-Signage-20261224-final.rbxlx (7,520,069 bytes).
+SHA256 3888abc8ee6d5bca3e332d3dd9e7cf3cca0eb8fe844f081f2d25142ee70dcfcd (a fresh rebuild of HEAD source matches).
 User selected worktree-only delivery; do not copy outside worktree.
 
+- agent_reco's play-test follow-up (2026-12-24): the camp sign stands 9 studs outside the entrance edge (clear of the front fence) on two brown pillars from the ground to its legs; the live title, owner and $/sec are left-aligned inside the display's inner panel (carrier 21x7 at Y19.5; model still spans Y8-28). The first alley gate's totems stand on brown non-colliding pillars to the floor. Both only when the display model loads; the fallback builds the original sign and gate.
 - Office review (Ivo) passed for e8f1968. Pushed to origin (SpitaBrainrot) and opened [PR #16 Signage Upgrade](https://github.com/Bwesthacks100/SpitaBrainrot/pull/16).
 
 ## Exact next step / open decisions
-Wait for agent_reco to review and merge PR #16. No publishing.
+agent_reco play-tests the pillar follow-up on PR #16, then reviews and merges. No publishing.
 Open: nobody has listened to the release audio with the offset; private VitalSpacefun display rights unverified.
 
 ## How to test

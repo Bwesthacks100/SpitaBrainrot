@@ -664,12 +664,20 @@ Config.SpitAudio = {
 Config.Signage = {
 	CampModelId = "127389812355991",
 	GateModelId = "133655695525445",
-	SignCampY = 18,
+	SignCampY = 19.5, -- centre of the text carrier, on the display's inner panel
+	SignCampTextSize = Vector3.new(21, 7, 1), -- the display's inner panel; the live labels fit inside it
 	SignCampHeight = 20,
+	SignCampDrop = -1.5, -- display centre relative to the carrier (model spans Y8-28, legs end at Y8)
+	SignCampOutset = 9, -- studs the dressed sign stands outside the camp's entrance edge, clear of the front fence
+	SignCampLegShare = 0.36, -- leg centres at +-share x model width (measured on the mesh)
+	SignCampPillarSize = 3.5,
 	SignGateSize = Vector3.new(24, 3, 16),
 	SignGateRaise = 5,
 	SignGateHeight = 24,
 	SignGateDrop = -5,
+	SignGateLegShare = 0.365, -- totem centres at +-share x model width (measured on the mesh)
+	SignGatePillarSize = 5,
+	SignPillarColor = Color3.fromRGB(105, 64, 38), -- brown pillars from each leg down into the ground
 	SignFrontOffset = 2,
 }
 -- Cosmetic training shot (server/TrainingService broadcasts, client/TrainingFx draws).

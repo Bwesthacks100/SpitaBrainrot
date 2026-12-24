@@ -26,6 +26,14 @@ Signage sizes, heights, offsets and model ids are in Config.Signage; projectile 
 - 133655695525445 MAIN_ENTRANCE, VitalSpacefun: model, one mesh; loads successfully despite catalog API 404. No scripts/package links. Sanitized XML contains geometry only.
 Private display rights remain unverified. Local loading is not proof of permission to distribute/publish. Nothing published.
 
+## agent_reco play-test follow-up (2026-12-24)
+Requests: move the camp sign's stats up and align them; move the sign just outside the fence and fill the gap under its legs with brown pillars; fill the empty space under the first gate's totems with a brown pillar.
+- Measured on the mesh (raycasts with CanQuery on in the test session): camp legs at x +-10.2 (share 0.36 of 28.4), bottom Y8; inner panel about 21 x 7 centred near Y20; gate totems at x +-12 (share 0.365 of 32.9), bottom Y7 over a Y1 floor.
+- Camp: with the model, the carrier becomes the inner panel (21 x 7, Y19.5) and moves SignCampOutset 9 studs outward; the model keeps Y8-28. Title, owner and rate share a left edge at 0.04 with the avatar on the right. Pillars 3.5 x 3.5, Y0 to 8.5, collide like the old posts. Gate pillars 5 x 5, Y0 to 7.5, never collide (the totems overhang the chase lane). Colour 105/64/38 Wood.
+- Fallback: without the model, the camp sign is built at its original 26 x 8, Y14, with posts; the gate keeps its original beam (the resize now also waits for the model).
+- On `build/ASK50-Signage-20261224-final.rbxlx`, all eight bases: visual back 4.55 vs front fence 5.5 in sign space (about 1 stud clear), both pillars from Y0 to Y8.5, legs at Y8, old posts hidden. A character MoveTo along the path from 10 studs outside to 10 studs inside reached its goal between the pillars. All 13 embedded specs pass (same counts as below). npm test 357/0.
+- Screenshots replaced: campsite.jpg (owner name and avatar hidden in the capture client), alley.jpg.
+
 ## Final build checks (Ivo round 1)
 Managed Studio on build/ASK50-Signage-20261223-round2.rbxlx; Config.SpitAudio.ReleaseOffsetMaxShare read back live (0.4), so not a stale autosave.
 - npm test: 356 passed, 0 failed.
@@ -48,8 +56,8 @@ Managed Studio on build/ASK50-Signage-20261223-round2.rbxlx; Config.SpitAudio.Re
 - Self-review caught and fixed a duplicate startup connection before final build. Reviewed EconomyService field callers and both SpitAudio callers. No debug logging added.
 
 ## Artifact and scope
-build/ASK50-Signage-20261223-round2.rbxlx, 7,517,600 bytes (wc -c).
-SHA256: 5636bb7032785cb12cba2e6246e0734ab9d67598c60f2031a2305092127d4637. A fresh rebuild of the committed source gives the same hash; the client spec files are not embedded.
+build/ASK50-Signage-20261224-final.rbxlx, 7,520,069 bytes (wc -c).
+SHA256: 3888abc8ee6d5bca3e332d3dd9e7cf3cca0eb8fe844f081f2d25142ee70dcfcd. A fresh rebuild of the committed source gives the same hash; the client spec files are not embedded. Round 1 checks ran on the earlier round2 build; the follow-up touches only sign and gate geometry and the sign labels, and the embedded specs were rerun on this build.
 User explicitly selected worktree-only delivery after the conflicting Windows destination instruction was raised. No Windows copy/access claim. PR title must be Signage Upgrade; open only after office review passes, then report actual number.
 
-Not checked: listening to the release audio with the offset, full sign-stat lifecycle after claim/release/rejoin, missing-template fallback rerun after round 1, manual avatar walk-under, browser verification, Windows access, publishing rights. No PR yet; review gate pending.
+Not checked: listening to the release audio with the offset, SpitAudio/TrainingShot client specs on the follow-up build (code unchanged since round 1), full sign-stat lifecycle after claim/release/rejoin, missing-template fallback rerun after round 1, manual avatar walk-under, browser verification, Windows access, publishing rights. No PR yet; review gate pending.

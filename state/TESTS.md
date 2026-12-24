@@ -777,3 +777,4 @@ Final build `build/ASK50-Signage-20261223-round2.rbxlx` (7,517,600 bytes, SHA-25
 - Eight bases: sign dressed, old posts hidden, SpitTarget invisible on the platform bullseye. Zone 1 gate posts hidden, Zone 2 unchanged.
 - Live release: uncharged release refused with no shot; charged release sent one shot at SpitTarget.
 - Not checked: listening, sign-stat lifecycle across rejoin, fallback rerun after round 1. Details: docs/ASK-50-VERIFICATION.md.
+- Follow-up (agent_reco play-test): camp sign outside the fence on brown pillars, stats left-aligned in the panel; gate totems on brown pillars. On `build/ASK50-Signage-20261224-final.rbxlx` (7,520,069 bytes, SHA-256 `3888abc8ee6d5bca3e332d3dd9e7cf3cca0eb8fe844f081f2d25142ee70dcfcd`): all eight bases clear the fence by about 1 stud with pillars Y0-8.5; walk-through between the pillars reached its goal; 13 embedded specs pass; npm test 357/0.
