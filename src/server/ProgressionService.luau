@@ -140,7 +140,8 @@ local function handle(player: Player, action: string, a: any, b: any)
 	elseif action == "rebirthConfirm" or action == "prestigeConfirm" then
 		local key = if action == "rebirthConfirm" then "rebirth" else "prestige"
 		-- Creatures reset on a rebirth, so none may sit in an open trade window (reserved items are refused by the logic).
-		if hooks.trading and hooks.trading(player) then
+		-- A prestige keeps creatures and is not blocked.
+		if key == "rebirth" and hooks.trading and hooks.trading(player) then
 			return reply(player, action, false, "trade_locked")
 		end
 		if not take(player, key, a) then

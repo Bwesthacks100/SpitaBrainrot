@@ -666,11 +666,11 @@ function grantExclusives(p, ctx) {
   }
   return granted;
 }
-const lossOf = (p) => ({ money: p.money, padCash: Object.values(p.padCash).reduce((a, b) => a + b, 0), offlinePending: p.offline.pending,
-  power: p.power, speed: p.speedLevel, treadmillTier: p.treadmillTier, spitPlatformTier: p.spitPlatformTier, creatures: p.inventory.filter((i) => i.exclusive !== true).length });
+const lossOf = (p, creatures) => ({ money: p.money, padCash: Object.values(p.padCash).reduce((a, b) => a + b, 0), offlinePending: p.offline.pending,
+  power: p.power, speed: p.speedLevel, treadmillTier: p.treadmillTier, spitPlatformTier: p.spitPlatformTier, creatures: creatures ? p.inventory.filter((i) => i.exclusive !== true).length : 0 });
 function rebirthPreview(p) {
   const pr = p.progression, g = goals(p), after = pr.rebirths + 1, best = Math.max(pr.bestRebirths, after), locked = tradeLocked(p);
-  return { ok: g.met && !locked, reason: pr.rebirths >= PR.RebirthMaxCount ? 'max' : !g.met ? 'goals' : locked ? 'trade_locked' : undefined, goals: g, lose: lossOf(p),
+  return { ok: g.met && !locked, reason: pr.rebirths >= PR.RebirthMaxCount ? 'max' : !g.met ? 'goals' : locked ? 'trade_locked' : undefined, goals: g, lose: lossOf(p, true),
     gain: { incomeBefore: permanentMultiplier(pr.rebirths, pr.prestige), incomeAfter: permanentMultiplier(after, pr.prestige),
       trainingBefore: 1 + PR.TrainingPerRebirth * pr.rebirths, trainingAfter: 1 + PR.TrainingPerRebirth * after, luckLevels: PR.LuckLevelsPerRebirth, shards: shardsFor(pr.rebirths),
       exclusives: exclusivesFor(best, pr.prestige).filter((ex) => !pr.claimed[slug(ex.name)]).map((ex) => ex.name), effect: effectFor(best, pr.prestige), startCash: perkEffect('StartCash', pr.perks.StartCash || 0) } };
@@ -682,6 +682,8 @@ function applyReset(p) {
   p.offline.pending = 0; delete p.upgrades.Power; delete p.upgrades.Speed;
   p.power = C.B.StartPower; p.speedLevel = C.B.StartSpeedLevel;
   p.treadmillTier = 1; p.spitPlatformTier = 1;
+}
+function resetCreatures(p) {
   const kept = new Set(p.inventory.filter((i) => i.exclusive === true).map((i) => i.id));
   for (let i = p.inventory.length - 1; i >= 0; i--) if (!kept.has(p.inventory[i].id)) p.inventory.splice(i, 1);
   for (const [pad, id] of Object.entries(p.placements)) if (!kept.has(id)) delete p.placements[pad];
@@ -695,7 +697,7 @@ function rebirth(p, txn, ctx) {
   if (tradeLocked(p)) return { ok: false, reason: 'trade_locked' };
   return transact(p, () => {
     const done = pr.rebirths, shards = shardsFor(done);
-    applyReset(p);
+    applyReset(p); resetCreatures(p);
     pr.rebirths = done + 1; pr.totalRebirths += 1; pr.bestRebirths = Math.max(pr.bestRebirths, pr.rebirths); pr.shards += shards; pr.txn = txn;
     const granted = grantExclusives(p, ctx);
     if (ctx.fault) ctx.fault();
@@ -703,8 +705,8 @@ function rebirth(p, txn, ctx) {
   });
 }
 function prestigePreview(p) {
-  const pr = p.progression, can = PR.PrestigeEnabled === 1 && pr.rebirths >= PR.PrestigeRebirths && !tradeLocked(p);
-  return { ok: can, reason: can ? undefined : PR.PrestigeEnabled !== 1 ? 'disabled' : pr.rebirths < PR.PrestigeRebirths ? 'goals' : 'trade_locked', need: PR.PrestigeRebirths, have: pr.rebirths, lose: { ...lossOf(p), rebirths: pr.rebirths, shards: pr.shards },
+  const pr = p.progression, can = PR.PrestigeEnabled === 1 && pr.rebirths >= PR.PrestigeRebirths;
+  return { ok: can, reason: can ? undefined : (PR.PrestigeEnabled === 1 ? 'goals' : 'disabled'), need: PR.PrestigeRebirths, have: pr.rebirths, lose: { ...lossOf(p, false), rebirths: pr.rebirths, shards: pr.shards },
     gain: { incomeBefore: permanentMultiplier(pr.rebirths, pr.prestige), incomeAfter: permanentMultiplier(0, pr.prestige + 1), shards: PR.PrestigeShardBonus,
       exclusives: exclusivesFor(pr.bestRebirths, pr.prestige + 1).filter((ex) => !pr.claimed[slug(ex.name)]).map((ex) => ex.name) } };
 }
@@ -713,9 +715,8 @@ function prestige(p, txn, ctx) {
   if (bad) return bad;
   if (PR.PrestigeEnabled !== 1) return { ok: false, reason: 'disabled' };
   if (pr.rebirths < PR.PrestigeRebirths) return { ok: false, reason: 'goals' };
-  if (tradeLocked(p)) return { ok: false, reason: 'trade_locked' };
   return transact(p, () => {
-    applyReset(p);
+    applyReset(p); // prestige keeps creatures and pads
     pr.rebirths = 0; pr.prestige += 1; pr.shards = PR.PrestigeShardBonus; pr.txn = txn;
     const granted = grantExclusives(p, ctx);
     if (ctx.fault) ctx.fault();

@@ -1744,17 +1744,15 @@ test('rebirth resets money, pad cash, pending offline cash, power, speed, both t
   assert.deepStrictEqual(p.placements, { 2: 'ex' }, 'an exclusive keeps its pad; the others are cleared');
   assert.deepStrictEqual(p.progression.claimed, { rebirth_rooster: true });
 });
-test('rebirth and prestige are refused while a creature is held by a trade or gift', () => {
+test('rebirth is refused while a creature is held by a trade or gift', () => {
   const p = rich(); p.inventory[0].reserved = 'txn1'; const before = clone(p);
   assert.strictEqual(M.rebirthPreview(p).reason, 'trade_locked');
   assert.deepStrictEqual(M.rebirth(p, 'r1', ctx()), { ok: false, reason: 'trade_locked' });
   assert.deepStrictEqual(p, before);
   const q = rich(); q.transfers = { a: { txn: 'a' } };
   assert.strictEqual(M.rebirth(q, 'r2', ctx()).reason, 'trade_locked');
-  q.progression.rebirths = PR.PrestigeRebirths;
-  assert.strictEqual(M.prestige(q, 'p9', ctx()).reason, 'trade_locked'); assert.strictEqual(M.prestigePreview(q).reason, 'trade_locked');
   const sv = read('src/server/ProgressionService.luau');
-  assert.ok(/hooks\.trading and hooks\.trading\(player\)/.test(sv) && /SocialService\.inTrade\(player\)/.test(read('src/server/Bootstrap.server.luau')), 'an open trade window blocks the confirmation too');
+  assert.ok(/key == "rebirth" and hooks\.trading and hooks\.trading\(player\)/.test(sv) && /SocialService\.inTrade\(player\)/.test(read('src/server/Bootstrap.server.luau')), 'an open trade window blocks the confirmation too');
 });
 test('rebirth never duplicates currency or rewards: repeats, replays after a rejoin and a second rebirth grant nothing twice', () => {
   const p = rich();
@@ -1812,6 +1810,21 @@ test('the Start Cash perk is the money you begin a rebirth with', () => {
   const p = rich(); p.progression.perks.StartCash = 2;
   M.rebirth(p, 't1', ctx());
   assert.strictEqual(p.money, 2 * M.C.perks.StartCash.step);
+});
+test('prestige keeps its old contract: every creature and pad stays (only a rebirth resets creatures); stats and tiers reset; a reserved creature does not block it', () => {
+  const p = rich(); p.progression.rebirths = PR.PrestigeRebirths; p.inventory[0].reserved = 'txn';
+  const before = clone(p);
+  const pv = M.prestigePreview(p);
+  assert.ok(pv.ok && pv.lose.creatures === 0, 'the preview loses no creatures');
+  const r = M.prestige(p, 'pk', ctx());
+  assert.ok(r.ok);
+  for (const it of before.inventory) assert.ok(p.inventory.some((i) => i.id === it.id), 'kept ' + it.id);
+  assert.deepStrictEqual(p.placements, before.placements, 'pads unchanged');
+  assert.ok(p.power === M.C.B.StartPower && p.speedLevel === 0 && p.treadmillTier === 1 && p.spitPlatformTier === 1 && p.money === 0);
+  const lg = read('src/server/ProgressionLogic.luau');
+  const pres = lg.slice(lg.indexOf('function ProgressionLogic.prestige('), lg.indexOf('-- ---- rebirth shop'));
+  assert.ok(!/resetCreatures\(profile\)/.test(pres) && /applyReset\(profile\)/.test(pres) && !/tradeLocked/.test(pres), 'prestige never calls the creature reset');
+  assert.ok(/"Your creatures and their pads"/.test(lg) && /if kind == "rebirth" then/.test(read('src/client/ProgressionClient.luau')), 'prestige UI lists creatures as kept and shows no reset warning');
 });
 test('advanced prestige: needs the rebirths, resets the count and shards, keeps titles, effects and exclusives, and is configurable', () => {
   const p = rich(); p.progression.rebirths = PR.PrestigeRebirths; p.progression.bestRebirths = PR.PrestigeRebirths; p.progression.shards = 77; p.progression.perks.Lucky = 2;
@@ -3050,6 +3063,9 @@ test('training effects: belt, glow and emitters per look and grade, nearby only,
   assert.ok(/if ClientState\.reducedMotion then\s*-- Calm/.test(c), 'popups do not bounce under reduced motion');
   assert.ok(/GetAttribute\("Training"\) == "Treadmill"/.test(c) && /T\.RunAnimation/.test(c) && /Enum\.AnimationPriority\.Action/.test(c));
   assert.ok(/task\.spawn\(TrainingFx\.start\)/.test(read('src/client/Bootstrap.client.luau')));
+  const clear = c.slice(c.indexOf('local function clearFx'), c.indexOf('local function dress'));
+  assert.ok(/st\.belt:Destroy\(\)/.test(clear) && /d\.Name == "TrainingBelt"/.test(clear), 'a redress destroys the old belt texture (review finding)');
+  assert.ok(/one belt texture after grade round/.test(read('tests/studio/TrainingFx.spec.luau')), 'client regression spec');
   assert.strictEqual(num('RunAnimation'), 913376220);
   for (const look of [2, 3, 4]) assert.ok(new RegExp(`Name = "${['', '', 'Frost', 'Aura', 'Blaze'][look]}"`).test(read('src/shared/Config.luau')), 'look ' + look);
 });

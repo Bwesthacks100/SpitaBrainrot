@@ -246,7 +246,10 @@ end
 local function preview(kind: string, data: any)
 	local g = data.gain or {}
 	local lose = data.lose or {}
-	local parts = { ("WARNING: ALL %d of your creatures are reset (only exclusives stay), including favourites and the ones on pads."):format(lose.creatures or 0) }
+	local parts = {}
+	if kind == "rebirth" then
+		table.insert(parts, ("WARNING: ALL %d of your creatures are reset (only exclusives stay), including favourites and the ones on pads."):format(lose.creatures or 0))
+	end
 	table.insert(parts, ("You will LOSE: $%s cash, $%s stored on pads, $%s unclaimed offline, spit power %s, speed level %s, Treadmill tier %d and Spit Platform tier %d%s."):format(
 		fmt(lose.money or 0), fmt(lose.padCash or 0), fmt(lose.offlinePending or 0), fmt(math.floor(lose.power or 0)), fmt(math.floor(lose.speed or 0)), lose.treadmillTier or 1, lose.spitPlatformTier or 1,
 		if kind == "prestige" then (", your %d rebirths and %d shards"):format(lose.rebirths or 0, lose.shards or 0) else ""))

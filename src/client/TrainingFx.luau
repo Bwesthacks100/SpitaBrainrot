@@ -51,6 +51,16 @@ local function clearFx(st: Station)
 	if glow then
 		glow:Destroy()
 	end
+	-- The belt texture lives on the Visual's Conveyor, which survives a grade change: destroy it (and any stray copy)
+	-- so a redress never stacks a second, stationary texture under the scrolling one.
+	if st.belt then
+		st.belt:Destroy()
+	end
+	for _, d in st.model:GetDescendants() do
+		if d.Name == "TrainingBelt" and d:IsA("Texture") then
+			d:Destroy()
+		end
+	end
 	st.belt = nil
 end
 

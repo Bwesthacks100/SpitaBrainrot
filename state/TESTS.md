@@ -744,3 +744,10 @@ Live (Studio Play):
 - Rebirth through the remotes: preview listed 2 creatures to reset; confirm reset cash, stats and tiers and kept only the exclusive; the replayed confirmation was refused.
 
 Not tested: a real DataStore (unpublished place), phones and consoles, more than two players, the GUI button click itself (simulated clicks did not reach any GUI button in this Studio, including Close; the same request was sent from the client instead).
+
+Review round (Wren's findings):
+- Belt texture leak: `tests/studio/TrainingFx.spec.luau` (client, 11 checks) failed on the old TrainingFx ("one belt texture after grade round 1") and passes on the fix. It swaps tiers and grades, toggles reduced motion and graphics, and checks that the treadmill holds at most one `TrainingBelt` texture each time.
+- Prestige keeps creatures: Node contract test (prestige resets cash, stats and tiers; creatures, pads and placements stay; no trade lock) and a Progression.spec retention check.
+- `npm test` 345/345.
+- Final `build/SpitABrainrot.rbxlx` (SHA-256 `12353f07cfae375c4937f198acff0ef7081b55dad2b0c0978d140a231a1f2aec`, 7,432,079 bytes; supersedes 1b0ce662…): eight gameplay specs and TrainingSpec 0 failures; TrainingStationsSpec 2373; StationChestsSpec 1157; ZoneAssetPartsSpec 4085; ShopModelsSpec 55952. On a scratch copy of the same sources, WorldBoundary and WorldVisuals passed, and so did the TrainingFx client spec.
+- Docs: `docs/ASK-47-PHASE1-AUDIT.md` was written during review (treadmill inventory, current-system audit, module choice, scaling units, pacing table). It is not the original Phase 1 message.

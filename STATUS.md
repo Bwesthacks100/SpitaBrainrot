@@ -17,6 +17,7 @@ Phase 1 (read-only audit and proposed config) was reported to Pam. Pam relayed a
 7. Rebirth: Zone 12 catch + cash goal. Resets cash, Power, Speed, both tiers and creatures (exclusives kept); Index kept; blocked
    while a creature is locked by a trade/transfer. Keeps base level/pads, Luck, Offline, Storage, Mutation, Assist, Income,
    cosmetics and chests. Multiplier 1 + 0.25n on income and training. Confirmation UI warns about the creature reset.
+   Prestige keeps its old scope for creatures (they and their pads stay); it resets cash, Power, Speed and both tiers.
 8. Client TrainingFx: "+N" popups, Speed HUD, belt scroll, 4 looks x 5 grades FX, run animation 913376220; graphics level, reduced motion.
 9. Placement (WorldBuilder): one treadmill and one platform per base, outside chest/pad/spawn footprints. Camp chests untouched.
 10. Tests: Node mirror (walk curve, tiers, pacing sim, migration, rebirth sim, KINDS); Studio Economy/Progression/Chase specs,
@@ -41,15 +42,21 @@ Phase 1 (read-only audit and proposed config) was reported to Pam. Pam relayed a
   TrainingStations 2373, StationChests 1157, ZoneAssetParts 4085, ShopModels 55952; WorldBoundary, WorldVisuals and the 11
   client specs on a scratch copy; live treadmill, platform, capped chase, two players, save/rejoin and rebirth.
 
+- Review round (Wren): docs/ASK-47-PHASE1-AUDIT.md (treadmill inventory, current-system audit, module choice, scaling units,
+  pacing table; written during review, not the original Phase 1 message). TrainingFx belt texture leak fixed, with a client
+  spec (11 checks, failed on the old code). Prestige keeps creatures again (Node contract + Progression.spec check).
+  npm test 345/345; final build specs all pass (state/TESTS.md T-068, review round).
+
 ## In progress / next step
-- READY_FOR_REVIEW. After the office review: open PR #16 against main, report the PR link, build path and checksum to Pam.
+- Waiting for the reviewer's re-check. After the office review: open PR #16 against main, report the PR link, build path and checksum to Pam.
 
 ## Open decisions (for agent_reco)
 1. RebirthPaceSeconds (900 s) keeps the rebirth ~15 min after the Zone 12 catch (sim: Z12 51.5 min, rebirth 66.7 min).
    Recommendation: lower it to ~120 s now that creatures reset (rebirth ~53 min).
 2. Veterans' saves get the highest tiers their stats meet for free (approved migration). Alternative: start everyone on tier 1.
 3. The platform is one model; its four "looks" are a glow trim colour. A per-look model would need new art.
-4. Below WalkMin (20) a slow runner and the wall are both sped up (fast loss on hopeless far shots). Revert: WalkMin = 0.
+4. Prestige keeps creatures (as on main); only rebirth resets them. Resolved in review; say if prestige should reset too.
+5. Below WalkMin (20) a slow runner and the wall are both sped up (fast loss on hopeless far shots). Revert: WalkMin = 0.
 
 ## Play-test checklist
 - Zones 1-3 onboarding: a new player reaches Zone 3 in about 4-5 minutes by alternating treadmill, platform and short spits.
@@ -59,10 +66,10 @@ Phase 1 (read-only audit and proposed config) was reported to Pam. Pam relayed a
 - Rejoin persistence: speed, power and both tiers come back after leaving (published place with DataStore access).
 
 ## How to test
-npm test; python3 tools/build_place.py; launch build/SpitABrainrot.rbxlx in a separate Studio, Play, then on the server:
+npm test (345); python3 tools/build_place.py; launch build/SpitABrainrot.rbxlx in a separate Studio, Play, then on the server:
 require(ServerScriptService.TrainingStationsSpec) (2373), StationChestsSpec (1157), ZoneAssetPartsSpec (4085), ShopModelsSpec (55952),
 and require(...)() for TrainingSpec and the eight gameplay specs (0 failures). Stand on your treadmill / platform behind your base.
 
 ## Verified build
 `/home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-47-spit-a-brainrot-pr-16-progression-and/build/SpitABrainrot.rbxlx`,
-SHA-256 `1b0ce66249445f77cd7218f823a35b127e3a4f7a62da437f58b0ffebd12e5d0b` (7,430,812 bytes).
+SHA-256 `12353f07cfae375c4937f198acff0ef7081b55dad2b0c0978d140a231a1f2aec` (7,432,079 bytes).

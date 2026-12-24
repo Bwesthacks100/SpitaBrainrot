@@ -143,7 +143,20 @@ return function(): number
 	-- prestige
 	local pr = rich()
 	pr.progression.rebirths, pr.progression.bestRebirths, pr.progression.shards = Config.Progression.PrestigeRebirths, Config.Progression.PrestigeRebirths, 50
+	local keptIds = {}
+	for _, it in pr.inventory do
+		keptIds[it.id] = true
+	end
 	local pp = ProgressionLogic.prestige(pr, "p1", ctx())
+	local allKept = true
+	for id in keptIds do
+		local found = false
+		for _, it in pr.inventory do
+			found = found or it.id == id
+		end
+		allKept = allKept and found
+	end
+	check("prestige keeps every creature and pad (only a rebirth resets creatures)", pp.ok and allKept and pr.placements["2"] == "c1" and pr.treadmillTier == 1)
 	check("prestige resets rebirths and shards, keeps best and grants the exclusive", pp.ok and pr.progression.rebirths == 0 and pr.progression.prestige == 1 and pr.progression.shards == Config.Progression.PrestigeShardBonus and pr.progression.bestRebirths == Config.Progression.PrestigeRebirths and pr.progression.claimed.ascended_avocado == true)
 	check("title and perk rules", ProgressionLogic.setTitle(pr, "Ascendant").ok and ProgressionLogic.setTitle(pr, "Nope").reason == "locked" and ProgressionLogic.buyPerk(pr, "x").reason == "bad_perk")
 
