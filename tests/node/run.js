@@ -3147,12 +3147,28 @@ test('ASK-50 training shot is broadcast only after successful server grading', (
   const source = read('src/server/TrainingService.luau');
   const release = source.slice(source.indexOf('elseif action == "hitRelease"'), source.indexOf('elseif action == "buy"'));
   assert.ok(release.indexOf('if not r.ok') < release.indexOf('"TrainingShot"'));
-  assert.strictEqual((release.match(/TrainingShot/g) || []).length, 1);
+  assert.strictEqual((release.match(/"TrainingShot"/g) || []).length, 1);
   assert.ok(release.includes('FireAllClients'));
   const client = read('src/client/TrainingFx.luau');
   assert.strictEqual((client.match(/SpitAudio.play/g) || []).length, 1);
   assert.ok(client.includes('connection:Disconnect()'));
   assert.ok(client.includes('TrainingImpact'));
+});
+
+test('ASK-50 signage and training shot tuning lives in Config', () => {
+  const config = read('src/shared/Config.luau');
+  for (const key of ['CampModelId', 'GateModelId', 'SignCampY', 'SignCampHeight', 'SignGateSize', 'SignGateRaise', 'SignGateHeight', 'SignGateDrop', 'SignFrontOffset',
+    'ShotSeconds', 'ShotRiseY', 'ShotArc', 'ShotViewDistance', 'ShotBallSize', 'ShotImpactSize', 'ShotImpactSeconds', 'ShotColor', 'ShotPowerPerTier', 'ShotPowerMax',
+    'ReleaseVolume', 'ReleaseOffsetSeconds']) {
+    assert.strictEqual((config.match(new RegExp(`^\\s*${key} = `, 'gm')) || []).length, 1, key);
+  }
+  const world = read('src/server/WorldBuilder.luau');
+  assert.ok(!/dressSign\([^)]*"\d+"/.test(world));
+  for (const key of ['SignCampY', 'SignGateSize', 'SignGateRaise', 'SignFrontOffset']) assert.ok(world.includes(`SIGNAGE.${key}`), key);
+  const fx = read('src/client/TrainingFx.luau');
+  for (const key of ['ShotViewDistance', 'ShotBallSize', 'ShotColor', 'ShotArc', 'ShotImpactSize', 'ShotImpactSeconds']) assert.ok(fx.includes(`SHOT.${key}`), key);
+  const service = read('src/server/TrainingService.luau');
+  for (const key of ['ShotRiseY', 'ShotPowerPerTier', 'ShotPowerMax', 'ShotSeconds']) assert.ok(service.includes(`TrainingShot.${key}`), key);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

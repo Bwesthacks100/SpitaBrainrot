@@ -6,13 +6,14 @@ Task: signage replacements, training projectile and existing release audio; one 
 - 4ec4624: asset audit and scope checkpoint; base fe30225 includes merged #15.
 - Implementation: sanitized two display assets, existing live GUI paths preserved, eight raised inert campsite displays, first alley gate only; server-authorized training projectile and existing launch SFX; configurable gain and offset.
 - Fence candidate visually compared in isolated Studio; existing Wood perimeter retained.
-- 354 Node tests pass; eight Studio gameplay specs pass; new client projectile spec passes; two-client successful/rejected releases and duplicate-start checks pass; fallback and bounds checks pass.
+- 355 Node tests pass; eight Studio gameplay specs pass; new client projectile spec passes; two-client successful/rejected releases and duplicate-start checks pass; fallback and bounds checks pass.
+- 2c423dc implementation commit; follow-up moved signage and shot tuning to Config.Signage / Config.TrainingShot (values unchanged). Studio specs ran on the earlier source, not rerun on the recheck build.
 - Screenshots saved and shared. All isolated sessions closed; original user session untouched.
 - Full evidence and limitations: docs/ASK-50-VERIFICATION.md.
 
 ## Artifact
-build/ASK50-Signage-20261223-review.rbxlx (7,514,214 bytes).
-SHA256 3bf10079cc23b2877c405604d786cae5f05bc30620b5aba790e4f20841aa5f55.
+build/ASK50-Signage-20261223-recheck.rbxlx (7,515,410 bytes).
+SHA256 5868ffbe2206d29b027d4261221cd538d03d0a85d79bcb4085dfc3f89d981262.
 User selected worktree-only delivery; do not copy outside worktree.
 
 ## Exact next step / open decisions

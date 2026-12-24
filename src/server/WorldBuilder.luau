@@ -14,6 +14,7 @@ local PhysicsService = game:GetService("PhysicsService")
 local WorldBuilder = {}
 
 -- Keep the existing named text carrier and all live GUI bindings. Missing templates retain the original sign.
+local SIGNAGE = Config.Signage
 local function dressSign(sign: BasePart, id: string, height: number, offsetY: number?)
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local library = assets and assets:FindFirstChild("Signage")
@@ -25,7 +26,7 @@ local function dressSign(sign: BasePart, id: string, height: number, offsetY: nu
 	if size.Y <= 0 then visual:Destroy() return end
 	visual:ScaleTo(height / size.Y)
 	local center = visual:GetBoundingBox()
-	visual:PivotTo(sign.CFrame * CFrame.new(0, offsetY or 0, 2) * center:Inverse() * visual:GetPivot())
+	visual:PivotTo(sign.CFrame * CFrame.new(0, offsetY or 0, SIGNAGE.SignFrontOffset) * center:Inverse() * visual:GetPivot())
 	for _, part in visual:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery = true, false, false, false
@@ -317,9 +318,9 @@ function WorldBuilder.buildZones(alley: Folder)
 		end
 		local beam = scenery(cpart(f, "Gate", Vector3.new(W.AlleyWidth + 6, 5, 2), CFrame.new(0, 19, zStart), zone.color:Lerp(Color3.new(0, 0, 0), 0.4)))
 		if zone.index == 1 then
-			beam.Size = Vector3.new(24, 3, 16)
-			beam.CFrame += Vector3.new(0, 5, 0)
-			dressSign(beam, "133655695525445", 24, -5)
+			beam.Size = SIGNAGE.SignGateSize
+			beam.CFrame += Vector3.new(0, SIGNAGE.SignGateRaise, 0)
+			dressSign(beam, SIGNAGE.GateModelId, SIGNAGE.SignGateHeight, SIGNAGE.SignGateDrop)
 		end
 		surfaceText(beam, Enum.NormalId.Front, ("%s  |  %s"):format(zone.theme, zone.wall), nil)
 		surfaceText(beam, Enum.NormalId.Back, ("%s  |  %s"):format(zone.theme, zone.wall), "B")
@@ -812,9 +813,9 @@ function WorldBuilder.buildBase(bases: Folder, slot: number)
 	for _, sx in { -1, 1 } do
 		cpart(model, "SignPost" .. sx, Vector3.new(1, 12, 1), at(sx * 13, 6, signZ), Color3.fromRGB(70, 60, 80))
 	end
-	local sign = cpart(model, "Sign", Vector3.new(26, 8, 1), at(0, 18, signZ), Color3.fromRGB(35, 35, 60))
+	local sign = cpart(model, "Sign", Vector3.new(26, 8, 1), at(0, SIGNAGE.SignCampY, signZ), Color3.fromRGB(35, 35, 60))
 	sign.CanCollide, sign.CanTouch, sign.CanQuery = false, false, false
-	dressSign(sign, "127389812355991", 20)
+	dressSign(sign, SIGNAGE.CampModelId, SIGNAGE.SignCampHeight)
 	sign:SetAttribute("Slot", slot)
 	surfaceText(sign, Enum.NormalId.Front, ("BASE %d"):format(slot), "Title", Color3.fromRGB(255, 220, 90)).Size = UDim2.fromScale(0.6, 0.45)
 	surfaceText(sign, Enum.NormalId.Front, "Open base", "Owner", Color3.new(1, 1, 1))

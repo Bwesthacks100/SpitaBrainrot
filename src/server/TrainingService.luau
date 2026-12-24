@@ -196,9 +196,9 @@ local function handle(player: Player, action: any, a: any)
 		local target = station and station:FindFirstChild("SpitTarget")
 		if root and target and target:IsA("BasePart") then
 			Remotes.get("TrainingShot"):FireAllClients({
-				origin = root.Position + Vector3.new(0, 1.5, 0), impact = target.Position,
-				powerLevel = math.clamp((profile.spitPlatformTier or 1) * 10, 0, 200),
-				duration = 0.4,
+				origin = root.Position + Vector3.new(0, Config.TrainingShot.ShotRiseY, 0), impact = target.Position,
+				powerLevel = math.clamp((profile.spitPlatformTier or 1) * Config.TrainingShot.ShotPowerPerTier, 0, Config.TrainingShot.ShotPowerMax),
+				duration = Config.TrainingShot.ShotSeconds,
 			})
 		end
 		Remotes.get("TrainingGain"):FireClient(player, "SpitPlatform", r.added, r.total, r.tier)

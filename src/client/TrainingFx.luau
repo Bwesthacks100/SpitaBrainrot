@@ -21,33 +21,34 @@ local UiKit = require(script.Parent:WaitForChild("UiKit"))
 local T = Config.Training
 local TrainingFx = {}
 local SpitAudio = require(script.Parent:WaitForChild("SpitAudio"))
+local SHOT = Config.TrainingShot
 
 -- Cosmetic only: successful releases are broadcast by the server, including at the stat cap.
 function TrainingFx.shot(shot: any)
 	if type(shot) ~= "table" or typeof(shot.origin) ~= "Vector3" or typeof(shot.impact) ~= "Vector3" then return end
 	local camera = workspace.CurrentCamera
-	if camera and (camera.CFrame.Position - shot.origin).Magnitude > 160 then return end
+	if camera and (camera.CFrame.Position - shot.origin).Magnitude > SHOT.ShotViewDistance then return end
 	local ball = Instance.new("Part")
 	ball.Name = "TrainingSpit"
 	ball.Shape = Enum.PartType.Ball
-	ball.Size = Vector3.one * 0.7
-	ball.Color = Color3.fromRGB(110, 235, 110)
+	ball.Size = Vector3.one * SHOT.ShotBallSize
+	ball.Color = SHOT.ShotColor
 	ball.Material = Enum.Material.Neon
 	ball.Anchored, ball.CanCollide, ball.CanTouch, ball.CanQuery = true, false, false, false
 	ball.Position = shot.origin
 	ball.Parent = workspace
 	SpitAudio.play(shot.powerLevel, shot.origin)
 	local started = os.clock()
-	local duration = math.clamp(tonumber(shot.duration) or 0.4, 0.1, 1)
+	local duration = math.clamp(tonumber(shot.duration) or SHOT.ShotSeconds, 0.1, 1)
 	local connection: RBXScriptConnection
 	connection = RunService.Heartbeat:Connect(function()
 		local t = math.clamp((os.clock() - started) / duration, 0, 1)
-		ball.Position = shot.origin:Lerp(shot.impact, t) + Vector3.new(0, 4 * t * (1 - t), 0)
+		ball.Position = shot.origin:Lerp(shot.impact, t) + Vector3.new(0, SHOT.ShotArc * t * (1 - t), 0)
 		if t >= 1 then
 			connection:Disconnect()
 			ball.Name = "TrainingImpact"
-			ball.Size = Vector3.one * 1.5
-			task.delay(0.12, function() ball:Destroy() end)
+			ball.Size = Vector3.one * SHOT.ShotImpactSize
+			task.delay(SHOT.ShotImpactSeconds, function() ball:Destroy() end)
 		end
 	end)
 end

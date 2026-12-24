@@ -7,6 +7,9 @@ Sanitized PLAYER_DISPLAY and MAIN_ENTRANCE geometry is mapped by Rojo and the XM
 
 TrainingShot is sent only after TrainingLogic accepts a release and includes server-selected origin, target and platform tier. Existing scoring, cooldowns, charge timing and saves are unchanged. Each client draws an inert ball over 0.4 seconds, expands it at impact and cleans it up. Training at the cap still emits the cosmetic event. Start is guarded against duplicate event connections. Audio reuses SpitAudio's existing five IDs, effects group and cleanup. Config.SpitAudio sets volume 0.7 (previous default 0.5) and starts playback at 0.5 seconds. This offset is provisional: it implements the requested advance but no waveform/onset measurement proves that each clip has a 0.5-second lead-in. It may trim useful content and needs listening review.
 
+## Config tuning (after the Studio checks)
+Signage sizes, heights, offsets and model ids moved to Config.Signage; projectile timing, size, colour, arc, view distance and power mapping to Config.TrainingShot; Config.SpitAudio is one key per line. Values are unchanged. A Node check requires each key once in Config, read through Config by its caller. All changed Luau files compile with luau-compile 0 errors. The only connected Studio was the user's own session, so the embedded specs were not rerun on the recheck build.
+
 ## Assets
 - 6775243627 Fences, Dubious_20: public model, 70 Wood parts, no scripts. Inspected in isolated Play alongside camps. Darker, bulkier rails, same Wood material; no improvement selected. Existing perimeter retained.
 - 127389812355991 PLAYER_DISPLAY, VitalSpacefun: model, one mesh; loads successfully despite catalog API 404. One PackageLink removed, zero scripts. Sanitized XML contains geometry only.
@@ -15,7 +18,7 @@ Private display rights remain unverified. Local loading is not proof of permissi
 
 ## Executed checks
 - Baseline npm test: 352 passed, zero failed.
-- Updated npm test: 354 passed, zero failed; inert template/build mappings and successful-release-only broadcast contracts added.
+- Updated npm test: 355 passed, zero failed; inert template/build mappings and successful-release-only broadcast contracts added.
 - Isolated Studio: Training, Launch, Economy, Progression, Chase, Social, Events, Store specs: all returned zero failures.
 - TrainingShot client spec: travel, inert collision flags, one emitter, impact and cleanup passed.
 - Two-client session: an actual hitBegin/hitRelease generated one TrainingShot and one SpitSoundOrigin per client. Invalid/uncharged release and unknown action generated no additional shot. Calling TrainingFx.start twice did not duplicate playback on the next release.
@@ -26,8 +29,8 @@ Private display rights remain unverified. Local loading is not proof of permissi
 - Self-review caught and fixed a duplicate startup connection before final build. Reviewed EconomyService field callers and both SpitAudio callers. No debug logging added.
 
 ## Artifact and scope
-build/ASK50-Signage-20261223-review.rbxlx, 7,514,214 bytes. It differs from the earlier 0743 build only by a Config comment.
-SHA256: 3bf10079cc23b2877c405604d786cae5f05bc30620b5aba790e4f20841aa5f55.
+build/ASK50-Signage-20261223-recheck.rbxlx, 7,515,410 bytes. It is the Studio-checked 0743 source plus the Config tuning move below; Studio was not rerun on it.
+SHA256: 5868ffbe2206d29b027d4261221cd538d03d0a85d79bcb4085dfc3f89d981262.
 Studio checks used the 0740 build with final TrainingFx source applied in edit mode, plus a temporary client test module. The 0743 artifact is a clean filesystem build without that test module.
 User explicitly selected worktree-only delivery after the conflicting Windows destination instruction was raised. No Windows copy/access claim. PR title must be Signage Upgrade; open only after office review passes, then report actual number.
 

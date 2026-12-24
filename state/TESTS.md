@@ -771,4 +771,4 @@ Review round (Wren's findings):
 
 
 ## T-069 ASK-50 Signage Upgrade
-354 Node checks and eight Studio gameplay specs pass; projectile client spec, two-client event/audio count, clearance bounds and missing-template fallback pass. Evidence and unverified audio/browser/Windows checks: docs/ASK-50-VERIFICATION.md.
+355 Node checks (after the Config tuning move) and, on the 0743 source, eight Studio gameplay specs pass; projectile client spec, two-client event/audio count, clearance bounds and missing-template fallback pass. Evidence and unverified audio/browser/Windows checks: docs/ASK-50-VERIFICATION.md.

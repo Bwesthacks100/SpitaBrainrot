@@ -653,7 +653,36 @@ Config.MutationShimmer = { LifeMin = 0.6, LifeMax = 1.2, SpeedMin = 1, SpeedMax 
 -- Fusion reveal card and mutation machine spin (client/ProgressionClient).
 Config.Reveal = { PopSeconds = 0.55, HoldSeconds = 3, CardWidth = 220, CardHeight = 240, SpinSteps = 12, SpinStep = 0.1 }
 -- Spit release sound (client/SpitAudio): gain and playback start in seconds. The 0.5 s offset is provisional until heard.
-Config.SpitAudio = { ReleaseVolume = 0.7, ReleaseOffsetSeconds = 0.5 }
+Config.SpitAudio = {
+	ReleaseVolume = 0.7,
+	ReleaseOffsetSeconds = 0.5,
+}
+-- ASK-50 signage (server/WorldBuilder): campsite PLAYER_DISPLAY and the first alley gate's MAIN_ENTRANCE.
+-- Heights are the scaled model's height in studs; the carrier keeps its live SurfaceGuis and goes invisible.
+Config.Signage = {
+	CampModelId = "127389812355991",
+	GateModelId = "133655695525445",
+	SignCampY = 18,
+	SignCampHeight = 20,
+	SignGateSize = Vector3.new(24, 3, 16),
+	SignGateRaise = 5,
+	SignGateHeight = 24,
+	SignGateDrop = -5,
+	SignFrontOffset = 2,
+}
+-- Cosmetic training shot (server/TrainingService broadcasts, client/TrainingFx draws).
+Config.TrainingShot = {
+	ShotSeconds = 0.4,
+	ShotRiseY = 1.5,
+	ShotArc = 4,
+	ShotViewDistance = 160,
+	ShotBallSize = 0.7,
+	ShotImpactSize = 1.5,
+	ShotImpactSeconds = 0.12,
+	ShotColor = Color3.fromRGB(110, 235, 110),
+	ShotPowerPerTier = 10,
+	ShotPowerMax = 200,
+}
 -- Supplied by agent_reco; rights and access for the eventual experience remain unverified.
 Config.BackgroundMusic = { AssetId = "rbxassetid://1837465295", Volume = 0.4 }
 -- Zone dressing from cleaned Creator Store models (src/server/ZoneAssetParts, docs/ZONE-ASSET-AUDIT.md).
