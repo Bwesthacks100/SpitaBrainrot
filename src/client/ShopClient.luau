@@ -103,8 +103,13 @@ local function bulkInfo(kind: string, request_: any): (string, boolean)
 	return ("+%d\n$%s"):format(priced.count, fmt(priced.cost)), real.ok
 end
 
+-- One decimal below 1,000 (tier gains like +1.1), grouped thousands above.
 local function one(n: number): string
-	return fmt(math.floor(n * 10 + 0.5) / 10)
+	local r = math.floor(n * 10 + 0.5) / 10
+	if r >= 1000 then
+		return fmt(r)
+	end
+	return if r % 1 == 0 then tostring(math.floor(r)) else ("%.1f"):format(r)
 end
 
 -- The tier panel for `openKind` (a training track). Affordability uses the live cash from the economy snapshot.

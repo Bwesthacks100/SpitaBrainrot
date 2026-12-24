@@ -196,8 +196,13 @@ local function playRun()
 	end
 end
 
+-- One decimal for small gains (a Weak hit adds 1.4), grouped thousands for big totals.
 local function fmt(n: number): string
-	return UiKit.fmt(math.floor(n * 10 + 0.5) / 10)
+	local r = math.floor(n * 10 + 0.5) / 10
+	if r >= 1000 then
+		return UiKit.fmt(r)
+	end
+	return if r % 1 == 0 then tostring(math.floor(r)) else ("%.1f"):format(r)
 end
 
 local function refreshHud()
