@@ -795,3 +795,24 @@ Final build `build/ASK51-Treadmill-final.rbxlx` (7,534,137 bytes, SHA-256 `10998
   - In the same session: nine function specs 0 failures. TrainingStations 2,855 (its per-base pass now includes the live tier-16 pad and tier 11). StationChests 1,157, ZoneAssetParts 4,085, ShopModels 55,952. TrainingFx client spec 43 checks, adding the platform's look 1-4 glow, emitter count, Grade / 5 rate and no spin.
   - No errors on any peer. Studio can't capture screenshots in multi-client mode, so these checks are data only.
 - Still not checked: frame rate on a real phone or tablet, save/rejoin of a bought tier (unchanged ASK-47 code).
+
+## T-071 ASK-52 alley 24 -> 32 studs
+Final build `build/ASK52-b.rbxlx` (7,605,256 bytes, SHA-256 `55fa4d29d84608789a2b6ba1e0842a558c277f8f84f16d06829e2337075ae60a`). It was built with the scratch script that adds the world and client specs (lesson 36). Managed Studio, solo Play, 1 client. Live Config read AlleyWidth 32, WallWidth 32, CircleDiameter 20, SignGateHeight 32, so the build was not stale.
+- npm test 363/0. New check: every derived width is written from AlleyWidth and equals its old literal at 24; the circles fit their share of the zone length.
+- Studio specs measure from `HW = AlleyWidth / 2` in place of the literals 12, 13, 14, 11.5, 23 and 24.
+- Results, all passing:
+  - server: ZoneAssetParts 3,932; WorldBoundary; WorldVisuals; ShopModels 55,952; StationChests 1,157; TrainingStations 2,749; Chase, Launch, Economy, Interface, Progression, Social, Events, Store and Training all 0 failures;
+  - client: ZoneEffects, ZoneSkybox, WaterMotion, TunnelBreachFx.
+- Two spec fixes came from the first run:
+  - The black hole pillar probe now starts above the marker strips (1.11): the wider disc's box reached Marker_975.
+  - The part count changed by exactly the tunnel, brick and tile difference measured against main.
+- Live chase, three real spits from the pad:
+  - Results arrived (48 studs, impact x = launch x).
+  - The client's chase wall `Wall_<id>` measured 32 x 30 x 4 at x 0.
+  - A runner held at x = -15 (1 stud from the wall face) was captured.
+- Screenshots in docs/screenshots/ask-52:
+  - every zone at 24 (main 7371e7e) and 32 from the same camera spots;
+  - the zone 1 gate at both widths;
+  - the chase camera at 32.
+- Lighting had no SpitWorldEvent during the captures. No errors seen.
+- Not checked: a real phone or tablet; two players; save/rejoin (no data change).

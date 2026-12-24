@@ -162,3 +162,26 @@ agent_reco asked for four treadmill tiers that look better as they go up, and fo
   - The platform keeps its plain label.
 - The upgrade path is unchanged: cash at the station prompt or the lobby counter, gated by the trained speed. Costs, gains and requirements keep their ASK-47 values.
 - There is no lobby showcase of all four tiers. agent_reco confirmed one treadmill per base.
+
+## 2026-12-24 — ASK-52 alley widened from 24 to 32 studs
+
+agent_reco asked for a 32-stud spit alley without breaking any zone or making it look worse, with effect widths written relative to the alley width so a later widen is one setting.
+
+- `Config.World.AlleyWidth = 32`. A `local HALF = Config.World.AlleyWidth / 2` right after `Config.World` is the base for every width across the alley: `HALF * share`, `HALF +- offset` or `Config.World.AlleyWidth +- n`. They stay plain arithmetic with no commas, because `tests/node/mirror.js` (`NUM`, `value()`) evaluates them for the Node tests.
+- `Chase.WallWidth = Config.World.AlleyWidth`: the chase wall always spans the hallway.
+- Effects scale by share, so they fill the hallway the way they filled the old one:
+  - stars: `HALF * 0.75`;
+  - celestial stars: `HALF * 2 / 3`;
+  - glitch streaks and bursts: `HALF * 0.625` and `HALF * 2 / 3`;
+  - Rift panels: inner edge `HALF * 5 / 12`;
+  - black hole: diameter `HALF`;
+  - lava trees: centres 0.6 of the half-width, `Gap = -HALF * 0.4`.
+- Things that belong to the walls keep their distance from them:
+  - lane clear of decor: `HALF - 4` (the decor band along the walls stays 4 deep);
+  - tiki idols and torches, noise boxes, Rift panel reach, candy stands and palms beside the zone;
+  - floor fire boxes and floor tiles: the full width.
+- At AlleyWidth 24 every derived value equals its old literal (Node test), so the change is a pure scale.
+- Celestial circles stay 20 across. Their limit is the zone's length (three circles share 70 studs, 23.3 each), not its width: 26.7 overlapped and passed the zone start.
+- The zone 1 tiki gate sign scales with the alley (`SignGateHeight`, `SignGateSize`, `SignGateRaise`, `SignGateDrop`, `SignGatePillarSize`), so its totems stand on the walls' inner faces as they did at 24. A fixed-size sign left the totems 4 studs inside the wider hallway. The palms in front of the gate scale too (`Inner = HALF * 17 / 12`), so they stay clear of the wider sign.
+- The Crystal Caves tunnel already scales evenly to the walkway (`(halfWidth - TunnelInset) / face`). At 32 it is 4/3 larger in every direction and keeps its proportions, with a higher roof, 8 copies instead of 11 and 3 floor tiles instead of 4. ZoneAssetParts' part count is 3,932 (was 4,085; also 28 more candy bricks).
+- Not changed: checkerboard wall blocks (24 is their length along the alley), the candy clouds (`CloudX` +-3, high over the walkway), the skybox canopy, snow width (64), the 3-lane economy (not a width), ChaseMath's `RegionHalfWidth` (60), spawns and the camera (none read the width).

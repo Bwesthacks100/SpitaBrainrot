@@ -7,7 +7,7 @@ Principle: the server owns money, run outcomes, rewards, movement validation and
 | Module | Owner task | Responsibility |
 |---|---|---|
 | shared/Types | Foundation | Type contracts only |
-| shared/Config | Foundation | All tuning (balance.md); one `Key = value,` per line (the node test parses it) |
+| shared/Config | Foundation | All tuning (balance.md); one `Key = value,` per line (the node test parses it). Widths across the alley derive from `World.AlleyWidth` through `local HALF` as plain arithmetic, evaluated by `tests/node/mirror.js` `value()` (ASK-52) |
 | shared/Remotes | Foundation | Declares/creates RemoteEvents; add new names to `NAMES` |
 | shared/Util | Foundation | runOnce guard, clamp, rate limiter, deepCopy |
 | shared/LaunchMath | Launch | Pure distance / risk / rarity / arc math, used by server and client prediction |

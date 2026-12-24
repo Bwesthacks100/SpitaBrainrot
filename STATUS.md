@@ -8,20 +8,28 @@ setting. Stay out of treadmill code (Nia, PR #17, now merged). PR title: "PR #18
 - `Config.World.AlleyWidth = 32`; a `local HALF = Config.World.AlleyWidth / 2` right after `Config.World`.
 - Widths across the alley are written as `HALF * share`, `HALF +- offset` or `Config.World.AlleyWidth +- n` (plain
   arithmetic, no commas). `tests/node/mirror.js` exports `NUM` (regex source) and `value()` (evaluator); every Node
-  `num()` helper reads through them.
-- Retuned: Chase.WallWidth, stars/celestial/glitch half-widths, glitch NoiseX, fire OverFire/FloorFire/FloorEmbers
-  widths, LaneHalfWidth (HALF - 4, the decor band along the walls stays 4 deep), TreeLaneHalfWidth, lava tree Gap
-  (HALF * 0.4 in from the wall, proportional), Grassland GrassFloorTile/TikiInner/TorchInner/palm Inner, Candy
-  StandInner, Crystal FloorTileWidth, Celestial CircleDiameter, Black Hole diameter, Rift PanelInner/PanelReach.
+  `num()` helper reads through them. At AlleyWidth 24 every derived value equals the old literal (Node test).
+- Full list of what was retuned: state/DECISIONS.md "ASK-52".
 
 ## Done
-- (this commit) Config + mirror + run.js: npm test 362/0.
+- fd4aefd: Config + mirror + run.js.
+- 99adda2: Studio specs measure from HW = AlleyWidth / 2; Node check that derived widths equal the old tuning at 24.
+- 50e505a: gate sign and front palms scale with the alley; circles stay 20 (zone length); spec fixes from the
+  first Studio run (pillar probe above marker strips, part count 3932); screenshots docs/screenshots/ask-52.
+- Final verification on build/ASK52-b.rbxlx (SHA-256 55fa4d29...): npm test 363/0; 15 server/world specs pass
+  (ZoneAssetParts 3,932); client ZoneEffects, ZoneSkybox, WaterMotion, TunnelBreachFx pass; live chase wall 32 wide
+  catches a runner at x -15. Details: state/TESTS.md T-071. Managed Studio closed.
+- (this commit) docs: DECISIONS, TESTS T-071, CURRENT, ARCHITECTURE, ZONE-ASSET-AUDIT, STATUS.
 
 ## Next step
-Update Studio specs that hardcode 12/13/14/11/24 (ZoneAssetParts, ZoneEffects, WorldVisuals...), add a Node sync
-check, rebuild the place (tools/build_place.py), run specs in a managed Studio, screenshot every zone at 32 (and 24 on
-main for comparison).
+Office review. After it passes: push and open "PR #18: widen the alley from 24 to 32 studs (ASK-52)" against main,
+listing the retuned values (state/DECISIONS.md) and the 24 vs 32 screenshots.
+
+## Open decisions
+- Candy clouds (CloudX +-3) left as they were: high over the walkway, they still read as centred. Can spread them if wanted.
 
 ## How to test
 - `npm test`
-- `python3 tools/build_place.py build/ASK52.rbxlx`, launch a managed Studio on it, run the embedded specs.
+- Scratch build with world + client specs (lesson 36), e.g. a script that execs tools/build_place.py and adds
+  tests/studio/{WorldBoundary,WorldVisuals}.spec.luau to ServerScriptService and the client zone specs to
+  ReplicatedStorage.ClientSpecs; launch a managed Studio on it, Play, run the specs.
