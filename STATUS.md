@@ -17,8 +17,15 @@ the model swaps on upgrade, confirmed by agent_reco), no new remotes, no economy
   npm test 361/0; nine function specs 0 failures; TrainingStations 2,749, StationChests 1,157, ZoneAssetParts 4,085,
   ShopModels 55,952; TrainingFx client spec 23; live training and purchase gate. Managed Studio closed.
 
+- 95ae9af (review, Dee): the spit platform keeps its ASK-47 look (Config.Training.PlatformLooks, PlatformGradeRate = Grade / 5,
+  no spin); refreshStation at the end of dress so effects do not blink off after a purchase; Node and client-spec regressions.
+- Review verification on build/ASK51-Treadmill-review.rbxlx (7,536,199 bytes, SHA-256 c077f7a4f2636db73fcae730ba816943c2bb94dccdd897acbdf391f6cf28080e):
+  npm test 362/0; two-client Studio session: both players bought tiers (16 and 11) through the real remote, each client saw the
+  other's replicated sign, paint and pad and built its own outline, light and wisps; 13 embedded specs pass (TrainingStations 2,855);
+  TrainingFx client spec 43. Managed Studio closed.
+
 ## Next step
-Office review of the READY_FOR_REVIEW commit. After it passes: push and open "PR #17: ..." against Bwesthacks100/SpitaBrainrot main.
+Dee re-checks the review fixes. After it passes, push and open the PR. Earlier step: office review of the READY_FOR_REVIEW commit. After it passes: push and open "PR #17: ..." against Bwesthacks100/SpitaBrainrot main.
 
 ## Open decisions
 - Real-device frame rate not measured (budget: at most 3 emitters, ~20 particles/s, 1 Highlight, 1 light per near station).

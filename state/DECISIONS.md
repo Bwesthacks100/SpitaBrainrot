@@ -153,7 +153,9 @@ agent_reco asked for four treadmill tiers that look better as they go up, and fo
 - Emitters, the outline and the light are client-only, like ASK-47's FX. They show only within `FxDistance` (80 studs) and only from graphics 2 up. Graphics 1 shows none of them, and reduced motion stops the particles but leaves the static outline and light.
   - Mobile budget, checked by the Node test: at most 3 emitters a station and about 20 particles a second at full rate.
   - One Highlight is used per look-3 station near the camera, well inside Roblox's 31-Highlight limit.
-- The look palette is shared, so the spit platform's trim and emitters follow it too. Look 3's glow trim is now lavender instead of white; look 1's blue screen and trim are unchanged.
+- The spit platform is out of scope and keeps its ASK-47 look exactly (Dee's review). It reads `Config.Training.PlatformLooks` (the old glow colours and emitters) and `PlatformGradeRate` (Grade / 5), and its particles get no spin. Only the treadmill reads `Looks` / `GradeRate`.
+- Effects switch on as part of the redress (`refreshStation` at the end of `dress`), so a purchase no longer blanks them until the next 0.5 s tick (Dee's review).
+- The sign shows the requirement of the tier the player owns, as in the reference and the approved plan. Showing the next tier's requirement instead is a product call left to agent_reco (Dee's review, info).
 - The treadmill's sign is a BillboardGui `TreadmillSign`, sized in studs. It shows a bolt glyph ("ϟ", tinted with `IconColor`), "X{n} SPEED" and "Requirement: N".
   - n is `SpeedGainPerTick` relative to tier 1 (X1 to X10.2). N is the tier's `MinSpeedRequirement`, which is the speed `TrainingLogic.buyTier` checks before selling that tier.
   - The text comes from `TrainingMath.signText` and is rewritten on every tier change.
