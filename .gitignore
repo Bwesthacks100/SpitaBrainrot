@@ -3,3 +3,6 @@ build/
 *.rbxl.lock
 *.rbxlx.lock
 .DS_Store
+
+# Local skill installer cache
+.npm-cache/
