@@ -6,6 +6,8 @@ local settings = require(client.SettingsApply)
 local state = require(client.ClientState)
 local old = table.clone(state.settings)
 local fx = workspace:WaitForChild("LocalZoneEffects")
+-- Half the alley's walkway (ASK-52): the walls' inner faces stand at +-HW, their centres at +-(HW + 1).
+local HW = require(game.ReplicatedStorage.Shared.Config).World.AlleyWidth / 2
 -- 22 zone effect boxes, plus one flame box on each of Grassland's 18 tiki torches, the black hole's flow box and the
 -- Infinity Realm centrepiece's ray point. (Celestial Realm's two outside boxes became the flying stars in LocalCelestialStars, and Dimensional Rift's six
 -- outside boxes the glitch air in LocalGlitch, both checked below.)
@@ -83,11 +85,11 @@ for _, spec in FIRE.Emitters do
 			assert(math.abs(part.Position.Z - lavaFloor.Position.Z) + part.Size.Z / 2 <= lavaFloor.Size.Z / 2 + 0.01, part.Name .. " stays in the zone")
 			if spec.Columns then
 				-- Columns over the chase walls, starting above the rock and rising out of sight.
-				assert(math.abs(part.Position.X) == 13 and part.Position.Y - part.Size.Y / 2 >= 15, part.Name .. " stands over a wall")
+				assert(math.abs(part.Position.X) == HW + 1 and part.Position.Y - part.Size.Y / 2 >= 15, part.Name .. " stands over a wall")
 				assert(e.Speed.Max * e.Lifetime.Max >= 150, part.Name .. " climbs into the sky")
 			elseif spec.Name == "OverFire" then
 				-- Dense layer high over the walkway: above players and the chase camera (about 13 studs up).
-				assert(part.Position.Y - part.Size.Y / 2 >= lavaTop + 22 and part.Size.X <= 24, part.Name .. " is too low")
+				assert(part.Position.Y - part.Size.Y / 2 >= lavaTop + 22 and part.Size.X <= 2 * HW, part.Name .. " is too low")
 			else
 				-- Floor flames and embers cover the whole walking floor, measured against the floor's own bounds (not
 				-- Config): its full width and both ends, sitting on it. The flames stay at most 20 % opaque.
@@ -185,7 +187,7 @@ assert(lit() == 0, "far lights off")
 local storm = require(game.ReplicatedStorage.Shared.Config).ZoneLightning
 local cloud = workspace:WaitForChild("LocalCloudLightning", 5)
 local mist, fog = cloud.Mist, cloud.Drift.ParticleEmitter
-assert(mist.Size.X == 24 and mist.Size.Z == 70 and mist.Texture.Texture == storm.FogTexture)
+assert(mist.Size.X == 2 * HW and mist.Size.Z == 70 and mist.Texture.Texture == storm.FogTexture)
 assert(mist.Position.Y < 1.2 and cloud.Drift.Position.Y < 1.6)
 for _, key in fog.Squash.Keypoints do
 	assert(key.Value + key.Envelope < 0, "fog must stay wider than it is tall throughout its lifetime")
@@ -212,10 +214,10 @@ end
 assert(#bolts == 48 and surfaces == 5 and storm.MinInterval > 1 / 3)
 local onlyCloud = OverlapParams.new()
 onlyCloud.FilterType, onlyCloud.FilterDescendantsInstances = Enum.RaycastFilterType.Include, {cloud}
-assert(#workspace:GetPartBoundsInBox(mist.CFrame, Vector3.new(30, 150, 70), onlyCloud) == 0)
+assert(#workspace:GetPartBoundsInBox(mist.CFrame, Vector3.new(2 * HW + 6, 150, 70), onlyCloud) == 0)
 local cloudRays = RaycastParams.new()
 cloudRays.FilterType, cloudRays.FilterDescendantsInstances = Enum.RaycastFilterType.Include, {cloud}
-for _, x in {-11, 0, 11} do
+for _, x in {-(HW - 1), 0, HW - 1} do
 	assert(not workspace:Raycast(mist.Position + Vector3.new(x, 0, 34), -68 * Vector3.zAxis, cloudRays))
 	assert(not workspace:Raycast(mist.Position + Vector3.new(x, 70, 0), -72 * Vector3.yAxis, cloudRays))
 end
@@ -239,7 +241,7 @@ local bottom, top = math.huge, -math.huge
 for _, b in bolts do
 	for _, point in {b.Attachment0, b.Attachment1} do
 		local pos = point.WorldPosition
-		assert(math.abs(pos.Z - mist.Position.Z) <= 35 and math.abs(pos.X) < 12)
+		assert(math.abs(pos.Z - mist.Position.Z) <= 35 and math.abs(pos.X) < HW)
 		bottom, top = math.min(bottom, pos.Y), math.max(top, pos.Y)
 	end
 end
@@ -287,7 +289,7 @@ for _, z in workspace.Alley.Zones:GetChildren() do if z:GetAttribute("Theme") ==
 assert(stars and #stars:GetChildren() == 20, "twenty stars")
 for _, star in stars:GetChildren() do
 	assert(star:IsA("BasePart") and star.Anchored and not star.CanCollide and not star.CanTouch and not star.CanQuery, star:GetFullName())
-	assert(star.Position.Y >= 19 and math.abs(star.Position.X) <= 10 and math.abs(star.Position.Z - gold.Floor.Position.Z) < gold.Floor.Size.Z / 2, star.Name .. " floats above the gold walkway")
+	assert(star.Position.Y >= 19 and math.abs(star.Position.X) <= HW - 2 and math.abs(star.Position.Z - gold.Floor.Position.Z) < gold.Floor.Size.Z / 2, star.Name .. " floats above the gold walkway")
 end
 local probe = stars:GetChildren()[1] :: BasePart
 root.CFrame = CFrame.new(gold.Floor.Position + Vector3.new(0, 4, 0))
@@ -381,7 +383,7 @@ for _, path in paths do
 		local q = ZoneEffects.celestialPoint(path, t, cMid, cSpan)
 		yLo, yHi = math.min(yLo, q.Y), math.max(yHi, q.Y)
 		assert(q.Y - reach > cel.HeadHeight and q.Y + reach < cel.WallTop and cel.WallTop == 14, ("star height %.2f at t=%.1f"):format(q.Y, t))
-		assert(math.abs(q.X) + reach < 12 - depth, ("star across %.2f"):format(q.X))
+		assert(math.abs(q.X) + reach < HW - depth, ("star across %.2f"):format(q.X))
 		assert(q.Z + reach < cMid + cSpan / 2 and q.Z - reach > cMid - cSpan / 2, ("star along %.2f"):format(q.Z))
 	end
 end
@@ -430,7 +432,7 @@ local function look(graphics: number, reduced: boolean)
 		if s.Transparency < 1 then shown += 1 end
 		if (s.Position - at[i]).Magnitude > 0.01 then moved += 1 end
 		for _, e in s:GetChildren() do if (e :: ParticleEmitter).Enabled then enabled += 1 end end
-		assert(s.Position.Y - reach > cel.HeadHeight and s.Position.Y + reach < cel.WallTop and math.abs(s.Position.X) + reach < 12 - depth, s.Name .. " in bounds live")
+		assert(s.Position.Y - reach > cel.HeadHeight and s.Position.Y + reach < cel.WallTop and math.abs(s.Position.X) + reach < HW - depth, s.Name .. " in bounds live")
 	end
 	return turned, moved, shown, enabled
 end

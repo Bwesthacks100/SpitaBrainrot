@@ -1,6 +1,8 @@
 --!strict
 -- Run after the world is built (live server, or WorldBuilder.build() in edit):
 -- require(game.ServerScriptService.ZoneAssetPartsSpec) -> part count, or an error naming the first failure.
+-- Half the alley's walkway (Config.World.AlleyWidth / 2, ASK-52): the walls' inner faces stand at +-HW, centres at +-(HW + 1).
+local HW = require(game.ReplicatedStorage.Shared.Config).World.AlleyWidth / 2
 local required = {
  ["Candy Valley"] = {"1912827351", "5665068710", "423398288", "1262979664", "14450337905", "142465452"},
  ["Cloud Kingdom"] = {"9371680959", "101651862787665"},
@@ -45,7 +47,7 @@ for _, z in workspace.Alley.Zones:GetChildren() do if z:GetAttribute("Theme") ==
 assert(golden and golden.ImportedStaticVisuals.SuppliedFloor.Transparency >= 0.5, "golden floor is softened")
 -- Complete cleaned models: two per zone, every part outside the chase walls.
 local fullModels = {["Outer Space"] = "11399290832", ["Dimensional Rift"] = "10947935377"}
-local wallX = workspace.Alley.Zones:GetAttribute("WallX") or 14
+local wallX = workspace.Alley.Zones:GetAttribute("WallX") or HW + 2
 for _, zone in workspace.Alley.Zones:GetChildren() do
  local id = zone:IsA("Folder") and fullModels[zone:GetAttribute("Theme")]
  if id then
@@ -164,7 +166,7 @@ local walls = 0
 for _, wall in frozen:GetChildren() do
  if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
   walls += 1
-  assert(wall.CanCollide and wall.CanQuery and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == 13 and wall.Position.Y == 7, wall.Name .. " is unchanged")
+  assert(wall.CanCollide and wall.CanQuery and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == HW + 1 and wall.Position.Y == 7, wall.Name .. " is unchanged")
   for _, facing in {{name = "Skin", out = -1}, {name = "SkinOut", out = 1}} do
    local skin = visuals.WallSkins:FindFirstChild(wall.Name .. facing.name)
    assert(skin and skin:IsA("MeshPart") and skin:GetAttribute("SourceModelId") == "5533397292", wall.Name .. facing.name)
@@ -193,7 +195,7 @@ local goldWalls = 0
 for _, wall in gold:GetChildren() do
  if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
   goldWalls += 1
-  assert(wall.CanCollide and wall.CanQuery and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == 13, wall.Name .. " is unchanged")
+  assert(wall.CanCollide and wall.CanQuery and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == HW + 1, wall.Name .. " is unchanged")
   local shell = gold.ImportedStaticVisuals.MovingWalls:FindFirstChild(wall.Name .. "Gold")
   assert(shell and shell:GetAttribute("SourceModelId") == "3049278531" and shell:GetAttribute("MovingTexture"), wall.Name .. " gold shell")
   assert(shell.Position == wall.Position and shell.Size.X > wall.Size.X and shell.Size.Y > wall.Size.Y and shell.Size.Z > wall.Size.Z and shell.Position.Y - shell.Size.Y / 2 <= 0, wall.Name .. " shell covers the wall")
@@ -232,7 +234,7 @@ assert(piles == 10, "ten coin piles, got " .. piles)
 local goldFound = {}
 local goldParams = OverlapParams.new()
 goldParams.RespectCanCollide = false
-for _, part in workspace:GetPartBoundsInBox(CFrame.new(0, goldTop + 7, gold.Floor.Position.Z), Vector3.new(23, 13, gold.Floor.Size.Z - 2), goldParams) do
+for _, part in workspace:GetPartBoundsInBox(CFrame.new(0, goldTop + 7, gold.Floor.Position.Z), Vector3.new(2 * HW - 1, 13, gold.Floor.Size.Z - 2), goldParams) do
  local model = part:FindFirstAncestorWhichIsA("Model")
  if not (model and model:FindFirstChildOfClass("Humanoid")) then table.insert(goldFound, part:GetFullName()) end
 end
@@ -277,7 +279,7 @@ for _, side in {-1, 1} do
  for _, wall in lava:GetChildren() do
   if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") and math.sign(wall.Position.X) == side then
    lavaWalls += 1
-   assert(wall.CanCollide and wall.CanQuery and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == 13 and wall.Position.Y == 7, wall.Name .. " is unchanged")
+   assert(wall.CanCollide and wall.CanQuery and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == HW + 1 and wall.Position.Y == 7, wall.Name .. " is unchanged")
    wallTop = math.max(wallTop, wall.Position.Y + wall.Size.Y / 2)
    zLo, zHi = math.min(zLo, wall.Position.Z - wall.Size.Z / 2), math.max(zHi, wall.Position.Z + wall.Size.Z / 2)
   end
@@ -299,7 +301,7 @@ for _, side in {-1, 1} do
     assert(phi.Y >= wallTop, p:GetFullName() .. " is below the wall top")
     assert(plo.Y <= lavaTop, p:GetFullName() .. " floats")
    end
-   assert(math.min(math.abs(lo.X), math.abs(hi.X)) <= 12 - 1 and math.max(math.abs(lo.X), math.abs(hi.X)) >= 14 + 1, row.Name .. " covers both faces with depth")
+   assert(math.min(math.abs(lo.X), math.abs(hi.X)) <= HW - 1 and math.max(math.abs(lo.X), math.abs(hi.X)) >= HW + 3, row.Name .. " covers both faces with depth")
    assert(math.min(math.abs(lo.X), math.abs(hi.X)) >= lavaDressing.LaneHalfWidth, row.Name .. " reaches into the centre lane")
    assert(lo.Z >= zLo - 0.05 and hi.Z <= zHi + 0.05, row.Name .. " stays in the zone")
    covered += hi.Z - lo.Z
@@ -328,12 +330,12 @@ assert(trees == 8 and treeSides[-1] == 4 and treeSides[1] == 4, "eight trees, fo
 -- Nothing in the walkway can be queried or collided with: an overlap query of the whole walkway (trees,
 -- rock relief and all) finds only players' characters, and rays along it hit nothing.
 local lavaFound = {}
-for _, part in workspace:GetPartBoundsInBox(CFrame.new(0, lavaTop + 7, lavaZ), Vector3.new(23.5, 13.5, lavaLen - 2), goldParams) do
+for _, part in workspace:GetPartBoundsInBox(CFrame.new(0, lavaTop + 7, lavaZ), Vector3.new(2 * HW - 0.5, 13.5, lavaLen - 2), goldParams) do
  local model = part:FindFirstAncestorWhichIsA("Model")
  if not (model and model:FindFirstChildOfClass("Humanoid")) then table.insert(lavaFound, part:GetFullName()) end
 end
 assert(#lavaFound == 0, "the lava walkway holds queryable parts: " .. table.concat(lavaFound, ", "))
-for _, x in {-11, -7, -lavaDressing.LaneHalfWidth + 0.5, 0, lavaDressing.LaneHalfWidth - 0.5, 7, 11} do
+for _, x in {-(HW - 1), -(HW - 5), -lavaDressing.LaneHalfWidth + 0.5, 0, lavaDressing.LaneHalfWidth - 0.5, HW - 5, HW - 1} do
  for _, y in {lavaTop + 0.25, 2, 4, 8, 12} do
   local hit = workspace:Raycast(Vector3.new(x, y, lavaZ + lavaLen / 2 - 1), Vector3.new(0, 0, -(lavaLen - 2)))
   assert(not hit, ("lava ray at x=%.1f y=%.2f hits %s"):format(x, y, hit and hit.Instance:GetFullName() or ""))
@@ -401,7 +403,7 @@ for i, copy in copies do
  if prevLo then assert(hi.Z > prevLo, copy.Name .. " does not overlap the copy before") end
  prevLo = lo.Z
  -- Scaled to the hallway: ice from the walls' inner faces out past their outer faces, up over the walls.
- assert(lo.X <= -14 and hi.X >= 14 and lo.Y <= caveTop and hi.Y >= 25, copy.Name .. " size")
+ assert(lo.X <= -(HW + 2) and hi.X >= HW + 2 and lo.Y <= caveTop and hi.Y >= 25, copy.Name .. " size")
  for _, p in parts do
   local plo, phi = cornerExtent({p})
   -- Nothing across the walkway between the floor and the clear height: the whole width stays open.
@@ -427,17 +429,17 @@ local ok, err = pcall(function()
   for _, side in {-1, 1} do
    for _, y in {caveTop + 0.5, 7, 13.5, caveTop + cave.TunnelClearHeight - 0.5} do
     local hit = workspace:Raycast(Vector3.new(0, y, z), Vector3.new(side * 30, 0, 0), only)
-    assert(hit and math.abs(hit.Position.X) >= halfWalk - cave.TunnelInset - 0.01 and math.abs(hit.Position.X) <= 14, ("wall gap at z=%.1f y=%.1f side %d"):format(z, y, side))
+    assert(hit and math.abs(hit.Position.X) >= halfWalk - cave.TunnelInset - 0.01 and math.abs(hit.Position.X) <= HW + 2, ("wall gap at z=%.1f y=%.1f side %d"):format(z, y, side))
    end
   end
   -- A roof over the whole width, above the clear height.
-  for _, x in {-11, -6, 0, 6, 11} do
+  for _, x in {-(HW - 1), -6, 0, 6, HW - 1} do
    local hit = workspace:Raycast(Vector3.new(x, caveTop + 1, z), Vector3.new(0, 60, 0), only)
    assert(hit and hit.Position.Y >= caveTop + cave.TunnelClearHeight, ("roof gap at x=%.1f z=%.2f"):format(x, z))
   end
  end
  -- Rays along the walkway hit no cave geometry anywhere up to the clear height.
- for _, x in {-11.5, -8, -4, 0, 4, 8, 11.5} do
+ for _, x in {-(HW - 0.5), -8, -4, 0, 4, 8, HW - 0.5} do
   for _, y in {caveTop + 0.25, 2, 4, 8, 12, caveTop + cave.TunnelClearHeight - 0.5} do
    local hit = workspace:Raycast(Vector3.new(x, y, caveStart + 2), Vector3.new(0, 0, -(caveLen + 4)), only)
    assert(not hit, ("walkway ray at x=%.1f y=%.1f meets %s"):format(x, y, hit and hit.Instance:GetFullName() or ""))
@@ -454,7 +456,7 @@ for _, part in workspace:GetPartBoundsInBox(CFrame.new(0, caveTop + 0.25 + (cave
  if not (model and model:FindFirstChildOfClass("Humanoid")) then table.insert(caveFound, part:GetFullName()) end
 end
 assert(#caveFound == 0, "the crystal walkway holds queryable parts: " .. table.concat(caveFound, ", "))
-for _, x in {-11.5, -6, 0, 6, 11.5} do
+for _, x in {-(HW - 0.5), -6, 0, 6, HW - 0.5} do
  for _, y in {caveTop + 0.25, 2, 4, 8, 12} do
   local hit = workspace:Raycast(Vector3.new(x, y, caveStart - 1), Vector3.new(0, 0, -(caveLen - 2)))
   assert(not hit, ("crystal ray at x=%.1f y=%.2f hits %s"):format(x, y, hit and hit.Instance:GetFullName() or ""))
@@ -465,7 +467,7 @@ local caveWalls = 0
 for _, wall in crystal:GetChildren() do
  if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
   caveWalls += 1
-  assert(wall.CanCollide and wall.CanQuery and wall.Anchored and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == 13 and wall.Position.Y == 7, wall.Name .. " is unchanged")
+  assert(wall.CanCollide and wall.CanQuery and wall.Anchored and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == HW + 1 and wall.Position.Y == 7, wall.Name .. " is unchanged")
   assert(wall.Transparency == (if cave.TunnelHidesWalls then 1 else 0), wall.Name .. " look")
  end
 end
@@ -489,7 +491,7 @@ local bodies = {}
 for _, plr in game.Players:GetPlayers() do if plr.Character then table.insert(bodies, plr.Character) end end
 solid.FilterDescendantsInstances = bodies
 for z = caveStart - 1, caveEnd + 1, -7 do
- for _, x in {-11.5, -6, 0, 6, 11.5} do
+ for _, x in {-(HW - 0.5), -6, 0, 6, HW - 0.5} do
   local hit = workspace:Raycast(Vector3.new(x, 10, z), Vector3.new(0, -20, 0), solid)
   -- The alley's own floor (or a distance marker strip on it), never anything from the zone.
   local flat = hit and (hit.Instance == workspace.Alley.Floor and math.abs(hit.Position.Y - 1) < 0.01 or string.match(hit.Instance.Name, "^Marker_") and hit.Instance.Parent == workspace.Alley and hit.Position.Y <= 1.11)
@@ -567,13 +569,13 @@ for i = 0, 1 do
  for _, side in {-1, 1} do
   local wall = cloud[("Wall%d_%d"):format(i, side)]
   assert(wall.CanCollide and wall.CanQuery and wall.Size == Vector3.new(2, 14, length / 2))
-  assert(wall.Position == Vector3.new(side * 13, 7, centre + (0.5 - i) * length / 2))
+  assert(wall.Position == Vector3.new(side * (HW + 1), 7, centre + (0.5 - i) * length / 2))
   for _, normal in {-1, 1} do
    local panel = decor.WallPanels[wall.Name .. (if normal == 1 then "Right" else "Left")]
    assert(panel.CFrame.LookVector:Dot(Vector3.xAxis * normal) > 0.999 and panel.CFrame.UpVector.Y > 0.999)
    assert((panel.Size - Vector3.new(wall.Size.Z, 14, 0.3)).Magnitude < 0.001)
    assert((panel.Position - wall.Position - Vector3.xAxis * normal * 1.14).Magnitude < 0.001)
-   assert(math.abs(panel.Position.X) - panel.Size.Z / 2 > 11.7, "clear centre lane")
+   assert(math.abs(panel.Position.X) - panel.Size.Z / 2 > HW - 0.3, "clear centre lane")
    local front = 0
    for _, face in panel:GetChildren() do
     if face.Face == Enum.NormalId.Front and face.Texture ~= "" then front += 1 end
@@ -584,10 +586,10 @@ for i = 0, 1 do
 end
 local lane = OverlapParams.new()
 lane.FilterDescendantsInstances = bodies
-assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, centre), Vector3.new(23, 12.5, length - 0.2), lane) == 0, "cloud walkway blocked")
+assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, centre), Vector3.new(2 * HW - 1, 12.5, length - 0.2), lane) == 0, "cloud walkway blocked")
 local rays = RaycastParams.new()
 rays.FilterDescendantsInstances = bodies
-for _, x in {-11.5, -6, 0, 6, 11.5} do
+for _, x in {-(HW - 0.5), -6, 0, 6, HW - 0.5} do
  for _, y in {1.25, 2, 4, 8, 12} do
   assert(not workspace:Raycast(Vector3.new(x, y, centre + length / 2 - 0.1), Vector3.new(0, 0, 0.2 - length), rays), "cloud lane hit")
  end
@@ -627,13 +629,13 @@ local cWalls = 0
 for _, wall in candy:GetChildren() do
  if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
   cWalls += 1
-  assert(wall.CanCollide and wall.CanQuery and wall.Anchored and wall.Transparency == 0 and (wall.Size - Vector3.new(2, 14, 25)).Magnitude < 1e-3 and math.abs(wall.Position.X) == 13 and wall.Position.Y == 7, wall.Name .. " is unchanged")
+  assert(wall.CanCollide and wall.CanQuery and wall.Anchored and wall.Transparency == 0 and (wall.Size - Vector3.new(2, 14, 25)).Magnitude < 1e-3 and math.abs(wall.Position.X) == HW + 1 and wall.Position.Y == 7, wall.Name .. " is unchanged")
   for _, normal in {-1, 1} do
    local skin = cv.CandyWalls[wall.Name .. (if normal == 1 then "Right" else "Left")]
    assert(skin.CFrame.UpVector:Dot(Vector3.xAxis * normal) > 0.999 and math.abs(skin.CFrame.RightVector.Z) > 0.999, skin.Name .. " faces away from the wall, along it")
    assert((skin.Size - Vector3.new(wall.Size.Z, 0.4, 14)).Magnitude < 1e-3 and math.abs(skin.Position.Z - wall.Position.Z) < 1e-3, skin.Name .. " covers the wall")
    assert(math.abs(skin.Position.Y - 7) < 1e-3, skin.Name .. " stands from y = 0 (below the floor) to the wall top")
-   assert(math.abs(skin.Position.X) - 0.2 >= 11.59 and math.abs(skin.Position.X) + 0.2 <= 14.41, skin.Name .. " hugs the wall, centre lane clear")
+   assert(math.abs(skin.Position.X) - 0.2 >= HW - 0.41 and math.abs(skin.Position.X) + 0.2 <= HW + 2.41, skin.Name .. " hugs the wall, centre lane clear")
    local tex = skin:FindFirstChildOfClass("Texture")
    assert(tex and tex.Face == Enum.NormalId.Top and tex.Texture == "rbxassetid://22598391" and tex.StudsPerTileU == sweets.WallSkinTile and not skin:FindFirstChildOfClass("Decal"), skin.Name .. " tiled sprinkles")
   end
@@ -645,14 +647,14 @@ local bricks = cv.CandyFloor:GetChildren()
 local bLo, bHi = Vector3.new(math.huge, 0, math.huge), Vector3.new(-math.huge, 0, -math.huge)
 for _, b in bricks do
  assert(b:IsA("Part") and math.abs(b.Size.Y - 0.04) < 1e-4 and math.abs(b.Position.Y - 1.055) < 1e-4 and b.CFrame.UpVector.Y > 0.9999, b:GetFullName() .. " lies flat")
- assert(math.abs(b.Position.X) + b.Size.X / 2 <= 12.001 and math.abs(b.Position.Z - cMid) + b.Size.Z / 2 <= cLen / 2 + 0.001, b:GetFullName() .. " stays on the walking floor")
+ assert(math.abs(b.Position.X) + b.Size.X / 2 <= HW + 0.001 and math.abs(b.Position.Z - cMid) + b.Size.Z / 2 <= cLen / 2 + 0.001, b:GetFullName() .. " stays on the walking floor")
  bLo = bLo:Min(b.Position - b.Size / 2)
  bHi = bHi:Max(b.Position + b.Size / 2)
 end
-assert(math.abs(bLo.X + 12) < 1e-3 and math.abs(bHi.X - 12) < 1e-3 and math.abs(bLo.Z - cEnd) < 1e-3 and math.abs(bHi.Z - cStart) < 1e-3, "bricks reach both walls and both ends")
+assert(math.abs(bLo.X + HW) < 1e-3 and math.abs(bHi.X - HW) < 1e-3 and math.abs(bLo.Z - cEnd) < 1e-3 and math.abs(bHi.Z - cStart) < 1e-3, "bricks reach both walls and both ends")
 local covered, samples = 0, 0
 for z = cEnd + 0.25, cStart - 0.25, 0.5 do
- for x = -11.75, 11.75, 0.5 do
+ for x = -(HW - 0.25), HW - 0.25, 0.5 do
   samples += 1
   for _, b in bricks do
    local d = Vector3.new(x, 1.055, z) - b.Position
@@ -667,7 +669,7 @@ local padZ, padOuter = {[-1] = {}, [1] = {}}, 0
 for _, pad in cv.WallTopPads:GetChildren() do
  local inner = math.abs(pad.Position.X) - pad.Size.X / 2
  assert(pad:FindFirstChildOfClass("SpecialMesh") and pad.Size.X >= 12 and pad.Size.Y >= 3.4, pad.Name .. " is big")
- assert(inner >= 12 - sweets.WallTopReach - 1e-3 and inner < 12 and sweets.WallTopReach <= 2, pad.Name .. " barely overhangs the walkway")
+ assert(inner >= HW - sweets.WallTopReach - 1e-3 and inner < HW and sweets.WallTopReach <= 2, pad.Name .. " barely overhangs the walkway")
  assert(pad.Position.Y - pad.Size.Y / 2 >= 14.6 - 1e-3, pad.Name .. " sits on the rim")
  assert(math.abs(pad.Position.Z - cMid) + pad.Size.Z / 2 <= cLen / 2 - 1, pad.Name .. " clears the gate posts")
  padOuter = math.max(padOuter, inner + pad.Size.X)
@@ -695,7 +697,7 @@ for i, cloud in cv.CandyClouds:GetChildren() do
  local mesh = cloud:FindFirstChildOfClass("SpecialMesh")
  assert(mesh and (mesh.Scale * sweets.CloudMeshSize - cloud.Size).Magnitude < 1e-3, cloud.Name .. " part matches the drawn mesh")
  assert(cloud.Position.Y - cloud.Size.Y / 2 >= sweets.CloudBottom - 0.01 and sweets.CloudBottom >= candy.Gate.Position.Y + candy.Gate.Size.Y / 2 + 10, cloud.Name .. " floats high")
- assert(math.abs(cloud.Position.X) <= 12 and math.abs(cloud.Position.Z - cMid) < cLen / 2, cloud.Name .. " is over the walkway")
+ assert(math.abs(cloud.Position.X) <= HW and math.abs(cloud.Position.Z - cMid) < cLen / 2, cloud.Name .. " is over the walkway")
 end
 assert(#cv.CandyClouds:GetChildren() == #sweets.CloudAt, "candy clouds")
 local canopy = cv.CandySky
@@ -710,16 +712,16 @@ assert(images == 2, "sky image on both faces")
 for _, p in cv:GetDescendants() do
  if p:IsA("BasePart") and not p:IsDescendantOf(cv.CandyFloor) then
   local lo, hi = cornerExtent({p})
-  local inside = hi.X > -11.5 and lo.X < 11.5 and hi.Y > 1.1 and lo.Y < 14.5 and hi.Z > cEnd and lo.Z < cStart
+  local inside = hi.X > -(HW - 0.5) and lo.X < HW - 0.5 and hi.Y > 1.1 and lo.Y < 14.5 and hi.Z > cEnd and lo.Z < cStart
   assert(not inside, p:GetFullName() .. " enters the candy walkway")
  end
 end
 local cOverlap = OverlapParams.new()
 cOverlap.FilterDescendantsInstances = bodies
-assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, cMid), Vector3.new(23, 12.5, cLen - 0.2), cOverlap) == 0, "candy walkway blocked")
+assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, cMid), Vector3.new(2 * HW - 1, 12.5, cLen - 0.2), cOverlap) == 0, "candy walkway blocked")
 local cRays = RaycastParams.new()
 cRays.FilterDescendantsInstances = bodies
-for _, x in {-11.5, -6, 0, 6, 11.5} do
+for _, x in {-(HW - 0.5), -6, 0, 6, HW - 0.5} do
  for _, y in {1.25, 2, 4, 8, 12} do
   local hit = workspace:Raycast(Vector3.new(x, y, cStart - 0.1), Vector3.new(0, 0, 0.2 - cLen), cRays)
   assert(not hit, ("candy lane ray at x=%.1f y=%.2f hits %s"):format(x, y, hit and hit.Instance:GetFullName() or ""))
@@ -763,7 +765,7 @@ local gWalls = 0
 for _, wall in grass:GetChildren() do
  if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
   gWalls += 1
-  assert(wall.CanCollide and wall.CanQuery and wall.Anchored and wall.Transparency == 0 and (wall.Size - Vector3.new(2, 14, 25)).Magnitude < 1e-3 and math.abs(wall.Position.X) == 13 and wall.Position.Y == 7, wall.Name .. " is unchanged")
+  assert(wall.CanCollide and wall.CanQuery and wall.Anchored and wall.Transparency == 0 and (wall.Size - Vector3.new(2, 14, 25)).Magnitude < 1e-3 and math.abs(wall.Position.X) == HW + 1 and wall.Position.Y == 7, wall.Name .. " is unchanged")
   for _, normal in {-1, 1} do
    local face = wall.Position.X + normal * wall.Size.X / 2
    local covered = 0
@@ -791,7 +793,7 @@ assert(gWalls == 8 and #gv.VineWalls:GetChildren() == 48, "forty-eight vine pane
 -- Grass floor: one flat plate over the whole walking floor, the pack's grass image tiled, the dirt images gone.
 local gFloor = gv.SuppliedFloor
 local gTex = gFloor:FindFirstChildOfClass("Texture")
-assert(gFloor:GetAttribute("SourceModelId") == green.GrassFloorModel and (gFloor.Size - Vector3.new(24, 0.04, gLen)).Magnitude < 1e-3 and (gFloor.Position - Vector3.new(0, 1.055, gMid)).Magnitude < 1e-3 and gFloor.CFrame.UpVector.Y > 0.9999, "grass floor end to end, flat")
+assert(gFloor:GetAttribute("SourceModelId") == green.GrassFloorModel and (gFloor.Size - Vector3.new(2 * HW, 0.04, gLen)).Magnitude < 1e-3 and (gFloor.Position - Vector3.new(0, 1.055, gMid)).Magnitude < 1e-3 and gFloor.CFrame.UpVector.Y > 0.9999, "grass floor end to end, flat")
 assert(gTex and gTex.Face == Enum.NormalId.Top and gTex.Texture == "rbxassetid://7198833394" and gTex.StudsPerTileU == green.GrassFloorTile and not gFloor:FindFirstChildOfClass("Decal"), "tiled grass")
 -- Two tiki idols at the front, one against each wall, out of the centre lane, standing on the floor.
 local idolZ = math.huge
@@ -799,7 +801,7 @@ for _, side in {-1, 1} do
  local idol = gv["TikiIdol_" .. side]
  local lo, hi = cornerExtent(partsOf(idol))
  assert(math.abs(hi.Y - lo.Y - green.TikiHeight) < 0.01 and math.abs(lo.Y - 1.08) < 0.01, idol.Name .. " stands on the floor")
- assert(math.sign(lo.X + hi.X) == side and math.min(math.abs(lo.X), math.abs(hi.X)) >= lane and math.max(math.abs(lo.X), math.abs(hi.X)) <= 12, idol.Name .. " against its wall, lane clear")
+ assert(math.sign(lo.X + hi.X) == side and math.min(math.abs(lo.X), math.abs(hi.X)) >= lane and math.max(math.abs(lo.X), math.abs(hi.X)) <= HW, idol.Name .. " against its wall, lane clear")
  assert(hi.Z <= gStart and lo.Z >= gStart - 12, idol.Name .. " is at the front")
  idolZ = math.min(idolZ, lo.Z)
 end
@@ -812,7 +814,7 @@ for _, torch in gv.TikiTorches:GetChildren() do
  local side = math.sign(lo.X + hi.X)
  torchCount[side] += 1
  assert(math.abs(hi.Y - lo.Y - green.TorchHeight) < 0.01 and math.abs(lo.Y - 1.08) < 0.01, torch.Name .. " stands on the floor")
- assert(math.min(math.abs(lo.X), math.abs(hi.X)) >= lane and math.max(math.abs(lo.X), math.abs(hi.X)) <= 12, torch.Name .. " against its wall, lane clear")
+ assert(math.min(math.abs(lo.X), math.abs(hi.X)) >= lane and math.max(math.abs(lo.X), math.abs(hi.X)) <= HW, torch.Name .. " against its wall, lane clear")
  assert(hi.Z < idolZ and lo.Z >= gEnd, torch.Name .. " is behind the idols, inside the zone")
  local flame = torch:GetAttribute("FlameAt")
  assert(typeof(flame) == "Vector3" and math.abs(flame.Y - hi.Y) < 0.01 and flame.X > lo.X and flame.X < hi.X and flame.Z > lo.Z and flame.Z < hi.Z, torch.Name .. " flame point on its bowl")
@@ -835,7 +837,7 @@ for _, palm in gv:GetChildren() do
   local side = math.sign(lo.X + hi.X)
   for _, p in partsOf(palm) do
    local plo, phi = cornerExtent({p})
-   assert(plo.X >= 13 - 1e-3 or phi.X <= -13 + 1e-3, p:GetFullName() .. " reaches over the walkway")
+   assert(plo.X >= HW + 1 - 1e-3 or phi.X <= -(HW + 1) + 1e-3, p:GetFullName() .. " reaches over the walkway")
   end
   -- Grounded; a Realistic Palm Tree sinks PalmRootSink of its height so its splayed roots are buried.
   local placed = green.Palms[tonumber(string.match(palm.Name, "_(%d+)$"))]
@@ -870,8 +872,8 @@ for _, p in gv:GetDescendants() do
  if p:IsA("BasePart") and p ~= gFloor then
   local lo, hi = cornerExtent({p})
   assert(not (hi.X > -lane and lo.X < lane and hi.Y > 1.1 and hi.Z > gEnd - 1 and lo.Z < gStart + 1), p:GetFullName() .. " enters the centre lane")
-  if hi.X > -12 and lo.X < 12 and hi.Z > gEnd and lo.Z < gStart then assert(hi.Y <= 14.01, p:GetFullName() .. " covers the walkway's sky") end
-  if not p:IsDescendantOf(gv.VineWalls) and hi.X > -13 and lo.X < 13 then assert(hi.Z < 11 or lo.Z > 13, p:GetFullName() .. " lies on the safe line") end
+  if hi.X > -HW and lo.X < HW and hi.Z > gEnd and lo.Z < gStart then assert(hi.Y <= 14.01, p:GetFullName() .. " covers the walkway's sky") end
+  if not p:IsDescendantOf(gv.VineWalls) and hi.X > -(HW + 1) and lo.X < HW + 1 then assert(hi.Z < 11 or lo.Z > 13, p:GetFullName() .. " lies on the safe line") end
  end
 end
 local safeLine = workspace.SafeLine.SafeLine
@@ -880,10 +882,10 @@ assert((safeLine.Size - Vector3.new(120, 0.2, 2)).Magnitude < 1e-3 and safeLine.
 -- finds only players' characters, and rays along it hit nothing.
 local gOverlap = OverlapParams.new()
 gOverlap.FilterDescendantsInstances = bodies
-assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, gMid), Vector3.new(23, 12.5, gLen - 0.2), gOverlap) == 0, "grassland walkway blocked")
+assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, gMid), Vector3.new(2 * HW - 1, 12.5, gLen - 0.2), gOverlap) == 0, "grassland walkway blocked")
 local gRays = RaycastParams.new()
 gRays.FilterDescendantsInstances = bodies
-for _, x in {-11.5, -lane, 0, lane, 11.5} do
+for _, x in {-(HW - 0.5), -lane, 0, lane, HW - 0.5} do
  for _, y in {1.5, 2, 4, 8, 12} do
   local hit = workspace:Raycast(Vector3.new(x, y, gStart - 0.1), Vector3.new(0, 0, 0.2 - gLen), gRays)
   assert(not hit, ("grassland lane ray at x=%.1f y=%.2f hits %s"):format(x, y, hit and hit.Instance:GetFullName() or ""))
@@ -940,12 +942,12 @@ local hStart, hEnd = hMid + hLen / 2, hMid - hLen / 2
 local disc, pillar = hv:FindFirstChild("BlackHole") :: BasePart, hv:FindFirstChild("BlackHolePillar") :: Part
 assert(disc and pillar and disc:GetAttribute("SourceModelId") == hCfg.BlackHoleModel, "black hole and pillar exist")
 -- The walls and floor are exactly as WorldBuilder makes them: eight (zone-length) wall blocks, 14 high, collidable.
-assert((hole.Floor.Size - Vector3.new(24, 0.04, hLen)).Magnitude < 1e-3 and hole.Floor.Position.X == 0 and math.abs(hole.Floor.Position.Y - 1.02) < 1e-4 and hole.Floor.Material == Enum.Material.Brick and not hole.Floor.CanCollide, "floor unchanged")
+assert((hole.Floor.Size - Vector3.new(2 * HW, 0.04, hLen)).Magnitude < 1e-3 and hole.Floor.Position.X == 0 and math.abs(hole.Floor.Position.Y - 1.02) < 1e-4 and hole.Floor.Material == Enum.Material.Brick and not hole.Floor.CanCollide, "floor unchanged")
 local hWalls = 0
 for _, wall in hole:GetChildren() do
  if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
   hWalls += 1
-  assert(wall.CanCollide and wall.CanQuery and wall.Anchored and wall.Transparency == 0 and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == 13 and wall.Position.Y == 7 and wall.Material == Enum.Material.Brick, wall.Name .. " is unchanged")
+  assert(wall.CanCollide and wall.CanQuery and wall.Anchored and wall.Transparency == 0 and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == HW + 1 and wall.Position.Y == 7 and wall.Material == Enum.Material.Brick, wall.Name .. " is unchanged")
  end
 end
 -- The zone's visuals are the two new parts plus the Black Brick Wall (101651862787665) scenery models outside the walls, as before.
@@ -978,7 +980,7 @@ assert(not pillar.CastShadow and not disc.CastShadow, "no shadows")
 for _, model in added do
  for _, p in partsOf(model) do
   local lo, hi = cornerExtent({p})
-  assert(lo.X > 12 or hi.X < -12, p:GetFullName() .. " is outside the walls")
+  assert(lo.X > HW or hi.X < -HW, p:GetFullName() .. " is outside the walls")
  end
 end
 -- In the live world nothing here can be queried or collided with: the overlap query of the whole walkway, from
@@ -987,18 +989,18 @@ end
 -- the black hole is still the plain alley floor.
 local hOverlap = OverlapParams.new()
 hOverlap.FilterDescendantsInstances = bodies
-assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, hMid), Vector3.new(23, 12.5, hLen - 0.2), hOverlap) == 0, "black hole walkway blocked")
+assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, hMid), Vector3.new(2 * HW - 1, 12.5, hLen - 0.2), hOverlap) == 0, "black hole walkway blocked")
 -- (from just over the floor, whose own top is 1.04)
 assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 1.06 + pillar.Size.X / 2, hMid), Vector3.new(disc2.X + 2, pillar.Size.X, disc2.Z + 2), hOverlap) == 0, "black hole pillar column is queryable")
 local hRays = RaycastParams.new()
 hRays.FilterDescendantsInstances = bodies
 for _, y in {1.15, 1.2, 1.3, 2, 3, 5, 8, 12, 50, 300, 1400} do
- for _, x in {-11.5, -3, 0, 3, 11.5} do
+ for _, x in {-(HW - 0.5), -3, 0, 3, HW - 0.5} do
   local hit = workspace:Raycast(Vector3.new(x, y, hStart - 0.1), Vector3.new(0, 0, 0.2 - hLen), hRays)
   assert(not hit, ("black hole lengthwise ray at x=%.1f y=%.2f hits %s"):format(x, y, hit and hit.Instance:GetFullName() or ""))
  end
  for _, dz in {-3, 0, 3} do
-  local hit = workspace:Raycast(Vector3.new(-11.5, y, hMid + dz), Vector3.new(23, 0, 0), hRays)
+  local hit = workspace:Raycast(Vector3.new(-(HW - 0.5), y, hMid + dz), Vector3.new(2 * HW - 1, 0, 0), hRays)
   assert(not hit, ("black hole crosswise ray at y=%.2f dz=%d hits %s"):format(y, dz, hit and hit.Instance:GetFullName() or ""))
  end
 end
@@ -1042,11 +1044,11 @@ local cLen, cMid = celestial.Floor.Size.Z, celestial.Floor.Position.Z
 local cStart, cEnd = cMid + cLen / 2, cMid - cLen / 2
 local depth = cCfg.LightDepth
 -- The collision walls and floor keep WorldBuilder's shape: four wall blocks, 14 high, collidable; a thin non-colliding floor.
-assert((celestial.Floor.Size - Vector3.new(24, 0.04, cLen)).Magnitude < 1e-3 and celestial.Floor.Position.X == 0 and math.abs(celestial.Floor.Position.Y - 1.02) < 1e-4 and not celestial.Floor.CanCollide, "floor shape unchanged")
+assert((celestial.Floor.Size - Vector3.new(2 * HW, 0.04, cLen)).Magnitude < 1e-3 and celestial.Floor.Position.X == 0 and math.abs(celestial.Floor.Position.Y - 1.02) < 1e-4 and not celestial.Floor.CanCollide, "floor shape unchanged")
 local cWalls = {}
 for _, wall in celestial:GetChildren() do
  if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
-  assert(wall.CanCollide and wall.CanQuery and wall.Anchored and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == 13 and wall.Position.Y == 7, wall.Name .. " keeps its collision")
+  assert(wall.CanCollide and wall.CanQuery and wall.Anchored and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == HW + 1 and wall.Position.Y == 7, wall.Name .. " keeps its collision")
   table.insert(cWalls, wall)
  end
 end
@@ -1059,7 +1061,7 @@ end
 local light = celV:FindFirstChild("CelestialLight")
 local lFloor = light and light:FindFirstChild("LightFloor") :: BasePart
 assert(lFloor and lFloor:GetAttribute("SourceModelId") == cCfg.LightModel and white(lFloor), "white Light floor")
-assert((lFloor.Size - Vector3.new(24, 0.04, cLen)).Magnitude < 1e-3 and lFloor.Position.X == 0 and math.abs(lFloor.Position.Z - cMid) < 1e-3 and math.abs(lFloor.Position.Y - 1.055) < 1e-3, "the Light floor covers the walking floor")
+assert((lFloor.Size - Vector3.new(2 * HW, 0.04, cLen)).Magnitude < 1e-3 and lFloor.Position.X == 0 and math.abs(lFloor.Position.Z - cMid) < 1e-3 and math.abs(lFloor.Position.Y - 1.055) < 1e-3, "the Light floor covers the walking floor")
 -- Each wall: a Light skin on both faces, touching the face, the wall's full length and height from its base on the
 -- ground (y 0) to its top (14), and a Light cap over the top across the wall and both skins.
 for _, wall in cWalls do
@@ -1077,8 +1079,8 @@ for _, wall in cWalls do
  assert(cap and white(cap), wall.Name .. " cap")
  local lo, hi = cornerExtent({cap})
  assert(lo.X <= wLo.X - depth + 1e-3 and hi.X >= wHi.X + depth - 1e-3 and math.abs(lo.Y - wHi.Y) <= 0.011, wall.Name .. " cap covers the top")
- -- The cap's inner edge (the inner skin's walkway face) keeps the walkway clear: nothing inside |x| = 12 - depth.
- assert(math.min(math.abs(lo.X), math.abs(hi.X)) >= 12 - depth - 0.02, wall.Name .. " skins leave the walkway")
+ -- The cap's inner edge (the inner skin's walkway face) keeps the walkway clear: nothing inside |x| = HW - depth.
+ assert(math.min(math.abs(lo.X), math.abs(hi.X)) >= HW - depth - 0.02, wall.Name .. " skins leave the walkway")
 end
 assert(#light:GetChildren() == 1 + 3 * #cWalls, "one floor, two faces and a cap per wall")
 -- The circles: three Celestial Circle meshes, flat (thickness vertical), CircleDiameter across, centred on the
@@ -1094,7 +1096,7 @@ for i = 1, 3 do
  assert(math.abs(bottom - (1.075 + cCfg.CircleLift)) < 1e-3 and cCfg.CircleLift == 1, ("circle %d floats 1 stud over the floor (underside %.3f)"):format(i, bottom))
  assert(math.abs(c.Position.X) < 1e-3 and math.abs(c.Position.Z - (cStart - (i - 0.5) * cLen / 3)) < 1e-3, "circle " .. i .. " is spread along the zone")
  local lo, hi = cornerExtent({c})
- assert(lo.X > -12 + depth and hi.X < 12 - depth and lo.Z > cEnd and hi.Z < cStart, "circle " .. i .. " stays on the walkway")
+ assert(lo.X > -HW + depth and hi.X < HW - depth and lo.Z > cEnd and hi.Z < cStart, "circle " .. i .. " stays on the walkway")
  assert(not c.CastShadow, "circle " .. i .. " casts no shadow")
 end
 -- Nothing else: the earlier small outside copies of the Light and the circle are gone.
@@ -1105,24 +1107,24 @@ for _, item in celV:GetChildren() do assert(item == light or item == circleFolde
 -- still the flat alley floor (or a distance marker strip on it) everywhere, so there is nothing to trip on.
 local cOverlap = OverlapParams.new()
 cOverlap.FilterDescendantsInstances = bodies
-assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, cMid), Vector3.new(23, 12.5, cLen - 0.2), cOverlap) == 0, "celestial walkway blocked")
+assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, cMid), Vector3.new(2 * HW - 1, 12.5, cLen - 0.2), cOverlap) == 0, "celestial walkway blocked")
 local cRays = RaycastParams.new()
 cRays.FilterDescendantsInstances = bodies
 for _, y in {1.15, 1.5, 2.1, 2.15, 2.2, 3, 5, 8, 10, 12, 13.5} do
- for _, x in {-11.7, -11.5, -6, 0, 6, 11.5, 11.7} do
+ for _, x in {-(HW - 0.3), -(HW - 0.5), -6, 0, 6, HW - 0.5, HW - 0.3} do
   local hit = workspace:Raycast(Vector3.new(x, y, cStart - 0.1), Vector3.new(0, 0, 0.2 - cLen), cRays)
   assert(not hit, ("celestial lengthwise ray at x=%.1f y=%.2f hits %s"):format(x, y, hit and hit.Instance:GetFullName() or ""))
  end
  for i = 1, 3 do
   local z = cStart - (i - 0.5) * cLen / 3
   for _, dz in {-6, 0, 6} do
-   local hit = workspace:Raycast(Vector3.new(-11.9, y, z + dz), Vector3.new(23.8, 0, 0), cRays)
+   local hit = workspace:Raycast(Vector3.new(-(HW - 0.1), y, z + dz), Vector3.new(2 * HW - 0.2, 0, 0), cRays)
    assert(not hit, ("celestial crosswise ray at y=%.2f z=%.1f hits %s"):format(y, z + dz, hit and hit.Instance:GetFullName() or ""))
   end
  end
 end
 for z = cStart - 0.5, cEnd + 0.5, -3.5 do
- for _, x in {-11.5, -6, 0, 6, 11.5} do
+ for _, x in {-(HW - 0.5), -6, 0, 6, HW - 0.5} do
   local hit = workspace:Raycast(Vector3.new(x, 10, z), Vector3.new(0, -20, 0), solid)
   local flat = hit and (hit.Instance == workspace.Alley.Floor and math.abs(hit.Position.Y - 1) < 0.01 or string.match(hit.Instance.Name, "^Marker_") and hit.Instance.Parent == workspace.Alley and hit.Position.Y <= 1.11)
   assert(flat, ("the celestial walking surface at x=%.1f z=%.1f is %s"):format(x, z, hit and hit.Instance:GetFullName() or "missing"))
@@ -1162,15 +1164,15 @@ do
  local rLen, rMid = rift.Floor.Size.Z, rift.Floor.Position.Z
  local rStart, rEnd = rMid + rLen / 2, rMid - rLen / 2
  local depth = rCfg.SkinDepth
- local inner = 12 - depth
+ local inner = HW - depth
  local function close(a: Color3, b: Color3): boolean
   return math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B) < 0.01
  end
- assert((rift.Floor.Size - Vector3.new(24, 0.04, rLen)).Magnitude < 1e-3 and rift.Floor.Position.X == 0 and math.abs(rift.Floor.Position.Y - 1.02) < 1e-4 and not rift.Floor.CanCollide, "rift floor shape unchanged")
+ assert((rift.Floor.Size - Vector3.new(2 * HW, 0.04, rLen)).Magnitude < 1e-3 and rift.Floor.Position.X == 0 and math.abs(rift.Floor.Position.Y - 1.02) < 1e-4 and not rift.Floor.CanCollide, "rift floor shape unchanged")
  local walls = {}
  for _, wall in rift:GetChildren() do
   if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
-   assert(wall.CanCollide and wall.CanQuery and wall.Anchored and wall.Transparency == 0 and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == 13 and wall.Position.Y == 7, wall.Name .. " keeps its collision")
+   assert(wall.CanCollide and wall.CanQuery and wall.Anchored and wall.Transparency == 0 and wall.Size.X == 2 and wall.Size.Y == 14 and math.abs(wall.Position.X) == HW + 1 and wall.Position.Y == 7, wall.Name .. " keeps its collision")
    table.insert(walls, wall)
   end
  end
@@ -1186,7 +1188,7 @@ do
  local skins = riftV:FindFirstChild("GlitchSkins")
  local gFloor = skins and skins:FindFirstChild("GlitchFloor") :: BasePart
  assert(gFloor and gFloor:GetAttribute("SourceModelId") == rCfg.SkinSource, "glitch floor")
- assert((gFloor.Size - Vector3.new(24, 0.04, rLen)).Magnitude < 1e-3 and gFloor.Position.X == 0 and math.abs(gFloor.Position.Z - rMid) < 1e-3 and math.abs(gFloor.Position.Y - 1.055) < 1e-3, "the glitch floor covers the walking floor")
+ assert((gFloor.Size - Vector3.new(2 * HW, 0.04, rLen)).Magnitude < 1e-3 and gFloor.Position.X == 0 and math.abs(gFloor.Position.Z - rMid) < 1e-3 and math.abs(gFloor.Position.Y - 1.055) < 1e-3, "the glitch floor covers the walking floor")
  layers(gFloor, Enum.NormalId.Top, rCfg.FloorTile, rCfg.StreakTile)
  for _, wall in walls do
   local wLo, wHi = cornerExtent({wall})
@@ -1268,7 +1270,7 @@ do
  for _, item in riftV:GetChildren() do
   assert(item == skins or item == slices or item == panels or string.match(item.Name, "^Model_10947935377_%-?1$"), item:GetFullName() .. " is extra")
  end
- -- The players' space stays clear: the wall slices stand within SliceGap + 0.05 of the skins (outside |x| = 11.1),
+ -- The players' space stays clear: the wall slices stand within SliceGap + 0.05 of the skins (outside |x| = HW - 0.9),
  -- floor slices are 0.02 thick strips on the overlay and every panel starts above head height (8.8).
  for _, p in air do
   local lo, hi = cornerExtent({p})
@@ -1283,24 +1285,24 @@ do
  -- alley floor (or a distance marker strip on it) everywhere.
  local overlap = OverlapParams.new()
  overlap.FilterDescendantsInstances = bodies
- assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, rMid), Vector3.new(23.5, 12.5, rLen - 0.2), overlap) == 0, "rift walkway blocked")
+ assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, rMid), Vector3.new(2 * HW - 0.5, 12.5, rLen - 0.2), overlap) == 0, "rift walkway blocked")
  local rays = RaycastParams.new()
  rays.FilterDescendantsInstances = bodies
  for _, y in {1.15, 1.5, 2.1, 3, 5, 7, 9, 10, 11, 12, 13, 13.5} do
-  for _, x in {-11.75, -11.5, -11.2, -9, -7, 0, 7, 9, 11.2, 11.5, 11.75} do
+  for _, x in {-(HW - 0.25), -(HW - 0.5), -(HW - 0.8), -(HW - 3), -(HW - 5), 0, HW - 5, HW - 3, HW - 0.8, HW - 0.5, HW - 0.25} do
    local hit = workspace:Raycast(Vector3.new(x, y, rStart - 0.1), Vector3.new(0, 0, 0.2 - rLen), rays)
    assert(not hit, ("rift lengthwise ray at x=%.2f y=%.2f hits %s"):format(x, y, hit and hit.Instance:GetFullName() or ""))
   end
   for i = 1, rCfg.PanelCount do
    local z = (panels:FindFirstChild("GlitchPanel" .. i) :: Model).Panel.Position.Z
    for _, dz in {-0.06, 0, 0.06, 4} do
-    local hit = workspace:Raycast(Vector3.new(-11.75, y, z + dz), Vector3.new(23.5, 0, 0), rays)
+    local hit = workspace:Raycast(Vector3.new(-(HW - 0.25), y, z + dz), Vector3.new(2 * HW - 0.5, 0, 0), rays)
     assert(not hit, ("rift crosswise ray at y=%.2f z=%.2f hits %s"):format(y, z + dz, hit and hit.Instance:GetFullName() or ""))
    end
   end
  end
  for z = rStart - 0.5, rEnd + 0.5, -3.5 do
-  for _, x in {-11.5, -6, 0, 6, 11.5} do
+  for _, x in {-(HW - 0.5), -6, 0, 6, HW - 0.5} do
    local hit = workspace:Raycast(Vector3.new(x, 10, z), Vector3.new(0, -20, 0), solid)
    local flat = hit and (hit.Instance == workspace.Alley.Floor and math.abs(hit.Position.Y - 1) < 0.01 or string.match(hit.Instance.Name, "^Marker_") and hit.Instance.Parent == workspace.Alley and hit.Position.Y <= 1.11)
    assert(flat, ("the rift walking surface at x=%.1f z=%.1f is %s"):format(x, z, hit and hit.Instance:GetFullName() or "missing"))
@@ -1351,7 +1353,7 @@ do
  for _, wall in inf:GetChildren() do
   if wall:IsA("BasePart") and string.match(wall.Name, "^Wall%d+_%-?1$") then
    iWalls += 1
-   assert(wall.CanCollide and wall.CanQuery and wall.Anchored and wall.Transparency == 0 and (wall.Size - Vector3.new(2, 14, 25)).Magnitude < 1e-3 and math.abs(wall.Position.X) == 13 and wall.Position.Y == 7, wall.Name .. " is unchanged")
+   assert(wall.CanCollide and wall.CanQuery and wall.Anchored and wall.Transparency == 0 and (wall.Size - Vector3.new(2, 14, 25)).Magnitude < 1e-3 and math.abs(wall.Position.X) == HW + 1 and wall.Position.Y == 7, wall.Name .. " is unchanged")
   end
  end
  assert(iWalls == 8, "eight infinity walls")
@@ -1363,7 +1365,7 @@ do
   for _, face in {"In", "Out"} do
    faces += 1
    local normal = if face == "In" then -side else side
-   local wallFace = side * 13 + normal
+   local wallFace = side * (HW + 1) + normal
    local reach = 0
    for i = 1, 7 do
     local p = infV.FadeWalls:FindFirstChild(("Fade%s%d_%d"):format(face, side, i))
@@ -1382,14 +1384,14 @@ do
    for i = 2, 7 do assert(list[i].Transparency > list[i - 1].Transparency, face .. side .. ": the fade runs away from the wall") end
    assert(list[1].Transparency == 0 and list[7].Transparency > 0.85, face .. side .. ": opaque to nearly clear")
    assert(math.abs(reach - srcDepth * k) < 0.02, face .. side .. " depth " .. reach .. " vs " .. srcDepth * k)
-   if face == "In" then assert(13 - 1 - reach >= iCfg.LaneHalfWidth, "the fade reaches into the centre lane") end
+   if face == "In" then assert(HW - reach >= iCfg.LaneHalfWidth, "the fade reaches into the centre lane") end
   end
  end
  assert(faces == 4, "both faces of both sides")
  -- The floor: the opaque slab's look over the whole walking floor, thin, just over the real floor.
  local fl = infV.FadeWalls.FadeFloor
  assert(fl:GetAttribute("SourceModelId") == "105836608538550" and fl.Transparency == 0 and near(fl.Reflectance, iCfg.FloorReflectance), "fade floor look")
- assert(near(fl.Size.X, 24) and near(fl.Size.Z, iLen) and near(fl.Position.Z, iMid) and fl.Position.Y - fl.Size.Y / 2 >= 1.02 and fl.Position.Y + fl.Size.Y / 2 <= 1.09, "fade floor covers the walking floor flat")
+ assert(near(fl.Size.X, 2 * HW) and near(fl.Size.Z, iLen) and near(fl.Position.Z, iMid) and fl.Position.Y - fl.Size.Y / 2 >= 1.02 and fl.Position.Y + fl.Size.Y / 2 <= 1.09, "fade floor covers the walking floor flat")
  assert(#infV.FadeWalls:GetChildren() == 29, "28 wall slabs and the floor")
  -- The centrepiece: Golden Of The Void (orb and halo; the invisible helpers and the separate sky dome excluded), its
  -- drawn bounds from the FileMesh native sizes: Size at its largest, the lowest drawn point Bottom, over the alley centre,
@@ -1434,24 +1436,24 @@ do
  local overlap = OverlapParams.new()
  overlap.FilterDescendantsInstances = bodies
  local blocked = {}
- for _, part in workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, iMid), Vector3.new(23.5, 12.5, iLen - 0.2), overlap) do table.insert(blocked, part:GetFullName()) end
+ for _, part in workspace:GetPartBoundsInBox(CFrame.new(0, 7.5, iMid), Vector3.new(2 * HW - 0.5, 12.5, iLen - 0.2), overlap) do table.insert(blocked, part:GetFullName()) end
  assert(#blocked == 0, "infinity walkway blocked: " .. table.concat(blocked, ", "))
  assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 65, iMid), Vector3.new(120, 100, iLen - 0.2), overlap) == 0, "the air over the zone holds queryable parts")
  local rays = RaycastParams.new()
  rays.FilterDescendantsInstances = bodies
  for _, y in {1.15, 1.5, 2.1, 3, 5, 7, 9, 11, 13, 13.5} do
-  for _, x in {-11.9, -11.5, -11.2, -10.9, -9, -7, 0, 7, 9, 10.9, 11.2, 11.5, 11.9} do
+  for _, x in {-(HW - 0.1), -(HW - 0.5), -(HW - 0.8), -(HW - 1.1), -(HW - 3), -(HW - 5), 0, HW - 5, HW - 3, HW - 1.1, HW - 0.8, HW - 0.5, HW - 0.1} do
    local hit = workspace:Raycast(Vector3.new(x, y, iStart - 0.1), Vector3.new(0, 0, 0.2 - iLen), rays)
    assert(not hit, ("infinity lengthwise ray at x=%.2f y=%.2f hits %s"):format(x, y, hit and hit.Instance:GetFullName() or ""))
   end
   for _, z in {iStart - 5, iMid + 25, iMid, iMid - 25, iEnd + 5} do
-   local hit = workspace:Raycast(Vector3.new(-11.95, y, z), Vector3.new(23.9, 0, 0), rays)
+   local hit = workspace:Raycast(Vector3.new(-(HW - 0.05), y, z), Vector3.new(2 * HW - 0.1, 0, 0), rays)
    assert(not hit, ("infinity crosswise ray at y=%.2f z=%.1f hits %s"):format(y, z, hit and hit.Instance:GetFullName() or ""))
   end
  end
  assert(not workspace:Raycast(Vector3.new(0, 2, iMid), Vector3.new(0, 200, 0), rays), "a ray up through the centrepiece hits something")
  for z = iStart - 0.5, iEnd + 0.5, -3.5 do
-  for _, x in {-11.5, -6, 0, 6, 11.5} do
+  for _, x in {-(HW - 0.5), -6, 0, 6, HW - 0.5} do
    local hit = workspace:Raycast(Vector3.new(x, 10, z), Vector3.new(0, -20, 0), solid)
    local flat = hit and (hit.Instance == workspace.Alley.Floor and math.abs(hit.Position.Y - 1) < 0.01 or string.match(hit.Instance.Name, "^Marker_") and hit.Instance.Parent == workspace.Alley and hit.Position.Y <= 1.11)
    assert(flat, ("the infinity walking surface at x=%.1f z=%.1f is %s"):format(x, z, hit and hit.Instance:GetFullName() or "missing"))
@@ -1529,10 +1531,10 @@ do
  local onlyBox, boxRays = OverlapParams.new(), RaycastParams.new()
  onlyBox.FilterType, boxRays.FilterType = Enum.RaycastFilterType.Include, Enum.RaycastFilterType.Include
  onlyBox.FilterDescendantsInstances, boxRays.FilterDescendantsInstances = {box}, {box}
- assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 8, iMid), Vector3.new(40, 30, iLen + 10), onlyBox) == 0, "an overlap query finds a skybox face")
+ assert(#workspace:GetPartBoundsInBox(CFrame.new(0, 8, iMid), Vector3.new(2 * HW + 16, 30, iLen + 10), onlyBox) == 0, "an overlap query finds a skybox face")
  for _, y in {1.5, 3, 5, 9, 13, 15.5} do
   for _, z in {iStart + 2, iStart - 5, iMid, iEnd + 5, iEnd - 2} do
-   assert(not workspace:Raycast(Vector3.new(-14, y, z), Vector3.new(28, 0, 0), boxRays), "a crosswise ray meets the box")
+   assert(not workspace:Raycast(Vector3.new(-(HW + 2), y, z), Vector3.new(2 * HW + 4, 0, 0), boxRays), "a crosswise ray meets the box")
   end
   for _, x in {-10, -5, 0, 5, 10} do
    assert(not workspace:Raycast(Vector3.new(x, y, iStart + 10), Vector3.new(0, 0, -iLen - 20), boxRays), "a lengthwise ray meets the box")

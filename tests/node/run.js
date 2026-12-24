@@ -313,6 +313,42 @@ test('Config: wall width equals the alley width, countdown 3 s, tie epsilon is o
   assert.strictEqual(CH.CountdownSeconds, 3);
   assert.ok(CH.TieEpsilon > 0 && CH.TieEpsilon <= 1 / 59);
 });
+test('ASK-52 alley width: 32 studs; every width across the alley is derived from AlleyWidth and equals the old tuning at 24', () => {
+  const cfg = read('src/shared/Config.luau');
+  assert.strictEqual(M.C.alleyWidth, 32);
+  assert.ok(/\n\tWallWidth = Config\.World\.AlleyWidth,/.test(cfg), 'the chase wall spans the hallway');
+  const half = cfg.indexOf('\nlocal HALF = Config.World.AlleyWidth / 2\n');
+  assert.ok(half > cfg.indexOf('Config.World = {') && half < cfg.indexOf('Config.Chase = {'), 'HALF is set right after Config.World');
+  // Each key's lines in file order (palm rows carry Inner and Gap inline), evaluated at the live width and at 24.
+  const at24 = cfg.replace(/^(\s*AlleyWidth\s*=\s*)32,/m, '$124,');
+  const rows = (k) => [...cfg.matchAll(new RegExp(`\\b${k} = ${M.NUM},`, 'g'))].map((m) => m[1]);
+  // Before ASK-52 these were literals tuned for the 24-stud alley; now one setting moves them all.
+  const old = {
+    HalfWidth: [9, 8], StreakHalfWidth: [7.5], BurstHalfWidth: [8], NoiseX: [10.4], LaneHalfWidth: [8, 8, 8, 8], TreeLaneHalfWidth: [2],
+    TikiInner: [8.2], TorchInner: [8.6], StandInner: [23], GrassFloorTile: [24], FloorTileWidth: [28], CircleDiameter: [20],
+    BlackHoleDiameter: [12], PanelInner: [5], PanelReach: [10.6], WallWidth: [24],
+  };
+  for (const [k, want] of Object.entries(old)) {
+    const found = rows(k);
+    assert.strictEqual(found.length, want.length, k + ' rows');
+    found.forEach((expr, i) => {
+      assert.ok(/\bHALF\b|Config\.World\.AlleyWidth/.test(expr), `${k} is written from AlleyWidth: ${expr}`);
+      near(M.value(expr, at24), want[i], 1e-9, `${k}[${i}] at 24`);
+    });
+  }
+  // Palms (outside the walls), the lava trees (in from the walls) and the fire boxes across the walkway.
+  const inner = [...cfg.matchAll(new RegExp(`\\bInner = ${M.NUM}, At`, 'g'))].map((m) => M.value(m[1], at24));
+  assert.deepStrictEqual([...new Set(inner)].sort((a, b) => a - b), [13, 17, 22], 'palm Inner at 24');
+  const lava = cfg.slice(cfg.indexOf('\t["Lava Canyon"] = {'), cfg.indexOf('\n\t},', cfg.indexOf('\t["Lava Canyon"] = {')));
+  const gaps = [...lava.matchAll(new RegExp(`\\bGap = ${M.NUM},`, 'g'))].map((m) => m[1]);
+  assert.ok(gaps.length === 8 && gaps.every((g) => /HALF/.test(g) && Math.abs(M.value(g, at24) + 4.8) < 1e-9), 'lava trees at 24');
+  const fire = cfg.slice(cfg.indexOf('Config.ZoneFire = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.ZoneFire = {')));
+  assert.deepStrictEqual([...fire.matchAll(new RegExp(`\\bWidth = ${M.NUM},`, 'g'))].map((m) => M.value(m[1], at24)), [3, 3, 20, 24, 24], 'fire box widths at 24');
+  // No width across the alley is written as the old literal anywhere in the code either.
+  for (const f of ['src/server/WorldBuilder.luau', 'src/server/ZoneAssetParts.luau', 'src/client/ZoneEffects.luau', 'src/client/GlitchMotion.luau', 'src/client/CloudLightning.luau']) {
+    assert.ok(!/AlleyWidth\s*=|halfW(?:idth)?\s*=\s*12\b|\b(?:-?12|13)\s*\*\s*side|side \* (?:12|13)\b/.test(read(f)), f + ' has no hard-coded alley width');
+  }
+});
 test('crossing time interpolates inside the step and ignores non-crossing steps', () => {
   near(M.crossingTime(10, 0, 0, 1, 5), 0.5, 1e-9);
   near(M.crossingTime(10, 0, 5, 1, 5), 1, 1e-9, 'landing exactly on the line counts');
