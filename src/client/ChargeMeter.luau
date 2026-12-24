@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local LaunchMath = require(Shared:WaitForChild("LaunchMath"))
+local WorldData = require(Shared:WaitForChild("WorldData"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 
 local ChargeMeter = {}
@@ -107,7 +108,7 @@ end
 -- Called each frame while holding. Returns the meter value for display only.
 function ChargeMeter.update(elapsed: number): number
 	local m = LaunchMath.meterValue(elapsed)
-	local p = LaunchMath.predict(ClientState.power, ClientState.speedLevel, math.min(1, m + ClientState.assist))
+	local p = LaunchMath.predict(ClientState.power, ClientState.speedLevel, math.min(1, m + ClientState.assist), WorldData.localDistance)
 	local tier = Config.Tiers[p.tier]
 	fill.Size = UDim2.fromScale(m, 1)
 	fill.BackgroundColor3 = tier.Color

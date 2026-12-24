@@ -117,6 +117,28 @@ function ChaseMath.acceptStep(w: Walker, x: number, y: number, z: number, t: num
 	return true
 end
 
+export type RunPlan = { scale: number, k: number, runnerSpeed: number, wallSpeed: number, wallStart: number, wallTime: number, spare: number }
+
+-- One run on the physical hallway (ASK-47). The run is balanced in logical studs and played in physical ones: wall
+-- start, wall speed and runner speed shrink by the zone compression `scale`, then the WalkSpeed soft cap multiplies
+-- the runner AND the wall speed by the same k (LaunchMath.capFactor). Every arrival time divides by k, so the
+-- outcome is the logical one; the anti-cheat budget (acceptStep, bankCap) follows the capped runner speed.
+function ChaseMath.runPlan(logical: number, landing: number, level: number): RunPlan
+	local scale = LaunchMath.compression(logical, landing)
+	local k = LaunchMath.capFactor(logical, landing, level)
+	local wallSpeed = ChaseMath.wallSpeed(logical) * scale * k
+	local wallStart = ChaseMath.wallStart(logical) * scale
+	return {
+		scale = scale,
+		k = k,
+		runnerSpeed = LaunchMath.runnerSpeed(level) * scale * k,
+		wallSpeed = wallSpeed,
+		wallStart = wallStart,
+		wallTime = ChaseMath.wallCrossTime(wallStart, wallSpeed, 0),
+		spare = LaunchMath.spareSeconds(logical, level) / k,
+	}
+end
+
 -- "speed" if even half the shot would not be safe at this level, otherwise "shorter".
 function ChaseMath.suggestion(landing: number, speedLevel: number): "speed" | "shorter"
 	if LaunchMath.spareSeconds(landing * 0.5, speedLevel) < Config.Risk.DangerousSpare then

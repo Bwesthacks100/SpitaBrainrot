@@ -52,12 +52,6 @@ local function baseStation(player: Player, name: string): BasePart?
 	return m and m:FindFirstChild(name) :: BasePart?
 end
 
-local function shopCounter(kind: string): BasePart?
-	local shops = workspace:FindFirstChild("Shops")
-	local m = shops and shops:FindFirstChild(kind .. "Shop")
-	return m and m:FindFirstChild("Counter") :: BasePart?
-end
-
 local function reply(player: Player, action: string, ok: boolean, reason: string?, data: any?)
 	Remotes.get("EconomyReply"):FireClient(player, action, ok, reason, data)
 end
@@ -275,11 +269,10 @@ local function handle(player: Player, action: any, a: any, b: any)
 	elseif action == "equipSpit" then
 		r = EconomyLogic.equipSpit(profile, a)
 	elseif action == "upgrade" then
-		if type(a) ~= "string" or (Config.Upgrades :: any)[a] == nil then
-			return reply(player, action, false, "bad_kind")
+		if not EconomyMath.isKind(a) then
+			return reply(player, action, false, "bad_kind") -- Power and Speed come from training (TrainingService)
 		end
-		local stand = if a == "Power" or a == "Speed" then shopCounter(a) else baseStation(player, "Chest")
-		if not near(player, stand, Config.Economy.ShopRange) then
+		if not near(player, baseStation(player, "Chest"), Config.Economy.ShopRange) then
 			return reply(player, action, false, "too_far")
 		end
 		r = EconomyLogic.buyUpgrade(profile, a, b)

@@ -18,6 +18,7 @@ local TutorialLogic = require(Shared:WaitForChild("TutorialLogic"))
 local WorldData = require(Shared:WaitForChild("WorldData"))
 local SocialMath = require(Shared:WaitForChild("SocialMath"))
 local EventsMath = require(Shared:WaitForChild("EventsMath"))
+local TrainingMath = require(Shared:WaitForChild("TrainingMath"))
 local StoreLogic = require(script.Parent:WaitForChild("StoreLogic"))
 
 local DataService = {}
@@ -80,6 +81,8 @@ function DataService.defaultProfile(): Types.Profile
 		money = 0,
 		power = Config.Balance.StartPower,
 		speedLevel = Config.Balance.StartSpeedLevel,
+		treadmillTier = 1,
+		spitPlatformTier = 1,
 		bestDistance = 0,
 		settings = SettingsLogic.defaults(),
 		tutorial = TutorialLogic.default(),
@@ -172,6 +175,15 @@ migrations[6] = function(raw)
 	StoreLogic.clean(raw)
 end
 
+-- v7 -> v8 (ASK-47): the training tiers. Power and speed are kept exactly; each save starts on the highest tier its
+-- stat already meets (TrainingMath.qualifiedTier). The retired Power/Speed shop levels stay in `upgrades`, unused.
+migrations[7] = function(raw)
+	local speed = if Util.isFiniteNumber(raw.speedLevel) then raw.speedLevel else Config.Balance.StartSpeedLevel
+	local power = if Util.isFiniteNumber(raw.power) then raw.power else Config.Balance.StartPower
+	raw.treadmillTier = TrainingMath.qualifiedTier("Treadmill", speed)
+	raw.spitPlatformTier = TrainingMath.qualifiedTier("SpitPlatform", power)
+end
+
 function DataService.migrate(raw: any): Types.Profile?
 	if type(raw) ~= "table" then
 		return nil
@@ -236,6 +248,8 @@ function DataService.migrate(raw: any): Types.Profile?
 	if not Util.isFiniteNumber(raw.baseLevel) then
 		raw.baseLevel = 1
 	end
+	raw.treadmillTier = TrainingMath.cleanTier("Treadmill", raw.treadmillTier)
+	raw.spitPlatformTier = TrainingMath.cleanTier("SpitPlatform", raw.spitPlatformTier)
 	return raw :: Types.Profile
 end
 

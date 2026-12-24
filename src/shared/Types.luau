@@ -89,6 +89,8 @@ export type Profile = {
 	money: number,
 	power: number,
 	speedLevel: number,
+	treadmillTier: number, -- 1..20 (Config.Treadmill.Tiers); raises speedLevel by training
+	spitPlatformTier: number, -- 1..20 (Config.SpitPlatform.Tiers); raises power by training
 	bestDistance: number,
 	settings: Settings,
 	tutorial: Tutorial,

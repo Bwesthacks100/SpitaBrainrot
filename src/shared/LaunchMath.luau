@@ -55,6 +55,37 @@ function LaunchMath.spareSeconds(d: number, level: number): number
 	return (d + LaunchMath.lead(d)) / LaunchMath.wallSpeed(d) - d / LaunchMath.runnerSpeed(level)
 end
 
+-- Physical chase WalkSpeed for a physical runner speed `v` (studs/s) (Config.WalkCap): raised to WalkMin, exact up
+-- to WalkKnee, then easing toward WalkMax with slope 1 at the knee so the curve has no corner.
+function LaunchMath.walkSpeed(v: number): number
+	local W = Config.WalkCap
+	if not Util.isFiniteNumber(v) or v <= W.WalkMin then
+		return W.WalkMin
+	end
+	if v <= W.WalkKnee then
+		return v
+	end
+	local room = W.WalkMax - W.WalkKnee
+	return W.WalkKnee + room * (1 - math.exp(-(v - W.WalkKnee) / room))
+end
+
+-- Zone compression of a run: physical landing studs per logical stud (1 inside the 1:1 zones).
+function LaunchMath.compression(logical: number, landing: number): number
+	return if logical > 0 then math.min(1, landing / logical) else 1
+end
+
+-- The factor k the soft cap applies to the physical runner AND the wall: walkSpeed(v) / v.
+function LaunchMath.capFactor(logical: number, landing: number, level: number): number
+	local v = LaunchMath.runnerSpeed(level) * LaunchMath.compression(logical, landing)
+	return if v > 0 then LaunchMath.walkSpeed(v) / v else 1
+end
+
+-- Spare seconds as the runner lives them on the capped, compressed hallway: both arrival times divide by k, so the
+-- sign (who wins) is the logical one and only the size changes.
+function LaunchMath.physicalSpare(logical: number, landing: number, level: number): number
+	return LaunchMath.spareSeconds(logical, level) / LaunchMath.capFactor(logical, landing, level)
+end
+
 function LaunchMath.riskLabel(spare: number): Types.RiskLabel
 	local R = Config.Risk
 	if spare >= R.ComfortableSpare then
@@ -86,10 +117,12 @@ export type Prediction = {
 	rarity: string,
 }
 
-function LaunchMath.predict(power: number, speedLevel: number, meter: number): Prediction
+-- `localOf` maps logical to physical landing studs (WorldData.localDistance); with it the spare and risk are the
+-- physical ones the chase will use, without it the logical ones.
+function LaunchMath.predict(power: number, speedLevel: number, meter: number, localOf: ((number) -> number)?): Prediction
 	local tier = LaunchMath.tierForMeter(meter)
 	local d = math.min(LaunchMath.distance(power, LaunchMath.tierMultiplier(tier)), Config.Shot.MaxDistance)
-	local spare = LaunchMath.spareSeconds(d, speedLevel)
+	local spare = if localOf then LaunchMath.physicalSpare(d, localOf(d), speedLevel) else LaunchMath.spareSeconds(d, speedLevel)
 	return {
 		meter = meter,
 		tier = tier,

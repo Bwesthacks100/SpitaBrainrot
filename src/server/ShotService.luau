@@ -127,7 +127,7 @@ function ShotService.start(onPlaced: ((Player) -> ())?)
 		-- rarity, wall speed and spare seconds stay on the logical distance.
 		local landing = WorldData.localDistance(logical)
 		local impact = logicalImpact + WorldBuilder.Forward * (landing - logical)
-		local spare = LaunchMath.spareSeconds(logical, profile.speedLevel * StoreLogic.speed(profile))
+		local spare = LaunchMath.physicalSpare(logical, landing, profile.speedLevel * StoreLogic.speed(profile)) -- the seconds the runner will live
 		local result: Types.ShotResult = {
 			userId = player.UserId,
 			ok = true,

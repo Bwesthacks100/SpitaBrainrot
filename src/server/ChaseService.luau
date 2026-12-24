@@ -298,7 +298,7 @@ local function resolveOutcome(rec: Rec, outcome: Types.RunOutcome, result: RunLo
 		state.income = EconomyMath.itemIncome(result.awarded.rarity, result.awarded.mutation)
 	elseif outcome == "captured" then
 		state.suggestion = ChaseMath.suggestion(rec.logical, if profile then profile.speedLevel * StoreLogic.speed(profile) else rec.speedLevel)
-		state.spare = LaunchMath.spareSeconds(rec.logical, rec.speedLevel)
+		state.spare = LaunchMath.physicalSpare(rec.logical, rec.landing, rec.speedLevel)
 	end
 	destroyCarry(rec)
 	toAll(state)
@@ -497,14 +497,14 @@ function ChaseService.onLaunch(player: Player, shot: Shot, profile: Types.Profil
 		shot.landing, shot.logical, shot.impact, shot.origin, profile.speedLevel * StoreLogic.speed(profile)
 	rec.item = item
 	rec.zoneRarity, rec.luckLevel, rec.mutationLevel = rarity, (profile.upgrades.Luck or 0) + ProgressionLogic.luckLevels(profile) + bonusLuckLevels(player), (profile.upgrades.Mutation or 0) + bonusLevels(player, { "EventMutation" }, Config.Upgrades.Mutation.Step)
-	-- Compressed travel: the run is balanced in logical studs, played in physical studs. Wall start,
-	-- wall speed and the runner's WalkSpeed shrink by the same factor, so every time in seconds is
-	-- unchanged (scale is 1 while the shot lands inside the 1:1 zones).
-	local scale = if shot.logical > 0 then math.min(1, shot.landing / shot.logical) else 1
-	rec.wallSpeed = ChaseMath.wallSpeed(shot.logical) * scale
-	rec.wallStart = ChaseMath.wallStart(shot.logical) * scale
-	rec.runnerSpeed = LaunchMath.runnerSpeed(profile.speedLevel * StoreLogic.speed(profile)) * scale
-	rec.wallTime = ChaseMath.wallCrossTime(rec.wallStart, rec.wallSpeed, 0)
+	-- Compressed travel with the WalkSpeed soft cap (ChaseMath.runPlan): the run is balanced in logical studs and
+	-- played in physical studs; the runner's WalkSpeed and the wall share one cap factor, so the outcome never changes
+	-- and the movement budget below (acceptStep) refills at the capped WalkSpeed.
+	local plan = ChaseMath.runPlan(shot.logical, shot.landing, rec.speedLevel)
+	rec.wallSpeed = plan.wallSpeed
+	rec.wallStart = plan.wallStart
+	rec.runnerSpeed = plan.runnerSpeed
+	rec.wallTime = plan.wallTime
 	rec.saved, rec.recoverAt = nil, nil
 	RunLogic.launch(rec.logic, item, now(), shot.flightTime)
 	disconnectAll(rec)
