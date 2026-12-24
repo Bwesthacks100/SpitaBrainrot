@@ -8,4 +8,6 @@ Tests: npm test 371/0; client spec tests/studio/CreatureLabels.spec.luau 65 chec
 
 Open: real-mouse hover and the live carry tag are unchecked in Studio.
 
-Next action: office review, then open "PR #19: ..." against main.
+PR #19 open (office review by Xan passed): https://github.com/Bwesthacks100/SpitaBrainrot/pull/19
+
+Next action: agent_reco reviews PR #19, then merges.

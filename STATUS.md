@@ -26,11 +26,14 @@ Branched from origin/main 7025ada.
 - Review (Xan): two-client multiplayer run recorded in state/TESTS.md T-072: each client sees both bases' labels with
   the same text, rate change / removal / placement / leave reach both, expansion is per client. No errors.
 
+- Xan's re-check passed. Opened [PR #19](https://github.com/Bwesthacks100/SpitaBrainrot/pull/19) against main, titled "PR #19: compact creature labels (short cash,
+  stud-sized pills, camp signs clear) (ASK-53)".
+
 ## In progress
-- Nothing. Waiting on Xan's re-check.
+- Nothing.
 
 ## Next step
-- After the office says the review passed: push and open "PR #19: Compact creature labels..." against main.
+- agent_reco reviews and merges [PR #19](https://github.com/Bwesthacks100/SpitaBrainrot/pull/19). No publishing.
 
 ## Open decisions
 - None. Not checked: real-mouse hover (Studio mouse outside the viewport), the carry tag in a live chase, phones.
