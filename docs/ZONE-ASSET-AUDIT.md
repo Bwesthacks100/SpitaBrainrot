@@ -486,3 +486,21 @@ Screenshots (`docs/screenshots/ask-46`, HUD hidden, character hidden locally, ow
 1. `1-pad-side-offline-chest-open.jpg`: Base 1 from the pads; the Offline Chest's lid is open for its prompt and every label clears its lid.
 2. `2-sell-and-collect-close.jpg`: Blaze and Emerald Idol up close, with fire on the Blaze knob.
 3. `3-plaza-side-entrance.jpg`: walking in from the plaza (chest backs, labels over them).
+
+## ASK-47 · Treadmill System and spit platform (PR #16) · 2026-12-23
+
+agent_reco asked for a read-only audit first (Phase 1, reported to Pam), then approved Phase 2. Both assets were loaded with `InsertService:LoadAsset` into ServerStorage of a throwaway baseplate Studio (never the user's Studio); every script was disabled before its source was read, and nothing ran. Owners from `MarketplaceService:GetProductInfo`.
+
+**Treadmill System 138368737963225** by SleeplessDev (created 2026-08-28). Rights and access unverified.
+- Contents: 105 Parts in 21 Models (four treadmill looks `Treadmills/1..4`, each 12.8 × 7.85 × 8: frame, a `Conveyor` belt 11 × 0.5 × 5.5 with a scrolling Beam, a console `Screen`, an invisible `Hitbox` and a `Billboard`), 6 ParticleEmitters and 1 SurfaceLight (looks 2-4), a ScreenGui `TreadmillUI` (speed label and popup area), 1 RemoteEvent `SpeedAdded`, 2 RemoteFunctions `GetData` and `TreadmillAction`.
+- Scripts: `INFO/READ ME!` (Script), `Setup/ServerScriptService/Main` (Script), `Setup/StarterPlayerScripts/Client` (LocalScript), `Setup/ReplicatedStorage/Modules/TreadmillConfig` (ModuleScript).
+- Main uses its own DataStore `PlayerData4` (GetAsync / SetAsync keyed by UserId, kicks the player on a read error), sets `WalkSpeed = 16 + Speed` on every spawn, trusts the client's `TreadmillAction(true, name)` to enter a treadmill (then re-checks the hitbox each tick) and adds Speed every `Cooldown` (1 s). No backdoor, obfuscation, loadstring, require by asset id, getfenv/setfenv, HttpService or MarketplaceService. Nothing runs from the INFO folder; the Setup scripts run once moved into their services.
+- Used in the game: **geometry only.** The four looks were exported (billboards removed, each re-pivoted to the origin) and cleaned by `tools/rbxm_to_rbxmx.py` into `assets/training/138368737963225.rbxmx` (17 Models, 99 Parts). Dropped: 8 Attachments, 4 Beams, 6 ParticleEmitters. No pack script, remote, GUI or DataStore is used; the game's own `DataService` profile is the only save. The belt image (4733841640), the emitters' textures and the run animation (913376220) are rebuilt from `Config.Training` on the client.
+
+**spit_platform_basic 88287668295893** by VitalSpacefun (agent_reco's own, created 2026-12-23).
+- Contents: 1 MeshPart `body_geom` (1.83 × 1.54 × 6, mesh 130582367320699, texture 119498279830581) inside 7 nested Models. No scripts, remotes, GUI, DataStore, sounds or emitters.
+- Used in the game: cleaned into `assets/training/88287668295893.rbxmx` (the inner Model renamed `SpitPlatform`) and scaled to 16 studs long. In one Studio session the texture logged "No asset content representation found" but rendered in the next.
+
+**In game (`WorldBuilder.buildTraining`):** a slab behind every base's back fence carries one treadmill (x -14) and one platform (x 14), clear of the pads, chests, sign, spawn and the base floor (`TrainingStations.spec`, 2373 checks over 8 bases). Visuals are anchored and inert; only the treadmill's belt and the platform's invisible Deck collide. The Hitbox (invisible, no collide/query/touch) carries the label and the "Upgrade" prompt. The tier picks the look (`Look` 1-4) and the effects (`Grade` 1-5).
+
+Screenshots (`docs/screenshots/ask-47`): 1 treadmill training (popup and HUD), 2 platform charge, 3 platform hit popup, 4 tier panel after a purchase, 5 Treadmill T16 and Spit Platform T18, 6 the rebirth confirmation.

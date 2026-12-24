@@ -14,6 +14,8 @@ function test(name, fn) {
 }
 const near = (a, b, eps, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg || ''} expected ${b}, got ${a}`);
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+const num = (k) => Number(read('src/shared/Config.luau').match(new RegExp('^\\s*' + k + '\\s*=\\s*(-?[0-9.]+),', 'm'))[1]);
+const STATION_CHESTS_SHA = 'b361e6f451fc'; // assets/station-chests on main after PR #14: ASK-47 must not change the camp chests
 
 console.log('Project mapping');
 const project = JSON.parse(read('default.project.json'));
@@ -88,7 +90,7 @@ test('DataService refuses to save after a failed load and uses a dev namespace',
   const s = read('src/server/DataService.luau');
   assert.ok(/e\.loadFailed/.test(s) && /never overwrite/i.test(s));
   assert.ok(s.includes('DevSuffix') && s.includes('IsStudio'));
-  assert.ok(read('src/shared/Config.luau').includes('Version = 7'));
+  assert.ok(read('src/shared/Config.luau').includes('Version = 8'));
 });
 
 console.log('Balance math (JS mirror, constants parsed from Config.luau)');
@@ -333,7 +335,7 @@ test('finish line is the visible safe line, shared by SafeLine, ChaseMath.home a
   assert.ok(read('src/server/WorldBuilder.luau').includes('Config.World.SafeLineZ'));
   assert.ok(/Vector3\.new\(pad\.X, pad\.Y, Config\.World\.SafeLineZ\)/.test(read('src/shared/ChaseMath.luau')));
   const sv = read('src/server/ChaseService.luau');
-  assert.ok(/wallCrossTime\(rec\.wallStart, rec\.wallSpeed, 0\)/.test(sv) && /crossingTime\(rec\.prevS, rec\.prevT, s, t, 0\)/.test(sv));
+  assert.ok(/wallCrossTime\(wallStart, wallSpeed, 0\)/.test(read('src/shared/ChaseMath.luau')) && /rec\.wallTime = plan\.wallTime/.test(sv) && /crossingTime\(rec\.prevS, rec\.prevT, s, t, 0\)/.test(sv));
   assert.ok(!/FinishTolerance/.test(sv), 'the server has no early-finish tolerance');
   assert.ok(/local logical = ChaseMath\.alongAlley\(logicalImpact, ChaseMath\.home\(\)/.test(read('src/server/ShotService.luau')));
 });
@@ -718,7 +720,7 @@ test('migration never overwrites an existing inventory or a current profile', ()
   const out = M.migrateProfile({ version: 1, money: 1, inventory: inv });
   assert.deepStrictEqual(out.inventory, inv, 'existing inventory kept');
   const v2 = { version: 2, money: 9, inventory: [item('x'), item('y')] };
-  assert.deepStrictEqual(M.migrateProfile(JSON.parse(JSON.stringify(v2))), { ...v2, version: M.C.dataVersion, power: 10, speedLevel: 0, bestDistance: 0, settings: UI.settingsDefaults(), tutorial: UI.veteran(), lastLogout: 0,
+  assert.deepStrictEqual(M.migrateProfile(JSON.parse(JSON.stringify(v2))), { ...v2, version: M.C.dataVersion, power: 10, speedLevel: 0, treadmillTier: 1, spitPlatformTier: 1, bestDistance: 0, settings: UI.settingsDefaults(), tutorial: UI.veteran(), lastLogout: 0,
     placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic',
     progression: M.defaultProgression(), discovered: { toasty_toado: { first: 0, mutations: { Normal: true } } }, ...M.socialDefaults(), events: require('./eventsmirror').defaults(), cosmetics: {}, store: { owned: {}, timed: {}, receipts: {} }, records: { ...M.socialDefaults().records, longestSpit: item('x').distance } });
 });
@@ -910,15 +912,18 @@ test('MAX never overspends: swept over money, levels and kinds, and stops at the
     } else assert.ok(money < M.upgradeCost(k, level) || level >= u.max);
   }
   const p = M.newProfile(); p.money = 1234567;
-  const before = p.money; const r = M.eBuyUpgrade(p, 'Power', 'MAX');
-  assert.ok(r.ok && p.money === before - r.cost && p.money >= 0 && Math.abs(p.power - M.powerFor(r.level)) < 1e-6 && p.upgrades.Power === r.level);
-  assert.strictEqual(M.eBuyUpgrade(p, 'Power', 'MAX').ok, M.upgradeCost('Power', r.level) <= p.money);
+  const before = p.money; const r = M.eBuyUpgrade(p, 'Luck', 'MAX');
+  assert.ok(r.ok && p.money === before - r.cost && p.money >= 0 && p.upgrades.Luck === r.level);
+  assert.strictEqual(M.eBuyUpgrade(p, 'Luck', 'MAX').ok, r.level < M.C.upgrades.Luck.max && M.upgradeCost('Luck', r.level) <= p.money);
 });
-test('Speed and Power upgrades change what the shot and chase read (profile.power / speedLevel)', () => {
+test('Power and Speed are trained, not bought: the cash shop refuses them and training changes what the shot and chase read', () => {
   const p = M.newProfile(); p.money = 1e6;
-  assert.ok(M.eBuyUpgrade(p, 'Power', 5).ok); near(p.power, M.powerFor(5), 1e-9);
-  assert.ok(M.eBuyUpgrade(p, 'Speed', 5).ok); near(p.speedLevel, M.speedFor(5), 1e-9);
-  assert.ok(M.runnerSpeed(p.speedLevel) > M.runnerSpeed(0));
+  assert.strictEqual(M.eBuyUpgrade(p, 'Power', 5).reason, 'bad_kind');
+  assert.strictEqual(M.eBuyUpgrade(p, 'Speed', 5).reason, 'bad_kind');
+  assert.ok(!M.KINDS.includes('Power') && !M.KINDS.includes('Speed') && p.money === 1e6 && p.power === 10 && p.speedLevel === 0);
+  for (let i = 0; i < 5; i++) M.trainTick(p);
+  assert.ok(M.trainHit(p, 0.97, 0).ok);
+  assert.ok(p.power > 10 && p.speedLevel > 0 && M.runnerSpeed(p.speedLevel) > M.runnerSpeed(0));
   assert.ok(M.eBuyUpgrade(p, 'Base', 1).ok && p.baseLevel === 2 && M.totalRate(p) === 0);
   assert.strictEqual(M.slotCount(p.baseLevel), 12);
 });
@@ -1092,7 +1097,7 @@ test('economy remotes are validated and rate limited; the client never sends an 
   assert.ok(/Config\.Economy\.ShopRange/.test(svc) && /StationRange/.test(svc));
   const client = read('src/client/ShopClient.luau');
   assert.ok(!/FireServer\([^)]*(money|cost|price|amount)/i.test(client), 'no money in any request');
-  assert.ok(/request\("upgrade", openKind, step\)/.test(client));
+  assert.ok(/FireServer\("buy", openKind\)/.test(client), 'a tier purchase names the track only');
 });
 test('PlaceCreature still works and now assigns a pad; ChaseService still dirties the profile only on award/placement', () => {
   const sv = read('src/server/ChaseService.luau');
@@ -1167,17 +1172,19 @@ test('late-game mapping lands in the right segment; a late-game round trip keeps
   const l = M.localDistance(30000); assert.ok(l >= z.localLo && l <= z.localHi, `Cosmic segment ${z.localLo}..${z.localHi}, got ${l}`);
   assert.strictEqual(M.zoneFor(60000).rarity, 'Transcendent');
   for (const d of [40, 300, 750, 5000, 30000, 49000, 80000]) {
-    const c = M.compressRun(d, 3), landing = M.localDistance(d);
+    const c = M.compressRun(d, 3);
     assert.ok(c.scale > 0 && c.scale <= 1);
-    near(c.landing / c.runnerSpeed, d / M.runnerSpeed(3), 1e-9, 'runner seconds ' + d);
-    near((c.wallStart) / c.wallSpeed, M.wallStart(d) / M.wallSpeed(d), 1e-9, 'wall seconds ' + d);
+    // The WalkSpeed cap divides every time by the same k (ASK-47); without it the seconds are the logical ones.
+    near(c.landing / c.runnerSpeed * c.k, d / M.runnerSpeed(3), 1e-9, 'runner seconds ' + d);
+    near(c.wallStart / c.wallSpeed * c.k, M.wallStart(d) / M.wallSpeed(d), 1e-9, 'wall seconds ' + d);
     const logicalDecision = M.decide(d / M.runnerSpeed(3), M.wallStart(d) / M.wallSpeed(d), M.C.chase.TieEpsilon);
     const physicalDecision = M.decide(c.landing / c.runnerSpeed, c.wallStart / c.wallSpeed, M.C.chase.TieEpsilon);
     assert.strictEqual(physicalDecision, logicalDecision, 'same outcome at ' + d);
   }
   assert.strictEqual(M.compressRun(300, 0).scale, 1, 'no compression inside the 1:1 zones');
   const sv = read('src/server/ChaseService.luau');
-  assert.ok(/math\.min\(1, shot\.landing \/ shot\.logical\)/.test(sv) && /\* scale/.test(sv));
+  assert.ok(/ChaseMath\.runPlan\(shot\.logical, shot\.landing, rec\.speedLevel\)/.test(sv));
+  assert.ok(/math\.min\(1, landing \/ logical\)/.test(read('src/shared/LaunchMath.luau')));
   assert.ok(/LaunchMath\.rarityFor\(shot\.logical\)/.test(sv));
 });
 test('base layout: pad grid rows are configurable, positions unique, bases do not overlap or touch the lobby', () => {
@@ -1212,20 +1219,21 @@ test('unclaimed offline earnings survive a later trip with a smaller or empty ba
   assert.strictEqual(p.offline.pending, earned, 'nothing was taken back');
   assert.ok(M.eClaimOffline(p, 9).ok && p.money >= earned);
 });
-test('a migrated v2 profile keeps its power and speed baseline when buying upgrades', () => {
+test('a migrated profile keeps its power and speed exactly and starts on the tiers it already qualifies for', () => {
   const v2 = { version: 2, money: 1e6, power: 14, speedLevel: 2, bestDistance: 5, settings: { reducedCameraMotion: false }, lastLogout: 0, inventory: [] };
   const p = M.migrateProfile(JSON.parse(JSON.stringify(v2)));
-  assert.ok(M.eBuyUpgrade(p, 'Power', 1).ok); near(p.power, 14 + (M.powerFor(1) - M.powerFor(0)), 1e-9);
-  assert.ok(p.power > 14, 'never lowered: ' + p.power);
-  assert.ok(M.eBuyUpgrade(p, 'Speed', 1).ok); near(p.speedLevel, 2 + (M.speedFor(1) - M.speedFor(0)), 1e-9);
-  assert.ok(p.speedLevel > 2);
-  assert.ok(/profile\.power \+= EconomyMath\.powerFor\(plan\.newLevel\) - EconomyMath\.powerFor\(level\)/.test(read('src/server/EconomyLogic.luau')));
+  assert.ok(p.power === 14 && p.speedLevel === 2 && p.money === 1e6, 'stats and cash untouched');
+  assert.strictEqual(p.spitPlatformTier, M.qualifiedTier('SpitPlatform', 14));
+  assert.strictEqual(p.treadmillTier, M.qualifiedTier('Treadmill', 2));
+  assert.strictEqual(M.eBuyUpgrade(p, 'Power', 1).reason, 'bad_kind');
+  assert.ok(p.power === 14, 'never lowered');
 });
 test('late game is reachable with supported purchases and a round trip is winnable (Cosmic zone, full loop)', () => {
-  const p = M.newProfile(); p.money = 1e12;
-  assert.ok(M.eBuyUpgrade(p, 'Power', 'MAX').ok && M.eBuyUpgrade(p, 'Speed', 'MAX').ok);
-  assert.strictEqual(p.upgrades.Power, M.C.upgrades.Power.max); assert.strictEqual(p.upgrades.Speed, M.C.upgrades.Speed.max);
-  assert.ok(p.money > 0, 'both maxed within a trillion');
+  // Training to the caps on the top tiers (ASK-47): the stats stop exactly at 4410 and 2400.
+  const p = M.newProfile(); p.money = 1e12; p.treadmillTier = 20; p.spitPlatformTier = 20;
+  for (let i = 0; i < 400; i++) M.trainTick(p);
+  for (let i = 0; i < 400; i++) M.trainHit(p, 0.97, 0);
+  assert.strictEqual(p.speedLevel, M.C.training.MaxSpeedLevel); assert.strictEqual(p.power, M.C.training.MaxPower);
   const best = M.predict(p.power, p.speedLevel, 1);
   assert.strictEqual(best.tier, 'SuperPerfect');
   assert.ok(best.distance > 50000 && best.rarity === 'Transcendent', 'max power reaches Transcendent: ' + best.distance);
@@ -1249,21 +1257,19 @@ test('late game is reachable with supported purchases and a round trip is winnab
   assert.ok(M.predict(10, 0, 1).distance < 100);
   assert.ok(M.spareSeconds(30000, 0) < 0, 'an un-upgraded runner loses at 30000');
 });
-test('mid-game purchases make zone progress plausible (cost to reach each zone with a Common/Rare base)', () => {
-  let cost = 0; for (let l = 0; l < 60; l++) cost += M.upgradeCost('Power', l);
-  assert.ok(M.powerFor(60) > 300 && cost < 1e7, `Power 60 costs ${cost}`);
+test('the first training tiers are close with an early base (two Rare creatures pay for tier 2 in under 30 s)', () => {
   assert.strictEqual(M.timeToFirstUpgrades(0).power, Infinity);
-  assert.ok(M.timeToFirstUpgrades(2).power <= 30);
+  assert.ok(M.timeToFirstUpgrades(2 * M.C.income.Rare).power <= 30 && M.timeToFirstUpgrades(2 * M.C.income.Rare).speed <= 30);
 });
 test('shop buttons price and colour each bulk size separately (+1 affordable, +5 not)', () => {
-  const money = 50, up = (n) => M.planUpgrade('Speed', 0, money, n);
+  const money = 600, up = (n) => M.planUpgrade('Luck', 0, money, n);
   assert.ok(up(1).ok); for (const n of [5, 10, 25]) assert.ok(!up(n).ok, '+' + n);
-  const priced = (n) => M.planUpgrade('Speed', 0, 1e300, n);
-  assert.strictEqual(priced(1).cost, 50);
+  const priced = (n) => M.planUpgrade('Luck', 0, 1e300, n);
+  assert.strictEqual(priced(1).cost, 500);
   assert.ok(priced(5).cost > priced(1).cost && priced(25).cost > priced(10).cost, 'each button shows its own price');
   const c = read('src/client/ShopClient.luau');
   assert.ok(/EconomyMath\.plan\(kind, level, money, request_\)/.test(c) && /EconomyMath\.plan\(kind, level, 1e300, request_\)/.test(c));
-  assert.ok(/local text, ok = bulkInfo\(kind, step\)/.test(c), 'one plan per button');
+  assert.ok(/local text, ok = bulkInfo\(kind, bulk\)/.test(c), 'one plan per button');
 });
 test('player-facing flows exist: storage manager prompt, place/favourite/sell/swap/unplace, every upgrade, daily estimate', () => {
   const wb = read('src/server/WorldBuilder.luau'), c = read('src/client/ShopClient.luau'), svc = read('src/server/EconomyService.luau');
@@ -1390,17 +1396,17 @@ test('every catalog asset field resolves to an implementation, and the manifest 
   assert.ok(/WorldData\.carryScales :: any\)\[entry\.carry\]/.test(read('src/server/ChaseService.luau')));
   const unique = (arr) => new Set(arr).size; assert.ok(unique(M.roster.map((e) => e.icon)) === M.roster.length, 'icons unique');
 });
-test('the shop snapshot shows the real baseline: migrated power 14 / speed 2 reads 14 -> 16.1 and 2 -> 3.1 like the purchase', () => {
-  const p = M.migrateProfile({ version: 2, money: 1e6, power: 14, speedLevel: 2, inventory: [] });
-  const pv = M.upgradeView(p, 'Power'), sv = M.upgradeView(p, 'Speed');
-  near(pv.current, 14, 1e-9); near(pv.next, 14 + M.powerFor(1) - M.powerFor(0), 1e-9);
-  near(sv.current, 2, 1e-9); near(sv.next, 2 + M.speedFor(1) - M.speedFor(0), 1e-9);
-  M.eBuyUpgrade(p, 'Power', 1); M.eBuyUpgrade(p, 'Speed', 1);
-  near(p.power, pv.next, 1e-9, 'power after the purchase equals the advertised next value'); near(p.speedLevel, sv.next, 1e-9);
-  const again = M.upgradeView(p, 'Power'); near(again.current, p.power, 1e-9);
-  const src = read('src/server/EconomyLogic.luau');
-  assert.ok(/current = profile\.power/.test(src) && /profile\.power \+ EconomyMath\.powerFor\(level \+ 1\) - EconomyMath\.powerFor\(level\)/.test(src));
-  const fresh = M.newProfile(); near(M.upgradeView(fresh, 'Power').current, 10, 1e-12);
+test('training tier panel numbers: the next tier needs its trained stat first, then its price; the last tier is final', () => {
+  const p = M.newProfile(); p.money = 1e15;
+  assert.strictEqual(M.canBuyTier('SpitPlatform', 1, p.power, p.money).reason, 'needs_training', 'the starting power does not meet tier 2');
+  p.power = M.C.platform[1].need; p.money = M.C.platform[1].cost - 1;
+  assert.strictEqual(M.buyTier(p, 'SpitPlatform').reason, 'unaffordable');
+  p.money += 1; const r = M.buyTier(p, 'SpitPlatform');
+  assert.ok(r.ok && r.tier === 2 && p.money === 0 && p.spitPlatformTier === 2);
+  assert.strictEqual(M.buyTier(p, 'Nope').reason, 'bad_track');
+  p.treadmillTier = 20; p.speedLevel = 2400; p.money = 1e15;
+  assert.strictEqual(M.buyTier(p, 'Treadmill').reason, 'max_level');
+  assert.strictEqual(p.money, 1e15, 'a refused purchase spends nothing');
 });
 
 console.log('Review round 3: live manager labels, tuning in Config');
@@ -1537,9 +1543,9 @@ test('tutorial text covers every action and explains why a short shot is safer',
   const src = read('src/shared/TutorialLogic.luau');
   for (const id of UI.STEPS) assert.ok(src.includes(`id = "${id}"`), id);
   assert.ok(/short spit is the safer one/i.test(src) && /wall is slow/i.test(src), 'short shot safer explanation');
-  for (const t of ['Pad', 'Charge', 'Line', 'BasePad', 'Collect', 'Shop']) assert.ok(src.includes(`target = "${t}"`), t);
+  for (const t of ['Pad', 'Charge', 'Line', 'BasePad', 'Collect', 'Train']) assert.ok(src.includes(`target = "${t}"`), t);
   const c = read('src/client/TutorialClient.luau');
-  for (const fn of ['targetPosition("Pad")', 'kind == "Line"', 'kind == "BasePad"', 'kind == "Collect"', 'kind == "Shop"']) assert.ok(c.includes(fn.replace('targetPosition("Pad")', 'kind == "Pad"')), fn);
+  for (const fn of ['targetPosition("Pad")', 'kind == "Line"', 'kind == "BasePad"', 'kind == "Collect"', 'kind == "Train"']) assert.ok(c.includes(fn.replace('targetPosition("Pad")', 'kind == "Pad"')), fn);
   assert.ok(/Skip guide/.test(c) && /function TutorialClient\.replay/.test(c), 'skip and replay exist');
 });
 test('an existing player with progress never sees the guide; a new one does', () => {
@@ -1602,40 +1608,84 @@ const rich = (extra = {}) => {
   const p = M.newProfile();
   p.money = 1e13; p.power = 77; p.speedLevel = 9; p.upgrades = { Power: 30, Speed: 20, Base: 2, Luck: 3, Income: 4 }; p.baseLevel = 3;
   p.padCash = { 1: 55, 2: 5 }; p.offline.pending = 999; p.bestDistance = 5000; p.spit = 'fire';
-  p.inventory = [mkItem('e1', 'Epic', { placed: true }), mkItem('c1', 'Common', { favorite: true })];
+  p.treadmillTier = 6; p.spitPlatformTier = 7;
+  // A Zone 12 (Infinity Realm) catch meets the zone goal (ASK-47); a rebirth takes every non-exclusive creature.
+  p.inventory = [mkItem('e1', 'Epic', { placed: true }), mkItem('c1', 'Common', { favorite: true }), mkItem('z12', 'Transcendent', { distance: 60000 })];
   p.placements = { 1: 'e1' };
   // fields later tasks own: a rebirth must never touch them
   Object.assign(p, { passes: { vip: true }, eventItems: ['x'], achievements: { first: 1 }, cosmetics: { hat: 'red' }, trades: { done: { x: 1 }, log: [] }, quests: { q: 1 } });
   return Object.assign(p, extra);
 };
-const PROTECTED = ['inventory', 'placements', 'discovered', 'baseLevel', 'bestDistance', 'spit', 'settings', 'tutorial', 'passes', 'eventItems', 'achievements', 'cosmetics', 'trades', 'quests', 'lastLogout'];
+// Run pacing (ASK-47): a player who trains whichever stat the next zone needs, catches two creatures in each new zone,
+// buys a tier the moment it is affordable and allowed, and earns from the best eight creatures. A catch takes 30 s,
+// a platform hit 2 s (Great and Perfect alternate), a treadmill tick 1 s, and switching activity 10 s. A zone is open
+// when a Perfect shot (Super Perfect for Zone 12) lands 8% inside it and the logical spare is at least CloseSpare.
+function runPacing(rebirths) {
+  const T = M.C.training, lower = (z) => (z === 0 ? 0 : M.C.rarity[z - 1].bound), RARITY = M.C.rarity.map((r) => r.name);
+  const needP = (z) => (z === 0 ? 10 : 10 * Math.pow((lower(z) * 1.08 + 5) / (40 * (z === 11 ? M.C.tiers.SuperPerfect.multiplier : M.C.tiers.Perfect.multiplier)), 1 / 1.15));
+  const needL = (z) => { if (z === 0) return 0; const d = lower(z) * 1.08 + 5; let L = 0; while (M.spareSeconds(d, L) < M.C.risk.close && L < T.MaxSpeedLevel) L += 1; return L; };
+  const NP = RARITY.map((_, z) => needP(z)), NL = RARITY.map((_, z) => needL(z));
+  const p = M.newProfile(); p.progression.rebirths = rebirths;
+  const zoneOfP = (P) => NP.reduce((a, need, z) => (P >= need ? z : a), 0);
+  let t = 0, pads = [], zone = 0, last = '', hits = 0, maxJump = 0, rebirthAt = Infinity;
+  const caught = {}, unlock = [0], rows = [];
+  const rate = () => pads.reduce((a, b) => a + b, 0) * M.permanentMultiplier(rebirths, 0);
+  const wait = (dt) => { p.money += rate() * dt; t += dt; };
+  const buy = () => { while (M.buyTier(p, 'Treadmill').ok || M.buyTier(p, 'SpitPlatform').ok); };
+  while (t < 4 * 3600) {
+    let z = 0; for (let k = 0; k < 12; k++) if (p.power >= NP[k] && p.speedLevel >= NL[k]) z = k;
+    for (let k = zone + 1; k <= z; k++) { unlock[k] = t; rows.push({ zone: k + 1, theme: M.C.zones[k].theme, minutes: +(t / 60).toFixed(1), power: Math.round(p.power), speed: Math.round(p.speedLevel), treadmillTier: p.treadmillTier, spitPlatformTier: p.spitPlatformTier }); }
+    zone = Math.max(zone, z);
+    if (zone === 11 && (caught[11] || 0) >= 1) {
+      const g = () => M.goalState(rebirths, p.money, true, M.potentialRate(pads, 8, 1, M.permanentMultiplier(rebirths, 0)));
+      while (!g().met && t < 4 * 3600) wait(10);
+      rebirthAt = t; break;
+    }
+    if ((caught[zone] || 0) < 2) {
+      if (last !== 'c') wait(10); last = 'c'; wait(30); caught[zone] = (caught[zone] || 0) + 1;
+      pads.push(M.C.income[RARITY[zone]]); pads.sort((a, b) => b - a); pads = pads.slice(0, 8); buy(); continue;
+    }
+    const nz = Math.min(11, zone + 1), dp = Math.max(0, NP[nz] - p.power), dl = Math.max(0, NL[nz] - p.speedLevel);
+    const tp = dp / (M.hitGain(p.spitPlatformTier, 'Great', rebirths) * 1.1 / 2), tl = dl / M.tickGain(p.treadmillTier, rebirths);
+    if (tp >= tl) {
+      if (last !== 'p') wait(10); last = 'p';
+      for (let i = 0; i < 15; i++) { wait(2); const before = zoneOfP(p.power); M.trainHit(p, hits++ % 2 === 0 ? 0.80 : 0.92, 0); maxJump = Math.max(maxJump, zoneOfP(p.power) - before); }
+    } else {
+      if (last !== 't') wait(10); last = 't';
+      for (let i = 0; i < 30; i++) { wait(1); M.trainTick(p); }
+    }
+    buy();
+  }
+  return { unlock, rows, rebirthAt, maxJump };
+}
+const PROTECTED = ['discovered', 'baseLevel', 'bestDistance', 'spit', 'settings', 'tutorial', 'passes', 'eventItems', 'achievements', 'cosmetics', 'trades', 'quests', 'lastLogout'];
 
-test('rebirth goals: cash and rarity both grow, are parsed from Config, and the last rarity repeats', () => {
-  for (let n = 0; n < 12; n++) {
-    assert.ok(M.rebirthMoney(n + 1) > M.rebirthMoney(n));
-    assert.ok(M.rarityIndex(M.rebirthRarity(n + 1)) >= M.rarityIndex(M.rebirthRarity(n)));
-  }
+test('rebirth goals: the cash goal grows and a Zone 12 (Infinity Realm) catch is required; jackpots and exclusives do not count', () => {
+  for (let n = 0; n < 12; n++) assert.ok(M.rebirthMoney(n + 1) > M.rebirthMoney(n));
   assert.strictEqual(M.rebirthMoney(0), PR.RebirthMoneyBase);
-  assert.strictEqual(M.rebirthRarity(99), PR.goals[PR.goals.length - 1]);
+  assert.strictEqual(PR.RebirthZone, 12);
+  assert.deepStrictEqual(M.rebirthZone(), { index: 12, rarity: 'Transcendent', theme: 'Infinity Realm', lower: 50000 });
   const p = rich({ money: 10 });
-  assert.ok(!M.goals(p).met && !M.goals(p).moneyMet && M.goals(p).rarityMet);
+  assert.ok(!M.goals(p).met && !M.goals(p).moneyMet && M.goals(p).zoneMet);
   const q = rich(); q.inventory = [mkItem('c', 'Rare')];
-  assert.ok(M.goals(q).moneyMet && !M.goals(q).rarityMet && !M.goals(q).met, 'a creature of the goal rarity is required');
+  assert.ok(M.goals(q).moneyMet && !M.goals(q).zoneMet && !M.goals(q).met, 'a Zone 12 catch is required');
+  q.inventory = [mkItem('j', 'Transcendent', { distance: 49000 })]; // a Luck jackpot from Zone 11
+  assert.ok(!M.goals(q).zoneMet, 'a jackpot from the zone before does not count');
+  q.inventory = [mkItem('x', 'Transcendent', { distance: 0, exclusive: true })];
+  assert.ok(!M.goals(q).zoneMet, 'an exclusive is granted, not caught');
+  q.inventory = [mkItem('z', 'Transcendent', { distance: 50001 })];
+  assert.ok(M.goals(q).met);
 });
-test('simulated retained income: every rebirth is reachable in minutes to about an hour and the permanent bonus shortens it', () => {
-  const rows = [];
-  for (let n = 0; n < 10; n++) {
-    const goal = M.rebirthRarity(n), prev = M.C.income[n === 0 ? 'Rare' : M.rebirthRarity(n - 1)], upg = M.incomeMultiplier(10); // Income upgrade level 10
-    const need = M.rebirthMoney(n), mult = M.permanentMultiplier(n, 0);
-    const fresh = need / (4 * M.C.income[goal] * upg * mult); // four pads of the goal rarity
-    const retained = need / (8 * prev * upg * mult); // eight pads of the previous goal's creatures kept through the rebirth
-    const noBonus = need / (8 * prev * upg);
-    rows.push({ n, goal, need, freshMin: +(fresh / 60).toFixed(1), retainedMin: +(retained / 60).toFixed(1), noBonusMin: +(noBonus / 60).toFixed(1) });
-    assert.ok(fresh >= 150 && fresh <= 7200, `fresh rebirth ${n}: ${fresh}s`);
-    assert.ok(retained >= 300 && retained <= 7200, `retained rebirth ${n}: ${retained}s`);
-    if (n > 0) assert.ok(retained < noBonus, 'the permanent income bonus helps');
-  }
-  global.__progressionSim = rows;
+test('simulated Run 1 (ASK-47 pacing): zones 1-3 in 3-5 minutes, Zone 12 in 45-60 minutes, then the rebirth; a rebirth makes Run 2 faster', () => {
+  const run1 = runPacing(0), run2 = runPacing(1);
+  global.__progressionSim = run1.rows;
+  assert.ok(run1.unlock[2] >= 2 * 60 && run1.unlock[2] <= 5 * 60, `Zone 3 at ${run1.unlock[2]}s`);
+  assert.ok(run1.unlock[11] >= 45 * 60 && run1.unlock[11] <= 60 * 60, `Zone 12 at ${run1.unlock[11]}s`);
+  for (let z = 1; z < 12; z++) assert.ok(run1.unlock[z] >= run1.unlock[z - 1], 'zones unlock in order ' + z);
+  assert.ok(run1.rebirthAt > run1.unlock[11] && run1.rebirthAt <= run1.unlock[11] + 3 * 60,
+    'Run 1 reaches the cash goal within three minutes of opening Zone 12, including the catch');
+  assert.ok(run2.unlock[11] < run1.unlock[11], `Run 2 reaches Zone 12 sooner (${run2.unlock[11]}s vs ${run1.unlock[11]}s)`);
+  assert.ok(run1.maxJump <= 1, 'no single training gain or tier purchase skips a zone');
 });
 test('prestige maths: more income than rebirths alone, and the cost of the next tier is not erased', () => {
   assert.ok(M.permanentMultiplier(0, 1) > M.permanentMultiplier(PR.PrestigeRebirths, 0) * 0 + 1);
@@ -1673,58 +1723,95 @@ test('exclusive creatures are catalogued (distinct models, findable by id) but n
 test('rebirth preview and cancel change nothing; the preview lists what is lost, kept and gained', () => {
   const p = rich(); const before = clone(p);
   const pv = M.rebirthPreview(p);
-  assert.ok(pv.ok && pv.lose.money === 1e13 && pv.lose.padCash === 60 && pv.lose.offlinePending === 999 && pv.lose.powerLevel === 30 && pv.lose.speedLevel === 20);
-  assert.ok(pv.gain.incomeAfter > pv.gain.incomeBefore && pv.gain.shards === PR.ShardsBase && pv.gain.exclusives.includes('Rebirth Rooster'));
+  assert.ok(pv.ok && pv.lose.money === 1e13 && pv.lose.padCash === 60 && pv.lose.offlinePending === 999 && pv.lose.power === 77 && pv.lose.speed === 9);
+  assert.ok(pv.lose.treadmillTier === 6 && pv.lose.spitPlatformTier === 7 && pv.lose.creatures === 3, 'the creature reset is spelled out');
+  assert.ok(pv.gain.incomeAfter > pv.gain.incomeBefore && pv.gain.trainingAfter === 1 + PR.TrainingPerRebirth && pv.gain.shards === PR.ShardsBase && pv.gain.exclusives.includes('Rebirth Rooster'));
   assert.deepStrictEqual(p, before, 'previewing (and cancelling, which sends nothing) leaves the profile identical');
   assert.ok(!M.rebirthPreview(rich({ money: 1 })).ok && M.rebirthPreview(rich({ money: 1 })).reason === 'goals');
 });
-test('rebirth resets only money, pad cash, pending offline cash, power and speed; everything protected survives', () => {
-  const p = rich(); const before = clone(p);
-  const r = M.rebirth(p, 't1', ctx());
+for (const change of ['addition', 'replacement', 'removal']) {
+  test('rebirth rejects an inventory ' + change + ' since preview without changing the profile', () => {
+    const p = rich();
+    const ids = M.rebirthLossIds(p);
+    assert.ok(M.rebirthPreview(p).ok);
+    if (change === 'addition') p.inventory.push(mkItem('new', 'Common'));
+    if (change === 'replacement') p.inventory[1] = mkItem('new', 'Common');
+    if (change === 'removal') p.inventory.splice(1, 1);
+    const before = clone(p);
+    assert.strictEqual(M.rebirth(p, 'stale', ctx(), ids).reason, 'inventory_changed');
+    assert.deepStrictEqual(p, before);
+    assert.ok(M.rebirth(p, 'new-preview', ctx(), M.rebirthLossIds(p)).ok);
+  });
+}
+test('rebirth accepts a reordered inventory and new exclusives', () => {
+  const p = rich(), ids = M.rebirthLossIds(p);
+  p.inventory.reverse();
+  p.inventory.push(mkItem('ex', 'Epic', { exclusive: true }));
+  assert.ok(M.rebirth(p, 'fresh', ctx(), ids).ok);
+  assert.ok(p.inventory.some(it => it.id === 'ex'));
+});
+test('rebirth resets money, pad cash, pending offline cash, power, speed, both tiers and the non-exclusive creatures; everything protected survives', () => {
+  const p = rich(); p.inventory.push(mkItem('ex', 'Mythic', { exclusive: true, creature: 'Calendar Cupcake' })); p.placements[2] = 'ex';
+  const before = clone(p);
+  const r = M.rebirth(p, 't1', ctx(), M.rebirthLossIds(p));
   assert.ok(r.ok && r.rebirths === 1 && r.shards === PR.ShardsBase && r.exclusives.length === 1);
   assert.strictEqual(p.money, 0); assert.deepStrictEqual(p.padCash, {}); assert.strictEqual(p.offline.pending, 0);
   assert.strictEqual(p.power, M.C.B.StartPower); assert.strictEqual(p.speedLevel, 0);
+  assert.strictEqual(p.treadmillTier, 1); assert.strictEqual(p.spitPlatformTier, 1);
   assert.strictEqual(p.upgrades.Power, undefined); assert.strictEqual(p.upgrades.Speed, undefined);
-  for (const k of PROTECTED) { if (k === 'inventory') continue; assert.deepStrictEqual(p[k], k === 'discovered' ? { ...before[k], rebirth_rooster: p.discovered.rebirth_rooster } : before[k], k); }
+  for (const k of PROTECTED) assert.deepStrictEqual(p[k], k === 'discovered' ? { ...before[k], rebirth_rooster: p.discovered.rebirth_rooster } : before[k], k);
   assert.deepStrictEqual(p.upgrades, { Base: 2, Luck: 3, Income: 4 }, 'base expansions and the other upgrades stay');
-  assert.deepStrictEqual(p.inventory.slice(0, 2), before.inventory, 'owned creatures kept in place');
-  assert.strictEqual(p.inventory.length, 3); assert.ok(p.inventory[2].exclusive && p.inventory[2].creature === 'Rebirth Rooster');
+  assert.deepStrictEqual(p.inventory.map((i) => i.id), ['ex', p.inventory[1].id], 'only the exclusives stay');
+  assert.ok(p.inventory[1].exclusive && p.inventory[1].creature === 'Rebirth Rooster');
+  assert.deepStrictEqual(p.placements, { 2: 'ex' }, 'an exclusive keeps its pad; the others are cleared');
   assert.deepStrictEqual(p.progression.claimed, { rebirth_rooster: true });
+});
+test('rebirth is refused while a creature is held by a trade or gift', () => {
+  const p = rich(); p.inventory[0].reserved = 'txn1'; const before = clone(p);
+  assert.strictEqual(M.rebirthPreview(p).reason, 'trade_locked');
+  assert.deepStrictEqual(M.rebirth(p, 'r1', ctx(), M.rebirthLossIds(p)), { ok: false, reason: 'trade_locked' });
+  assert.deepStrictEqual(p, before);
+  const q = rich(); q.transfers = { a: { txn: 'a' } };
+  assert.strictEqual(M.rebirth(q, 'r2', ctx(), M.rebirthLossIds(q)).reason, 'trade_locked');
+  const sv = read('src/server/ProgressionService.luau');
+  assert.ok(sv.includes('r, ids = ProgressionLogic.rebirthPreview(profile)') && sv.includes('ProgressionLogic.rebirth(profile, preview.txn, ctx(), preview.ids)'), 'the server binds the preview IDs to the one-time token');
+  assert.ok(sv.includes('hooks.hasTradeOffer(player)') && read('src/server/Bootstrap.server.luau').includes('hasTradeOffer = SocialService.hasTradeOffer'), 'only the player’s own trade offer blocks confirmation');
 });
 test('rebirth never duplicates currency or rewards: repeats, replays after a rejoin and a second rebirth grant nothing twice', () => {
   const p = rich();
-  assert.ok(M.rebirth(p, 't1', ctx()).ok);
+  assert.ok(M.rebirth(p, 't1', ctx(), M.rebirthLossIds(p)).ok);
   const after = clone(p);
-  assert.deepStrictEqual(M.rebirth(p, 't1', ctx()), { ok: false, reason: 'repeat' });
+  assert.deepStrictEqual(M.rebirth(p, 't1', ctx(), M.rebirthLossIds(p)), { ok: false, reason: 'repeat' });
   const rejoined = JSON.parse(JSON.stringify(p)); // saved and loaded again
-  assert.deepStrictEqual(M.rebirth(rejoined, 't1', ctx()), { ok: false, reason: 'repeat' });
+  assert.deepStrictEqual(M.rebirth(rejoined, 't1', ctx(), M.rebirthLossIds(rejoined)), { ok: false, reason: 'repeat' });
   assert.deepStrictEqual(rejoined, after, 'the refused replay changed nothing');
-  assert.deepStrictEqual(M.rebirth(p, '', ctx()), { ok: false, reason: 'bad_txn' });
-  assert.deepStrictEqual(M.rebirth(p, 7, ctx()), { ok: false, reason: 'bad_txn' });
-  assert.deepStrictEqual(M.rebirth(p, 't2', ctx()), { ok: false, reason: 'goals' }, 'money was reset: goals unmet again');
-  p.money = 1e13; p.inventory.push(mkItem('l1', 'Legendary'));
-  const second = M.rebirth(p, 't2', ctx());
+  assert.deepStrictEqual(M.rebirth(p, '', ctx(), M.rebirthLossIds(p)), { ok: false, reason: 'bad_txn' });
+  assert.deepStrictEqual(M.rebirth(p, 7, ctx(), M.rebirthLossIds(p)), { ok: false, reason: 'bad_txn' });
+  assert.deepStrictEqual(M.rebirth(p, 't2', ctx(), M.rebirthLossIds(p)), { ok: false, reason: 'goals' }, 'money and creatures were reset: goals unmet again');
+  p.money = 1e13; p.inventory.push(mkItem('l1', 'Transcendent', { distance: 70000 }));
+  const second = M.rebirth(p, 't2', ctx(), M.rebirthLossIds(p));
   assert.ok(second.ok && second.rebirths === 2 && second.shards === PR.ShardsBase + PR.ShardsPerRebirth);
   assert.strictEqual(p.progression.shards, PR.ShardsBase + PR.ShardsBase + PR.ShardsPerRebirth, 'shards add up once per rebirth');
   assert.strictEqual(p.inventory.filter((i) => i.creature === 'Rebirth Rooster').length, 1, 'the exclusive is granted once');
 });
 test('a failure in the middle of a rebirth rolls everything back (before and after profiles are identical)', () => {
   const p = rich(); const before = clone(p);
-  const r = M.rebirth(p, 'tf', ctx({ fault: () => { throw new Error('boom'); } }));
+  const r = M.rebirth(p, 'tf', ctx({ fault: () => { throw new Error('boom'); } }), M.rebirthLossIds(p));
   assert.deepStrictEqual(r, { ok: false, reason: 'failed' });
   assert.deepStrictEqual(p, before);
-  assert.ok(M.rebirth(p, 'tf', ctx()).ok, 'the same txn can be retried after a failure: it was never committed');
+  assert.ok(M.rebirth(p, 'tf', ctx(), M.rebirthLossIds(p)).ok, 'the same txn can be retried after a failure: it was never committed');
 });
 test('rebirth refused at the maximum count and while goals are unmet', () => {
   const p = rich(); p.progression.rebirths = PR.RebirthMaxCount;
-  assert.strictEqual(M.rebirth(p, 'x', ctx()).reason, 'max');
+  assert.strictEqual(M.rebirth(p, 'x', ctx(), M.rebirthLossIds(p)).reason, 'max');
   assert.strictEqual(M.rebirthPreview(p).reason, 'max');
 });
 test('rebirth benefits: permanent income, permanent luck, shop perks, titles, effects', () => {
-  const p = rich(); p.inventory.push(mkItem('l1', 'Legendary', { placed: true })); p.placements[2] = 'l1';
-  const rate0 = M.totalRate(p);
-  M.rebirth(p, 't1', ctx());
+  const p = rich(); p.inventory.push(mkItem('l1', 'Legendary', { placed: true, exclusive: true })); p.placements[2] = 'l1';
+  const rate0 = M.totalRate(p) - M.padRate(p, 1); // the Epic on pad 1 is reset; the exclusive on pad 2 stays
+  M.rebirth(p, 't1', ctx(), M.rebirthLossIds(p));
   assert.ok(Math.abs(M.totalRate(p) - rate0 * (1 + PR.IncomePerRebirth)) < 1e-6, 'income x1.25 from the rebirth');
+  assert.strictEqual(M.trainingMultiplier(p.progression.rebirths), 1 + PR.TrainingPerRebirth, 'training x1.25 from the rebirth');
   assert.strictEqual(M.luckLevels(p), PR.LuckLevelsPerRebirth);
   assert.ok(M.rollOutcome('Common', M.C.upgrades.Luck.max + M.luckLevels(p), 0, 0.4, 0.99, 0).jackpot !== undefined);
   assert.deepStrictEqual(M.titlesFor(p.progression.bestRebirths, 0), ['Rookie Spitter', 'Reborn']);
@@ -1739,13 +1826,28 @@ test('rebirth benefits: permanent income, permanent luck, shop perks, titles, ef
   p.progression.shards = 1e9; for (let i = 0; i < 5; i++) M.buyPerk(p, 'Lucky');
   assert.strictEqual(M.buyPerk(p, 'Lucky').reason, 'max_level');
   assert.strictEqual(M.luckLevels(p), PR.LuckLevelsPerRebirth + 5 * M.C.perks.Lucky.step);
-  p.money = 1e13; p.inventory.push(mkItem('l2', 'Legendary')); M.rebirth(p, 't9', ctx());
-  assert.ok(M.rebirth(p, 't10', ctx()).reason === 'goals');
+  p.money = 1e13; p.inventory.push(mkItem('l2', 'Transcendent', { distance: 60000 })); M.rebirth(p, 't9', ctx(), M.rebirthLossIds(p));
+  assert.ok(M.rebirth(p, 't10', ctx(), M.rebirthLossIds(p)).reason === 'goals');
 });
 test('the Start Cash perk is the money you begin a rebirth with', () => {
   const p = rich(); p.progression.perks.StartCash = 2;
-  M.rebirth(p, 't1', ctx());
+  M.rebirth(p, 't1', ctx(), M.rebirthLossIds(p));
   assert.strictEqual(p.money, 2 * M.C.perks.StartCash.step);
+});
+test('prestige keeps its old contract: every creature and pad stays (only a rebirth resets creatures); stats and tiers reset; a reserved creature does not block it', () => {
+  const p = rich(); p.progression.rebirths = PR.PrestigeRebirths; p.inventory[0].reserved = 'txn';
+  const before = clone(p);
+  const pv = M.prestigePreview(p);
+  assert.ok(pv.ok && pv.lose.creatures === 0, 'the preview loses no creatures');
+  const r = M.prestige(p, 'pk', ctx());
+  assert.ok(r.ok);
+  for (const it of before.inventory) assert.ok(p.inventory.some((i) => i.id === it.id), 'kept ' + it.id);
+  assert.deepStrictEqual(p.placements, before.placements, 'pads unchanged');
+  assert.ok(p.power === M.C.B.StartPower && p.speedLevel === 0 && p.treadmillTier === 1 && p.spitPlatformTier === 1 && p.money === 0);
+  const lg = read('src/server/ProgressionLogic.luau');
+  const pres = lg.slice(lg.indexOf('function ProgressionLogic.prestige('), lg.indexOf('-- ---- rebirth shop'));
+  assert.ok(!/resetCreatures\(profile\)/.test(pres) && /applyReset\(profile\)/.test(pres) && !/tradeLocked/.test(pres), 'prestige never calls the creature reset');
+  assert.ok(/"Your creatures and their pads"/.test(lg) && /if kind == "rebirth" then/.test(read('src/client/ProgressionClient.luau')), 'prestige UI lists creatures as kept and shows no reset warning');
 });
 test('advanced prestige: needs the rebirths, resets the count and shards, keeps titles, effects and exclusives, and is configurable', () => {
   const p = rich(); p.progression.rebirths = PR.PrestigeRebirths; p.progression.bestRebirths = PR.PrestigeRebirths; p.progression.shards = 77; p.progression.perks.Lucky = 2;
@@ -1781,13 +1883,14 @@ test('mutation machine: odds are visible and normalised, boundary rolls land whe
 test('mutation machine: pays once, upgrades never downgrade, discovers what it shows, refuses bad input', () => {
   const p = rich({ money: 1e9 });
   p.inventory.push(mkItem('r1', 'Rare', { creature: 'Turbo Turtello' }), mkItem('r2', 'Rare', { creature: 'Turbo Turtello', mutation: 'Galaxy' }));
-  const cost = M.machineCostOf(p.inventory[2]);
+  const byId = (id) => p.inventory.find((i) => i.id === id);
+  const cost = M.machineCostOf(byId('r1'));
   assert.strictEqual(cost, Math.max(PR.MachineMinCost, PR.MachineCostFactor * M.C.econ.sell.Rare));
   let r = M.machine(p, 'r1', 0.5, ctx());
-  assert.ok(r.ok && r.cost === cost && r.outcome === 'upgraded' && p.inventory[2].mutation === r.rolled && p.money === 1e9 - cost);
+  assert.ok(r.ok && r.cost === cost && r.outcome === 'upgraded' && byId('r1').mutation === r.rolled && p.money === 1e9 - cost);
   assert.ok(p.discovered.turbo_turtello.mutations[r.rolled]);
   r = M.machine(p, 'r2', PR.MachineFailChance + 0.001, ctx()); // Golden roll against Galaxy
-  assert.ok(r.ok && r.outcome === 'kept' && p.inventory[3].mutation === 'Galaxy' && r.after === 'Galaxy', 'never downgrades');
+  assert.ok(r.ok && r.outcome === 'kept' && byId('r2').mutation === 'Galaxy' && r.after === 'Galaxy', 'never downgrades');
   r = M.machine(p, 'r2', 0.1, ctx());
   assert.ok(r.ok && r.outcome === 'nothing' && r.rolled === null);
   for (const bad of [[ 'zz', 0.5, 'unknown_item' ], ['r1', 1, 'bad_roll'], ['r1', -0.1, 'bad_roll'], ['r1', NaN, 'bad_roll'], ['r1', '0.5', 'bad_roll'], [5, 0.5, 'unknown_item']])
@@ -1839,10 +1942,10 @@ test('profiles before and after: cancel keeps it identical; rebirth keeps the pr
   const p = rich(); const original = clone(p);
   M.rebirthPreview(p); M.prestigePreview(p); M.fusePlan(p, ['a', 'b', 'c']); // the cancelled paths
   assert.deepStrictEqual(p, original);
-  M.rebirth(p, 'tt', ctx());
+  M.rebirth(p, 'tt', ctx(), M.rebirthLossIds(p));
   const saved = JSON.stringify(p), loaded = M.migrateProfile(JSON.parse(saved));
   assert.deepStrictEqual(loaded, p, 'save + load changes nothing');
-  assert.strictEqual(loaded.progression.rebirths, 1); assert.strictEqual(loaded.inventory.length, original.inventory.length + 1);
+  assert.strictEqual(loaded.progression.rebirths, 1); assert.strictEqual(loaded.inventory.length, 1, 'only the granted exclusive remains');
   for (const k of PROTECTED.filter((k) => !['inventory', 'discovered'].includes(k))) assert.deepStrictEqual(loaded[k], original[k], k);
 });
 
@@ -1850,7 +1953,8 @@ test('Luau progression source: resets a whitelist only, guards replays, validate
   const lg = read('src/server/ProgressionLogic.luau');
   const reset = lg.slice(lg.indexOf('local function applyReset'), lg.indexOf('local function checkTxn'));
   const assigned = [...reset.matchAll(/^\t(profile\.[\w.]+)[,\s]/gm)].map((m) => m[1]);
-  assert.deepStrictEqual(assigned.sort(), ['profile.money', 'profile.offline.pending', 'profile.power', 'profile.upgrades.Power'].sort(), 'applyReset assigns exactly these (padCash is cleared in place)');
+  assert.deepStrictEqual(assigned.sort(), ['profile.money', 'profile.offline.pending', 'profile.power', 'profile.upgrades.Power', 'profile.treadmillTier'].sort(), 'applyReset assigns exactly these (padCash is cleared in place, creatures removed below)');
+  assert.ok(/if item\.exclusive == true then/.test(reset) && /table\.remove\(profile\.inventory, i\)/.test(reset), 'only exclusives survive the creature reset');
   assert.ok(/clearTable\(profile\.padCash\)/.test(reset));
   assert.ok(/pr\.txn = txn/.test(lg) && /pr\.fuseTxn = txn/.test(lg) && /return fail\("repeat"\)/.test(lg), 'txn replay guard');
   assert.ok((lg.match(/transact\(profile, function/g) || []).length === 4, 'rebirth, prestige, machine and fusion are transactions');
@@ -1896,20 +2000,21 @@ test('guide drains every satisfied stage one acknowledgement at a time, also on 
   const r = sim(partial, false); assert.ok(!r.s.done && r.s.stage === 6, 'stops at the first unsatisfied stage');
   assert.strictEqual(UI.nextRequest(UI.tutorialDefault(), { ...all }, 2, 10, 10.5, 2), null, 'waits for the answer');
   assert.strictEqual(UI.nextRequest(UI.tutorialDefault(), { ...all }, 2, 10, 13, 2), 2, 'then asks again');
-  assert.ok(/sendAdvance\(\) -- drain/.test(read('src/client/TutorialClient.luau')) && /if bought then/.test(read('src/client/TutorialClient.luau')));
+  assert.ok(/sendAdvance\(\) -- drain/.test(read('src/client/TutorialClient.luau')) && /TrainingGain"\)\.OnClientEvent:Connect\(function\(\)\s*setFact\("upgraded"\)/.test(read('src/client/TutorialClient.luau')));
 });
 test('rebirth goals are evaluated live from cash and owned creatures (earn / catch / sell flip them without a sync)', () => {
-  const g0 = M.goalState(0, 0, ['Common']);
-  assert.ok(!g0.moneyMet && !g0.rarityMet && !g0.met);
-  const earned = M.goalState(0, PR.RebirthMoneyBase, ['Common']);
-  assert.ok(earned.moneyMet && !earned.rarityMet);
-  const caught = M.goalState(0, PR.RebirthMoneyBase, ['Common', 'Epic']);
-  assert.ok(caught.met, 'catching the goal rarity completes it');
-  const sold = M.goalState(0, PR.RebirthMoneyBase, ['Common']);
-  assert.ok(!sold.met && !sold.rarityMet, 'selling the qualifying creature takes it away again');
-  const p = rich(); assert.deepStrictEqual(M.goals(p).rarity, M.goalState(p.progression.rebirths, p.money, p.inventory.map((i) => i.rarity), 0).rarity);
+  const g0 = M.goalState(0, 0, M.zoneCaught([mkItem('a')]));
+  assert.ok(!g0.moneyMet && !g0.zoneMet && !g0.met);
+  const earned = M.goalState(0, PR.RebirthMoneyBase, M.zoneCaught([mkItem('a')]));
+  assert.ok(earned.moneyMet && !earned.zoneMet);
+  const caught = M.goalState(0, PR.RebirthMoneyBase, M.zoneCaught([mkItem('a'), mkItem('z', 'Transcendent', { distance: 52000 })]));
+  assert.ok(caught.met, 'a Zone 12 catch completes it');
+  const sold = M.goalState(0, PR.RebirthMoneyBase, M.zoneCaught([mkItem('a')]));
+  assert.ok(!sold.met && !sold.zoneMet, 'selling the qualifying creature takes it away again');
+  const p = rich(); assert.deepStrictEqual(M.goals(p).zone, 'Infinity Realm');
   const c = read('src/client/ProgressionClient.luau');
-  assert.ok(/ProgressionMath\.goalState\(snap\.rebirths or 0, snap\.money or 0, rarities, potential\)/.test(c) && /request\("sync"\)/.test(c), 'client uses the shared rule and syncs on item changes and on open');
+  assert.ok(/ProgressionMath\.goalState\(snap\.rebirths or 0, snap\.money or 0, ProgressionMath\.zoneCaught\(items\), potential\)/.test(c) && /request\("sync"\)/.test(c), 'client uses the shared rule and syncs on item changes and on open');
+  assert.ok(/distance = item\.distance, exclusive = item\.exclusive == true/.test(read('src/server/EconomyLogic.luau')), 'the snapshot items carry what the zone goal reads');
   assert.ok(/if key ~= lastItems then/.test(c), 'a gained or sold creature triggers a progression sync (index refresh)');
 });
 test('catch -> Index: a banked creature is discovered server-side and the client resyncs when the item list changes', () => {
@@ -2029,9 +2134,27 @@ test('guide animation rates are Config values', () => {
 
 console.log('Review fixes 4 (Dee): Index text, prestige contract, retained-income pacing, guide cadence');
 const slotsOf = (lvl) => M.slotCount(lvl);
-test('retained high-income profiles: the pacing floor keeps every rebirth >= 14 minutes; without it they would be seconds', () => {
+// Use the same Zone 12 target as runPacing. Estimate training alone with unlimited cash,
+// immediate tier purchases, 0.99 s Super Perfect holds and no travel between stations.
+function retrainSeconds(rebirths) {
+  const T = M.C.training, d = M.rebirthZone().lower * 1.08 + 5;
+  const p = M.newProfile(); p.progression.rebirths = rebirths; p.money = 1e300;
+  const buy = () => { while (M.buyTier(p, 'Treadmill').ok || M.buyTier(p, 'SpitPlatform').ok); };
+  let t = 0; buy();
+  while (M.distance(p.power, M.C.tiers.SuperPerfect.multiplier) < d) {
+    const hit = M.trainHit(p, 0.99, 0);
+    assert.ok(hit.tier === 'SuperPerfect' && hit.added > 0, 'a Super Perfect hit must advance toward Zone 12');
+    t += 0.99 + T.HitCooldownSeconds; buy();
+  }
+  while (M.spareSeconds(d, p.speedLevel) < M.C.risk.close) {
+    assert.ok(M.trainTick(p) > 0, 'the treadmill must advance toward the Zone 12 speed target');
+    t += T.TrainTickSeconds; buy();
+  }
+  return t;
+}
+test('retained income: the cash floor and Zone 12 retraining both constrain the simulated profiles', () => {
   const cases = [
-    ['normal: 8 Rare-tier pads kept', Array(8).fill(M.C.income.Epic), 1, 0, 0],
+    ['normal: 8 Epic pads', Array(8).fill(M.C.income.Epic), 1, 0, 0],
     ['expanded base: 64 pads of mutated Godly/Mythic', [...Array(32).fill(M.C.income.Mythic * 2), ...Array(32).fill(M.C.income.Godly * 15)], 7, 10, 3],
     ['8 Celestial Transcendents, Income 10', Array(8).fill(M.C.income.Transcendent * 50), 1, 10, 4],
     ['post-prestige: 64 Celestial Transcendents, Income 60', Array(64).fill(M.C.income.Transcendent * 50), 7, 60, 8],
@@ -2041,14 +2164,17 @@ test('retained high-income profiles: the pacing floor keeps every rebirth >= 14 
     const perm = M.permanentMultiplier(rebirths, name.startsWith('post') ? 1 : 0), um = M.incomeMultiplier(incomeLvl);
     const slots = slotsOf(baseLevel), pot = M.potentialRate(incomes, slots, um, perm);
     const actual = incomes.slice(0, slots).reduce((a, b) => a + b, 0) * um * perm; // everything placed
-    const withFloor = M.goalState(rebirths, 0, ['Transcendent'], pot).money;
+    const withFloor = M.goalState(rebirths, 0, true, pot).money;
     const curveOnly = M.rebirthMoney(rebirths);
-    const secs = withFloor / actual, secsNoFloor = curveOnly / actual;
-    table.push({ name, withFloorMin: +(secs / 60).toFixed(1), noFloorSeconds: +secsNoFloor.toFixed(2) });
-    assert.ok(secs >= 14 * 60 - 1e-6, `${name}: ${secs}s`);
+    const cashSecs = withFloor / actual, secsNoFloor = curveOnly / actual, retrain = retrainSeconds(rebirths);
+    const secs = Math.max(cashSecs, retrain);
+    table.push({ name, cashMin: +(cashSecs / 60).toFixed(1), retrainMin: +(retrain / 60).toFixed(1), rebirthMin: +(secs / 60).toFixed(1), noFloorSeconds: +secsNoFloor.toFixed(2) });
+    assert.strictEqual(withFloor, Math.max(curveOnly, Math.floor(pot * 120)), name);
+    assert.ok(secs >= 4 * 60, `${name}: ${secs}s`);
   }
-  assert.ok(table[2].noFloorSeconds < 60 && table[3].noFloorSeconds < 60, 'without the floor the endgame profiles rebirth in under a minute');
-  assert.ok(table[0].withFloorMin >= 14 && table[0].withFloorMin <= 25, 'ordinary play is not slowed much by the floor');
+  assert.ok(table[2].noFloorSeconds < 60 && table[3].noFloorSeconds < 60, 'without the floor the endgame profiles would meet the cash goal in under a minute');
+  assert.ok(table[0].rebirthMin <= 25, 'ordinary play is not slowed much by the floor');
+  assert.ok(table[0].retrainMin > table[3].retrainMin && table[3].retrainMin >= 4, 'rebirths shorten the simulated retrain but it stays minutes');
   global.__pacingTable = table;
 });
 test('the pacing floor cannot be lowered by unplacing creatures, and the client evaluates the same number', () => {
@@ -2060,7 +2186,10 @@ test('the pacing floor cannot be lowered by unplacing creatures, and the client 
   assert.strictEqual(M.goals(p).money, Math.max(M.rebirthMoney(0), Math.floor(pot * PR.RebirthPaceSeconds)));
   const c = read('src/client/ProgressionClient.luau'), lg = read('src/server/ProgressionLogic.luau');
   assert.ok(/ProgressionMath\.potentialRate\(incomes, snap\.slots or 8, EconomyMath\.incomeMultiplier\(snap\.incomeLevel or 0\), snap\.income or 1\)/.test(c) && /ProgressionMath\.potentialRate\(incomes, EconomyMath\.slotCount/.test(lg));
-  assert.ok(PR.RebirthPaceSeconds >= 600, 'configured, at least ten minutes');
+  assert.strictEqual(PR.RebirthPaceSeconds, 120, 'configured: two minutes (agent_reco, PR #15)');
+  const label = c.slice(c.indexOf('local function moneyLine'), c.indexOf('local function buildRebirth'));
+  assert.ok(label.includes('Config.Progression.RebirthPaceSeconds / 60') && !/\d+ min of your best/.test(label),
+    'the rebirth panel must show the configured minutes of potential income');
 });
 test('prestige preview: shards are listed as lost and not as kept, and the gain says what the balance becomes', () => {
   const lg = read('src/server/ProgressionLogic.luau');
@@ -2704,7 +2833,7 @@ test('shop placement keeps the counter, prompt and Kind where they were; models 
   assert.ok(/GetPropertyChangedSignal\("CanCollide"\)[\s\S]*?item\.CanCollide = false/.test(wb) && /w\.Parent = m\s+lockWorker\(w\)/.test(wb));
   // The server logic and client panel are untouched by this job: they still find the shop through Counter + Kind.
   assert.ok(/Config\.Economy\.ShopRange/.test(read('src/server/EconomyService.luau')));
-  assert.ok(/PowerShop/.test(read('src/client/TutorialClient.luau')));
+  assert.ok(/shops:FindFirstChild\(kind \.\. "Shop"\)/.test(read('src/server/TrainingService.luau')), 'the lobby shop counters sell training tiers');
 });
 
 test('worker idle: the pose never leaves the box behind the counter, paces across it, and stops with reduced motion', () => {
@@ -2836,6 +2965,173 @@ test('station chests: the client opens lids on the shown prompt and gates effect
   assert.ok(/spec\.Light\.Range \* k/.test(c) && /spec\.Speed\[1\] \* k/.test(c), 'effects scaled with the chest');
   assert.ok(!/Remotes|FireServer|InvokeServer|SetAttribute/.test(c), 'local only');
   assert.ok(/task\.spawn\(StationChests\.start\)/.test(read('src/client/Bootstrap.client.luau')));
+});
+
+console.log('Progression (ASK-47): treadmill, spit platform, 3-lane economy, WalkSpeed soft cap, Zone 12 rebirth');
+test('tier rows: 20 per track, cost x3.2 from $1,000, gains x1.13, rising requirements from the starting stat, four looks of five grades', () => {
+  for (const [track, rows, base, start] of [['Treadmill', M.C.treadmill, 1, 0], ['SpitPlatform', M.C.platform, 2, 10]]) {
+    assert.strictEqual(rows.length, 20, track);
+    rows.forEach((r, i) => {
+      const n = i + 1;
+      assert.strictEqual(r.tier, n);
+      assert.strictEqual(r.cost, n === 1 ? 0 : Math.floor(1000 * 3.2 ** (n - 2)), `${track} cost ${n}`);
+      near(r.gain, base * 1.13 ** (n - 1), 0.051, `${track} gain ${n}`);
+      assert.strictEqual(r.look, Math.ceil(n / 5)); assert.strictEqual(r.grade, (n - 1) % 5 + 1);
+      if (n > 1) {
+        assert.ok(r.cost > rows[i - 1].cost && r.gain > rows[i - 1].gain && r.need > rows[i - 1].need, `${track} rises at ${n}`);
+        assert.ok(r.need > start, `${track} tier ${n} needs training beyond the starting stat`);
+      }
+    });
+    assert.ok(rows[19].need < M.trackCap(track), 'the last tier is reachable below the cap');
+  }
+  M.C.platform.forEach((r, i) => assert.ok(i === 0 ? r.window === 0 : r.window > M.C.platform[i - 1].window && M.C.tiers.SuperPerfect.meter - r.window > M.C.tiers.Perfect.meter, 'window ' + (i + 1)));
+});
+test('WalkSpeed soft cap: exact from 20 to the knee, smooth above it, never above 120; 1,200 studs take about 10 s at the cap', () => {
+  assert.deepStrictEqual(M.C.walk, { min: 20, knee: 60, max: 120 });
+  assert.strictEqual(M.walkSpeed(0), 20); assert.strictEqual(M.walkSpeed(-5), 20); assert.strictEqual(M.walkSpeed(NaN), 20); assert.strictEqual(M.walkSpeed(Infinity), 20);
+  for (const v of [20, 33, 59.9, 60]) near(M.walkSpeed(v), v, 1e-12, 'exact ' + v);
+  let prev = 0; for (let v = 1; v < 20000; v *= 1.07) { const w = M.walkSpeed(v); assert.ok(w >= prev && w <= 120, 'monotonic, never above the cap at ' + v); prev = w; }
+  near((M.walkSpeed(60.001) - M.walkSpeed(60)) / 0.001, 1, 1e-3, 'slope 1 at the knee');
+  assert.ok(M.walkSpeed(4820) > 119.9, 'the top speed level sits at the cap');
+  near(M.C.alleyLength / M.C.walk.max, 10, 1e-9);
+});
+test('capped chase stays fair: the runner and the wall share k, so every outcome is the logical one and the anti-cheat budget follows the capped WalkSpeed', () => {
+  for (const level of [0, 3, 13, 31, 67, 138, 263, 442, 710, 1245, 1781, 2400]) {
+    for (const d of [20, 60, 100, 250, 400, 500, 750, 2000, 4000, 7500, 12500, 20000, 35000, 50000, 60000, 100000]) {
+      const c = M.compressRun(d, level);
+      assert.ok(c.runnerSpeed >= M.C.walk.min - 1e-9 && c.runnerSpeed <= M.C.walk.max, `WalkSpeed ${c.runnerSpeed} at L${level} d${d}`);
+      near(c.wallSpeed / c.runnerSpeed, M.wallSpeed(d) / M.runnerSpeed(level), 1e-9, 'same wall-to-runner ratio');
+      const logical = M.decide(d / M.runnerSpeed(level), M.wallStart(d) / M.wallSpeed(d), M.C.chase.TieEpsilon);
+      assert.strictEqual(M.decide(c.landing / c.runnerSpeed, c.wallTime, M.C.chase.TieEpsilon), logical, `outcome at L${level} d${d}`);
+      assert.strictEqual(Math.sign(c.spare), Math.sign(M.spareSeconds(d, level)), 'spare keeps its sign');
+      near(c.spare, M.physicalSpare(d, c.landing, level), 1e-9);
+      assert.ok(M.bankCap(c.runnerSpeed) <= M.C.chase.ProgressSlack + M.C.walk.max * M.C.chase.MaxStallSeconds, 'budget bounded by the cap');
+    }
+  }
+  // A client running 25% over the capped WalkSpeed gains at most the one-stall bank (bankCap / v, about 1 s): the
+  // budget refills at the capped speed, so the cap cannot be outrun for longer than that.
+  const c = M.compressRun(400, 2400), honestT = c.landing / c.runnerSpeed;
+  const run = { ...M.newEscape(400, 0, 12 - c.landing), v: c.runnerSpeed, wallSpeed: c.wallSpeed, wallStart: c.wallStart, wallTime: c.wallTime, prevS: c.landing };
+  run.walker.bucket = M.bankCap(c.runnerSpeed);
+  let z = 12 - c.landing, out = null;
+  for (let t = 1 / 60; t < 30 && !(out && out.done); t += 1 / 60) { z = run.walker.z + c.runnerSpeed * 1.25 / 60; out = M.stepEscapeMirror(run, 0, 3, z, t); }
+  assert.ok(out.done === 'finish' && out.t >= honestT - M.bankCap(c.runnerSpeed) / c.runnerSpeed - 0.05, `a faster client gains at most the stall bank (${out.t} vs ${honestT})`);
+  const sv = read('src/server/ChaseService.luau'), cm = read('src/shared/ChaseMath.luau');
+  assert.ok(/rec\.runnerSpeed = plan\.runnerSpeed/.test(sv) && /acceptStep\(w, pos\.X, pos\.Y, pos\.Z, t, rec\.runnerSpeed\)/.test(sv) && /unfreeze\(rec, rec\.runnerSpeed\)/.test(sv), 'WalkSpeed and budget both use the capped speed');
+  assert.ok(/wallSpeed = ChaseMath\.wallSpeed\(logical\) \* scale \* k/.test(cm) && /runnerSpeed = LaunchMath\.walkSpeed\(LaunchMath\.runnerSpeed\(level\) \* scale\)/.test(cm));
+  assert.ok(/LaunchMath\.physicalSpare\(logical, landing/.test(read('src/server/ShotService.luau')) && /WorldData\.localDistance\)/.test(read('src/client/ChargeMeter.luau')), 'risk labels use the physical seconds');
+});
+test('training: a tick and a hit add the tier gain times the charge and rebirth multipliers, stop at the caps, and refuse bad holds', () => {
+  const p = M.newProfile();
+  near(M.trainTick(p), 1, 1e-12); near(p.speedLevel, 1, 1e-12);
+  const weak = M.trainHit(p, 0.2, 0); // meter 0.2: Weak
+  assert.ok(weak.ok && weak.tier === 'Weak'); near(weak.added, 2 * 0.7, 1e-9);
+  const sp = M.trainHit(p, 0.99, 0); // meter 0.99: Super Perfect
+  assert.ok(sp.tier === 'SuperPerfect'); near(sp.added, 2 * 1.35 * M.C.training.SuperPerfectBonus, 1e-9);
+  assert.strictEqual(M.trainHit(p, 0.05, 0).reason, 'too_short'); assert.strictEqual(M.trainHit(p, 11, 0).reason, 'timeout'); assert.strictEqual(M.trainHit(p, NaN, 0).reason, 'too_short');
+  assert.strictEqual(M.hitTier(0.94, 1), 'Perfect'); assert.strictEqual(M.hitTier(0.94, 20), 'SuperPerfect', 'the top tier widens the Super Perfect band');
+  assert.strictEqual(M.hitTier(0.94, 20), 'SuperPerfect'); assert.strictEqual(M.tierForMeter(0.94), 'Perfect', 'shots keep the normal band');
+  p.progression.rebirths = 2; near(M.tickGain(1, 2), 1.5, 1e-12); near(M.hitGain(1, 'Great', 2), 3, 1e-12);
+  p.speedLevel = 2399.5; M.trainTick(p); assert.strictEqual(p.speedLevel, 2400); assert.strictEqual(M.trainTick(p), 0);
+  p.power = 4409; M.trainHit(p, 0.99, 0); assert.strictEqual(p.power, 4410);
+  // A single gain is far smaller than any zone gap: the largest hit is about 50 power.
+  assert.ok(M.hitGain(20, 'SuperPerfect', 30) < 4410, 'bounded');
+  near(M.hitGain(20, 'SuperPerfect', 0), 20.4 * 1.35 * 1.5, 1e-9);
+});
+test('save v8: a v7 profile keeps power and speed and starts on the highest tiers it qualifies for; junk tiers are cleaned', () => {
+  const v7 = { version: 7, money: 5, power: 300, speedLevel: 150, inventory: [], upgrades: { Power: 40, Speed: 30 } };
+  const p = M.migrateProfile(JSON.parse(JSON.stringify(v7)));
+  assert.ok(p.version === 8 && p.power === 300 && p.speedLevel === 150 && p.money === 5);
+  assert.strictEqual(p.spitPlatformTier, M.qualifiedTier('SpitPlatform', 300)); assert.strictEqual(p.treadmillTier, M.qualifiedTier('Treadmill', 150));
+  assert.ok(p.spitPlatformTier === 8 && p.treadmillTier === 8, `tiers ${p.spitPlatformTier}/${p.treadmillTier}`);
+  assert.deepStrictEqual(p.upgrades, { Power: 40, Speed: 30 }, 'old shop levels stay readable');
+  for (const [bad, want] of [[0, 1], [-3, 1], [99, 20], [2.7, 2], ['x', 1], [NaN, 1]]) {
+    const q = M.migrateProfile({ version: 8, treadmillTier: bad, spitPlatformTier: bad });
+    assert.ok(q.treadmillTier === want && q.spitPlatformTier === want, `${bad} -> ${want}`);
+  }
+  assert.strictEqual(M.newProfile().treadmillTier, 1);
+  const ds = read('src/server/DataService.luau');
+  assert.ok(/migrations\[7\] = function\(raw\)/.test(ds) && /TrainingMath\.qualifiedTier\("Treadmill", speed\)/.test(ds) && /TrainingMath\.cleanTier\("SpitPlatform", raw\.spitPlatformTier\)/.test(ds));
+  assert.ok(/treadmillTier: number/.test(read('src/shared/Types.luau')));
+});
+test('above-cap v7 stats survive migration and training on both tracks', () => {
+  const p = M.migrateProfile({ version: 7, power: 4414, speedLevel: 2404, upgrades: { Power: 200, Speed: 150 } });
+  assert.deepStrictEqual([p.version, p.spitPlatformTier, p.treadmillTier], [8, 20, 20]);
+  const hit = M.trainHit(p, 0.99, 0), tick = M.trainTick(p);
+  assert.deepStrictEqual([hit.added, tick, p.power, p.speedLevel], [0, 0, 4414, 2404]);
+});
+test('the capture tip and charge risk direct players to train on the treadmill', () => {
+  for (const file of ['ChaseHud', 'ChargeMeter']) {
+    const source = read('src/client/' + file + '.luau');
+    assert.ok(/train on (?:the |your )?treadmill/i.test(source) && !/speed upgrade/i.test(source), file);
+  }
+});
+test('training is server-authoritative: position polled on the server, hits timed on its clock, purchases by track name, rate limited, cleaned up', () => {
+  const sv = read('src/server/TrainingService.luau');
+  assert.ok(/Remotes\.get\("TrainingRequest"\)\.OnServerEvent:Connect\(function\(player, action: any, a: any\)/.test(sv) && /limiter:allow\(player, os\.clock\(\)\)/.test(sv));
+  assert.ok(/inside\(root\.Position, hb\)/.test(sv) && /local slot = slotOf\[player\]/.test(sv), 'the server checks its own position against the player\'s own station');
+  assert.ok(/s\.chargeAt = clock/.test(sv) && /TrainingLogic\.hit\(profile, clock - began/.test(sv), 'the hold is timed by the server');
+  assert.ok(/standingOn\(player\) ~= "SpitPlatform"/.test(sv) && (sv.match(/standingOn\(player\) ~= "SpitPlatform"/g) || []).length === 2, 'standing checked at both ends');
+  assert.ok(/clock < s\.readyAt/.test(sv) && /HitCooldownSeconds/.test(sv), 'cooldown');
+  assert.ok(/TrainingMath\.isTrack\(a\)/.test(sv) && /T\.TrainRange/.test(sv) && /TrainingLogic\.buyTier\(profile, a\)/.test(sv), 'buy by track, near a station or shop');
+  assert.ok(/hooks\.busy\(player\)/.test(sv), 'no training during a chase');
+  assert.ok(/Players\.PlayerRemoving:Connect\(detach\)/.test(sv) && /limiter:forget\(player\)/.test(sv) && /CharacterRemoving/.test(sv) && /s\.chargeAt = nil/.test(sv), 'leave and respawn cleanup');
+  assert.ok(!/DataStoreService|GetDataStore|HttpService|loadstring|require\(\d|getfenv|setfenv|MarketplaceService/.test(sv + read('src/server/TrainingLogic.luau') + read('src/shared/TrainingMath.luau') + read('src/client/TrainingFx.luau')), 'nothing unsafe and no second save');
+  const remotes = read('src/shared/Remotes.luau');
+  for (const r of ['TrainingRequest', 'TrainingReply', 'TrainingSync', 'TrainingGain']) assert.ok(remotes.includes(`"${r}"`), r);
+  const boot = read('src/server/Bootstrap.server.luau');
+  assert.ok(/TrainingService\.start\(/.test(boot) && /TrainingService\.attach\(player, slot\)/.test(boot) && /TrainingService\.refresh\(player\)/.test(boot));
+  const shop = read('src/client/ShopClient.luau'), b = read('src/client/Bootstrap.client.luau');
+  assert.ok(/trainingRequest:FireServer\("hitBegin"\)/.test(b) && /trainingRequest:FireServer\("hitRelease"\)/.test(b) && !/trainingRequest:FireServer\("hitRelease", /.test(b), 'the release carries no claim');
+  assert.ok(!/FireServer\([^)]*(money|cost|price|amount|tier|gain|power|speed)/i.test(shop + b), 'no numbers from the client');
+});
+test('the pack stays out: only cleaned geometry in assets/training, no pack names, the four camp chests untouched', () => {
+  for (const f of ['138368737963225.rbxmx', '88287668295893.rbxmx']) {
+    const x = read('assets/training/' + f).replace(/<!--[\s\S]*?-->/g, ''); // the provenance comment lists what was dropped
+    const classes = new Set([...x.matchAll(/<Item class="(\w+)"/g)].map((m) => m[1]));
+    for (const c of classes) assert.ok(['Model', 'Folder', 'Part', 'MeshPart'].includes(c), f + ' has ' + c);
+    assert.ok(!/<ProtectedString name="Source"|Script|Remote|BillboardGui|ScreenGui|ParticleEmitter|Beam/.test(x), f + ' holds no scripts, remotes, GUI or emitters');
+  }
+  const t = read('assets/training/138368737963225.rbxmx');
+  for (const n of ['Treadmill1', 'Treadmill2', 'Treadmill3', 'Treadmill4', 'Conveyor', 'Screen']) assert.ok(t.includes(`>${n}<`), n);
+  assert.ok(read('assets/training/88287668295893.rbxmx').includes('>SpitPlatform<'));
+  assert.ok(/"Training": \{ "\$path": "assets\/training" \}/.test(read('default.project.json')) && /folder\('Training',model_items\('training'\)\)/.test(read('tools/build_place.py')));
+  const all = ['src/server', 'src/client', 'src/shared'].flatMap((d) => fs.readdirSync(path.join(root, d)).map((f) => read(d + '/' + f))).join('\n');
+  assert.ok(!/PlayerData4|"TreadmillUI"|"TreadmillAction"|"SpeedAdded"|"GetData"/.test(all), 'none of the pack\'s store, GUI or remote names');
+  assert.ok(/gui\.Name = "SpitTraining"/.test(read('src/client/TrainingFx.luau')));
+  assert.strictEqual(require('crypto').createHash('sha256').update(read('assets/station-chests/104611776904932.rbxmx')).digest('hex').slice(0, 12), STATION_CHESTS_SHA, 'the camp chest file is unchanged');
+});
+test('stations: one treadmill and one platform per base behind the back fence, inert visuals, a non-colliding hitbox, looks swapped by tier', () => {
+  const wb = read('src/server/WorldBuilder.luau');
+  const tr = wb.slice(wb.indexOf('local TRAIN = Config.Training'), wb.indexOf('function WorldBuilder.buildBase'));
+  assert.ok(/buildTraining\(model, slot, at, width, back\)/.test(wb) && /rail\("Back", 0, back, width \+ 2, 0\.6\)\s*buildTraining/.test(wb), 'built after the back fence');
+  assert.ok(/scenery\(cpart\(station, "Hitbox"/.test(tr) && /hitbox\.Transparency = 1/.test(tr), 'hitbox is invisible and inert');
+  assert.ok(/item\.Anchored, item\.CanCollide, item\.CanTouch, item\.CanQuery = true, false, false, false/.test(tr) && /belt\.CanCollide = true/.test(tr), 'visual inert, only the belt is walkable');
+  assert.ok(/TRAIN_CLASSES\[item\.ClassName\]/.test(tr) && /"Treadmill" \.\. look/.test(tr), 'allowlist and look by tier');
+  assert.ok(/prompt\(hitbox, "Upgrade"/.test(tr) && /Kind = "Train"/.test(tr));
+  // The slab starts at the last row's floor edge, so the stations never overlap pads, chests (front) or the spawn (front).
+  const T = M.C.training, rows = 8, sp = M.C.world.PadSpacing, z1 = ((rows - 1) / 2) * sp + 6, back = z1 + 1;
+  assert.ok(back + num('BackGap') > z1 + 1 && num('BackGap') + num('PlatformLength') < num('SlabDepth'), 'stations fit on the slab behind the fence');
+  assert.ok(Math.abs(num('TreadmillX')) + num('TreadmillLength') / 2 < (8 * sp + 10) / 2 && Math.abs(num('PlatformX')) + 4 < (8 * sp + 10) / 2, 'inside the base width');
+  assert.ok(!/StationChests|dressStation\(/.test(tr), 'the chest code is not touched by the training code');
+});
+test('training effects: belt, glow and emitters per look and grade, nearby only, calm under reduced motion; run animation from the server attribute', () => {
+  const c = read('src/client/TrainingFx.luau');
+  assert.ok(/if ClientState\.reducedMotion then\s*return/.test(c), 'the belt stops under reduced motion');
+  assert.ok(/near\(st\.model\) and not ClientState\.reducedMotion/.test(c) && /\(entry\.rates\[g\] or 0\) \* st\.grade \/ 5/.test(c), 'emitters by graphics and grade, off with reduced motion');
+  assert.ok(/if ClientState\.reducedMotion then\s*-- Calm/.test(c), 'popups do not bounce under reduced motion');
+  assert.ok(/GetAttribute\("Training"\) == "Treadmill"/.test(c) && /T\.RunAnimation/.test(c) && /Enum\.AnimationPriority\.Action/.test(c));
+  assert.ok(/task\.spawn\(TrainingFx\.start\)/.test(read('src/client/Bootstrap.client.luau')));
+  const clear = c.slice(c.indexOf('local function clearFx'), c.indexOf('local function dress'));
+  assert.ok(/st\.belt:Destroy\(\)/.test(clear) && /d\.Name == "TrainingBelt"/.test(clear), 'a redress destroys the old belt texture (review finding)');
+  assert.ok(/one belt texture after grade round/.test(read('tests/studio/TrainingFx.spec.luau')), 'client regression spec');
+  assert.strictEqual(num('RunAnimation'), 913376220);
+  for (const look of [2, 3, 4]) assert.ok(new RegExp(`Name = "${['', '', 'Frost', 'Aura', 'Blaze'][look]}"`).test(read('src/shared/Config.luau')), 'look ' + look);
+});
+test('pacing table (ASK-47 Run 1)', () => {
+  const r = runPacing(0);
+  console.log('       ' + r.rows.map((x) => `Z${x.zone} ${x.minutes}m`).join(' · ') + ` · rebirth ${(r.rebirthAt / 60).toFixed(1)}m`);
+  assert.ok(r.rows.length === 11);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -43,6 +43,7 @@ local RebirthEffects = require(script.Parent:WaitForChild("RebirthEffects"))
 local SocialClient = require(script.Parent:WaitForChild("SocialClient"))
 local EventsClient = require(script.Parent:WaitForChild("EventsClient"))
 local StoreClient = require(script.Parent:WaitForChild("StoreClient"))
+local TrainingFx = require(script.Parent:WaitForChild("TrainingFx"))
 local LaunchMath = require(Shared:WaitForChild("LaunchMath"))
 local RunService = game:GetService("RunService")
 
@@ -79,6 +80,7 @@ task.spawn(GlitchMotion.start)
 task.spawn(ZoneSkybox.start)
 task.spawn(ShopWorkerIdle.start)
 task.spawn(StationChests.start)
+task.spawn(TrainingFx.start)
 TunnelBreachFx.start()
 
 local function setReduced(on: boolean)
@@ -110,20 +112,43 @@ if player.Character then
 	task.spawn(onCharacter, player.Character)
 end
 
+-- On your own spit platform (the server sets the "Training" attribute) a hold is a platform hit, not a shot. The
+-- server times it; these requests only say "started", "released" and "cancelled".
+local trainingRequest = Remotes.get("TrainingRequest")
+local hitting = false
+local function onPlatform(): boolean
+	return player:GetAttribute("Training") == "SpitPlatform"
+end
+
 InputController.start({
 	begin = function()
-		chargeBegin:FireServer()
+		hitting = onPlatform()
+		if hitting then
+			trainingRequest:FireServer("hitBegin")
+		else
+			chargeBegin:FireServer()
+		end
 		SpitAnimator.beginCharge()
 		ChargeMeter.show(true)
 		ChargeMeter.showBest(nil)
 	end,
 	release = function(elapsed)
-		chargeRelease:FireServer(elapsed)
+		if hitting then
+			trainingRequest:FireServer("hitRelease")
+		else
+			chargeRelease:FireServer(elapsed)
+		end
+		hitting = false
 		SpitAnimator.release()
 		ChargeMeter.show(false)
 	end,
 	cancel = function()
-		chargeCancel:FireServer()
+		if hitting then
+			trainingRequest:FireServer("hitCancel")
+		else
+			chargeCancel:FireServer()
+		end
+		hitting = false
 		SpitAnimator.cancel()
 		ChargeMeter.show(false)
 	end,
@@ -133,7 +158,11 @@ InputController.start({
 })
 
 RunService.RenderStepped:Connect(function()
-	if InputController.isHolding() then
+	if InputController.isHolding() and hitting then
+		local plat = TrainingFx.snapshot.SpitPlatform
+		local m, chargeTier = ChargeMeter.updateTraining(InputController.elapsed(), plat and plat.tier or 1, TrainingFx.rebirths())
+		SpitAnimator.setCharge(m, (Config.Tiers :: any)[chargeTier].Color)
+	elseif InputController.isHolding() then
 		local m = ChargeMeter.update(InputController.elapsed())
 		SpitAnimator.setCharge(m, Config.Tiers[LaunchMath.tierForMeter(math.min(1, m + ClientState.assist))].Color)
 	end
@@ -149,6 +178,15 @@ Remotes.get("ShotRejected").OnClientEvent:Connect(function(reason: string)
 		ShopClient.notice("Storage full! Sell a creature or buy Storage at your base.")
 	end
 	print("[Spit] shot rejected: " .. tostring(reason))
+end)
+Remotes.get("TrainingReply").OnClientEvent:Connect(function(action: string, ok: boolean, reason: string?)
+	if not ok and (action == "hitBegin" or action == "hitRelease") then
+		-- Refused hit (cooldown, stepped off): drop the local charge visuals so the meter never lies.
+		InputController.reset()
+		SpitAnimator.cancel()
+		ChargeMeter.show(false)
+		hitting = false
+	end
 end)
 Remotes.get("ProfileSync").OnClientEvent:Connect(function(best: number, settings: any, power: number, level: number)
 	ClientState.bestDistance = best

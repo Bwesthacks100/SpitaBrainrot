@@ -18,6 +18,17 @@ Config.Balance = {
 	LeadFraction = 0.12,
 }
 
+-- Physical chase WalkSpeed soft cap (ASK-47, LaunchMath.walkSpeed). The logical speed level (0-2400) still sets the
+-- runner speed 20 + 2 * level that the chase is balanced on; the physical WalkSpeed on the compressed hallway is that
+-- speed times the zone compression, then put on this curve: exact between WalkMin and WalkKnee, easing toward WalkMax
+-- above it (1,200 studs at 120 studs/s is a 10 s run), and raised to WalkMin below it. ChaseMath.runPlan scales the
+-- wall by the same factor, so who wins never changes; only the seconds stretch or shrink.
+Config.WalkCap = {
+	WalkMin = 20, -- the level-0 runner on the 1:1 zones
+	WalkKnee = 60,
+	WalkMax = 120,
+}
+
 -- Charge multiplier per tier; Meter is the minimum meter value (0..1) for the tier.
 Config.Tiers = {
 	Order = { "Weak", "Good", "Great", "Perfect", "SuperPerfect" },
@@ -419,6 +430,8 @@ Config.Economy = {
 }
 
 -- Upgrade kinds: cost(level) = floor(Base * Growth ^ level); Step is the effect per level.
+-- Power and Speed are retired shop upgrades (ASK-47: the spit platform and the treadmill raise those stats). Their rows
+-- stay so saved levels still read (EconomyMath.powerFor / speedFor); EconomyMath.kinds() no longer sells them.
 -- Power: +Step spit power plus PowerCurve * level^2 (so max level reaches Transcendent distances).
 -- Speed: +Step speed level plus SpeedCurve * level^2 (runner 20 + 2 * speed level studs/s). Luck/Mutation: +Step chance. Offline: +Step of
 -- the offline rate. Storage: +Step inventory slots. Base: base level (cost indexed by level - 1).
@@ -437,14 +450,17 @@ Config.Upgrades = {
 }
 
 -- Progression (08). Rebirth n (0-based count already done) needs RebirthMoneyBase * RebirthMoneyGrowth^n
--- cash AND a creature of rarity RebirthRarityGoals[n+1] (the last entry repeats). tests/node/run.js
--- simulates retained income against these numbers; change them together with that simulation.
+-- cash (never less than RebirthPaceSeconds of your best creatures' income) AND a creature caught in zone
+-- RebirthZone (ASK-47). A rebirth resets cash, power, speed, both training tiers and every creature except the
+-- exclusives (ProgressionLogic). tests/node/run.js simulates a run against these numbers; change them together.
 Config.Progression = {
 	RebirthMoneyBase = 500000,
 	RebirthMoneyGrowth = 6,
 	RebirthMaxCount = 30,
-	RebirthPaceSeconds = 900, -- the cash goal is never less than this many seconds of the income your best creatures could earn (pacing floor for retained high income)
+	RebirthPaceSeconds = 120, -- minimum cash goal in seconds of potential income
 	IncomePerRebirth = 0.25, -- permanent income multiplier: 1 + this * rebirths
+	TrainingPerRebirth = 0.25, -- permanent treadmill and spit platform gain multiplier: 1 + this * rebirths
+	RebirthZone = 12, -- a rebirth needs a creature caught in this zone (Infinity Realm) plus the cash goal
 	LuckLevelsPerRebirth = 1, -- permanent Luck levels (same scale as the Luck upgrade)
 	ShardsBase = 2, -- rebirth currency granted: ShardsBase + ShardsPerRebirth * rebirths done
 	ShardsPerRebirth = 1,
@@ -460,7 +476,128 @@ Config.Progression = {
 	PlazaRange = 60, -- studs from a plaza station to use the mutation machine or fusion
 	RequestRateCount = 10,
 	RequestRateWindow = 3,
-	RebirthRarityGoals = { "Epic", "Legendary", "Mythic", "Godly", "Secret", "Divine", "Cosmic", "Eternal", "Transcendent" },
+}
+
+-- Training (ASK-47, the "3-lane economy"): Cash buys tiers, pads and upgrades; the treadmill raises the speed level;
+-- the spit platform raises spit power. The two stats only grow by training (the old Power and Speed shop upgrades
+-- are retired; their saved levels stay readable). Every base has one treadmill and one spit platform behind its back
+-- fence (WorldBuilder.buildTraining); only the owner trains on them. The server polls positions (TrainingService):
+-- standing on your treadmill adds SpeedGainPerTick every TrainTickSeconds; a charge released on your platform adds
+-- PowerGainPerHit times the charge tier's multiplier (a Super Perfect also times SuperPerfectBonus, and the tier's
+-- SuperWindow widens the Super Perfect band for platform hits only). Gains are times 1 + TrainingPerRebirth * rebirths.
+-- A tier is bought with cash and needs the stat to have reached its Min*Requirement first (from the starting stat up
+-- to 70% of the cap on a 2.5-power curve, so trained stats gate the next tier). Costs grow x3.2 from
+-- $1,000 and gains x1.13 per tier (tests/node/run.js checks the rows and simulates the pacing). Look (1-4) picks the
+-- model and Grade (1-5) its effects: the Treadmill System 138368737963225 by SleeplessDev has four treadmill looks;
+-- the spit platform 88287668295893 (agent_reco's own) has one, tinted per look. Both are geometry only, cleaned by
+-- tools/rbxm_to_rbxmx.py into assets/training; the pack's scripts, remotes, GUI and DataStore are not used.
+Config.Training = {
+	TrainTickSeconds = 1, -- the pack's treadmill cooldown
+	TrainPollSeconds = 0.2, -- how often the server checks who stands on a station
+	HitCooldownSeconds = 0.5, -- after a platform hit
+	HitMaxHoldSeconds = 10, -- a longer hold is dropped
+	SuperPerfectBonus = 1.5,
+	MaxSpeedLevel = 2400,
+	MaxPower = 4410,
+	TrainRange = 30, -- studs from your own station (or the matching lobby shop) to buy its next tier
+	TrainRateCount = 12,
+	TrainRateWindow = 2,
+	PopupSeconds = 1, -- the "+N" popup
+	RunAnimation = 913376220, -- the pack's treadmill run (played by the client)
+	AnimationSpeed = 1.5,
+	FxDistance = 80, -- stations farther than this from the camera show no belt motion or particles
+	-- Placement behind the back fence, in the base's own frame (x across, z away from the plaza).
+	BackGap = 4, -- studs from the back fence to the stations' near edge
+	SlabDepth = 24, -- the floor slab behind the base (from the last pad row's floor edge) the stations stand on
+	PlatformYaw = 0, -- degrees: turns the platform so its target board is at the far end
+	PlatformDeck = 0.6, -- studs above the slab of the platform lane's walkable top (an invisible collider)
+	TreadmillX = -14,
+	PlatformX = 14,
+	TreadmillLength = 12.8, -- the source treadmill's length (its frame and belt run along X)
+	PlatformLength = 16, -- the platform mesh (6 studs long in the source) is scaled to this length
+	HitboxHeight = 7, -- studs above the deck a standing player still counts as on the station
+	BeltTexture = "rbxassetid://4733841640", -- the source's belt beam
+	BeltSpeed = 2, -- texture scroll; look 4 runs at twice this
+	-- Look colours (tints for the platform's glow trim and the treadmill's screen) and the source emitters per look
+	-- (look 1 has none), at graphics 1/2/3. Grade scales the rate (Grade / 5) and the glow.
+	Looks = {
+		{ Name = "Basic", Glow = Color3.fromRGB(85, 132, 219), Emitters = {} },
+		{
+			Name = "Frost",
+			Glow = Color3.fromRGB(146, 240, 255),
+			Emitters = {
+				{ Texture = "rbxassetid://16664715772", Rates = { 0, 10, 20 }, Life = { 1, 1 }, Speed = { 0, 0 }, Size = 0.9, Color = Color3.fromRGB(146, 240, 255), LightEmission = 0.3 },
+			},
+		},
+		{
+			Name = "Aura",
+			Glow = Color3.fromRGB(255, 255, 255),
+			Emitters = {
+				{ Texture = "rbxassetid://1851669703", Rates = { 0, 2, 4 }, Life = { 1, 1 }, Speed = { 0, 0 }, Size = 2, Color = Color3.fromRGB(255, 255, 255), LightEmission = 1 },
+				{ Texture = "rbxassetid://1075864321", Rates = { 0, 1, 2 }, Life = { 1, 1 }, Speed = { 0, 0 }, Size = 4.5, Color = Color3.fromRGB(255, 255, 255), LightEmission = 1 },
+			},
+		},
+		{
+			Name = "Blaze",
+			Glow = Color3.fromRGB(255, 193, 49),
+			Emitters = {
+				{ Texture = "rbxassetid://1075864321", Rates = { 0, 3, 6 }, Life = { 1, 1 }, Speed = { 0, 0 }, Size = 3, Color = Color3.fromRGB(255, 255, 255), LightEmission = 1 },
+				{ Texture = "rbxassetid://10598374841", Rates = { 0, 4, 8 }, Life = { 1, 2 }, Speed = { 2.5, 2.5 }, Size = 0.75, Color = Color3.fromRGB(255, 193, 49), LightEmission = 1 },
+			},
+		},
+	},
+}
+
+Config.Treadmill = {
+	Source = "138368737963225",
+	Tiers = {
+		{ Tier = 1, CashCost = 0, MinSpeedRequirement = 0, SpeedGainPerTick = 1, Look = 1, Grade = 1 },
+		{ Tier = 2, CashCost = 1000, MinSpeedRequirement = 1, SpeedGainPerTick = 1.1, Look = 1, Grade = 2 },
+		{ Tier = 3, CashCost = 3200, MinSpeedRequirement = 6, SpeedGainPerTick = 1.3, Look = 1, Grade = 3 },
+		{ Tier = 4, CashCost = 10240, MinSpeedRequirement = 17, SpeedGainPerTick = 1.4, Look = 1, Grade = 4 },
+		{ Tier = 5, CashCost = 32768, MinSpeedRequirement = 34, SpeedGainPerTick = 1.6, Look = 1, Grade = 5 },
+		{ Tier = 6, CashCost = 104857, MinSpeedRequirement = 60, SpeedGainPerTick = 1.8, Look = 2, Grade = 1 },
+		{ Tier = 7, CashCost = 335544, MinSpeedRequirement = 94, SpeedGainPerTick = 2.1, Look = 2, Grade = 2 },
+		{ Tier = 8, CashCost = 1073741, MinSpeedRequirement = 138, SpeedGainPerTick = 2.4, Look = 2, Grade = 3 },
+		{ Tier = 9, CashCost = 3435973, MinSpeedRequirement = 193, SpeedGainPerTick = 2.7, Look = 2, Grade = 4 },
+		{ Tier = 10, CashCost = 10995116, MinSpeedRequirement = 259, SpeedGainPerTick = 3, Look = 2, Grade = 5 },
+		{ Tier = 11, CashCost = 35184372, MinSpeedRequirement = 338, SpeedGainPerTick = 3.4, Look = 3, Grade = 1 },
+		{ Tier = 12, CashCost = 112589990, MinSpeedRequirement = 428, SpeedGainPerTick = 3.8, Look = 3, Grade = 2 },
+		{ Tier = 13, CashCost = 360287970, MinSpeedRequirement = 533, SpeedGainPerTick = 4.3, Look = 3, Grade = 3 },
+		{ Tier = 14, CashCost = 1152921504, MinSpeedRequirement = 651, SpeedGainPerTick = 4.9, Look = 3, Grade = 4 },
+		{ Tier = 15, CashCost = 3689348814, MinSpeedRequirement = 783, SpeedGainPerTick = 5.5, Look = 3, Grade = 5 },
+		{ Tier = 16, CashCost = 11805916207, MinSpeedRequirement = 930, SpeedGainPerTick = 6.3, Look = 4, Grade = 1 },
+		{ Tier = 17, CashCost = 37778931862, MinSpeedRequirement = 1093, SpeedGainPerTick = 7.1, Look = 4, Grade = 2 },
+		{ Tier = 18, CashCost = 120892581961, MinSpeedRequirement = 1272, SpeedGainPerTick = 8, Look = 4, Grade = 3 },
+		{ Tier = 19, CashCost = 386856262276, MinSpeedRequirement = 1468, SpeedGainPerTick = 9, Look = 4, Grade = 4 },
+		{ Tier = 20, CashCost = 1237940039285, MinSpeedRequirement = 1680, SpeedGainPerTick = 10.2, Look = 4, Grade = 5 },
+	},
+}
+
+Config.SpitPlatform = {
+	Source = "88287668295893",
+	Tiers = {
+		{ Tier = 1, CashCost = 0, MinPowerRequirement = 0, PowerGainPerHit = 2, SuperWindow = 0, Look = 1, Grade = 1 },
+		{ Tier = 2, CashCost = 1000, MinPowerRequirement = 12, PowerGainPerHit = 2.3, SuperWindow = 0.0015, Look = 1, Grade = 2 },
+		{ Tier = 3, CashCost = 3200, MinPowerRequirement = 21, PowerGainPerHit = 2.6, SuperWindow = 0.003, Look = 1, Grade = 3 },
+		{ Tier = 4, CashCost = 10240, MinPowerRequirement = 41, PowerGainPerHit = 2.9, SuperWindow = 0.0045, Look = 1, Grade = 4 },
+		{ Tier = 5, CashCost = 32768, MinPowerRequirement = 73, PowerGainPerHit = 3.3, SuperWindow = 0.006, Look = 1, Grade = 5 },
+		{ Tier = 6, CashCost = 104857, MinPowerRequirement = 119, PowerGainPerHit = 3.7, SuperWindow = 0.0075, Look = 2, Grade = 1 },
+		{ Tier = 7, CashCost = 335544, MinPowerRequirement = 183, PowerGainPerHit = 4.2, SuperWindow = 0.009, Look = 2, Grade = 2 },
+		{ Tier = 8, CashCost = 1073741, MinPowerRequirement = 264, PowerGainPerHit = 4.7, SuperWindow = 0.0105, Look = 2, Grade = 3 },
+		{ Tier = 9, CashCost = 3435973, MinPowerRequirement = 364, PowerGainPerHit = 5.3, SuperWindow = 0.012, Look = 2, Grade = 4 },
+		{ Tier = 10, CashCost = 10995116, MinPowerRequirement = 486, PowerGainPerHit = 6, SuperWindow = 0.0135, Look = 2, Grade = 5 },
+		{ Tier = 11, CashCost = 35184372, MinPowerRequirement = 629, PowerGainPerHit = 6.8, SuperWindow = 0.015, Look = 3, Grade = 1 },
+		{ Tier = 12, CashCost = 112589990, MinPowerRequirement = 796, PowerGainPerHit = 7.7, SuperWindow = 0.0165, Look = 3, Grade = 2 },
+		{ Tier = 13, CashCost = 360287970, MinPowerRequirement = 986, PowerGainPerHit = 8.7, SuperWindow = 0.018, Look = 3, Grade = 3 },
+		{ Tier = 14, CashCost = 1152921504, MinPowerRequirement = 1203, PowerGainPerHit = 9.8, SuperWindow = 0.0195, Look = 3, Grade = 4 },
+		{ Tier = 15, CashCost = 3689348814, MinPowerRequirement = 1445, PowerGainPerHit = 11.1, SuperWindow = 0.021, Look = 3, Grade = 5 },
+		{ Tier = 16, CashCost = 11805916207, MinPowerRequirement = 1716, PowerGainPerHit = 12.5, SuperWindow = 0.0225, Look = 4, Grade = 1 },
+		{ Tier = 17, CashCost = 37778931862, MinPowerRequirement = 2014, PowerGainPerHit = 14.1, SuperWindow = 0.024, Look = 4, Grade = 2 },
+		{ Tier = 18, CashCost = 120892581961, MinPowerRequirement = 2342, PowerGainPerHit = 16, SuperWindow = 0.0255, Look = 4, Grade = 3 },
+		{ Tier = 19, CashCost = 386856262276, MinPowerRequirement = 2701, PowerGainPerHit = 18, SuperWindow = 0.027, Look = 4, Grade = 4 },
+		{ Tier = 20, CashCost = 1237940039285, MinPowerRequirement = 3090, PowerGainPerHit = 20.4, SuperWindow = 0.0285, Look = 4, Grade = 5 },
+	},
 }
 
 -- Rebirth shop: bought with shards, kept through every rebirth. cost(level) = floor(Cost * Growth^level).
@@ -2028,7 +2165,7 @@ Config.Products = {
 }
 
 Config.Data = {
-	Version = 7,
+	Version = 8, -- 8 (ASK-47): treadmillTier and spitPlatformTier
 	StoreName = "SpitBrainrotProfiles",
 	DevSuffix = "_Dev", -- Studio and unpublished places never touch production keys
 	KeyPrefix = "player_",

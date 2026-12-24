@@ -88,11 +88,11 @@ local function targetPosition(kind: string): Vector3?
 	elseif kind == "Collect" and base then
 		local p = base:FindFirstChild("CollectAll")
 		return if p and p:IsA("BasePart") then p.Position else nil
-	elseif kind == "Shop" then
-		local shops = workspace:FindFirstChild("Shops")
-		local m = shops and shops:FindFirstChild("PowerShop")
-		local c = m and m:FindFirstChild("Counter")
-		return if c and c:IsA("BasePart") then c.Position else nil
+	elseif kind == "Train" and base then
+		local holder = base:FindFirstChild("Training")
+		local st = holder and holder:FindFirstChild("Treadmill")
+		local hb = st and st:FindFirstChild("Hitbox")
+		return if hb and hb:IsA("BasePart") then hb.Position else nil
 	end
 	return nil
 end
@@ -299,8 +299,6 @@ function TutorialClient.onSnapshot(s: { [string]: any })
 		placed = true
 		cash += p.cash or 0
 	end
-	local up = s.upgrades or {}
-	local bought = ((up.Power and up.Power.level or 0) > 0) or ((up.Speed and up.Speed.level or 0) > 0)
 	if placed then
 		setFact("placed")
 	end
@@ -308,9 +306,6 @@ function TutorialClient.onSnapshot(s: { [string]: any })
 		setFact("collected") -- stored cash moved to the wallet (walk-over, Collect All or one pad)
 	end
 	lastPadCash = cash
-	if bought then
-		setFact("upgraded") -- stageFor keeps the order; a purchase made before a replay still counts
-	end
 	refresh()
 end
 
@@ -408,6 +403,10 @@ function TutorialClient.start()
 		refresh()
 	end)
 	Remotes.get("EconomySync").OnClientEvent:Connect(TutorialClient.onSnapshot)
+	-- The last step is met by any training gain (ASK-47); stageFor keeps the order, so an early gain still counts.
+	Remotes.get("TrainingGain").OnClientEvent:Connect(function()
+		setFact("upgraded")
+	end)
 	Remotes.get("UiSync").OnClientEvent:Connect(function(s: any)
 		if s and s.tutorial then
 			TutorialClient.onSync(s.tutorial)

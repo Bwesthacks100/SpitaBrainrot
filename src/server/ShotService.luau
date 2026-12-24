@@ -127,7 +127,7 @@ function ShotService.start(onPlaced: ((Player) -> ())?)
 		-- rarity, wall speed and spare seconds stay on the logical distance.
 		local landing = WorldData.localDistance(logical)
 		local impact = logicalImpact + WorldBuilder.Forward * (landing - logical)
-		local spare = LaunchMath.spareSeconds(logical, profile.speedLevel * StoreLogic.speed(profile))
+		local spare = LaunchMath.physicalSpare(logical, landing, profile.speedLevel * StoreLogic.speed(profile)) -- the seconds the runner will live
 		local result: Types.ShotResult = {
 			userId = player.UserId,
 			ok = true,
@@ -142,7 +142,7 @@ function ShotService.start(onPlaced: ((Player) -> ())?)
 			risk = LaunchMath.riskLabel(spare),
 			rarity = LaunchMath.rarityFor(logical),
 			style = profile.spit,
-			powerLevel = profile.upgrades.Power or 0,
+			powerLevel = profile.spitPlatformTier * 10, -- the spit platform tier on SpitAudio's 0-200 level scale (ASK-47)
 		}
 		ChaseService.onLaunch(player, { landing = landing, logical = logical, impact = impact, origin = launchOrigin, flightTime = r.flightTime :: number }, profile)
 		Remotes.get("ShotResult"):FireAllClients(result)

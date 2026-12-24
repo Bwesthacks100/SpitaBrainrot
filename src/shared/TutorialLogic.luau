@@ -10,14 +10,14 @@ export type State = { stage: number, done: boolean, skipped: boolean }
 export type Facts = { onPad: boolean, shot: boolean, won: boolean, placed: boolean, collected: boolean, upgraded: boolean }
 
 -- `target` names what the arrows point at: Pad (launch pad), Charge (the charge meter on screen),
--- Line (safe line), BasePad (a free pad of your base), Collect (your Collect All), Shop (Power shop).
+-- Line (safe line), BasePad (a free pad of your base), Collect (your Collect All), Train (your treadmill).
 TutorialLogic.steps = {
 	{ id = "pad", title = "Walk to the launch pad", text = "Follow the arrows from your base to the glowing pad.", target = "Pad" },
 	{ id = "charge", title = "Hold to charge, release to spit", text = "Hold the mouse button, screen or right trigger, then let go on a bright colour. A short spit is the safer one: you land close to home, the run is short and the wall is slow. A far spit finds better creatures but the wall is faster.", target = "Charge" },
 	{ id = "run", title = "Run home!", text = "Your creature is grabbed where you land. Run back across the safe line before the wall catches you.", target = "Line" },
 	{ id = "place", title = "Put it on a pad", text = "Open Inventory (or use the placement button after the run) and place your creature on a pad at your base.", target = "BasePad" },
 	{ id = "collect", title = "Collect your cash", text = "Placed creatures earn money all the time. Walk over a pad or press Collect All.", target = "Collect" },
-	{ id = "upgrade", title = "Buy an upgrade", text = "Spend cash at the Power or Speed shop: more power spits further, more speed outruns the wall.", target = "Shop" },
+	{ id = "upgrade", title = "Train at your base", text = "Behind your base: stand on your treadmill for speed, hold and release on your spit platform for power. More power spits further, more speed outruns the wall. Cash buys better tiers.", target = "Train" },
 } :: { Step }
 
 function TutorialLogic.default(): State

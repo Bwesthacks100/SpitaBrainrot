@@ -80,6 +80,7 @@ function offerProblem(p, ids) {
   }
   return null;
 }
+const hasTradeOffer = (s, uid, p) => s.offers[uid].some(id => p.inventory.some(it => it.id === id));
 function setOffer(s, uid, p, ids, now) {
   if ((s.state !== 'open' && s.state !== 'countdown') || (uid !== s.a && uid !== s.b)) return fail('not_open');
   if (!Array.isArray(ids)) return fail('bad_offer');
@@ -199,5 +200,5 @@ function claim(p, entryId, ctx) {
   });
 }
 
-module.exports = { S, blockReason, itemView, alertLevel, friendsLuck, stats, boardScore, rank, merge, boardById, checkAchievements, visit, partnerOf, isLive, invite, accept, decline, cancel, offerProblem, setOffer,
+module.exports = { S, blockReason, itemView, alertLevel, friendsLuck, stats, boardScore, rank, merge, boardById, checkAchievements, visit, partnerOf, isLive, invite, accept, decline, cancel, offerProblem, hasTradeOffer, setOffer,
   approve, unapprove, tick, validate, prepare, decide, rollback, apply, stateIn, lookupState, reconcileAction, reconcile, claim, capacity, rarityIndex };

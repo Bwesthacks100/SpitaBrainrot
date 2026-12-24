@@ -64,6 +64,14 @@ module.exports = function register({ test, assert, read }) {
     const [s3] = SO.invite('t3', a, b, 1, 2, 0);
     assert.strictEqual(SO.accept(s3, 2, SO.S.InviteSeconds + 1).closed, 'expired', 'a late accept is refused');
   });
+  test('only a player offering their own creature is blocked from rebirth', () => {
+    const a = prof([item('a1')]), b = prof([item('b1')]);
+    const [s] = SO.invite('t', a, b, 1, 2, 0);
+    assert.ok(!SO.hasTradeOffer(s, 2, b), 'unanswered invite');
+    assert.ok(SO.accept(s, 2, 1).ok && SO.setOffer(s, 1, a, ['a1'], 2).ok);
+    assert.ok(SO.hasTradeOffer(s, 1, a) && !SO.hasTradeOffer(s, 2, b), 'only the owner is blocked');
+    assert.ok(SO.setOffer(s, 1, a, [], 3).ok && !SO.hasTradeOffer(s, 1, a), 'offer withdrawn');
+  });
   const open = (pa, pb) => { const [s] = SO.invite('t', pa, pb, 1, 2, 0); SO.accept(s, 2, 1); return s; };
   test('favorites, locked, placed, reserved and exclusive creatures are blocked; so are unknown and foreign items', () => {
     const a = prof([item('fav', { favorite: true }), item('lock', { locked: true }), item('ex', { exclusive: true }), item('pad', { placed: true }), item('res', { reserved: 'x' }), item('ok')]);

@@ -6,6 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local LaunchMath = require(Shared:WaitForChild("LaunchMath"))
+local WorldData = require(Shared:WaitForChild("WorldData"))
+local TrainingMath = require(Shared:WaitForChild("TrainingMath"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 
 local ChargeMeter = {}
@@ -14,7 +16,7 @@ local RISK_TEXT = {
 	comfortable = { "Comfortable", Color3.fromRGB(80, 220, 110) },
 	close = { "Close", Color3.fromRGB(245, 220, 60) },
 	dangerous = { "Dangerous", Color3.fromRGB(245, 140, 40) },
-	upgrade = { "Speed upgrade recommended", Color3.fromRGB(240, 70, 60) },
+	upgrade = { "Train on your treadmill", Color3.fromRGB(240, 70, 60) },
 }
 
 local gui: ScreenGui
@@ -74,6 +76,8 @@ function ChargeMeter.build()
 
 	tierLabel = label(frame, UDim2.fromOffset(360, 30), UDim2.new(0.5, 0, 0, -64), 30)
 	riskLabel = label(frame, UDim2.fromOffset(360, 24), UDim2.new(0.5, 0, 0, -34), 20)
+	riskLabel.TextScaled = true
+	Instance.new("UITextSizeConstraint", riskLabel).MaxTextSize = 20
 	distLabel = label(frame, UDim2.fromOffset(360, 24), UDim2.new(0.5, 0, 1, 4), 20)
 
 	counterLabel = label(gui, UDim2.fromOffset(300, 50), UDim2.fromScale(0.5, 0.08), 40)
@@ -104,10 +108,26 @@ function ChargeMeter.show(visible: boolean)
 	frame.Visible = visible
 end
 
+-- Called each frame while holding a spit platform hit (ASK-47): tier and predicted power, no distance or risk.
+-- `platformTier` and `rebirths` come from the training snapshot; display only, the server grades the hit.
+function ChargeMeter.updateTraining(elapsed: number, platformTier: number, rebirths: number): (number, string)
+	local m = LaunchMath.meterValue(elapsed)
+	local chargeTier = TrainingMath.hitTier(math.min(1, m + ClientState.assist), platformTier)
+	local tier = (Config.Tiers :: any)[chargeTier]
+	fill.Size = UDim2.fromScale(m, 1)
+	fill.BackgroundColor3 = tier.Color
+	tierLabel.Text = tier.Label
+	tierLabel.TextColor3 = tier.Color
+	riskLabel.Text = "Spit platform: release on Super Perfect"
+	riskLabel.TextColor3 = Color3.new(1, 1, 1)
+	distLabel.Text = ("+%.1f power"):format(TrainingMath.hitGain(platformTier, chargeTier, rebirths))
+	return m, chargeTier
+end
+
 -- Called each frame while holding. Returns the meter value for display only.
 function ChargeMeter.update(elapsed: number): number
 	local m = LaunchMath.meterValue(elapsed)
-	local p = LaunchMath.predict(ClientState.power, ClientState.speedLevel, math.min(1, m + ClientState.assist))
+	local p = LaunchMath.predict(ClientState.power, ClientState.speedLevel, math.min(1, m + ClientState.assist), WorldData.localDistance)
 	local tier = Config.Tiers[p.tier]
 	fill.Size = UDim2.fromScale(m, 1)
 	fill.BackgroundColor3 = tier.Color

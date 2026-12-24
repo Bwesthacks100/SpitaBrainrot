@@ -1,5 +1,5 @@
 --!strict
--- A server-accepted release plays once at its origin using the shooter's Power upgrade level.
+-- A server-accepted release plays once at its origin using the shooter's level (10 x spit platform tier).
 local Debris = game:GetService("Debris")
 local SettingsApply = require(script.Parent:WaitForChild("SettingsApply"))
 

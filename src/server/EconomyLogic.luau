@@ -253,8 +253,8 @@ end
 
 -- Buys upgrade levels. Costs are validated against the server's own money.
 function EconomyLogic.buyUpgrade(profile: Types.Profile, kind: any, request: any): Result
-	if type(kind) ~= "string" or (Config.Upgrades :: any)[kind] == nil then
-		return fail("bad_kind")
+	if not EconomyMath.isKind(kind) then
+		return fail("bad_kind") -- includes the retired Power and Speed upgrades (training raises those stats)
 	end
 	local level = if kind == "Base" then profile.baseLevel - 1 else (profile.upgrades[kind] or 0)
 	local plan = EconomyMath.plan(kind, level, profile.money, request)
@@ -266,13 +266,6 @@ function EconomyLogic.buyUpgrade(profile: Types.Profile, kind: any, request: any
 		profile.baseLevel = plan.newLevel + 1
 	end
 	profile.upgrades[kind] = plan.newLevel
-	-- Stats move by the difference between levels, so a profile that already had a higher power or
-	-- speed level (migrated from v2) keeps its baseline instead of dropping to the formula value.
-	if kind == "Power" then
-		profile.power += EconomyMath.powerFor(plan.newLevel) - EconomyMath.powerFor(level)
-	elseif kind == "Speed" then
-		profile.speedLevel += EconomyMath.speedFor(plan.newLevel) - EconomyMath.speedFor(level)
-	end
 	return { ok = true, count = plan.count, cost = plan.cost, level = plan.newLevel }
 end
 
@@ -381,13 +374,6 @@ function EconomyLogic.snapshot(profile: Types.Profile): { [string]: any }
 		local level = if kind == "Base" then profile.baseLevel - 1 else (profile.upgrades[kind] or 0)
 		local atMax = level >= EconomyMath.maxLevel(kind)
 		local current, nextValue = EconomyMath.effect(kind, level), if atMax then nil else EconomyMath.effect(kind, level + 1)
-		if kind == "Power" then -- the real stat (a migrated profile may be above the formula) plus the level delta
-			current = profile.power
-			nextValue = if atMax then nil else profile.power + EconomyMath.powerFor(level + 1) - EconomyMath.powerFor(level)
-		elseif kind == "Speed" then
-			current = profile.speedLevel
-			nextValue = if atMax then nil else profile.speedLevel + EconomyMath.speedFor(level + 1) - EconomyMath.speedFor(level)
-		end
 		upgrades[kind] = {
 			level = level, max = EconomyMath.maxLevel(kind), current = current, next = nextValue,
 			cost = if atMax then nil else EconomyMath.upgradeCost(kind, level),
@@ -403,7 +389,7 @@ function EconomyLogic.snapshot(profile: Types.Profile): { [string]: any }
 		table.insert(items, {
 			id = item.id, creature = item.creature, rarity = item.rarity, mutation = item.mutation or "Normal",
 			favorite = item.favorite == true, placed = padOf(profile, item.id) ~= nil,
-			price = EconomyMath.sellPrice(item.rarity, item.mutation),
+			price = EconomyMath.sellPrice(item.rarity, item.mutation), distance = item.distance, exclusive = item.exclusive == true,
 		})
 	end
 	return {

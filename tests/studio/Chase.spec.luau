@@ -9,6 +9,7 @@ local SSS = game:GetService("ServerScriptService")
 local Config = require(RS.Shared.Config)
 local ChaseMath = require(RS.Shared.ChaseMath)
 local LaunchMath = require(RS.Shared.LaunchMath)
+local WorldData = require(RS.Shared.WorldData)
 local RunLogic = require(SSS.Server.RunLogic)
 local DataService = require(SSS.Server.DataService)
 local ShotLogic = require(SSS.Server.ShotLogic)
@@ -52,6 +53,24 @@ return function(): number
 		end
 		return true
 	end)())
+
+	-- WalkSpeed soft cap (ASK-47): exact to the knee, never past WalkMax, the wall shares the factor, outcomes unchanged
+	local W = Config.WalkCap
+	check("walk curve", LaunchMath.walkSpeed(0) == W.WalkMin and LaunchMath.walkSpeed(40) == 40 and LaunchMath.walkSpeed(W.WalkKnee) == W.WalkKnee and LaunchMath.walkSpeed(1e6) <= W.WalkMax and LaunchMath.walkSpeed(4820) > W.WalkMax - 0.1)
+	local fair = true
+	for _, level in { 0, 13, 138, 710, 1781, 2400 } do
+		for _, d in { 40, 250, 500, 2000, 12500, 50000, 90000 } do
+			local landing = WorldData.localDistance(d)
+			local plan = ChaseMath.runPlan(d, landing, level)
+			local logical = ChaseMath.decide(d / LaunchMath.runnerSpeed(level), ChaseMath.wallStart(d) / ChaseMath.wallSpeed(d), eps)
+			local physical = ChaseMath.decide(landing / plan.runnerSpeed, plan.wallTime, eps)
+			if logical ~= physical or plan.runnerSpeed > W.WalkMax + 1e-9 or plan.runnerSpeed < W.WalkMin - 1e-9 or math.sign(plan.spare) ~= math.sign(LaunchMath.spareSeconds(d, level)) then
+				fair = false
+			end
+		end
+	end
+	check("capped runs keep every logical outcome and stay inside the WalkSpeed band", fair)
+	check("risk uses the physical spare", math.abs(LaunchMath.physicalSpare(500, 500, 2400) - LaunchMath.spareSeconds(500, 2400) / LaunchMath.capFactor(500, 500, 2400)) < 1e-9 and LaunchMath.capFactor(500, 500, 2400) < 1)
 
 	-- Banking
 	local s, p = escape("a"), profile()

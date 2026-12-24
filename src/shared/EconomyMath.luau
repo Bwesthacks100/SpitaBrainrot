@@ -15,8 +15,14 @@ local function spec(kind: string): any?
 	return (Config.Upgrades :: any)[kind]
 end
 
+-- The upgrades cash can buy. Power and Speed are not among them (ASK-47): the spit platform and the treadmill raise
+-- those stats (TrainingMath); their Config.Upgrades rows only read old saved levels.
 function EconomyMath.kinds(): { string }
-	return { "Power", "Speed", "Luck", "Offline", "Storage", "Base", "Mutation", "Assist", "Income" }
+	return { "Luck", "Offline", "Storage", "Base", "Mutation", "Assist", "Income" }
+end
+
+function EconomyMath.isKind(kind: any): boolean
+	return type(kind) == "string" and table.find(EconomyMath.kinds(), kind) ~= nil
 end
 
 function EconomyMath.mutationFactor(mutation: string?): number
@@ -261,12 +267,12 @@ function EconomyMath.effectiveRate(rate: number): number
 	return rate
 end
 
--- Seconds until the first Power and Speed upgrades are affordable from $0 at `rate` $/s.
+-- Seconds until the first spit platform and treadmill tiers (tier 2) are affordable from $0 at `rate` $/s.
 function EconomyMath.timeToFirstUpgrades(rate: number): { power: number, speed: number }
 	local r = EconomyMath.effectiveRate(rate)
 	return {
-		power = EconomyMath.upgradeCost("Power", 0) / r,
-		speed = EconomyMath.upgradeCost("Speed", 0) / r,
+		power = Config.SpitPlatform.Tiers[2].CashCost / r,
+		speed = Config.Treadmill.Tiers[2].CashCost / r,
 	}
 end
 

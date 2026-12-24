@@ -1,7 +1,8 @@
 --!strict
 -- Economy screens inside the interface framework (UiKit canvas, Menus focus/close, Hud for cash and
--- notices): the Power/Speed shop panel (+1/+5/+10/+25/MAX with the real price
--- and affordability of each button) and a base management panel opened at the Storage station:
+-- notices): the training tier panel (ASK-47: the lobby Spit Power shop and your spit platform sell platform tiers,
+-- the Running Speed shop and your treadmill sell treadmill tiers; one "next tier" button with its price and
+-- requirement) and a base management panel opened at the Storage station:
 -- stored creatures (place, favourite, sell), pads (take off, swap), every upgrade, spit styles.
 -- Display only: every action is a request the server validates.
 
@@ -19,6 +20,8 @@ local UiKit = require(script.Parent:WaitForChild("UiKit"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
+local TrainingFx = require(script.Parent:WaitForChild("TrainingFx"))
+local TrainingMath = require(Shared:WaitForChild("TrainingMath"))
 
 local ShopClient = {}
 
@@ -47,7 +50,11 @@ local REASONS: { [string]: string } = {
 	bad_count = "Pick a size", nothing = "Nothing to do", no_profile = "Still loading", favorite = "Unfavourite it first",
 	base_full = "Base is full - buy Base Capacity", pad_taken = "That pad is taken", locked = "Spit further to unlock",
 	already_placed = "Already placed", not_your_base = "That is not your base", storage_full = "Storage full",
+	needs_training = "Train more first", bad_track = "Could not do that",
 }
+-- Lobby shops and station prompts open the panel for one training track.
+local TRACK_OF: { [string]: string } = { Power = "SpitPlatform", SpitPlatform = "SpitPlatform", Speed = "Treadmill", Treadmill = "Treadmill" }
+local TRACK_TITLE: { [string]: string } = { SpitPlatform = "Spit Platform", Treadmill = "Treadmill" }
 local UPGRADE_NAMES: { [string]: string } = {
 	Luck = "Luck", Offline = "Offline Rate", Storage = "Storage", Base = "Base Capacity", Mutation = "Mutation Chance",
 	Assist = "Charge Assist", Income = "Income", Power = "Spit Power", Speed = "Running Speed",
@@ -96,23 +103,44 @@ local function bulkInfo(kind: string, request_: any): (string, boolean)
 	return ("+%d\n$%s"):format(priced.count, fmt(priced.cost)), real.ok
 end
 
+-- One decimal below 1,000 (tier gains like +1.1), grouped thousands above.
+local function one(n: number): string
+	local r = math.floor(n * 10 + 0.5) / 10
+	if r >= 1000 then
+		return fmt(r)
+	end
+	return if r % 1 == 0 then tostring(math.floor(r)) else ("%.1f"):format(r)
+end
+
+-- The tier panel for `openKind` (a training track). Affordability uses the live cash from the economy snapshot.
 local function refreshShop()
-	local kind = openKind
-	local up = kind and snapshot.upgrades and snapshot.upgrades[kind]
-	if not (kind and up) then
+	local trackName = openKind
+	local d = trackName and TrainingFx.snapshot[trackName]
+	if not (trackName and d) then
 		return
 	end
-	shopTitle.Text = if kind == "Power" then "Spit Power Shop" else "Running Speed Shop"
-	if up.next then
-		shopStats.Text = ("Level %d / %d\nNow: %s  ->  Next: %s\nYou have $%s"):format(up.level, up.max, tostring(math.floor(up.current * 10) / 10), tostring(math.floor(up.next * 10) / 10), fmt(snapshot.money or 0))
+	local money = snapshot.money or 0
+	local stat = if trackName == "Treadmill" then "speed level" else "spit power"
+	local unit = if trackName == "Treadmill" then "speed per second" else "power per Great hit"
+	shopTitle.Text = TRACK_TITLE[trackName] .. " Tiers"
+	local check = TrainingMath.canBuy(trackName, d.tier, d.stat, money)
+	if d.tier < d.max then
+		shopStats.Text = ("Tier %d / %d   (%s %s / %s)\nNow: +%s %s  ->  Next: +%s\nNext tier needs %s %s and $%s"):format(
+			d.tier, d.max, stat, one(d.stat), one(d.cap), one(d.gain), unit, one(d.nextGain or d.gain), stat, one(d.need or 0), fmt(d.cost or 0))
 	else
-		shopStats.Text = ("Level %d (max)\nNow: %s"):format(up.level, tostring(math.floor(up.current * 10) / 10))
+		shopStats.Text = ("Tier %d (max)   %s %s / %s\n+%s %s"):format(d.tier, stat, one(d.stat), one(d.cap), one(d.gain), unit)
 	end
-	for _, step in STEPS do
+	for i, step in STEPS do
 		local b = shopButtons[tostring(step)]
-		local text, ok = bulkInfo(kind, step)
-		b.Text = text
-		b.BackgroundColor3 = if ok then GOOD else BAD
+		b.Visible = i == 1
+	end
+	local b = shopButtons[tostring(STEPS[1])]
+	if d.tier >= d.max then
+		b.Text, b.BackgroundColor3 = "MAXED", BAD
+	elseif check.reason == "needs_training" then
+		b.Text, b.BackgroundColor3 = ("Train to %s"):format(one(check.need)), BAD
+	else
+		b.Text, b.BackgroundColor3 = ("Buy tier %d\n$%s"):format(d.tier + 1, fmt(check.cost)), if check.ok then GOOD else BAD
 	end
 end
 
@@ -400,9 +428,9 @@ function ShopClient.build()
 	layout.Padding = UDim.new(0, 4)
 	layout.Parent = rowF
 	for index, step in STEPS do
-		local b = button(rowF, "", UDim2.new(0.2, -4, 1, 0), BAD, function()
+		local b = button(rowF, "", UDim2.new(if index == 1 then 1 else 0.2, -4, 1, 0), BAD, function()
 			if openKind then
-				request("upgrade", openKind, step)
+				Remotes.get("TrainingRequest"):FireServer("buy", openKind) -- the track name only; the server prices it
 			end
 		end)
 		b.Name = tostring(step)
@@ -444,9 +472,18 @@ function ShopClient.start()
 		snapshot = s
 		refresh()
 	end)
+	TrainingFx.onSnapshot(refreshShop)
+	Remotes.get("TrainingReply").OnClientEvent:Connect(function(action: string, ok: boolean, reason: string?, data: any)
+		if action ~= "buy" then
+			return
+		end
+		Sfx.play(if ok then "Purchase" else "Denied")
+		feedback.Text = if ok then ("Tier %d for $%s"):format(data.tier or 0, fmt(data.cost or 0)) else (REASONS[reason or ""] or "Could not do that")
+		feedback.TextColor3 = if ok then Color3.fromRGB(130, 255, 150) else Color3.fromRGB(255, 130, 120)
+	end)
 	Remotes.get("ShopOpen").OnClientEvent:Connect(function(kind: string)
-		if kind == "Power" or kind == "Speed" then
-			openKind = kind
+		if TRACK_OF[kind] then
+			openKind = TRACK_OF[kind]
 			feedback.Text = ""
 			refresh()
 			Menus.open("shop")

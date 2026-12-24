@@ -40,6 +40,8 @@ local REASONS: { [string]: string } = {
 	favorite = "Unfavourite it first", placed = "Take it off its pad first", mismatch = "Pick identical creatures", max_mutation = "Already the best mutation",
 	bad_count = "Pick exactly three", locked = "Not unlocked yet", failed = "Something went wrong - nothing was changed", disabled = "Not available",
 	unknown_item = "You no longer have that creature", duplicate = "Pick three different creatures",
+	inventory_changed = "Your creatures changed. Review the new rebirth preview.",
+	trade_locked = "Finish or cancel your trade or gift first",
 }
 REASONS["repeat"] = "Already done"
 
@@ -245,11 +247,16 @@ end
 local function preview(kind: string, data: any)
 	local g = data.gain or {}
 	local lose = data.lose or {}
-	local parts = { ("You will LOSE: $%s cash, $%s stored on pads, $%s unclaimed offline, Power level %d and Speed level %d%s."):format(
-		fmt(lose.money or 0), fmt(lose.padCash or 0), fmt(lose.offlinePending or 0), lose.powerLevel or 0, lose.speedLevel or 0,
-		if kind == "prestige" then (", your %d rebirths and %d shards"):format(lose.rebirths or 0, lose.shards or 0) else "") }
+	local parts = {}
+	if kind == "rebirth" then
+		table.insert(parts, ("WARNING: ALL %d of your creatures are reset (only exclusives stay), including favourites and the ones on pads."):format(lose.creatures or 0))
+	end
+	table.insert(parts, ("You will LOSE: $%s cash, $%s stored on pads, $%s unclaimed offline, spit power %s, speed level %s, Treadmill tier %d and Spit Platform tier %d%s."):format(
+		fmt(lose.money or 0), fmt(lose.padCash or 0), fmt(lose.offlinePending or 0), fmt(math.floor(lose.power or 0)), fmt(math.floor(lose.speed or 0)), lose.treadmillTier or 1, lose.spitPlatformTier or 1,
+		if kind == "prestige" then (", your %d rebirths and %d shards"):format(lose.rebirths or 0, lose.shards or 0) else ""))
 	table.insert(parts, "You KEEP: " .. table.concat(data.keep or {}, "; ") .. ".")
-	table.insert(parts, ("You GAIN: income x%.2f -> x%.2f%s%s%s%s."):format(g.incomeBefore or 1, g.incomeAfter or 1,
+	table.insert(parts, ("You GAIN: income x%.2f -> x%.2f%s%s%s%s%s."):format(g.incomeBefore or 1, g.incomeAfter or 1,
+		if g.trainingAfter then (", training x%.2f -> x%.2f"):format(g.trainingBefore or 1, g.trainingAfter) else "",
 		if g.luckLevels then (", +%d permanent Luck levels"):format(g.luckLevels) else "", if g.shards then (", %d shards"):format(g.shards) else "",
 		if g.effect then (", the %s effect"):format(g.effect) else "", if g.exclusives and #g.exclusives > 0 then (", exclusive: %s"):format(table.concat(g.exclusives, ", ")) else ""))
 	return table.concat(parts, "\n")
@@ -259,20 +266,20 @@ local liveMoney: TextLabel? = nil
 
 -- The goals from the live economy snapshot (cash and owned creatures) so they never go stale.
 local function liveGoals(): any
-	local rarities = {}
-	for _, it in items do
-		table.insert(rarities, it.rarity)
-	end
 	local incomes = {}
 	for _, it in items do
 		table.insert(incomes, EconomyMath.itemIncome(it.rarity, if it.mutation ~= "Normal" then it.mutation else nil))
 	end
 	local potential = ProgressionMath.potentialRate(incomes, snap.slots or 8, EconomyMath.incomeMultiplier(snap.incomeLevel or 0), snap.income or 1)
-	return ProgressionMath.goalState(snap.rebirths or 0, snap.money or 0, rarities, potential)
+	return ProgressionMath.goalState(snap.rebirths or 0, snap.money or 0, ProgressionMath.zoneCaught(items), potential)
 end
 
 local function moneyLine(g: any): string
-	return ("%s  Have $%s / need $%s%s"):format(if g.moneyMet then "[OK]" else "[  ]", fmt(snap.money or 0), fmt(g.money), if g.floor > ProgressionMath.rebirthMoney(snap.rebirths or 0) then " (15 min of your best creatures' income)" else "")
+	local note = ""
+	if g.floor > ProgressionMath.rebirthMoney(snap.rebirths or 0) then
+		note = (" (%g min of your best creatures' income)"):format(Config.Progression.RebirthPaceSeconds / 60)
+	end
+	return ("%s  Have $%s / need $%s%s"):format(if g.moneyMet then "[OK]" else "[  ]", fmt(snap.money or 0), fmt(g.money), note)
 end
 
 local function buildRebirth()
@@ -287,7 +294,7 @@ local function buildRebirth()
 		local p = s.perks and s.perks[id]
 		table.insert(perkKey, id .. (p and p.level or 0) .. tostring(p and (s.shards or 0) >= (p.cost or math.huge)))
 	end
-	local key = table.concat({ tostring(g.moneyMet), tostring(g.rarityMet), tostring(g.met), g.rarity, tostring(g.money), tostring(confirm.rebirth.txn), tostring(confirm.prestige.txn),
+	local key = table.concat({ tostring(g.moneyMet), tostring(g.zoneMet), tostring(g.met), g.zone, tostring(g.money), tostring(confirm.rebirth.txn), tostring(confirm.prestige.txn),
 		tostring(s.rebirths), tostring(s.prestige), tostring(s.shards), tostring(s.title), tostring(#(s.titles or {})), tostring(s.effect), table.concat(perkKey, ",") }, "|")
 	if builtKeys.rebirth == key then
 		if liveMoney then
@@ -303,7 +310,7 @@ local function buildRebirth()
 		line(list, ("Permanent income x%.2f   Permanent Luck +%d levels%s"):format(s.income or 1, s.luckLevels or 0, if s.effect then "   Effect: " .. s.effect else ""), 15)
 		line(list, "Goals for your next rebirth:", 17, C.title)
 		liveMoney = line(list, moneyLine(g), 15, if g.moneyMet then C.money else nil)
-		line(list, ("%s  Own a %s creature or better"):format(if g.rarityMet then "[OK]" else "[  ]", g.rarity), 15, if g.rarityMet then C.money else nil)
+		line(list, ("%s  Own a creature caught in Zone %d, %s"):format(if g.zoneMet then "[OK]" else "[  ]", Config.Progression.RebirthZone, g.zone), 15, if g.zoneMet then C.money else nil)
 		if confirm.rebirth.txn and snap.rebirthPreview then
 			line(list, "CONFIRM REBIRTH?", 20, Color3.fromRGB(255, 130, 120))
 			line(list, preview("rebirth", snap.rebirthPreview), 14)

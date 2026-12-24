@@ -25,6 +25,7 @@ local SocialService = require(script.Parent:WaitForChild("SocialService"))
 local EventsService = require(script.Parent:WaitForChild("EventsService"))
 local StoreService = require(script.Parent:WaitForChild("StoreService"))
 local StoreLogic = require(script.Parent:WaitForChild("StoreLogic"))
+local TrainingService = require(script.Parent:WaitForChild("TrainingService"))
 
 print("[Spit] server bootstrap")
 
@@ -65,6 +66,7 @@ local function onJoin(player: Player)
 	for slot, owner in slots do
 		if owner == player then
 			EconomyService.attach(player, slot)
+			TrainingService.attach(player, slot)
 		end
 	end
 end
@@ -73,15 +75,28 @@ end
 ShotService.start(EconomyService.refresh)
 EconomyService.start(sync)
 UiService.start()
--- A rebirth changes power and speed (ShotService reads them) and the base display; it never runs mid-chase.
+-- Training (ASK-47) raises power and speed (ShotService reads them) and spends cash on tiers.
+TrainingService.start({
+	busy = function(player)
+		return not ChaseService.canStart(player)
+	end,
+	stats = sync,
+	changed = function(player)
+		EconomyService.refresh(player)
+		sync(player)
+	end,
+})
+-- A rebirth changes power, speed, the training tiers and the base display; it never runs mid-chase.
 ProgressionService.start({
 	changed = function(player)
 		EconomyService.refresh(player)
+		TrainingService.refresh(player)
 		sync(player)
 	end,
 	busy = function(player)
 		return not ChaseService.canStart(player)
 	end,
+	hasTradeOffer = SocialService.hasTradeOffer,
 })
 
 SocialService.start({

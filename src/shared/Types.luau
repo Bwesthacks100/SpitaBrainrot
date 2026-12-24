@@ -89,6 +89,8 @@ export type Profile = {
 	money: number,
 	power: number,
 	speedLevel: number,
+	treadmillTier: number, -- 1..20 (Config.Treadmill.Tiers); raises speedLevel by training
+	spitPlatformTier: number, -- 1..20 (Config.SpitPlatform.Tiers); raises power by training
 	bestDistance: number,
 	settings: Settings,
 	tutorial: Tutorial,
@@ -132,7 +134,7 @@ export type ShotResult = {
 	risk: RiskLabel?,
 	rarity: RarityName?,
 	style: string?, -- the shooter's equipped spit style id (cosmetic only)
-	powerLevel: number?, -- server-owned Power upgrade level at release, for sound selection
+	powerLevel: number?, -- 10 x the shooter's spit platform tier at release (SpitAudio's 0-200 scale), for sound selection
 }
 
 export type RunPhase = "Idle" | "Charging" | "Flight" | "Reveal" | "Countdown" | "Escape" | "Resolved"

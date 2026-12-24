@@ -128,6 +128,13 @@ function SocialService.snapshot(player: Player): { [string]: any }?
 	}
 end
 
+function SocialService.hasTradeOffer(player: Player): boolean
+	local sid = activeOf[player.UserId]
+	local s = if sid then sessions[sid] else nil
+	local profile = DataService.get(player)
+	return s ~= nil and profile ~= nil and SocialLogic.hasTradeOffer(s, player.UserId, profile)
+end
+
 function SocialService.sync(player: Player)
 	local snap = SocialService.snapshot(player)
 	if snap then

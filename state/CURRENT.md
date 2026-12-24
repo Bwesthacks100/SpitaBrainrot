@@ -1,11 +1,9 @@
 # Current handoff
 
-ASK-46 (PR #14, https://github.com/Bwesthacks100/SpitaBrainrot/pull/14), camp station chests. In all 8 camps the four station boxes are now chests from Stud Chest Value Pack 104611776904932 (bought by agent_reco): Blaze (Sell), Emerald Idol (Collect All), Golden (Offline Chest), Glacier (Storage & Upgrades). Each is scaled to the old 6-stud width, faces the pads and stands on the old spot. The named parts stay as invisible colliders with their prompts and labels (labels raised above the open lid). Lids open locally while a station's prompt is shown. Effects are rebuilt from Config for the nearest camp, scaled by graphics and reduced motion. The Studs material is in MaterialService.
+ASK-47 (PR #16), progression: treadmill, spit platform, 3-lane economy, WalkSpeed soft cap and the Zone 12 rebirth. Each base has a treadmill for speed and a spit platform for power behind its back fence. The server awards gains. Cash buys 20 tiers per track after training meets the requirements. Save v8 grants qualifying tiers and preserves veteran stats above the training caps. Chase WalkSpeed ranges from 20 to 120 with the wall scaled by the same factor.
 
-Tuning: `Config.StationChests`. Code: `src/server/WorldBuilder.luau` (`dressStation`), `src/client/StationChests.luau`. Assets: `assets/station-chests`, `assets/material-variants/Studs.rbxmx`. Rights unverified. No publication, upload or access changes.
+Rebirth requires a Zone 12 catch and the higher of the cash curve or 120 seconds of potential income. It resets cash, stats, tiers and non-exclusive creatures. A change to the IDs being removed requires a fresh preview. Reservations, pending transfers and the player's own offered creatures block confirmation. Both speed hints recommend the treadmill.
 
-Evidence: `state/TESTS.md` T-067 (per-camp pass 1157 checks; client 248), `docs/screenshots/ask-46`, audit ASK-46.
+Tune `Config.WalkCap`, `Training`, `Treadmill`, `SpitPlatform` and `Progression`. See `state/TESTS.md` T-068 through T-068b and `STATUS.md` for evidence and build details. Rights unverified. No publication, upload or access changes.
 
-Office review passed; Pam has the build path and checksum.
-
-Next action: wait for agent_reco to merge PR #14; the next task starts from the merged main.
+Next step is Ada’s re-check of PR #15.

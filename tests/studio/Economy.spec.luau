@@ -53,9 +53,11 @@ return function(): number
 	local q = profile()
 	q.money = 1234567
 	local before = q.money
-	local r = EconomyLogic.buyUpgrade(q, "Power", "MAX")
-	check("MAX never overspends", r.ok and q.money >= 0 and q.money == before - (r.cost :: number) and math.abs(q.power - EconomyMath.powerFor(r.level :: number)) < 1e-6)
-	check("bad bulk request refused", not EconomyLogic.buyUpgrade(q, "Speed", 7).ok and not EconomyLogic.buyUpgrade(q, "Nope", 1).ok)
+	local r = EconomyLogic.buyUpgrade(q, "Luck", "MAX")
+	check("MAX never overspends", r.ok and q.money >= 0 and q.money == before - (r.cost :: number) and q.upgrades.Luck == r.level)
+	check("bad bulk request refused", not EconomyLogic.buyUpgrade(q, "Income", 7).ok and not EconomyLogic.buyUpgrade(q, "Nope", 1).ok)
+	local spent = q.money
+	check("Power and Speed are trained, not sold (ASK-47)", EconomyLogic.buyUpgrade(q, "Power", 1).reason == "bad_kind" and EconomyLogic.buyUpgrade(q, "Speed", "MAX").reason == "bad_kind" and q.money == spent and q.power == Config.Balance.StartPower)
 	local z = profile()
 	local startMoney = z.money
 	z.upgrades.Income = 10
@@ -90,10 +92,8 @@ return function(): number
 	local m2: any = DataService.migrate({ version = 2, money = 9, inventory = { { id = "x", creature = "a", rarity = "Common", distance = 1, acquired = 0, placed = true } } })
 	check("v2 -> current keeps fields and gives placed items pads", m2 ~= nil and m2.version == Config.Data.Version and m2.money == 9 and m2.placements["1"] == "x" and m2.baseLevel == 1)
 
-	local mig: any = DataService.migrate({ version = 2, money = 1e6, power = 14, speedLevel = 2, inventory = {} })
-	EconomyLogic.buyUpgrade(mig, "Power", 1)
-	EconomyLogic.buyUpgrade(mig, "Speed", 1)
-	check("migrated stats are never lowered by a purchase", mig.power > 14 and mig.speedLevel > 2)
+	local mig: any = DataService.migrate({ version = 2, money = 1e6, power = 300, speedLevel = 150, inventory = {} })
+	check("migrated stats are kept and the save starts on the tiers it qualifies for", mig.power == 300 and mig.speedLevel == 150 and mig.spitPlatformTier == 8 and mig.treadmillTier == 8)
 	local sold = profile()
 	table.insert(sold.inventory, item("o", "Rare"))
 	EconomyLogic.place(sold, "o", nil)
@@ -105,11 +105,7 @@ return function(): number
 	EconomyLogic.accountOffline(sold, 900000 + 3600)
 	check("unclaimed offline earnings survive an empty base", earned > 0 and sold.offline.pending == earned)
 	local late = profile()
-	late.money = 1e12
-	EconomyLogic.buyUpgrade(late, "Power", "MAX")
-	EconomyLogic.buyUpgrade(late, "Speed", "MAX")
-	check("max Power reaches Transcendent distances", late.power > 4000 and late.speedLevel > 2000)
-	check("snapshot lists spit styles", #EconomyLogic.snapshot(late).spit.styles == 12)
+	check("snapshot lists spit styles and only the cash upgrades", #EconomyLogic.snapshot(late).spit.styles == 12 and EconomyLogic.snapshot(late).upgrades.Power == nil and EconomyLogic.snapshot(late).upgrades.Luck ~= nil)
 
 	check("luck bumps a rarity one tier", EconomyMath.rollOutcome("Rare", 10, 0, 0, 0.99, 0).rarity == "Epic" and EconomyMath.rollOutcome("Rare", 0, 0, 0, 0.99, 0).rarity == "Rare")
 	check("top tier cannot be bumped", EconomyMath.rollOutcome("Transcendent", 25, 0, 0, 0.99, 0).rarity == "Transcendent")
@@ -124,8 +120,10 @@ return function(): number
 		EconomyLogic.buyUpgrade(full, "Storage", 1)
 		return EconomyLogic.hasRoom(full)
 	end)())
-	local view: any = EconomyLogic.snapshot(mig).upgrades
-	check("snapshot shows the migrated baseline", math.abs(view.Power.current - mig.power) < 1e-9 and view.Power.next ~= nil)
+	local zp = profile()
+	table.insert(zp.inventory, { id = "z", creature = "Omega Omelette", rarity = "Transcendent", distance = 60000, acquired = 1 })
+	local items: any = EconomyLogic.snapshot(zp).items
+	check("snapshot items carry distance and exclusive (rebirth zone goal)", items[1].distance == 60000 and items[1].exclusive == false)
 	local resolved = true
 	for _, e in WorldData.roster do
 		local id, vol, pitch = WorldData.soundSpec(e)
@@ -163,8 +161,9 @@ return function(): number
 		EconomyLogic.place(p1, "m2", 5)
 		p1.money = 1e6
 		EconomyLogic.buyUpgrade(p1, "Income", 5)
-		EconomyLogic.buyUpgrade(p1, "Power", 5)
+		EconomyLogic.buyUpgrade(p1, "Luck", 5)
 		EconomyLogic.buyUpgrade(p1, "Base", 1)
+		p1.treadmillTier, p1.speedLevel = 3, 7.5 -- training fields round-trip with the save
 		EconomyLogic.accrue(p1, 9)
 		EconomyLogic.equipSpit(p1, "basic")
 		p1.offline.pending = 1234
@@ -194,6 +193,7 @@ return function(): number
 		local p2: any = e2.profile
 		local after: any = { placements = p2.placements, padCash = p2.padCash, upgrades = p2.upgrades, inventory = p2.inventory, baseLevel = p2.baseLevel, money = p2.money, power = p2.power }
 		check("persist: placements, pad cash, upgrades, inventory, base level, money survive rejoin", same(before, after) and p2.baseLevel == 2 and p2.upgrades.Income == 5 and p2.padCash["5"] ~= nil)
+		check("persist: training tiers and stats survive rejoin (v8)", p2.treadmillTier == 3 and p2.speedLevel == 7.5 and p2.spitPlatformTier == 2) -- power 14 qualified for tier 2 at migration
 		check("persist: favourite and mutation survive", p2.inventory[2].favorite == true and p2.inventory[2].mutation == "Golden")
 		check("persist: logout time stamped", p2.lastLogout > 0)
 		p2.lastLogout = os.time() - 24 * 3600

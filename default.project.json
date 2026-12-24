@@ -10,7 +10,8 @@
         "ZonePbrModels": { "$path": "assets/zone-pbr/ZonePbrModels.rbxmx" },
         "ZoneModels": { "$path": "assets/zone-models" },
         "ShopModels": { "$path": "assets/shop-models" },
-        "StationChests": { "$path": "assets/station-chests" }
+        "StationChests": { "$path": "assets/station-chests" },
+        "Training": { "$path": "assets/training" }
       }
     },
     "MaterialService": {
