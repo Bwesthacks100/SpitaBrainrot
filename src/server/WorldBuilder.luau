@@ -667,12 +667,15 @@ local function treadmillSign(hitbox: Part, row: any)
 		g.Parent = hitbox
 		gui = g
 	end
+	local sign = gui :: BillboardGui
 	local speed, requirement = TrainingMath.signText(row.Tier)
-	local bolt = (gui :: BillboardGui):FindFirstChild("Bolt") :: TextLabel
+	local bolt = sign:FindFirstChild("Bolt") :: TextLabel
 	bolt.Text = S.Bolt
 	bolt.TextColor3 = TRAIN.Looks[row.Look].IconColor
-	((gui :: BillboardGui):FindFirstChild("Speed") :: TextLabel).Text = speed
-	((gui :: BillboardGui):FindFirstChild("Requirement") :: TextLabel).Text = requirement
+	local speedLabel = sign:FindFirstChild("Speed") :: TextLabel
+	speedLabel.Text = speed
+	local requirementLabel = sign:FindFirstChild("Requirement") :: TextLabel
+	requirementLabel.Text = requirement
 end
 
 -- Repaints a treadmill Visual in its look (ASK-51): the source's lightest frame colour (posts and crossbar) takes

@@ -557,10 +557,10 @@ Config.Training = {
 			Material = Enum.Material.SmoothPlastic,
 			IconColor = Color3.fromRGB(190, 140, 255),
 			Emitters = {
-				{ Texture = "rbxassetid://10598374841", Rates = { 0, 4, 8 }, Life = { 1.5, 2.2 }, Speed = { 0.5, 1 }, Size = 0.6, Color = Color3.fromRGB(225, 200, 255), LightEmission = 1 },
+				{ Texture = "rbxassetid://10598374841", Rates = { 0, 4, 8 }, Life = { 1.5, 2.2 }, Speed = { 0.5, 1 }, Size = 0.8, Color = Color3.fromRGB(225, 200, 255), LightEmission = 1 },
 				{ Texture = "rbxassetid://1075864321", Rates = { 0, 1, 2 }, Life = { 1.5, 1.5 }, Speed = { 0, 0 }, Size = 4, Color = Color3.fromRGB(175, 130, 255), LightEmission = 1 },
 			},
-			Highlight = { Fill = Color3.fromRGB(170, 120, 255), FillTransparency = 0.85, Outline = Color3.fromRGB(225, 195, 255), OutlineTransparency = 0.1 },
+			Highlight = { Fill = Color3.fromRGB(170, 120, 255), FillTransparency = 0.7, Outline = Color3.fromRGB(175, 95, 255), OutlineTransparency = 0 },
 		},
 		{
 			Name = "Blaze",
@@ -581,7 +581,7 @@ Config.Training = {
 	-- The treadmill's floating sign (WorldBuilder): a bolt in the look's IconColor, "X{n} SPEED" (n = the tier's
 	-- SpeedGainPerTick relative to tier 1) and "Requirement: N" (the tier's MinSpeedRequirement, the gate TrainingLogic
 	-- checks before selling it). The size is in studs, so it shrinks with distance like the rest of the station.
-	Sign = { Width = 8, Height = 3.4, Lift = 2.6, MaxDistance = 60, Bolt = "ϟ" },
+	Sign = { Width = 8, Height = 3.4, Lift = 1, MaxDistance = 60, Bolt = "ϟ" },
 }
 
 Config.Treadmill = {

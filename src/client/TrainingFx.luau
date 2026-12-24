@@ -181,7 +181,7 @@ local function dress(st: Station)
 			h.FillColor = look.Highlight.Fill
 			h.FillTransparency = look.Highlight.FillTransparency
 			h.OutlineColor = look.Highlight.Outline
-			h.OutlineTransparency = look.Highlight.OutlineTransparency + 0.08 * (5 - st.grade)
+			h.OutlineTransparency = look.Highlight.OutlineTransparency + 0.05 * (5 - st.grade)
 			h.Enabled = false
 			h.Parent = model
 			st.highlight = h

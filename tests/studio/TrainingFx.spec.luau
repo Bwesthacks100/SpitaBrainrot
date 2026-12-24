@@ -2,7 +2,8 @@
 -- Client spec (ASK-47 review): repeated grade and look changes leave exactly one belt texture and one set of effects
 -- on a station. Run in a live client (eval_client_runtime, inside task.spawn): require(<this module>)() -> checks, or an
 -- error naming the first failure. It changes attributes and the Visual LOCALLY on an empty base's treadmill (Base 8)
--- and restores them; the server's copy is untouched.
+-- and restores them; the server's copy is untouched. ASK-51 adds each look's emitters, outline and light, and the
+-- graphics 1 and reduced-motion states (it points the camera at the station for those and restores it).
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local checks = 0
 local function check(ok: boolean, message: string)
@@ -51,7 +52,55 @@ for look = 2, 4 do
 		end
 	end
 	check(holders == #Config.Training.Looks[look].Emitters, "one emitter holder per look emitter after look " .. look)
+	-- ASK-51: one emitter per orbit point (or one), the outline only on look 3 and the light only on look 4.
+	local spec = Config.Training.Looks[look]
+	local want = 0
+	for _, e in spec.Emitters do
+		want += if e.Orbit then e.Orbit.Points else 1
+	end
+	local emitters = 0
+	for _, d in st:GetDescendants() do
+		emitters += if d:IsA("ParticleEmitter") then 1 else 0
+	end
+	check(emitters == want, "emitters for look " .. look)
+	check((st:FindFirstChild("TrainingHighlight") ~= nil) == (spec.Highlight ~= nil), "outline only where the look has one (look " .. look .. ")")
+	check((st:FindFirstChild("TrainingLight") ~= nil) == (spec.Light ~= nil), "light only where the look has one (look " .. look .. ")")
 end
+
+-- Graphics 1 shows no particles, outline or light; reduced motion stops the particles but keeps the static light.
+-- Look 4 near the camera; ClientState is restored afterwards.
+local ClientState = require(game:GetService("Players").LocalPlayer.PlayerScripts.Client.ClientState)
+local cam = workspace.CurrentCamera
+local camType, camCf = cam.CameraType, cam.CFrame
+cam.CameraType = Enum.CameraType.Scriptable
+cam.CFrame = CFrame.lookAt((st:FindFirstChild("Hitbox") :: BasePart).Position + Vector3.new(-15, 8, 0), (st:FindFirstChild("Hitbox") :: BasePart).Position)
+local graphics0, reduced0 = ClientState.graphics, ClientState.reducedMotion
+local function state(): (number, number, boolean)
+	local on, total = 0, 0
+	for _, d in st:GetDescendants() do
+		if d:IsA("ParticleEmitter") then
+			total += 1
+			on += if d.Enabled then 1 else 0
+		end
+	end
+	local light = st:FindFirstChild("TrainingLight")
+	local pl = light and light:FindFirstChildOfClass("PointLight")
+	return on, total, pl ~= nil and pl.Enabled
+end
+ClientState.graphics, ClientState.reducedMotion = 3, false
+task.wait(0.7)
+local on, total, lit = state()
+check(total > 0 and on == total and lit, "graphics 3 near: every emitter and the light on")
+ClientState.graphics = 1
+task.wait(0.7)
+on, total, lit = state()
+check(on == 0 and not lit, "graphics 1: no particles and no light")
+ClientState.graphics, ClientState.reducedMotion = 3, true
+task.wait(0.7)
+on, total, lit = state()
+check(on == 0 and lit, "reduced motion: particles stop, the light stays")
+ClientState.graphics, ClientState.reducedMotion = graphics0, reduced0
+cam.CameraType, cam.CFrame = camType, camCf
 
 st:SetAttribute("Grade", grade0)
 st:SetAttribute("Look", look0)
