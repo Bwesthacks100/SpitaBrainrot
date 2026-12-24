@@ -1,9 +1,11 @@
 # Current handoff
 
-ASK-47 (PR #16), progression: treadmill, spit platform, 3-lane economy, WalkSpeed soft cap and the Zone 12 rebirth. Each base has a treadmill for speed and a spit platform for power behind its back fence. The server awards gains. Cash buys 20 tiers per track after training meets the requirements. Save v8 grants qualifying tiers and preserves veteran stats above the training caps. Chase WalkSpeed ranges from 20 to 120 with the wall scaled by the same factor.
+ASK-50 Signage Upgrade, PR #16 open: https://github.com/Bwesthacks100/SpitaBrainrot/pull/16 (office review passed for e8f1968).
 
-Rebirth requires a Zone 12 catch and the higher of the cash curve or 120 seconds of potential income. It resets cash, stats, tiers and non-exclusive creatures. A change to the IDs being removed requires a fresh preview. Reservations, pending transfers and the player's own offered creatures block confirmation. Both speed hints recommend the treadmill.
+agent_reco's play-test follow-up is pushed to the PR: the camp sign stands outside the front fence on two brown pillars with its stats left-aligned inside the panel; the first gate's totems stand on brown pillars. The fallback without the models builds the original sign and gate.
 
-Tune `Config.WalkCap`, `Training`, `Treadmill`, `SpitPlatform` and `Progression`. See `state/TESTS.md` T-068 through T-068b and `STATUS.md` for evidence and build details. Rights unverified. No publication, upload or access changes.
+Test build: build/ASK50-Signage-20261224-final.rbxlx (SHA-256 3888abc8...). npm test 357/0, all 13 embedded specs, walk-through check. Details: docs/ASK-50-VERIFICATION.md, state/TESTS.md T-069.
 
-Next step is Ada’s re-check of PR #15.
+Open: nobody has listened to the audio offset; private display rights unverified. Worktree-only delivery, no publishing.
+
+Next action: agent_reco play-tests the follow-up build, then reviews and merges PR #16.

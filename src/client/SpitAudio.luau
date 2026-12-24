@@ -3,6 +3,7 @@
 local Debris = game:GetService("Debris")
 local SettingsApply = require(script.Parent:WaitForChild("SettingsApply"))
 
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local SpitAudio = {}
 local IDS = {
 	"rbxassetid://1370363170",
@@ -11,6 +12,29 @@ local IDS = {
 	"rbxassetid://118643744751181",
 	"rbxassetid://127286425610385",
 }
+
+-- Clip lengths, learned from one probe Sound per id so the start offset never runs past a short clip.
+local AUDIO = Config.SpitAudio
+local lengths: { [string]: number } = {}
+for _, id in IDS do
+	local probe = Instance.new("Sound")
+	probe.SoundId = id
+	probe.Parent = script
+	if probe.IsLoaded then
+		lengths[id] = probe.TimeLength
+	else
+		probe.Loaded:Once(function() lengths[id] = probe.TimeLength end)
+	end
+end
+
+-- Playback start for `id`: the configured offset, capped by the clip's length; 0 while the length is unknown.
+function SpitAudio.offsetFor(id: string, length: number?): number
+	local len = length or lengths[id] or 0
+	if len <= 0 then
+		return 0
+	end
+	return math.min(AUDIO.ReleaseOffsetSeconds, len * AUDIO.ReleaseOffsetMaxShare)
+end
 
 function SpitAudio.assetFor(level: any): string?
 	if type(level) ~= "number" or level ~= level or level < 0 or level > 200 or level % 1 ~= 0 then
@@ -36,6 +60,8 @@ function SpitAudio.play(level: any, origin: Vector3?): Sound?
 	local sound = Instance.new("Sound")
 	sound.Name = "SpitRelease"
 	sound.SoundId = id
+	sound.Volume = AUDIO.ReleaseVolume -- raised from the default 0.5
+	sound.TimePosition = SpitAudio.offsetFor(id, if sound.IsLoaded then sound.TimeLength else nil) -- earlier onset; audible alignment needs confirmation
 	sound.SoundGroup = SettingsApply.effectsGroup()
 	sound.RollOffMaxDistance = 80
 	sound.Parent = emitter

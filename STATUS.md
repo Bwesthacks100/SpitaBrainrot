@@ -1,3 +1,33 @@
+# ASK-50 — Signage Upgrade
+
+Task: signage replacements, training projectile and existing release audio; one PR after office review.
+
+## Done
+- 4ec4624: asset audit and scope checkpoint; base fe30225 includes merged #15.
+- 2c423dc: sanitized two display assets, live GUI paths preserved, eight raised inert campsite displays, first alley gate only; server-confirmed training shot and existing launch SFX.
+- 44f6e2a: signage and shot tuning in Config.Signage / Config.TrainingShot, one key per line.
+- Ivo round 1: old camp SignPosts and Zone 1 neon gate Posts hidden only once a model dresses the sign (fallback keeps them); SpitTarget is an invisible aim point on the platform mesh's bullseye; release offset capped at 40% of each clip's TimeLength (0 while unknown); SpitAudio spec reads Config.
+- Fence candidate compared visually; existing Wood perimeter kept.
+- On the final build: npm test 357/0; all 13 embedded Studio specs pass; SpitAudio and TrainingShot client specs pass; live release check. Details: docs/ASK-50-VERIFICATION.md, state/TESTS.md T-069.
+- Screenshots: docs/screenshots/ask-50 (campsite, alley, platform-target). Managed Studio closed; user's own session untouched.
+
+## Artifact
+build/ASK50-Signage-20261224-final.rbxlx (7,520,069 bytes).
+SHA256 3888abc8ee6d5bca3e332d3dd9e7cf3cca0eb8fe844f081f2d25142ee70dcfcd (a fresh rebuild of HEAD source matches).
+User selected worktree-only delivery; do not copy outside worktree.
+
+- agent_reco's play-test follow-up (2026-12-24): the camp sign stands 9 studs outside the entrance edge (clear of the front fence) on two brown pillars from the ground to its legs; the live title, owner and $/sec are left-aligned inside the display's inner panel (carrier 21x7 at Y19.5; model still spans Y8-28). The first alley gate's totems stand on brown non-colliding pillars to the floor. Both only when the display model loads; the fallback builds the original sign and gate.
+- Office review (Ivo) passed for e8f1968. Pushed to origin (SpitaBrainrot) and opened [PR #16 Signage Upgrade](https://github.com/Bwesthacks100/SpitaBrainrot/pull/16).
+
+## Exact next step / open decisions
+agent_reco play-tests the pillar follow-up on PR #16, then reviews and merges. No publishing.
+Open: nobody has listened to the release audio with the offset; private VitalSpacefun display rights unverified.
+
+## How to test
+npm test; python3 tools/build_place.py build/<fresh-name>.rbxlx. Launch a managed Studio (manage_instance launch, local_file). Run the embedded specs, and the SpitAudio and TrainingShot client specs in the client. Charge/release on own base platform in two clients. Inspect all camp signs and only first alley gate.
+
+## Previous task handoff (inherited)
+
 # ASK-47 · PR #16 Progression: treadmill, spit platform, 3-lane economy, WalkSpeed soft cap, Zone 12 rebirth
 
 Task for agent_reco on `agent-office-ask-47-spit-a-brainrot-pr-16-progression-and`, branched from origin/main bda25ee (PR #14 merged).

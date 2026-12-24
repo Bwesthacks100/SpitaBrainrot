@@ -40,6 +40,7 @@ local NAMES = {
 	"TrainingRequest", -- client -> server (action: "sync" | "hitBegin" | "hitRelease" | "hitCancel" | "buy", track: string?); timed, placed and priced by the server
 	"TrainingReply", -- server -> client (action: string, ok: boolean, reason: string?, data: table?)
 	"TrainingSync", -- server -> client (TrainingLogic.snapshot); display only
+	"TrainingShot", -- server -> clients: accepted training shot, cosmetic only
 	"TrainingGain", -- server -> client (track: string, added: number, total: number, chargeTier: string?); the "+N" popup
 }
 

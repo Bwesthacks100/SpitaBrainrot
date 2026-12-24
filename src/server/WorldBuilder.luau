@@ -13,6 +13,44 @@ local PhysicsService = game:GetService("PhysicsService")
 
 local WorldBuilder = {}
 
+-- Keep the existing named text carrier and all live GUI bindings. Missing templates retain the original sign.
+-- Returns true once the model is in place, so callers can hide the old supports only then.
+local SIGNAGE = Config.Signage
+local function signTemplate(id: string): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local library = assets and assets:FindFirstChild("Signage")
+	local template = library and library:FindFirstChild(id)
+	return if template and template:IsA("Model") then template else nil
+end
+
+local function dressSign(sign: BasePart, id: string, height: number, offsetY: number?): boolean
+	local template = signTemplate(id)
+	if not template then return false end
+	local visual = template:Clone()
+	visual.Name = "SignVisual"
+	local _, size = visual:GetBoundingBox()
+	if size.Y <= 0 then visual:Destroy() return false end
+	visual:ScaleTo(height / size.Y)
+	local center = visual:GetBoundingBox()
+	visual:PivotTo(sign.CFrame * CFrame.new(0, offsetY or 0, SIGNAGE.SignFrontOffset) * center:Inverse() * visual:GetPivot())
+	for _, part in visual:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery = true, false, false, false
+		end
+	end
+	visual.Parent = sign
+	sign.Transparency = 1
+	return true
+end
+
+-- Old supports stay as the fallback; once a sign model stands they would poke out under its legs.
+local function hideSupports(parts: { BasePart })
+	for _, p in parts do
+		p.Transparency = 1
+		p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = false, false, false, false
+	end
+end
+
 -- Alley runs along -Z from the pad. Forward is exported so server and client agree.
 WorldBuilder.Forward = Config.World.Forward
 
@@ -157,6 +195,17 @@ local function scenery(p: Part): Part
 	return p
 end
 
+-- Brown pillars from under each leg of a dressed sign down into the ground (Y0), so the model doesn't float.
+local function signPillars(parent: Instance, sign: BasePart, share: number, size: number, collide: boolean)
+	local box, extent = (sign:FindFirstChild("SignVisual") :: Model):GetBoundingBox()
+	local bottom = box.Position.Y - extent.Y / 2 + 0.5 -- tucked half a stud into the foot
+	for _, sx in { -1, 1 } do
+		local at = box.Position + sign.CFrame.RightVector * sx * share * extent.X
+		local pillar = cpart(parent, "SignPillar" .. sx, Vector3.new(size, bottom, size), sign.CFrame.Rotation + Vector3.new(at.X, bottom / 2, at.Z), SIGNAGE.SignPillarColor, Enum.Material.Wood)
+		pillar.CanCollide, pillar.CanTouch, pillar.CanQuery = collide, false, false
+	end
+end
+
 local function surfaceText(p: Part, face: Enum.NormalId, text: string, name: string?, color: Color3?): TextLabel
 	local gui = p:FindFirstChild("Gui" .. (name or "")) :: SurfaceGui?
 	if not gui then
@@ -290,10 +339,20 @@ function WorldBuilder.buildZones(alley: Folder)
 		end
 		-- Gate with theme and wall names at the zone start.
 		local zStart = home - zone.localLo
+		local posts = {}
 		for _, sx in { -1, 1 } do
-			scenery(cpart(f, "Post" .. sx, Vector3.new(2, 20, 2), CFrame.new(sx * (halfW + 1), 10, zStart), zone.color, Enum.Material.Neon))
+			table.insert(posts, scenery(cpart(f, "Post" .. sx, Vector3.new(2, 20, 2), CFrame.new(sx * (halfW + 1), 10, zStart), zone.color, Enum.Material.Neon)))
 		end
 		local beam = scenery(cpart(f, "Gate", Vector3.new(W.AlleyWidth + 6, 5, 2), CFrame.new(0, 19, zStart), zone.color:Lerp(Color3.new(0, 0, 0), 0.4)))
+		if zone.index == 1 and signTemplate(SIGNAGE.GateModelId) then
+			beam.Size = SIGNAGE.SignGateSize
+			beam.CFrame += Vector3.new(0, SIGNAGE.SignGateRaise, 0)
+			if dressSign(beam, SIGNAGE.GateModelId, SIGNAGE.SignGateHeight, SIGNAGE.SignGateDrop) then
+				hideSupports(posts)
+				-- The totems overhang the chase lane, so their pillars never collide.
+				signPillars(f, beam, SIGNAGE.SignGateLegShare, SIGNAGE.SignGatePillarSize, false)
+			end
+		end
 		surfaceText(beam, Enum.NormalId.Front, ("%s  |  %s"):format(zone.theme, zone.wall), nil)
 		surfaceText(beam, Enum.NormalId.Back, ("%s  |  %s"):format(zone.theme, zone.wall), "B")
 		-- Six bounded, static props per zone, outside the chase walls and never queryable.
@@ -618,7 +677,14 @@ local function dressTraining(station: Model, track: string, tier: number)
 	else
 		v:ScaleTo(TRAIN.PlatformLength / v:GetExtentsSize().Z)
 		placeOnGround(v, ground * CFrame.Angles(0, math.rad(TRAIN.PlatformYaw), 0))
-		local _, size = v:GetBoundingBox()
+		local box, size = v:GetBoundingBox()
+		-- The mesh's target board is its far (+Z) end; the cosmetic shot aims there.
+		local target = station:FindFirstChild("SpitTarget") :: BasePart?
+		if target then
+			local c = ground:PointToObjectSpace(box.Position)
+			local shot = Config.TrainingShot
+			target.Position = ground:PointToWorldSpace(Vector3.new(c.X, c.Y + size.Y * (shot.ShotTargetHeightShare - 0.5), c.Z + size.Z / 2 - shot.ShotTargetInset))
+		end
 		local deck = station:FindFirstChild("Deck") :: Part
 		deck.Size = Vector3.new(size.X * 0.8, 0.4, size.Z)
 		deck.CFrame = ground * CFrame.new(0, TRAIN.PlatformDeck - 0.2, 0)
@@ -650,6 +716,9 @@ local function buildTraining(model: Model, slot: number, at: (number, number, nu
 		hitbox.Transparency = 1
 		if track == "SpitPlatform" then
 			local deck = cpart(station, "Deck", Vector3.new(4, 0.4, length), at(x, 1, back + TRAIN.BackGap + length / 2), Color3.new(1, 1, 1))
+			-- Invisible aim point for the cosmetic shot; dressTraining moves it onto the mesh's target board.
+			local target = scenery(cpart(station, "SpitTarget", Vector3.one, at(x, 1 + TRAIN.HitboxHeight / 2, back + TRAIN.BackGap + length - 1), Color3.new(1, 1, 1)))
+			target.Transparency = 1
 			deck.Transparency = 1
 			deck.CanQuery, deck.CanTouch, deck.CastShadow = false, false, false
 		end
@@ -780,17 +849,33 @@ function WorldBuilder.buildBase(bases: Folder, slot: number)
 	station("Storage", 21, Color3.fromRGB(120, 160, 255), "STORAGE & UPGRADES", "Manage creatures", "Manage")
 	-- Avatar sign on posts at the entrance edge, facing the plaza.
 	local signZ = WorldData.padLocal(1, maxSlots).Z - 15
+	local signPosts = {}
 	for _, sx in { -1, 1 } do
-		cpart(model, "SignPost" .. sx, Vector3.new(1, 12, 1), at(sx * 13, 6, signZ), Color3.fromRGB(70, 60, 80))
+		table.insert(signPosts, cpart(model, "SignPost" .. sx, Vector3.new(1, 12, 1), at(sx * 13, 6, signZ), Color3.fromRGB(70, 60, 80)))
 	end
 	local sign = cpart(model, "Sign", Vector3.new(26, 8, 1), at(0, 14, signZ), Color3.fromRGB(35, 35, 60))
+	sign.CanCollide, sign.CanTouch, sign.CanQuery = false, false, false
+	-- With the display model the carrier becomes its inner panel, outside the front fence, on brown pillars.
+	if signTemplate(SIGNAGE.CampModelId) then
+		sign.Size = SIGNAGE.SignCampTextSize
+		sign.CFrame = at(0, SIGNAGE.SignCampY, signZ - SIGNAGE.SignCampOutset)
+		if dressSign(sign, SIGNAGE.CampModelId, SIGNAGE.SignCampHeight, SIGNAGE.SignCampDrop) then
+			hideSupports(signPosts)
+			signPillars(model, sign, SIGNAGE.SignCampLegShare, SIGNAGE.SignCampPillarSize, true)
+		end
+	end
 	sign:SetAttribute("Slot", slot)
-	surfaceText(sign, Enum.NormalId.Front, ("BASE %d"):format(slot), "Title", Color3.fromRGB(255, 220, 90)).Size = UDim2.fromScale(0.6, 0.45)
+	-- Title, owner and rate share one left edge; the avatar sits on the right.
+	local title = surfaceText(sign, Enum.NormalId.Front, ("BASE %d"):format(slot), "Title", Color3.fromRGB(255, 220, 90))
+	title.Size = UDim2.fromScale(0.62, 0.44)
+	title.Position = UDim2.fromScale(0.04, 0.02)
+	title.TextXAlignment = Enum.TextXAlignment.Left
 	surfaceText(sign, Enum.NormalId.Front, "Open base", "Owner", Color3.new(1, 1, 1))
 	local ownerGui = sign:FindFirstChild("GuiOwner") :: SurfaceGui
 	local ol = ownerGui:FindFirstChild("Text") :: TextLabel
-	ol.Size = UDim2.fromScale(0.6, 0.3)
-	ol.Position = UDim2.fromScale(0, 0.55)
+	ol.Size = UDim2.fromScale(0.62, 0.3)
+	ol.Position = UDim2.fromScale(0.04, 0.46)
+	ol.TextXAlignment = Enum.TextXAlignment.Left
 	local total = Instance.new("TextLabel")
 	total.Name = "Total"
 	total.BackgroundTransparency = 1
@@ -798,15 +883,16 @@ function WorldBuilder.buildBase(bases: Folder, slot: number)
 	total.Font = Enum.Font.FredokaOne
 	total.TextColor3 = Color3.fromRGB(120, 255, 140)
 	total.TextStrokeTransparency = 0
-	total.Size = UDim2.fromScale(0.6, 0.25)
-	total.Position = UDim2.fromScale(0, 0.8)
+	total.Size = UDim2.fromScale(0.62, 0.24)
+	total.Position = UDim2.fromScale(0.04, 0.74)
+	total.TextXAlignment = Enum.TextXAlignment.Left
 	total.Text = "$0 / sec"
 	total.Parent = ownerGui
 	local avatar = Instance.new("ImageLabel")
 	avatar.Name = "Avatar"
 	avatar.BackgroundTransparency = 1
 	avatar.Size = UDim2.fromScale(0.3, 0.9)
-	avatar.Position = UDim2.fromScale(0.68, 0.05)
+	avatar.Position = UDim2.fromScale(0.7, 0.05)
 	avatar.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	avatar.Parent = ownerGui
 	-- Personal spawn at the entrance side.

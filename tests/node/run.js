@@ -3134,5 +3134,71 @@ test('pacing table (ASK-47 Run 1)', () => {
   assert.ok(r.rows.length === 11);
 });
 
+test('ASK-50 signage templates are inert and both build mappings include them', () => {
+  for (const id of ['127389812355991', '133655695525445']) {
+    const xml = read(`assets/signage/${id}.rbxmx`);
+    assert.ok(!/class="(?:Script|LocalScript|ModuleScript|PackageLink)"/.test(xml));
+    assert.ok(xml.includes('MeshPart'));
+  }
+  assert.ok(read('tools/build_place.py').includes("model_items('signage')"));
+  assert.ok(mapped.some(m => m.p === 'assets/signage'));
+});
+test('ASK-50 training shot is broadcast only after successful server grading', () => {
+  const source = read('src/server/TrainingService.luau');
+  const release = source.slice(source.indexOf('elseif action == "hitRelease"'), source.indexOf('elseif action == "buy"'));
+  assert.ok(release.indexOf('if not r.ok') < release.indexOf('"TrainingShot"'));
+  assert.strictEqual((release.match(/"TrainingShot"/g) || []).length, 1);
+  assert.ok(release.includes('FireAllClients'));
+  const client = read('src/client/TrainingFx.luau');
+  assert.strictEqual((client.match(/SpitAudio.play/g) || []).length, 1);
+  assert.ok(client.includes('connection:Disconnect()'));
+  assert.ok(client.includes('TrainingImpact'));
+});
+
+test('ASK-50 signage and training shot tuning lives in Config', () => {
+  const config = read('src/shared/Config.luau');
+  for (const key of ['CampModelId', 'GateModelId', 'SignCampY', 'SignCampHeight', 'SignCampTextSize', 'SignCampDrop', 'SignCampOutset', 'SignCampLegShare', 'SignCampPillarSize', 'SignGateLegShare', 'SignGatePillarSize', 'SignPillarColor', 'SignGateSize', 'SignGateRaise', 'SignGateHeight', 'SignGateDrop', 'SignFrontOffset',
+    'ShotSeconds', 'ShotRiseY', 'ShotArc', 'ShotViewDistance', 'ShotBallSize', 'ShotImpactSize', 'ShotImpactSeconds', 'ShotColor', 'ShotPowerPerTier', 'ShotPowerMax',
+    'ReleaseVolume', 'ReleaseOffsetSeconds', 'ReleaseOffsetMaxShare', 'ShotTargetHeightShare', 'ShotTargetInset']) {
+    assert.strictEqual((config.match(new RegExp(`^\\s*${key} = `, 'gm')) || []).length, 1, key);
+  }
+  const world = read('src/server/WorldBuilder.luau');
+  assert.ok(!/dressSign\([^)]*"\d+"/.test(world));
+  for (const key of ['SignCampY', 'SignGateSize', 'SignGateRaise', 'SignFrontOffset']) assert.ok(world.includes(`SIGNAGE.${key}`), key);
+  const fx = read('src/client/TrainingFx.luau');
+  for (const key of ['ShotViewDistance', 'ShotBallSize', 'ShotColor', 'ShotArc', 'ShotImpactSize', 'ShotImpactSeconds']) assert.ok(fx.includes(`SHOT.${key}`), key);
+  const service = read('src/server/TrainingService.luau');
+  for (const key of ['ShotRiseY', 'ShotPowerPerTier', 'ShotPowerMax', 'ShotSeconds']) assert.ok(service.includes(`TrainingShot.${key}`), key);
+});
+
+test('ASK-50 old sign supports hide only once a model dresses the sign; SpitTarget is an invisible aim point', () => {
+  const world = read('src/server/WorldBuilder.luau');
+  assert.ok(/if dressSign\(beam,[^\n]*\) then\s+hideSupports\(posts\)/.test(world));
+  assert.ok(/if dressSign\(sign,[^\n]*\) then\s+hideSupports\(signPosts\)/.test(world));
+  assert.ok(/return false end[\s\S]*return true\nend/.test(world.slice(world.indexOf('local function dressSign'), world.indexOf('local function hideSupports'))));
+  const made = world.indexOf('cpart(station, "SpitTarget"');
+  const build = world.slice(made, made + 400);
+  assert.ok(build.includes('target.Transparency = 1') && !build.includes('255, 180, 70'));
+  assert.ok(world.includes('ShotTargetHeightShare') && world.includes('ShotTargetInset'));
+  const audio = read('src/client/SpitAudio.luau');
+  assert.ok(audio.includes('sound.TimePosition = SpitAudio.offsetFor(') && audio.includes('ReleaseOffsetMaxShare'));
+  assert.ok(!/TimePosition = (?:Config\.)?(?:AUDIO|SpitAudio)\.ReleaseOffsetSeconds/.test(audio));
+});
+
+test('ASK-50 dressed signs stand on brown pillars; the camp sign moves outside the fence only with its model', () => {
+  const world = read('src/server/WorldBuilder.luau');
+  assert.ok(world.indexOf('local function signPillars') > world.indexOf('local function cpart'), 'signPillars sees cpart');
+  assert.ok(/hideSupports\(signPosts\)\s+signPillars\(model, sign, SIGNAGE\.SignCampLegShare, SIGNAGE\.SignCampPillarSize, true\)/.test(world));
+  assert.ok(/hideSupports\(posts\)[\s\S]{0,120}signPillars\(f, beam, SIGNAGE\.SignGateLegShare, SIGNAGE\.SignGatePillarSize, false\)/.test(world), 'gate pillars never collide');
+  const camp = world.slice(world.indexOf('local sign = cpart(model, "Sign"'), world.indexOf('sign:SetAttribute("Slot", slot)'));
+  assert.ok(/if signTemplate\(SIGNAGE\.CampModelId\) then[\s\S]*SignCampOutset[\s\S]*end/.test(camp), 'move and resize only with the model');
+  assert.ok(camp.includes('at(0, 14, signZ)'), 'fallback keeps the original sign');
+  const gate = world.slice(world.indexOf('if zone.index == 1'), world.indexOf('surfaceText(beam, Enum.NormalId.Front'));
+  assert.ok(gate.includes('signTemplate(SIGNAGE.GateModelId)'), 'gate resize only with the model');
+  const labels = world.slice(world.indexOf('sign:SetAttribute("Slot", slot)'), world.indexOf('avatar.Parent = ownerGui'));
+  assert.strictEqual((labels.match(/TextXAlignment = Enum\.TextXAlignment\.Left/g) || []).length, 3, 'title, owner and rate share a left edge');
+  assert.strictEqual((labels.match(/Position = UDim2\.fromScale\(0\.04,/g) || []).length, 3);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

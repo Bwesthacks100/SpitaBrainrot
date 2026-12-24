@@ -768,3 +768,13 @@ Review round (Wren's findings):
 - Two clients in Studio 0.751.0.7511598, in-memory profiles, real remotes, `build/SpitABrainrot-ASK47-Ada.rbxlx`. Adding or replacing a non-exclusive after preview gave `inventory_changed` without rebirthing. Replaying the spent token gave `no_preview`. An unanswered invite allowed rebirth. Offering one's own catch gave `trade_locked`. After withdrawal, the partner's offer alone allowed rebirth. Migrated power 4,414 and speed 2,404 stayed unchanged after a hit and a tick, each with zero gain.
 - The charge hint overflowed at −42.2 s spare. Enabled text scaling up to size 20 and rebuilt with `python3 tools/build_place.py build/SpitABrainrot-ASK47-Review.rbxlx` (7,435,651 bytes, SHA-256 `7794ff6b959024849b686359426fb05b511fbb6b279ed4c0f16838908f248336`). In solo Play on this final build both treadmill hints returned `TextFits = true` at 360 px (charge) and 350 px (capture).
 - Both builds passed the eight gameplay specs and TrainingSpec with 0 failures, TrainingStations 2,373, StationChests 1,157, ZoneAssetParts 4,085 and ShopModels 55,952. Final live Config read 120 seconds. Closed the managed test copies. Studio logged content warnings for texture 119498279830581, unavailable DataStore access in the unpublished place and simulated profile failures in specs. Platform texture appearance and published persistence remain unverified. The final label sizing change was tested in solo Play only.
+
+
+## T-069 ASK-50 Signage Upgrade
+Final build `build/ASK50-Signage-20261223-round2.rbxlx` (7,517,600 bytes, SHA-256 `5636bb7032785cb12cba2e6246e0734ab9d67598c60f2031a2305092127d4637`), managed Studio.
+- npm test 356/0. Embedded specs: nine function specs 0 failures; TrainingStations 2,397, StationChests 1,157, ZoneAssetParts 4,085, ShopModels 55,952.
+- Client specs SpitAudio and TrainingShot pass. Clip lengths 1.123-2.011 s; start offsets 0.449-0.500 s.
+- Eight bases: sign dressed, old posts hidden, SpitTarget invisible on the platform bullseye. Zone 1 gate posts hidden, Zone 2 unchanged.
+- Live release: uncharged release refused with no shot; charged release sent one shot at SpitTarget.
+- Not checked: listening, sign-stat lifecycle across rejoin, fallback rerun after round 1. Details: docs/ASK-50-VERIFICATION.md.
+- Follow-up (agent_reco play-test): camp sign outside the fence on brown pillars, stats left-aligned in the panel; gate totems on brown pillars. On `build/ASK50-Signage-20261224-final.rbxlx` (7,520,069 bytes, SHA-256 `3888abc8ee6d5bca3e332d3dd9e7cf3cca0eb8fe844f081f2d25142ee70dcfcd`): all eight bases clear the fence by about 1 stud with pillars Y0-8.5; walk-through between the pillars reached its goal; 13 embedded specs pass; npm test 357/0.
