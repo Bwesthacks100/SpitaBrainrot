@@ -40,6 +40,7 @@ local REASONS: { [string]: string } = {
 	favorite = "Unfavourite it first", placed = "Take it off its pad first", mismatch = "Pick identical creatures", max_mutation = "Already the best mutation",
 	bad_count = "Pick exactly three", locked = "Not unlocked yet", failed = "Something went wrong - nothing was changed", disabled = "Not available",
 	unknown_item = "You no longer have that creature", duplicate = "Pick three different creatures",
+	inventory_changed = "Your creatures changed. Review the new rebirth preview.",
 	trade_locked = "Finish or cancel your trade or gift first",
 }
 REASONS["repeat"] = "Already done"

@@ -186,6 +186,16 @@ local function changed(s: Session, now: number)
 	s.touchedAt = now
 end
 
+-- An invitation or the other player's offer does not put this player's creatures at risk.
+function SocialLogic.hasTradeOffer(s: Session, userId: number, profile: Types.Profile): boolean
+	for _, id in s.offers[userId] do
+		if findItem(profile, id) then
+			return true
+		end
+	end
+	return false
+end
+
 -- Validates one side's offered ids against the owner's profile. Returns the reason or nil.
 function SocialLogic.offerProblem(profile: Types.Profile, ids: { string }): string?
 	if #ids > S.MaxOffer then

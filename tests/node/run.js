@@ -1729,10 +1729,31 @@ test('rebirth preview and cancel change nothing; the preview lists what is lost,
   assert.deepStrictEqual(p, before, 'previewing (and cancelling, which sends nothing) leaves the profile identical');
   assert.ok(!M.rebirthPreview(rich({ money: 1 })).ok && M.rebirthPreview(rich({ money: 1 })).reason === 'goals');
 });
+for (const change of ['addition', 'replacement', 'removal']) {
+  test('rebirth rejects an inventory ' + change + ' since preview without changing the profile', () => {
+    const p = rich();
+    const ids = M.rebirthLossIds(p);
+    assert.ok(M.rebirthPreview(p).ok);
+    if (change === 'addition') p.inventory.push(mkItem('new', 'Common'));
+    if (change === 'replacement') p.inventory[1] = mkItem('new', 'Common');
+    if (change === 'removal') p.inventory.splice(1, 1);
+    const before = clone(p);
+    assert.strictEqual(M.rebirth(p, 'stale', ctx(), ids).reason, 'inventory_changed');
+    assert.deepStrictEqual(p, before);
+    assert.ok(M.rebirth(p, 'new-preview', ctx(), M.rebirthLossIds(p)).ok);
+  });
+}
+test('rebirth accepts a reordered inventory and new exclusives', () => {
+  const p = rich(), ids = M.rebirthLossIds(p);
+  p.inventory.reverse();
+  p.inventory.push(mkItem('ex', 'Epic', { exclusive: true }));
+  assert.ok(M.rebirth(p, 'fresh', ctx(), ids).ok);
+  assert.ok(p.inventory.some(it => it.id === 'ex'));
+});
 test('rebirth resets money, pad cash, pending offline cash, power, speed, both tiers and the non-exclusive creatures; everything protected survives', () => {
   const p = rich(); p.inventory.push(mkItem('ex', 'Mythic', { exclusive: true, creature: 'Calendar Cupcake' })); p.placements[2] = 'ex';
   const before = clone(p);
-  const r = M.rebirth(p, 't1', ctx());
+  const r = M.rebirth(p, 't1', ctx(), M.rebirthLossIds(p));
   assert.ok(r.ok && r.rebirths === 1 && r.shards === PR.ShardsBase && r.exclusives.length === 1);
   assert.strictEqual(p.money, 0); assert.deepStrictEqual(p.padCash, {}); assert.strictEqual(p.offline.pending, 0);
   assert.strictEqual(p.power, M.C.B.StartPower); assert.strictEqual(p.speedLevel, 0);
@@ -1748,46 +1769,47 @@ test('rebirth resets money, pad cash, pending offline cash, power, speed, both t
 test('rebirth is refused while a creature is held by a trade or gift', () => {
   const p = rich(); p.inventory[0].reserved = 'txn1'; const before = clone(p);
   assert.strictEqual(M.rebirthPreview(p).reason, 'trade_locked');
-  assert.deepStrictEqual(M.rebirth(p, 'r1', ctx()), { ok: false, reason: 'trade_locked' });
+  assert.deepStrictEqual(M.rebirth(p, 'r1', ctx(), M.rebirthLossIds(p)), { ok: false, reason: 'trade_locked' });
   assert.deepStrictEqual(p, before);
   const q = rich(); q.transfers = { a: { txn: 'a' } };
-  assert.strictEqual(M.rebirth(q, 'r2', ctx()).reason, 'trade_locked');
+  assert.strictEqual(M.rebirth(q, 'r2', ctx(), M.rebirthLossIds(q)).reason, 'trade_locked');
   const sv = read('src/server/ProgressionService.luau');
-  assert.ok(/key == "rebirth" and hooks\.trading and hooks\.trading\(player\)/.test(sv) && /SocialService\.inTrade\(player\)/.test(read('src/server/Bootstrap.server.luau')), 'an open trade window blocks the confirmation too');
+  assert.ok(sv.includes('r, ids = ProgressionLogic.rebirthPreview(profile)') && sv.includes('ProgressionLogic.rebirth(profile, preview.txn, ctx(), preview.ids)'), 'the server binds the preview IDs to the one-time token');
+  assert.ok(sv.includes('hooks.hasTradeOffer(player)') && read('src/server/Bootstrap.server.luau').includes('hasTradeOffer = SocialService.hasTradeOffer'), 'only the player’s own trade offer blocks confirmation');
 });
 test('rebirth never duplicates currency or rewards: repeats, replays after a rejoin and a second rebirth grant nothing twice', () => {
   const p = rich();
-  assert.ok(M.rebirth(p, 't1', ctx()).ok);
+  assert.ok(M.rebirth(p, 't1', ctx(), M.rebirthLossIds(p)).ok);
   const after = clone(p);
-  assert.deepStrictEqual(M.rebirth(p, 't1', ctx()), { ok: false, reason: 'repeat' });
+  assert.deepStrictEqual(M.rebirth(p, 't1', ctx(), M.rebirthLossIds(p)), { ok: false, reason: 'repeat' });
   const rejoined = JSON.parse(JSON.stringify(p)); // saved and loaded again
-  assert.deepStrictEqual(M.rebirth(rejoined, 't1', ctx()), { ok: false, reason: 'repeat' });
+  assert.deepStrictEqual(M.rebirth(rejoined, 't1', ctx(), M.rebirthLossIds(rejoined)), { ok: false, reason: 'repeat' });
   assert.deepStrictEqual(rejoined, after, 'the refused replay changed nothing');
-  assert.deepStrictEqual(M.rebirth(p, '', ctx()), { ok: false, reason: 'bad_txn' });
-  assert.deepStrictEqual(M.rebirth(p, 7, ctx()), { ok: false, reason: 'bad_txn' });
-  assert.deepStrictEqual(M.rebirth(p, 't2', ctx()), { ok: false, reason: 'goals' }, 'money and creatures were reset: goals unmet again');
+  assert.deepStrictEqual(M.rebirth(p, '', ctx(), M.rebirthLossIds(p)), { ok: false, reason: 'bad_txn' });
+  assert.deepStrictEqual(M.rebirth(p, 7, ctx(), M.rebirthLossIds(p)), { ok: false, reason: 'bad_txn' });
+  assert.deepStrictEqual(M.rebirth(p, 't2', ctx(), M.rebirthLossIds(p)), { ok: false, reason: 'goals' }, 'money and creatures were reset: goals unmet again');
   p.money = 1e13; p.inventory.push(mkItem('l1', 'Transcendent', { distance: 70000 }));
-  const second = M.rebirth(p, 't2', ctx());
+  const second = M.rebirth(p, 't2', ctx(), M.rebirthLossIds(p));
   assert.ok(second.ok && second.rebirths === 2 && second.shards === PR.ShardsBase + PR.ShardsPerRebirth);
   assert.strictEqual(p.progression.shards, PR.ShardsBase + PR.ShardsBase + PR.ShardsPerRebirth, 'shards add up once per rebirth');
   assert.strictEqual(p.inventory.filter((i) => i.creature === 'Rebirth Rooster').length, 1, 'the exclusive is granted once');
 });
 test('a failure in the middle of a rebirth rolls everything back (before and after profiles are identical)', () => {
   const p = rich(); const before = clone(p);
-  const r = M.rebirth(p, 'tf', ctx({ fault: () => { throw new Error('boom'); } }));
+  const r = M.rebirth(p, 'tf', ctx({ fault: () => { throw new Error('boom'); } }), M.rebirthLossIds(p));
   assert.deepStrictEqual(r, { ok: false, reason: 'failed' });
   assert.deepStrictEqual(p, before);
-  assert.ok(M.rebirth(p, 'tf', ctx()).ok, 'the same txn can be retried after a failure: it was never committed');
+  assert.ok(M.rebirth(p, 'tf', ctx(), M.rebirthLossIds(p)).ok, 'the same txn can be retried after a failure: it was never committed');
 });
 test('rebirth refused at the maximum count and while goals are unmet', () => {
   const p = rich(); p.progression.rebirths = PR.RebirthMaxCount;
-  assert.strictEqual(M.rebirth(p, 'x', ctx()).reason, 'max');
+  assert.strictEqual(M.rebirth(p, 'x', ctx(), M.rebirthLossIds(p)).reason, 'max');
   assert.strictEqual(M.rebirthPreview(p).reason, 'max');
 });
 test('rebirth benefits: permanent income, permanent luck, shop perks, titles, effects', () => {
   const p = rich(); p.inventory.push(mkItem('l1', 'Legendary', { placed: true, exclusive: true })); p.placements[2] = 'l1';
   const rate0 = M.totalRate(p) - M.padRate(p, 1); // the Epic on pad 1 is reset; the exclusive on pad 2 stays
-  M.rebirth(p, 't1', ctx());
+  M.rebirth(p, 't1', ctx(), M.rebirthLossIds(p));
   assert.ok(Math.abs(M.totalRate(p) - rate0 * (1 + PR.IncomePerRebirth)) < 1e-6, 'income x1.25 from the rebirth');
   assert.strictEqual(M.trainingMultiplier(p.progression.rebirths), 1 + PR.TrainingPerRebirth, 'training x1.25 from the rebirth');
   assert.strictEqual(M.luckLevels(p), PR.LuckLevelsPerRebirth);
@@ -1804,12 +1826,12 @@ test('rebirth benefits: permanent income, permanent luck, shop perks, titles, ef
   p.progression.shards = 1e9; for (let i = 0; i < 5; i++) M.buyPerk(p, 'Lucky');
   assert.strictEqual(M.buyPerk(p, 'Lucky').reason, 'max_level');
   assert.strictEqual(M.luckLevels(p), PR.LuckLevelsPerRebirth + 5 * M.C.perks.Lucky.step);
-  p.money = 1e13; p.inventory.push(mkItem('l2', 'Transcendent', { distance: 60000 })); M.rebirth(p, 't9', ctx());
-  assert.ok(M.rebirth(p, 't10', ctx()).reason === 'goals');
+  p.money = 1e13; p.inventory.push(mkItem('l2', 'Transcendent', { distance: 60000 })); M.rebirth(p, 't9', ctx(), M.rebirthLossIds(p));
+  assert.ok(M.rebirth(p, 't10', ctx(), M.rebirthLossIds(p)).reason === 'goals');
 });
 test('the Start Cash perk is the money you begin a rebirth with', () => {
   const p = rich(); p.progression.perks.StartCash = 2;
-  M.rebirth(p, 't1', ctx());
+  M.rebirth(p, 't1', ctx(), M.rebirthLossIds(p));
   assert.strictEqual(p.money, 2 * M.C.perks.StartCash.step);
 });
 test('prestige keeps its old contract: every creature and pad stays (only a rebirth resets creatures); stats and tiers reset; a reserved creature does not block it', () => {
@@ -1920,7 +1942,7 @@ test('profiles before and after: cancel keeps it identical; rebirth keeps the pr
   const p = rich(); const original = clone(p);
   M.rebirthPreview(p); M.prestigePreview(p); M.fusePlan(p, ['a', 'b', 'c']); // the cancelled paths
   assert.deepStrictEqual(p, original);
-  M.rebirth(p, 'tt', ctx());
+  M.rebirth(p, 'tt', ctx(), M.rebirthLossIds(p));
   const saved = JSON.stringify(p), loaded = M.migrateProfile(JSON.parse(saved));
   assert.deepStrictEqual(loaded, p, 'save + load changes nothing');
   assert.strictEqual(loaded.progression.rebirths, 1); assert.strictEqual(loaded.inventory.length, 1, 'only the granted exclusive remains');
@@ -3031,6 +3053,18 @@ test('save v8: a v7 profile keeps power and speed and starts on the highest tier
   const ds = read('src/server/DataService.luau');
   assert.ok(/migrations\[7\] = function\(raw\)/.test(ds) && /TrainingMath\.qualifiedTier\("Treadmill", speed\)/.test(ds) && /TrainingMath\.cleanTier\("SpitPlatform", raw\.spitPlatformTier\)/.test(ds));
   assert.ok(/treadmillTier: number/.test(read('src/shared/Types.luau')));
+});
+test('above-cap v7 stats survive migration and training on both tracks', () => {
+  const p = M.migrateProfile({ version: 7, power: 4414, speedLevel: 2404, upgrades: { Power: 200, Speed: 150 } });
+  assert.deepStrictEqual([p.version, p.spitPlatformTier, p.treadmillTier], [8, 20, 20]);
+  const hit = M.trainHit(p, 0.99, 0), tick = M.trainTick(p);
+  assert.deepStrictEqual([hit.added, tick, p.power, p.speedLevel], [0, 0, 4414, 2404]);
+});
+test('the capture tip and charge risk direct players to train on the treadmill', () => {
+  for (const file of ['ChaseHud', 'ChargeMeter']) {
+    const source = read('src/client/' + file + '.luau');
+    assert.ok(/train on (?:the |your )?treadmill/i.test(source) && !/speed upgrade/i.test(source), file);
+  }
 });
 test('training is server-authoritative: position polled on the server, hits timed on its clock, purchases by track name, rate limited, cleaned up', () => {
   const sv = read('src/server/TrainingService.luau');

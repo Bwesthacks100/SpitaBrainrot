@@ -199,17 +199,22 @@ local KEEP_PRESTIGE = table.clone(KEEP_COMMON)
 table.insert(KEEP_PRESTIGE, 1, "Your creatures and their pads")
 table.insert(KEEP_PRESTIGE, "Perks, titles, effects, exclusives and your best rebirth count")
 
--- `creatures`: whether the reset takes the non-exclusive creatures (a rebirth does, a prestige does not).
-local function lossOf(profile: Types.Profile, creatures: boolean): { [string]: number }
+-- Snapshot only what rebirth removes. Sorting makes a rearrangement harmless.
+local function rebirthLossIds(profile: Types.Profile): { string }
+	local ids: { string } = {}
+	for _, item in profile.inventory do
+		if item.exclusive ~= true then
+			table.insert(ids, item.id)
+		end
+	end
+	table.sort(ids)
+	return ids
+end
+
+local function lossOf(profile: Types.Profile, lost: number): { [string]: number }
 	local cash = 0
 	for _, v in profile.padCash do
 		cash += v
-	end
-	local lost = 0
-	for _, item in profile.inventory do
-		if creatures and item.exclusive ~= true then
-			lost += 1
-		end
 	end
 	return {
 		money = profile.money, padCash = cash, offlinePending = profile.offline.pending,
@@ -219,7 +224,9 @@ local function lossOf(profile: Types.Profile, creatures: boolean): { [string]: n
 end
 
 -- What a rebirth would reset, keep and grant, plus whether the goals are met. Changes nothing.
-function ProgressionLogic.rebirthPreview(profile: Types.Profile): Result
+-- The second result stays on the server with the one-time confirmation token.
+function ProgressionLogic.rebirthPreview(profile: Types.Profile): (Result, { string })
+	local ids = rebirthLossIds(profile)
 	local pr = profile.progression
 	local g = ProgressionLogic.goals(profile)
 	local after = pr.rebirths + 1
@@ -233,14 +240,14 @@ function ProgressionLogic.rebirthPreview(profile: Types.Profile): Result
 	local locked = ProgressionLogic.tradeLocked(profile)
 	return {
 		ok = g.met and not locked, reason = if pr.rebirths >= P.RebirthMaxCount then "max" elseif not g.met then "goals" elseif locked then "trade_locked" else nil,
-		goals = g, lose = lossOf(profile, true), keep = KEEP,
+		goals = g, lose = lossOf(profile, #ids), keep = KEEP,
 		gain = {
 			incomeBefore = ProgressionMath.incomeMultiplier(pr.rebirths, pr.prestige), incomeAfter = ProgressionMath.incomeMultiplier(after, pr.prestige),
 			trainingBefore = 1 + P.TrainingPerRebirth * pr.rebirths, trainingAfter = 1 + P.TrainingPerRebirth * after,
 			luckLevels = P.LuckLevelsPerRebirth, shards = ProgressionMath.shardsFor(pr.rebirths), exclusives = newExclusive,
 			effect = ProgressionMath.effect(best, pr.prestige), startCash = ProgressionMath.perkEffect("StartCash", pr.perks.StartCash or 0),
 		},
-	}
+	}, ids
 end
 
 local function applyReset(profile: Types.Profile)
@@ -281,7 +288,7 @@ local function checkTxn(pr: Types.Progression, txn: any, last: string): Result?
 	return nil
 end
 
-function ProgressionLogic.rebirth(profile: Types.Profile, txn: any, ctx: Ctx): Result
+function ProgressionLogic.rebirth(profile: Types.Profile, txn: any, ctx: Ctx, previewIds: { string }): Result
 	local pr = profile.progression
 	local bad = checkTxn(pr, txn, pr.txn)
 	if bad then
@@ -289,6 +296,15 @@ function ProgressionLogic.rebirth(profile: Types.Profile, txn: any, ctx: Ctx): R
 	end
 	if pr.rebirths >= P.RebirthMaxCount then
 		return fail("max")
+	end
+	local ids = rebirthLossIds(profile)
+	if #ids ~= #previewIds then
+		return fail("inventory_changed")
+	end
+	for i, id in ids do
+		if previewIds[i] ~= id then
+			return fail("inventory_changed")
+		end
 	end
 	if not ProgressionLogic.goals(profile).met then
 		return fail("goals")
@@ -324,7 +340,7 @@ function ProgressionLogic.prestigePreview(profile: Types.Profile): Result
 			table.insert(names, ex.Name)
 		end
 	end
-	local lose = lossOf(profile, false)
+	local lose = lossOf(profile, 0)
 	lose.rebirths = pr.rebirths
 	lose.shards = pr.shards
 	return {

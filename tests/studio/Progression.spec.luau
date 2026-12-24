@@ -80,9 +80,30 @@ return function(): number
 
 	local p = rich()
 	local before = copy(p)
-	local pv = ProgressionLogic.rebirthPreview(p)
+	local pv, lossIds = ProgressionLogic.rebirthPreview(p)
 	check("preview is read only and lists losses", pv.ok and pv.lose.padCash == 55 and pv.lose.power == 77 and pv.lose.creatures == 2 and pv.lose.treadmillTier == 6 and same(copy(p), before))
-	local r = ProgressionLogic.rebirth(p, "t1", ctx())
+	for _, change in { "addition", "replacement", "removal" } do
+		local q = rich()
+		local _, ids = ProgressionLogic.rebirthPreview(q)
+		if change == "addition" then
+			table.insert(q.inventory, item("new", "Common"))
+		elseif change == "replacement" then
+			q.inventory[2] = item("new", "Common")
+		else
+			table.remove(q.inventory, 2)
+		end
+		local unchanged = copy(q)
+		local stale = ProgressionLogic.rebirth(q, "stale", ctx(), ids)
+		check("inventory " .. change .. " requires a fresh preview", stale.reason == "inventory_changed" and same(copy(q), unchanged))
+		local _, fresh = ProgressionLogic.rebirthPreview(q)
+		check("fresh preview after " .. change .. " works", ProgressionLogic.rebirth(q, "fresh", ctx(), fresh).ok)
+	end
+	local reordered = rich()
+	local _, original = ProgressionLogic.rebirthPreview(reordered)
+	reordered.inventory[2], reordered.inventory[3] = reordered.inventory[3], reordered.inventory[2]
+	table.insert(reordered.inventory, item("newEx", "Epic", { exclusive = true }))
+	check("reordering and new exclusives leave losses unchanged", ProgressionLogic.rebirth(reordered, "order", ctx(), original).ok and reordered.inventory[2].id == "newEx")
+	local r = ProgressionLogic.rebirth(p, "t1", ctx(), lossIds)
 	check("rebirth resets the listed fields", r.ok and p.money == 0 and next(p.padCash) == nil and p.offline.pending == 0 and p.power == Config.Balance.StartPower and p.speedLevel == 0 and p.upgrades.Power == nil and p.upgrades.Speed == nil and p.treadmillTier == 1 and p.spitPlatformTier == 1)
 	check("rebirth resets creatures but keeps exclusives and their pads", #p.inventory == 2 and p.inventory[1].id == "e1" and p.placements["1"] == "e1" and p.placements["2"] == nil and p.discovered ~= nil)
 	check("rebirth keeps the protected parts", p.baseLevel == 3 and p.upgrades.Base == 2 and p.spit == "fire" and p.bestDistance == 5000 and p.passes.vip == true and p.achievements.first == 1 and p.cosmetics.hat == "red")
@@ -90,14 +111,14 @@ return function(): number
 	local locked = rich()
 	locked.inventory[3].reserved = "txn"
 	local lockedBefore = copy(locked)
-	check("a creature held by a trade blocks the rebirth", ProgressionLogic.rebirth(locked, "tl", ctx()).reason == "trade_locked" and ProgressionLogic.rebirthPreview(locked).reason == "trade_locked" and same(copy(locked), lockedBefore))
+	check("a creature held by a trade blocks the rebirth", ProgressionLogic.rebirth(locked, "tl", ctx(), lossIds).reason == "trade_locked" and ProgressionLogic.rebirthPreview(locked).reason == "trade_locked" and same(copy(locked), lockedBefore))
 	local after = copy(p)
-	check("replay refused, profile unchanged", ProgressionLogic.rebirth(p, "t1", ctx()).reason == "repeat" and same(copy(p), after))
+	check("replay refused, profile unchanged", ProgressionLogic.rebirth(p, "t1", ctx(), lossIds).reason == "repeat" and same(copy(p), after))
 	local p2 = rich()
 	local snapshot = copy(p2)
 	local rf = ProgressionLogic.rebirth(p2, "tf", ctx(function()
 		error("boom")
-	end))
+	end), lossIds)
 	check("failed rebirth rolls back completely", not rf.ok and rf.reason == "failed" and same(copy(p2), snapshot))
 	check("income multiplier applies to pads", math.abs(EconomyLogic.padRate(p, 1) - EconomyMath.itemIncome("Epic", nil) * (1 + Config.Progression.IncomePerRebirth)) < 1e-6 and ProgressionLogic.luckLevels(p) == Config.Progression.LuckLevelsPerRebirth)
 	check("training multiplier from the rebirth", TrainingMath.multiplier(p.progression.rebirths) == 1 + Config.Progression.TrainingPerRebirth)
@@ -230,14 +251,15 @@ return function(): number
 		check("persist: v3 record migrates to v4 with its creature discovered", not e1.loadFailed and a.version == Config.Data.Version and a.discovered.toasty_toado ~= nil and a.discovered.toasty_toado.mutations.Lava == true and a.progression.rebirths == 0)
 		a.money = 1e13
 		table.insert(a.inventory, item("z12", "Transcendent", { distance = 60000 })) -- the Zone 12 catch
-		local rb = ProgressionLogic.rebirth(a, "tx", ctx())
+		local _, savedIds = ProgressionLogic.rebirthPreview(a)
+		local rb = ProgressionLogic.rebirth(a, "tx", ctx(), savedIds)
 		DataService.markDirty(user)
 		local saved = copy({ inv = a.inventory, prog = a.progression, disc = a.discovered, money = a.money, power = a.power })
 		DataService.release(user)
 		local e2 = DataService.load(user)
 		local b: any = e2.profile
 		check("persist: rebirth, shards, exclusive, discoveries and reset stats survive a rejoin", rb.ok and same(saved, copy({ inv = b.inventory, prog = b.progression, disc = b.discovered, money = b.money, power = b.power })))
-		check("persist: a replayed confirmation after the rejoin changes nothing", ProgressionLogic.rebirth(b, "tx", ctx()).reason == "repeat" and b.progression.rebirths == 1)
+		check("persist: a replayed confirmation after the rejoin changes nothing", ProgressionLogic.rebirth(b, "tx", ctx(), savedIds).reason == "repeat" and b.progression.rebirths == 1)
 		DataService.release(user)
 		DataService.setBackend(nil)
 	end

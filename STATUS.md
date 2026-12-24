@@ -57,8 +57,15 @@ The approved plan:
   Run 1 opens Zone 12 at 51.5 min and reaches rebirth at 53.7 min. All 345 Node tests and 13 embedded Studio specs passed.
   See `state/TESTS.md` T-068a for the cash threshold, client display and retraining estimates.
 
-## Next step
-agent_reco reviews the pacing update on GitHub PR #15 (titled PR #16) for merge.
+## Ada review follow-up
+- `c8b22bc` shipped the pacing change to PR #15. agent_reco resumed work after the pause.
+- Rebirth now checks the non-exclusive IDs behind the preview count. An addition or replacement requires a fresh preview.
+  Only offering your own creature, a reservation or a pending transfer blocks rebirth for trade reasons.
+- Training preserves migrated values at or above either cap. Both speed hints direct players to the treadmill.
+- `state/TESTS.md` T-068b records the regressions, two-player checks and final build. No implementation blockers.
+  Studio texture warnings left platform appearance unverified.
+
+Next step is Ada’s re-check of [PR #15](https://github.com/Bwesthacks100/SpitaBrainrot/pull/15).
 
 ## Decisions
 No open decisions. Through Pam, agent_reco confirmed the two-minute cash floor, free qualifying tiers for veteran saves,
@@ -72,10 +79,10 @@ glow-trim platform colours, WalkMin 20 and the approved income scaling. Prestige
 - Rejoin persistence: speed, power and both tiers come back after leaving (published place with DataStore access).
 
 ## How to test
-npm test (345); python3 tools/build_place.py build/SpitABrainrot-ASK47-120s.rbxlx; launch that file in a separate Studio, Play, then on the server:
+Run `npm test` (352 tests) and `python3 tools/build_place.py build/SpitABrainrot-ASK47-Review.rbxlx`. Open the file in Studio and run the server specs in Play.
 require(ServerScriptService.TrainingStationsSpec) (2373), StationChestsSpec (1157), ZoneAssetPartsSpec (4085), ShopModelsSpec (55952),
 and require(...)() for TrainingSpec and the eight gameplay specs (0 failures). Stand on your treadmill / platform behind your base.
 
 ## Verified build
-`/home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-47-spit-a-brainrot-pr-16-progression-and/build/SpitABrainrot-ASK47-120s.rbxlx`,
-SHA-256 `2da4c75ab0840274a36cb8c9e28ffcf99bc9e94f127787eff35ca9b494fbde9a` (7,432,361 bytes).
+`/home/bbs/git/worktrees/SpitaBrainrot/agent-office-ask-47-spit-a-brainrot-pr-16-progression-and/build/SpitABrainrot-ASK47-Review.rbxlx`,
+SHA-256 `7794ff6b959024849b686359426fb05b511fbb6b279ed4c0f16838908f248336` (7,435,651 bytes).

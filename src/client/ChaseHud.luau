@@ -298,7 +298,7 @@ function ChaseHud.captured(state: Types.RunState, reduced: boolean)
 	panelIncome.Text = "The creature got away. Try again!"
 	panel.Size = PANEL_SIZE
 	panelTip.Text = if state.suggestion == "speed"
-		then "Tip: buy a speed upgrade, or spit a shorter shot."
+		then "Train on your treadmill or try a shorter shot."
 		else "Tip: a shorter shot gives you a slower wall."
 	panelTip.Visible = true
 	itemId = nil

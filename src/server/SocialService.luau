@@ -128,9 +128,11 @@ function SocialService.snapshot(player: Player): { [string]: any }?
 	}
 end
 
--- True while the player has a live trade session (offers may name their creatures).
-function SocialService.inTrade(player: Player): boolean
-	return activeOf[player.UserId] ~= nil
+function SocialService.hasTradeOffer(player: Player): boolean
+	local sid = activeOf[player.UserId]
+	local s = if sid then sessions[sid] else nil
+	local profile = DataService.get(player)
+	return s ~= nil and profile ~= nil and SocialLogic.hasTradeOffer(s, player.UserId, profile)
 end
 
 function SocialService.sync(player: Player)

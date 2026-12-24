@@ -102,6 +102,9 @@ end
 -- Adds `gain` to `stat` without passing the track's cap. Returns the new value and what was actually added.
 function TrainingMath.add(track: string, stat: number, gain: number): (number, number)
 	local cap = TrainingMath.cap(track)
+	if stat >= cap then
+		return stat, 0 -- legacy upgrades could start from a higher baseline
+	end
 	local after = math.min(cap, math.max(stat, stat + gain))
 	return after, after - stat
 end

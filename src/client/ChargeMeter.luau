@@ -16,7 +16,7 @@ local RISK_TEXT = {
 	comfortable = { "Comfortable", Color3.fromRGB(80, 220, 110) },
 	close = { "Close", Color3.fromRGB(245, 220, 60) },
 	dangerous = { "Dangerous", Color3.fromRGB(245, 140, 40) },
-	upgrade = { "Speed upgrade recommended", Color3.fromRGB(240, 70, 60) },
+	upgrade = { "Train on your treadmill", Color3.fromRGB(240, 70, 60) },
 }
 
 local gui: ScreenGui
@@ -76,6 +76,8 @@ function ChargeMeter.build()
 
 	tierLabel = label(frame, UDim2.fromOffset(360, 30), UDim2.new(0.5, 0, 0, -64), 30)
 	riskLabel = label(frame, UDim2.fromOffset(360, 24), UDim2.new(0.5, 0, 0, -34), 20)
+	riskLabel.TextScaled = true
+	Instance.new("UITextSizeConstraint", riskLabel).MaxTextSize = 20
 	distLabel = label(frame, UDim2.fromOffset(360, 24), UDim2.new(0.5, 0, 1, 4), 20)
 
 	counterLabel = label(gui, UDim2.fromOffset(300, 50), UDim2.fromScale(0.5, 0.08), 40)

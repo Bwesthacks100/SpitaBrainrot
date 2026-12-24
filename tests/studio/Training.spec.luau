@@ -74,6 +74,11 @@ return function(): number
 	-- Save v8 and the cash shop
 	local m: any = DataService.migrate({ version = 7, money = 5, power = 300, speedLevel = 150, inventory = {}, upgrades = { Power = 40, Speed = 30 } })
 	check("v7 -> v8 keeps the stats and starts on the qualified tiers", m.version == 8 and m.power == 300 and m.speedLevel == 150 and m.spitPlatformTier == 8 and m.treadmillTier == 8 and m.upgrades.Power == 40)
+	local veteran: any = DataService.migrate({ version = 7, power = 4414, speedLevel = 2404, upgrades = { Power = 200, Speed = 150 } })
+	local hit = TrainingLogic.hit(veteran, 0.99, 0)
+	local tick = TrainingLogic.tick(veteran)
+	check("a migrated veteran keeps above-cap power after a hit", veteran.spitPlatformTier == 20 and hit.ok and hit.added == 0 and hit.total == 4414 and veteran.power == 4414)
+	check("a migrated veteran keeps above-cap speed after a tick", veteran.treadmillTier == 20 and tick == 0 and veteran.speedLevel == 2404)
 	local junk: any = DataService.migrate({ version = 8, treadmillTier = 99, spitPlatformTier = -3 })
 	check("junk tiers are cleaned", junk.treadmillTier == 20 and junk.spitPlatformTier == 1)
 	local e: any = DataService.defaultProfile()

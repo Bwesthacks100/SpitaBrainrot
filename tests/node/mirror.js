@@ -668,6 +668,7 @@ function grantExclusives(p, ctx) {
 }
 const lossOf = (p, creatures) => ({ money: p.money, padCash: Object.values(p.padCash).reduce((a, b) => a + b, 0), offlinePending: p.offline.pending,
   power: p.power, speed: p.speedLevel, treadmillTier: p.treadmillTier, spitPlatformTier: p.spitPlatformTier, creatures: creatures ? p.inventory.filter((i) => i.exclusive !== true).length : 0 });
+const rebirthLossIds = (p) => p.inventory.filter(it => it.exclusive !== true).map(it => it.id).sort();
 function rebirthPreview(p) {
   const pr = p.progression, g = goals(p), after = pr.rebirths + 1, best = Math.max(pr.bestRebirths, after), locked = tradeLocked(p);
   return { ok: g.met && !locked, reason: pr.rebirths >= PR.RebirthMaxCount ? 'max' : !g.met ? 'goals' : locked ? 'trade_locked' : undefined, goals: g, lose: lossOf(p, true),
@@ -689,10 +690,12 @@ function resetCreatures(p) {
   for (const [pad, id] of Object.entries(p.placements)) if (!kept.has(id)) delete p.placements[pad];
 }
 const badTxn = (txn, last) => (typeof txn !== 'string' || txn === '' ? { ok: false, reason: 'bad_txn' } : last === txn ? { ok: false, reason: 'repeat' } : null);
-function rebirth(p, txn, ctx) {
+function rebirth(p, txn, ctx, previewIds) {
   const pr = p.progression, bad = badTxn(txn, pr.txn);
   if (bad) return bad;
   if (pr.rebirths >= PR.RebirthMaxCount) return { ok: false, reason: 'max' };
+  const ids = rebirthLossIds(p);
+  if (ids.length !== previewIds.length || ids.some((id, i) => id !== previewIds[i])) return { ok: false, reason: 'inventory_changed' };
   if (!goals(p).met) return { ok: false, reason: 'goals' };
   if (tradeLocked(p)) return { ok: false, reason: 'trade_locked' };
   return transact(p, () => {
@@ -803,7 +806,12 @@ function hitTier(meter, t) {
   return tierForMeter(m);
 }
 const hitGain = (t, chargeTier, rebirths) => tierRow('SpitPlatform', t).gain * (C.tiers[chargeTier] ? C.tiers[chargeTier].multiplier : C.tiers.Weak.multiplier) * (chargeTier === 'SuperPerfect' ? C.training.SuperPerfectBonus : 1) * trainingMultiplier(rebirths);
-function trainAdd(track, stat, gain) { const after = Math.min(trackCap(track), Math.max(stat, stat + gain)); return [after, after - stat]; }
+function trainAdd(track, stat, gain) {
+  const cap = trackCap(track);
+  if (stat >= cap) return [stat, 0];
+  const after = Math.min(cap, Math.max(stat, stat + gain));
+  return [after, after - stat];
+}
 function canBuyTier(track, t, stat, money) {
   const rows = trackRows(track);
   if (!rows) return { ok: false, reason: 'bad_track', cost: 0, need: 0 };
@@ -843,7 +851,7 @@ function buyTier(p, track) {
 module.exports = {
   walkSpeed, compression, capFactor, physicalSpare, runPlan, trackRows, cleanTier, tierRow, trackCap, trainingMultiplier, tickGain, hitTier, hitGain, trainAdd, canBuyTier, qualifiedTier, trainTick, trainHit, buyTier, tradeLocked,
   exclusive, entryOf, rarityIndex, rebirthMoney, rebirthZone, zoneCaught, permanentMultiplier, shardsFor, perkCost, perkEffect, titlesFor, effectFor, exclusivesFor, LADDER, nextMutation, machineCostFor, machineOdds, machineRoll,
-  goalState, potentialRate, discover, indexSummary, progIncomeMultiplier, luckLevels, goals, rebirthPreview, rebirth, prestigePreview, prestige, buyPerk, setTitle, machineCostOf, machine, fusePlan, fuse, defaultProgression, transact,
+  goalState, potentialRate, discover, indexSummary, progIncomeMultiplier, luckLevels, goals, rebirthLossIds, rebirthPreview, rebirth, prestigePreview, prestige, buyPerk, setTitle, machineCostOf, machine, fusePlan, fuse, defaultProgression, transact,
   wallSpeedFor, wallStart, wallPos, wallCrossTime, gapOf, progress, crossingTime, decide, isCaught,
   suggestion, pickCreature, proximity, bankCap, applyPhaseEntry, acceptStep, stepEscapeMirror, newEscape, placeItem, canMove, isLive, newRun, beginRun, cancelRun, launchRun, advance, resolve,
   settle, finishRun, clearCooldown, migrateProfile, C, bonusHook, storeHook, eOfflineRate, socialDefaults, socialClean, noteRun, earned, titlesOf, achievementTitles,

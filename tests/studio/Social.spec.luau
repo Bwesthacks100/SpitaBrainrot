@@ -86,6 +86,7 @@ return function(): number
 	local s0, why0 = SocialLogic.invite("t", a, off, 1, 2, 0)
 	check("an invitation needs both players opted in", s0 == nil and why0 == "not_opted_in")
 	local s = SocialLogic.invite("t", a, b, 1, 2, 0) :: SocialLogic.Session
+	check("an unanswered invite does not block rebirth", not SocialLogic.hasTradeOffer(s, 2, b))
 	SocialLogic.accept(s, 2, 1)
 	local fav = prof({ item("f", { favorite = true }), item("l", { locked = true }), item("ok") })
 	local blocked = {}
@@ -94,6 +95,7 @@ return function(): number
 	end
 	check("favorites, locked and unknown items cannot be offered", blocked.f == "favorite" and blocked.l == "locked" and blocked.nope == "unknown_item" and SocialLogic.offerProblem(fav, { "ok" }) == nil)
 	SocialLogic.setOffer(s, 1, a, { "a1" }, 3)
+	check("only the player offering a creature is blocked", SocialLogic.hasTradeOffer(s, 1, a) and not SocialLogic.hasTradeOffer(s, 2, b))
 	check("an approval of an old revision is refused", SocialLogic.approve(s, 1, 0, 4).reason == "changed")
 	SocialLogic.approve(s, 1, s.rev, 4)
 	SocialLogic.approve(s, 2, s.rev, 5)
@@ -104,6 +106,7 @@ return function(): number
 	SocialLogic.approve(s, 2, s.rev, 7)
 	check("the countdown finishes into ready", SocialLogic.tick(s, 7 + Config.Social.TradeCountdownSeconds) == "ready")
 	EconomyLogic.sell(a, "a1")
+	check("a sold creature no longer blocks rebirth", not SocialLogic.hasTradeOffer(s, 1, a))
 	check("a sold item fails validation at commit", not SocialLogic.validate(s, a, b).ok)
 
 	-- crash at every step of a transfer

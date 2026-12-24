@@ -26,8 +26,8 @@ local rng = Random.new()
 
 type Pending = { txn: string, expires: number, ids: { string }? }
 local pending: { [Player]: { [string]: Pending } } = {}
-type Hooks = { changed: (Player) -> (), busy: (Player) -> boolean, trading: ((Player) -> boolean)? }
-local hooks: Hooks = { changed = function() end, busy = function() return false end }
+type Hooks = { changed: (Player) -> (), busy: (Player) -> boolean, hasTradeOffer: (Player) -> boolean }
+local hooks: Hooks = { changed = function() end, busy = function() return false end, hasTradeOffer = function() return false end }
 
 local ACTIONS = {
 	sync = true, rebirthPreview = true, rebirthConfirm = true, rebirthCancel = true, prestigePreview = true, prestigeConfirm = true, prestigeCancel = true,
@@ -132,22 +132,33 @@ local function handle(player: Player, action: string, a: any, b: any)
 	end
 	local r: ProgressionLogic.Result
 	if action == "rebirthPreview" or action == "prestigePreview" then
-		r = if action == "rebirthPreview" then ProgressionLogic.rebirthPreview(profile) else ProgressionLogic.prestigePreview(profile)
+		local ids: { string }? = nil
+		if action == "rebirthPreview" then
+			r, ids = ProgressionLogic.rebirthPreview(profile)
+		else
+			r = ProgressionLogic.prestigePreview(profile)
+		end
 		if r.ok then
-			r.txn = put(player, if action == "rebirthPreview" then "rebirth" else "prestige", nil)
+			r.txn = put(player, if action == "rebirthPreview" then "rebirth" else "prestige", ids)
 		end
 		return reply(player, action, r.ok, r.reason, r)
 	elseif action == "rebirthConfirm" or action == "prestigeConfirm" then
 		local key = if action == "rebirthConfirm" then "rebirth" else "prestige"
-		-- Creatures reset on a rebirth, so none may sit in an open trade window (reserved items are refused by the logic).
-		-- A prestige keeps creatures and is not blocked.
-		if key == "rebirth" and hooks.trading and hooks.trading(player) then
-			return reply(player, action, false, "trade_locked")
-		end
-		if not take(player, key, a) then
+		local preview = take(player, key, a)
+		if not preview then
 			return reply(player, action, false, "no_preview")
 		end
-		r = if key == "rebirth" then ProgressionLogic.rebirth(profile, a, ctx()) else ProgressionLogic.prestige(profile, a, ctx())
+		if key == "rebirth" then
+			if not preview.ids then
+				return reply(player, action, false, "no_preview")
+			end
+			if hooks.hasTradeOffer(player) then
+				return reply(player, action, false, "trade_locked")
+			end
+			r = ProgressionLogic.rebirth(profile, preview.txn, ctx(), preview.ids)
+		else
+			r = ProgressionLogic.prestige(profile, preview.txn, ctx())
+		end
 	elseif action == "fusePreview" then
 		if not stationNear(player, "Fusion") then
 			return reply(player, action, false, "too_far")

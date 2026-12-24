@@ -96,9 +96,7 @@ ProgressionService.start({
 	busy = function(player)
 		return not ChaseService.canStart(player)
 	end,
-	trading = function(player)
-		return SocialService.inTrade(player)
-	end,
+	hasTradeOffer = SocialService.hasTradeOffer,
 })
 
 SocialService.start({
