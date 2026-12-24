@@ -3159,7 +3159,7 @@ test('ASK-50 signage and training shot tuning lives in Config', () => {
   const config = read('src/shared/Config.luau');
   for (const key of ['CampModelId', 'GateModelId', 'SignCampY', 'SignCampHeight', 'SignGateSize', 'SignGateRaise', 'SignGateHeight', 'SignGateDrop', 'SignFrontOffset',
     'ShotSeconds', 'ShotRiseY', 'ShotArc', 'ShotViewDistance', 'ShotBallSize', 'ShotImpactSize', 'ShotImpactSeconds', 'ShotColor', 'ShotPowerPerTier', 'ShotPowerMax',
-    'ReleaseVolume', 'ReleaseOffsetSeconds']) {
+    'ReleaseVolume', 'ReleaseOffsetSeconds', 'ReleaseOffsetMaxShare', 'ShotTargetHeightShare', 'ShotTargetInset']) {
     assert.strictEqual((config.match(new RegExp(`^\\s*${key} = `, 'gm')) || []).length, 1, key);
   }
   const world = read('src/server/WorldBuilder.luau');
@@ -3169,6 +3169,20 @@ test('ASK-50 signage and training shot tuning lives in Config', () => {
   for (const key of ['ShotViewDistance', 'ShotBallSize', 'ShotColor', 'ShotArc', 'ShotImpactSize', 'ShotImpactSeconds']) assert.ok(fx.includes(`SHOT.${key}`), key);
   const service = read('src/server/TrainingService.luau');
   for (const key of ['ShotRiseY', 'ShotPowerPerTier', 'ShotPowerMax', 'ShotSeconds']) assert.ok(service.includes(`TrainingShot.${key}`), key);
+});
+
+test('ASK-50 old sign supports hide only once a model dresses the sign; SpitTarget is an invisible aim point', () => {
+  const world = read('src/server/WorldBuilder.luau');
+  assert.ok(/if dressSign\(beam,[^\n]*\) then\s+hideSupports\(posts\)/.test(world));
+  assert.ok(/if dressSign\(sign,[^\n]*\) then\s+hideSupports\(signPosts\)/.test(world));
+  assert.ok(/return false end[\s\S]*return true\nend/.test(world.slice(world.indexOf('local function dressSign'), world.indexOf('local function hideSupports'))));
+  const made = world.indexOf('cpart(station, "SpitTarget"');
+  const build = world.slice(made, made + 400);
+  assert.ok(build.includes('target.Transparency = 1') && !build.includes('255, 180, 70'));
+  assert.ok(world.includes('ShotTargetHeightShare') && world.includes('ShotTargetInset'));
+  const audio = read('src/client/SpitAudio.luau');
+  assert.ok(audio.includes('sound.TimePosition = SpitAudio.offsetFor(') && audio.includes('ReleaseOffsetMaxShare'));
+  assert.ok(!/TimePosition = (?:Config\.)?(?:AUDIO|SpitAudio)\.ReleaseOffsetSeconds/.test(audio));
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

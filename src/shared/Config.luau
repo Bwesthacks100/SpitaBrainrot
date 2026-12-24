@@ -653,9 +653,11 @@ Config.MutationShimmer = { LifeMin = 0.6, LifeMax = 1.2, SpeedMin = 1, SpeedMax 
 -- Fusion reveal card and mutation machine spin (client/ProgressionClient).
 Config.Reveal = { PopSeconds = 0.55, HoldSeconds = 3, CardWidth = 220, CardHeight = 240, SpinSteps = 12, SpinStep = 0.1 }
 -- Spit release sound (client/SpitAudio): gain and playback start in seconds. The 0.5 s offset is provisional until heard.
+-- The offset is capped at ReleaseOffsetMaxShare of the clip's loaded TimeLength; an unknown length plays from the start.
 Config.SpitAudio = {
 	ReleaseVolume = 0.7,
 	ReleaseOffsetSeconds = 0.5,
+	ReleaseOffsetMaxShare = 0.4,
 }
 -- ASK-50 signage (server/WorldBuilder): campsite PLAYER_DISPLAY and the first alley gate's MAIN_ENTRANCE.
 -- Heights are the scaled model's height in studs; the carrier keeps its live SurfaceGuis and goes invisible.
@@ -682,6 +684,8 @@ Config.TrainingShot = {
 	ShotColor = Color3.fromRGB(110, 235, 110),
 	ShotPowerPerTier = 10,
 	ShotPowerMax = 200,
+	ShotTargetHeightShare = 0.7, -- height of the aim point on the platform mesh's far-end board, as a share of the mesh height
+	ShotTargetInset = 0.5, -- studs in from the mesh's far end
 }
 -- Supplied by agent_reco; rights and access for the eventual experience remain unverified.
 Config.BackgroundMusic = { AssetId = "rbxassetid://1837465295", Volume = 0.4 }

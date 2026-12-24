@@ -771,4 +771,9 @@ Review round (Wren's findings):
 
 
 ## T-069 ASK-50 Signage Upgrade
-355 Node checks (after the Config tuning move) and, on the 0743 source, eight Studio gameplay specs pass; projectile client spec, two-client event/audio count, clearance bounds and missing-template fallback pass. Evidence and unverified audio/browser/Windows checks: docs/ASK-50-VERIFICATION.md.
+Final build `build/ASK50-Signage-20261223-round2.rbxlx` (7,517,600 bytes, SHA-256 `5636bb7032785cb12cba2e6246e0734ab9d67598c60f2031a2305092127d4637`), managed Studio.
+- npm test 356/0. Embedded specs: nine function specs 0 failures; TrainingStations 2,397, StationChests 1,157, ZoneAssetParts 4,085, ShopModels 55,952.
+- Client specs SpitAudio and TrainingShot pass. Clip lengths 1.123-2.011 s; start offsets 0.449-0.500 s.
+- Eight bases: sign dressed, old posts hidden, SpitTarget invisible on the platform bullseye. Zone 1 gate posts hidden, Zone 2 unchanged.
+- Live release: uncharged release refused with no shot; charged release sent one shot at SpitTarget.
+- Not checked: listening, sign-stat lifecycle across rejoin, fallback rerun after round 1. Details: docs/ASK-50-VERIFICATION.md.

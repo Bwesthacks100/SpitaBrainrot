@@ -4,23 +4,24 @@ Task: signage replacements, training projectile and existing release audio; one 
 
 ## Done
 - 4ec4624: asset audit and scope checkpoint; base fe30225 includes merged #15.
-- Implementation: sanitized two display assets, existing live GUI paths preserved, eight raised inert campsite displays, first alley gate only; server-authorized training projectile and existing launch SFX; configurable gain and offset.
-- Fence candidate visually compared in isolated Studio; existing Wood perimeter retained.
-- 355 Node tests pass; eight Studio gameplay specs pass; new client projectile spec passes; two-client successful/rejected releases and duplicate-start checks pass; fallback and bounds checks pass.
-- 2c423dc implementation commit; follow-up moved signage and shot tuning to Config.Signage / Config.TrainingShot (values unchanged). Studio specs ran on the earlier source, not rerun on the recheck build.
-- Screenshots saved and shared. All isolated sessions closed; original user session untouched.
-- Full evidence and limitations: docs/ASK-50-VERIFICATION.md.
+- 2c423dc: sanitized two display assets, live GUI paths preserved, eight raised inert campsite displays, first alley gate only; server-confirmed training shot and existing launch SFX.
+- 44f6e2a: signage and shot tuning in Config.Signage / Config.TrainingShot, one key per line.
+- Ivo round 1: old camp SignPosts and Zone 1 neon gate Posts hidden only once a model dresses the sign (fallback keeps them); SpitTarget is an invisible aim point on the platform mesh's bullseye; release offset capped at 40% of each clip's TimeLength (0 while unknown); SpitAudio spec reads Config.
+- Fence candidate compared visually; existing Wood perimeter kept.
+- On the final build: npm test 356/0; all 13 embedded Studio specs pass; SpitAudio and TrainingShot client specs pass; live release check. Details: docs/ASK-50-VERIFICATION.md, state/TESTS.md T-069.
+- Screenshots: docs/screenshots/ask-50 (campsite, alley, platform-target). Managed Studio closed; user's own session untouched.
 
 ## Artifact
-build/ASK50-Signage-20261223-recheck.rbxlx (7,515,410 bytes).
-SHA256 5868ffbe2206d29b027d4261221cd538d03d0a85d79bcb4085dfc3f89d981262.
+build/ASK50-Signage-20261223-round2.rbxlx (7,517,600 bytes).
+SHA256 5636bb7032785cb12cba2e6246e0734ab9d67598c60f2031a2305092127d4637 (a fresh rebuild of HEAD source matches).
 User selected worktree-only delivery; do not copy outside worktree.
 
 ## Exact next step / open decisions
-Office re-check of implementation. Audible alignment and clipping are unverified; 0.5-second playback offset needs listening confirmation and may trim useful audio. Private display rights remain unverified. Browser and Windows checks not performed. After review passes, push and open one PR titled Signage Upgrade; report actual number/link. No publishing.
+Ivo's re-check of round 1. Then push and open one PR titled Signage Upgrade; report actual number/link. No publishing.
+Open: nobody has listened to the release audio with the offset; private VitalSpacefun display rights unverified.
 
 ## How to test
-npm test; python3 tools/build_place.py build/<fresh-name>.rbxlx. Launch isolated Studio. Run embedded gameplay specs, and tests/studio/TrainingShot.spec.luau as a client ModuleScript. Charge/release on own base platform in two clients. Inspect all camp signs and only first alley gate.
+npm test; python3 tools/build_place.py build/<fresh-name>.rbxlx. Launch a managed Studio (manage_instance launch, local_file). Run the embedded specs, and the SpitAudio and TrainingShot client specs in the client. Charge/release on own base platform in two clients. Inspect all camp signs and only first alley gate.
 
 ## Previous task handoff (inherited)
 

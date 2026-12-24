@@ -18,7 +18,12 @@ changed.effects = 0
 settings.apply(changed)
 local s = audio.play(26, Vector3.new(0, 4, 0))
 assert(s and s.SoundId == "rbxassetid://80823876684258" and s.SoundGroup == settings.effectsGroup())
-assert(s.Volume == 0.7, "raised release gain")
+local AUDIO = require(game.ReplicatedStorage.Shared.Config).SpitAudio
+assert(math.abs(s.Volume - AUDIO.ReleaseVolume) < 0.001, "raised release gain") -- Volume is a float32 property
+assert(s.TimePosition <= AUDIO.ReleaseOffsetSeconds, "offset never above Config")
+assert(audio.offsetFor("x", 0) == 0, "unknown length plays from the start")
+assert(audio.offsetFor("x", 0.5) == 0.5 * AUDIO.ReleaseOffsetMaxShare, "short clip keeps most of its sound")
+assert(audio.offsetFor("x", 10) == AUDIO.ReleaseOffsetSeconds, "long clip uses the full offset")
 assert(s.SoundGroup.Volume == 0)
 changed.effects = 0.7
 settings.apply(changed)

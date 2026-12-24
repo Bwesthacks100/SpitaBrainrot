@@ -1,3 +1,11 @@
 # Current handoff
 
-ASK-50 Signage Upgrade implemented for office re-check. See STATUS.md and docs/ASK-50-VERIFICATION.md. Base is merged #15. 355 Node tests and eight Studio gameplay specs pass, plus client projectile and two-client event-count checks. Screenshots shared. Final clean artifact is build/ASK50-Signage-20261223-recheck.rbxlx. User chose worktree-only delivery. Audio offset is provisional; audible alignment/clipping and private-display rights remain unverified. No PR or publishing. Next: office review, then push and open Signage Upgrade only after approval.
+ASK-50 Signage Upgrade, Ivo review round 1 addressed. Base fe30225 (merged #15).
+
+Fixed: old camp sign posts and Zone 1 neon gate posts hide once a model dresses the sign (fallback keeps them). SpitTarget is an invisible aim point on the platform mesh's bullseye. The release audio offset is capped at 40% of each clip's TimeLength (measured 1.12-2.01 s). SpitAudio spec reads Config.
+
+Verified on build/ASK50-Signage-20261223-round2.rbxlx (SHA-256 5636bb70...): npm test 356/0, all 13 embedded specs, both client specs, live release. See state/TESTS.md T-069 and docs/ASK-50-VERIFICATION.md.
+
+Open: nobody has listened to the audio offset; private display rights unverified. Worktree-only delivery, no publishing.
+
+Next action: wait for Ivo's re-check, then push and open one PR titled "Signage Upgrade" and report its number and link.

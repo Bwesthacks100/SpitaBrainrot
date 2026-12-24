@@ -3,12 +3,22 @@
 Base: fe30225 (merged PR #15), verified against remote main. Audit checkpoint: 4ec4624.
 
 ## Implementation
-Sanitized PLAYER_DISPLAY and MAIN_ENTRANCE geometry is mapped by Rojo and the XML builder. Existing Sign/GuiOwner/Text/Total/Avatar and GuiTitle paths remain intact; EconomyService callers are unchanged. Campsite carriers are raised to Y18 and non-colliding. Only Zone01_Common.Gate is dressed; its Front and Back labels remain. Missing model templates keep the original carrier visible.
+Sanitized PLAYER_DISPLAY and MAIN_ENTRANCE geometry is mapped by Rojo and the XML builder. Existing Sign/GuiOwner/Text/Total/Avatar and GuiTitle paths remain intact; EconomyService callers are unchanged. Campsite carriers are raised to Y18 and non-colliding. Only Zone01_Common.Gate is dressed; its Front and Back labels remain. Once a model dresses a sign, the old supports (camp SignPost-1/SignPost1, Zone 1 Post-1/Post1) go invisible and inert. If the template is missing, the original carrier and its supports stay visible; the Zone 1 gate beam keeps its resized SignGateSize either way.
 
-TrainingShot is sent only after TrainingLogic accepts a release and includes server-selected origin, target and platform tier. Existing scoring, cooldowns, charge timing and saves are unchanged. Each client draws an inert ball over 0.4 seconds, expands it at impact and cleans it up. Training at the cap still emits the cosmetic event. Start is guarded against duplicate event connections. Audio reuses SpitAudio's existing five IDs, effects group and cleanup. Config.SpitAudio sets volume 0.7 (previous default 0.5) and starts playback at 0.5 seconds. This offset is provisional: it implements the requested advance but no waveform/onset measurement proves that each clip has a 0.5-second lead-in. It may trim useful content and needs listening review.
+TrainingShot is sent only after TrainingLogic accepts a release and includes server-selected origin, target and platform tier. Existing scoring, cooldowns, charge timing and saves are unchanged. The shot aims at SpitTarget, an invisible 1-stud marker that dressTraining moves onto the platform mesh's far-end bullseye (ShotTargetHeightShare 0.7, ShotTargetInset 0.5). Each client draws an inert ball over 0.4 seconds, expands it at impact and cleans it up. Training at the cap still emits the cosmetic event. Start is guarded against duplicate event connections. Audio reuses SpitAudio's existing five IDs, effects group and cleanup. Config.SpitAudio sets volume 0.7 (previous default 0.5) and starts playback at min(0.5 s, 0.4 x TimeLength). The offset applies to every SpitAudio.play caller (FlightController's chase launch and training). Lengths come from one probe Sound per id; an unknown length plays from 0, so no clip can be silenced. Measured in Studio on the final build:
 
-## Config tuning (after the Studio checks)
-Signage sizes, heights, offsets and model ids moved to Config.Signage; projectile timing, size, colour, arc, view distance and power mapping to Config.TrainingShot; Config.SpitAudio is one key per line. Values are unchanged. A Node check requires each key once in Config, read through Config by its caller. All changed Luau files compile with luau-compile 0 errors. The only connected Studio was the user's own session, so the embedded specs were not rerun on the recheck build.
+| Id | TimeLength | Start offset |
+|---|---|---|
+| 1370363170 | 1.176 s | 0.470 s |
+| 80823876684258 | 1.357 s | 0.500 s |
+| 83972998563394 | 2.011 s | 0.500 s |
+| 118643744751181 | 1.123 s | 0.449 s |
+| 127286425610385 | 1.617 s | 0.500 s |
+
+No clip is 0.5 s or shorter. Whether the offset lands on each clip's onset still needs a listening check.
+
+## Config tuning
+Signage sizes, heights, offsets and model ids are in Config.Signage; projectile timing, size, colour, arc, view distance, power mapping and aim point in Config.TrainingShot; Config.SpitAudio holds gain, offset and the offset cap. One key per line. A Node check requires each key once in Config, read through Config by its caller.
 
 ## Assets
 - 6775243627 Fences, Dubious_20: public model, 70 Wood parts, no scripts. Inspected in isolated Play alongside camps. Darker, bulkier rails, same Wood material; no improvement selected. Existing perimeter retained.
@@ -16,9 +26,18 @@ Signage sizes, heights, offsets and model ids moved to Config.Signage; projectil
 - 133655695525445 MAIN_ENTRANCE, VitalSpacefun: model, one mesh; loads successfully despite catalog API 404. No scripts/package links. Sanitized XML contains geometry only.
 Private display rights remain unverified. Local loading is not proof of permission to distribute/publish. Nothing published.
 
-## Executed checks
+## Final build checks (Ivo round 1)
+Managed Studio on build/ASK50-Signage-20261223-round2.rbxlx; Config.SpitAudio.ReleaseOffsetMaxShare read back live (0.4), so not a stale autosave.
+- npm test: 356 passed, 0 failed.
+- Embedded specs: Chase, Launch, Economy, Progression, Social, Events, Store, Training, Interface 0 failures; TrainingStations 2,397 checks (was 2,373; +3 per base from SpitTarget), StationChests 1,157, ZoneAssetParts 4,085, ShopModels 55,952.
+- Client specs: SpitAudio (mapping, effects routing, Config gain and offset cap) and TrainingShot pass. The old exact `Volume == 0.7` compare failed because Volume is float32; the spec now uses a 0.001 tolerance.
+- All eight bases: SignVisual present, both SignPosts Transparency 1, SpitTarget Transparency 1 at ground-local (0, 2.87, 7.5) inside the 16-stud mesh. Zone 1 posts hidden, Zone 2 posts still visible.
+- Live release on Base1 through TrainingRequest: uncharged hitRelease replied not_charging with no shot; hitBegin then hitRelease replied ok and sent one TrainingShot whose impact is SpitTarget, duration 0.4, power 10.
+- Screenshots: campsite.jpg (posts gone, live title/owner/rate; owner name and avatar hidden in the capture client only), alley.jpg (neon posts gone under the totems), platform-target.jpg (a temporary green probe at SpitTarget sits on the bullseye).
+- Missing-template fallback was not re-run after round 1; it is covered by the Node check that hideSupports runs only inside `if dressSign(...) then`.
+
+## Earlier checks (0743 source, before round 1)
 - Baseline npm test: 352 passed, zero failed.
-- Updated npm test: 355 passed, zero failed; inert template/build mappings and successful-release-only broadcast contracts added.
 - Isolated Studio: Training, Launch, Economy, Progression, Chase, Social, Events, Store specs: all returned zero failures.
 - TrainingShot client spec: travel, inert collision flags, one emitter, impact and cleanup passed.
 - Two-client session: an actual hitBegin/hitRelease generated one TrainingShot and one SpitSoundOrigin per client. Invalid/uncharged release and unknown action generated no additional shot. Calling TrainingFx.start twice did not duplicate playback on the next release.
@@ -29,9 +48,8 @@ Private display rights remain unverified. Local loading is not proof of permissi
 - Self-review caught and fixed a duplicate startup connection before final build. Reviewed EconomyService field callers and both SpitAudio callers. No debug logging added.
 
 ## Artifact and scope
-build/ASK50-Signage-20261223-recheck.rbxlx, 7,515,410 bytes. It is the Studio-checked 0743 source plus the Config tuning move below; Studio was not rerun on it.
-SHA256: 5868ffbe2206d29b027d4261221cd538d03d0a85d79bcb4085dfc3f89d981262.
-Studio checks used the 0740 build with final TrainingFx source applied in edit mode, plus a temporary client test module. The 0743 artifact is a clean filesystem build without that test module.
+build/ASK50-Signage-20261223-round2.rbxlx, 7,517,600 bytes (wc -c).
+SHA256: 5636bb7032785cb12cba2e6246e0734ab9d67598c60f2031a2305092127d4637. A fresh rebuild of the committed source gives the same hash; the client spec files are not embedded.
 User explicitly selected worktree-only delivery after the conflicting Windows destination instruction was raised. No Windows copy/access claim. PR title must be Signage Upgrade; open only after office review passes, then report actual number.
 
-Not checked: audible alignment/clipping, measured 0.5-second sound lead-in, full dynamic-stat lifecycle after claim/release/rejoin, manual avatar walk-under, browser verification, Windows access, publishing rights, final artifact relaunch. No PR yet; review gate pending.
+Not checked: listening to the release audio with the offset, full sign-stat lifecycle after claim/release/rejoin, missing-template fallback rerun after round 1, manual avatar walk-under, browser verification, Windows access, publishing rights. No PR yet; review gate pending.
