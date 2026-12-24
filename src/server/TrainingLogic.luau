@@ -78,6 +78,7 @@ function TrainingLogic.snapshot(profile: Types.Profile): { [string]: any }
 	local n = rebirths(profile)
 	return {
 		money = profile.money,
+		rebirths = n,
 		Treadmill = TrainingMath.describe("Treadmill", TrainingLogic.tier(profile, "Treadmill"), stat(profile, "Treadmill"), profile.money, n),
 		SpitPlatform = TrainingMath.describe("SpitPlatform", TrainingLogic.tier(profile, "SpitPlatform"), stat(profile, "SpitPlatform"), profile.money, n),
 	}

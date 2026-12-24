@@ -142,7 +142,7 @@ function ShotService.start(onPlaced: ((Player) -> ())?)
 			risk = LaunchMath.riskLabel(spare),
 			rarity = LaunchMath.rarityFor(logical),
 			style = profile.spit,
-			powerLevel = profile.upgrades.Power or 0,
+			powerLevel = profile.spitPlatformTier * 10, -- the spit platform tier on SpitAudio's 0-200 level scale (ASK-47)
 		}
 		ChaseService.onLaunch(player, { landing = landing, logical = logical, impact = impact, origin = launchOrigin, flightTime = r.flightTime :: number }, profile)
 		Remotes.get("ShotResult"):FireAllClients(result)

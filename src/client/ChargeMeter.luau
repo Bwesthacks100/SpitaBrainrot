@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local LaunchMath = require(Shared:WaitForChild("LaunchMath"))
 local WorldData = require(Shared:WaitForChild("WorldData"))
+local TrainingMath = require(Shared:WaitForChild("TrainingMath"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 
 local ChargeMeter = {}
@@ -103,6 +104,22 @@ end
 
 function ChargeMeter.show(visible: boolean)
 	frame.Visible = visible
+end
+
+-- Called each frame while holding a spit platform hit (ASK-47): tier and predicted power, no distance or risk.
+-- `platformTier` and `rebirths` come from the training snapshot; display only, the server grades the hit.
+function ChargeMeter.updateTraining(elapsed: number, platformTier: number, rebirths: number): (number, string)
+	local m = LaunchMath.meterValue(elapsed)
+	local chargeTier = TrainingMath.hitTier(math.min(1, m + ClientState.assist), platformTier)
+	local tier = (Config.Tiers :: any)[chargeTier]
+	fill.Size = UDim2.fromScale(m, 1)
+	fill.BackgroundColor3 = tier.Color
+	tierLabel.Text = tier.Label
+	tierLabel.TextColor3 = tier.Color
+	riskLabel.Text = "Spit platform: release on Super Perfect"
+	riskLabel.TextColor3 = Color3.new(1, 1, 1)
+	distLabel.Text = ("+%.1f power"):format(TrainingMath.hitGain(platformTier, chargeTier, rebirths))
+	return m, chargeTier
 end
 
 -- Called each frame while holding. Returns the meter value for display only.
