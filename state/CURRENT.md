@@ -10,4 +10,6 @@ Test build: build/ASK51-Treadmill-review.rbxlx (SHA-256 c077f7a4...). npm test 3
 
 Open: real-device frame rate unmeasured; save/rejoin not rerun (unchanged ASK-47 code); next-tier requirement on the sign is agent_reco's call.
 
-Next action: Dee re-checks; after it passes, push and open the PR against main.
+PR #17 open: https://github.com/Bwesthacks100/SpitaBrainrot/pull/17 (office review passed for 373a1c3).
+
+Next action: agent_reco play-tests and reviews PR #17, then merges.

@@ -24,8 +24,10 @@ the model swaps on upgrade, confirmed by agent_reco), no new remotes, no economy
   other's replicated sign, paint and pad and built its own outline, light and wisps; 13 embedded specs pass (TrainingStations 2,855);
   TrainingFx client spec 43. Managed Studio closed.
 
+- Office review (Dee) passed for 373a1c3. Opened [PR #17](https://github.com/Bwesthacks100/SpitaBrainrot/pull/17) against main.
+
 ## Next step
-Dee re-checks the review fixes. After it passes, push and open the PR. Earlier step: office review of the READY_FOR_REVIEW commit. After it passes: push and open "PR #17: ..." against Bwesthacks100/SpitaBrainrot main.
+agent_reco play-tests and reviews PR #17, decides whether the sign should show the next tier's requirement, then merges. No publishing. After it passes: push and open "PR #17: ..." against Bwesthacks100/SpitaBrainrot main.
 
 ## Open decisions
 - Real-device frame rate not measured (budget: at most 3 emitters, ~20 particles/s, 1 Highlight, 1 light per near station).
