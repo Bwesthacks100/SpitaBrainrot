@@ -25,13 +25,26 @@ Phase 1 (read-only audit and proposed config) was reported to Pam. Pam relayed a
     two-player session; save/rejoin; screenshots; play-test checklist; READY_FOR_REVIEW; PR after the office review.
 
 ## Done
-- (this commit) STATUS started.
+- d6a8f5d: STATUS started.
+- a102d18: models exported (assets/training: 4 treadmill looks, platform mesh; no scripts), Config (WalkCap, Training, 20-row tracks,
+  RebirthZone, TrainingPerRebirth, Data.Version 8), LaunchMath walk curve / capFactor / physicalSpare, ChaseMath.runPlan,
+  TrainingMath, save migration 7 -> 8, Power/Speed out of the cash shop.
+- f21b61b: WorldBuilder stations behind each base's back fence, TrainingLogic + TrainingService, Zone 12 rebirth reset
+  (creatures except exclusives, tiers), trade lock, Remotes.
+- 1861468: client TrainingFx (popups, HUD, belt, look/grade FX, run animation), platform hits routed from the input,
+  tier panel in ShopClient (lobby shops + station prompts), rebirth warning, tutorial step "Train at your base".
+- 80c79c8: Node mirror + tests, 344/344. Platform requirements start from the starting power.
+  Pacing sim (Run 1): Z3 4.3 min, Z12 51.5 min, rebirth 66.7 min (cash goal incl. the 900 s pacing floor).
 
 ## In progress / next step
-- Step 1: audit and export the two models in an isolated baseplate Studio.
+- Studio specs: update Economy/Progression/Chase specs; add Training.spec and the station-overlap spec; embed in build_place.
+- Then build, launch in a separate Studio, check placement/orientation of treadmill and platform (PlatformYaw, PlatformDeck),
+  run all specs, two-player session, save/rejoin, screenshots.
 
 ## Open decisions
-- None yet beyond the approved plan.
+- RebirthPaceSeconds (900 s) keeps the rebirth ~15 min after the Zone 12 catch (66.7 min total). Lowering it to ~120 s would
+  put the rebirth at ~53 min. Kept as approved ("existing cash goal"); flagged for agent_reco.
+- Old Power/Speed shop levels stay in saves, unused; the lobby Power/Speed shops now sell platform/treadmill tiers.
 
 ## How to test
 npm test; python3 tools/build_place.py; launch the built place in a separate Studio (see state/TESTS.md).
