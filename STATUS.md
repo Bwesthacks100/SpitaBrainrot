@@ -1,38 +1,29 @@
-# ASK-52 — Widen the spit alley from 24 to 32 studs
+# ASK-53 — Clean up overlapping creature/brainrot overhead labels
 
-Task (agent_reco, ad hoc): widen the chase hallway from 24 to 32 studs without breaking any zone or making it look worse.
-Every zone's effects must fill the wider hallway; express effect widths relative to AlleyWidth so a future widen is one
-setting. Stay out of treadmill code (Nia, PR #17, now merged). PR title: "PR #18: ...". Branched from origin/main 7371e7e.
-
-## Approach
-- `Config.World.AlleyWidth = 32`; a `local HALF = Config.World.AlleyWidth / 2` right after `Config.World`.
-- Widths across the alley are written as `HALF * share`, `HALF +- offset` or `Config.World.AlleyWidth +- n` (plain
-  arithmetic, no commas). `tests/node/mirror.js` exports `NUM` (regex source) and `value()` (evaluator); every Node
-  `num()` helper reads through them. At AlleyWidth 24 every derived value equals the old literal (Node test).
-- Full list of what was retuned: state/DECISIONS.md "ASK-52".
+Task (agent_reco, ad hoc): creature BillboardGuis stack over each other and hide the camp signs ("COLLECT ALL",
+"OFFLINE CHEST"). Abbreviate creature cash (K/M/B/T) with a shared helper plus specs; compact Scale-sized billboard
+(MaxDistance ~30, AlwaysOnTop false), rarity-coloured bold $/s, full details (name, rarity, stored $) within ~12
+studs or on hover; dark rounded pill (UICorner + UIStroke, BackgroundTransparency ~0.35); camp signs stay clear.
+Checkpoint: formatter + mockup go to Pam (tell_pam) and wait for approval before rolling out to every creature.
+Stay out of Nia's (treadmill tiers, PR #17) and Rex's (alley widen, PR #18) code. PR title "PR #19: ...".
+Branched from origin/main 7025ada.
 
 ## Done
-- fd4aefd: Config + mirror + run.js.
-- 99adda2: Studio specs measure from HW = AlleyWidth / 2; Node check that derived widths equal the old tuning at 24.
-- 50e505a: gate sign and front palms scale with the alley; circles stay 20 (zone length); spec fixes from the
-  first Studio run (pillar probe above marker strips, part count 3932); screenshots docs/screenshots/ask-52.
-- Final verification on build/ASK52-b.rbxlx (SHA-256 55fa4d29...): npm test 363/0; 15 server/world specs pass
-  (ZoneAssetParts 3,932); client ZoneEffects, ZoneSkybox, WaterMotion, TunnelBreachFx pass; live chase wall 32 wide
-  catches a runner at x -15. Details: state/TESTS.md T-071. Managed Studio closed.
-- d9057cf: docs: DECISIONS, TESTS T-071, CURRENT, ARCHITECTURE, ZONE-ASSET-AUDIT, STATUS.
-- 61d5caa: review (Mo): two-client run on build/ASK52-b.rbxlx recorded in T-071: both clients see the 32-wide world
-  and both 32-wide chase walls during simultaneous runs; both edge runners captured; no game-script errors.
-- Office review (Mo, Ada): implementation clean. Opened [PR #18](https://github.com/Bwesthacks100/SpitaBrainrot/pull/18) against main
-  with the retuned-value tables, test results and 24 vs 32 screenshots.
+- Formatter: `EconomyText.abbrev` (src/shared/EconomyText.luau), node mirror `abbrevN` + example table
+  (tests/node/run.js "Creature labels (ASK-53)"), same table in tests/studio/Economy.spec.luau. npm test 365/0;
+  the spec table run through the real Luau CLI: 0 failures.
+
+## In progress
+- Mockup of the compact and expanded label for Pam (checkpoint).
 
 ## Next step
-agent_reco reviews and merges [PR #18](https://github.com/Bwesthacks100/SpitaBrainrot/pull/18). No publishing.
+- Send formatter examples + mockup to Pam, wait for approval. Then: client `CreatureLabels` module, pad Info data
+  as attributes, ChaseService carry label, `abbrev` in Shop/Social creature cash lines, Studio verification.
 
 ## Open decisions
-- Candy clouds (CloudX +-3) left as they were: high over the walkway, they still read as centred. Can spread them if wanted.
+- None yet.
 
 ## How to test
 - `npm test`
-- Scratch build with world + client specs (lesson 36), e.g. a script that execs tools/build_place.py and adds
-  tests/studio/{WorldBoundary,WorldVisuals}.spec.luau to ServerScriptService and the client zone specs to
-  ReplicatedStorage.ClientSpecs; launch a managed Studio on it, Play, run the specs.
+- Studio: `python3 tools/build_place.py`, launch a managed copy (lesson 20/57), Play,
+  `require(game.ServerScriptService.EconomySpec)()` returns the failure count.

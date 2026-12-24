@@ -3318,5 +3318,21 @@ test('ASK-50 dressed signs stand on brown pillars; the camp sign moves outside t
   assert.strictEqual((labels.match(/Position = UDim2\.fromScale\(0\.04,/g) || []).length, 3);
 });
 
+console.log('Creature labels (ASK-53): short cash, compact billboards');
+// Expected strings were printed by the real Luau EconomyText.abbrev; Economy.spec.luau checks the same table.
+const ABBREV_CASES = [[0, '0'], [7, '7'], [37.4, '37'], [999, '999'], [999.5, '1K'], [1000, '1K'], [12345, '12.3K'],
+  [429687, '429.7K'], [999949, '999.9K'], [999960, '1M'], [2.5e6, '2.5M'], [257812500, '257.8M'], [1e9, '1B'],
+  [4.2e10, '42B'], [1e12, '1T'], [3.75e14, '375T'], [999.94e12, '999.9T'], [999.96e12, '1.00e+15'], [-429687, '-429.7K'], [NaN, '0']];
+test('EconomyText.abbrev mirror: K, M, B, T, one decimal, rounding carries into the next unit', () => {
+  for (const [n, want] of ABBREV_CASES) assert.strictEqual(M.abbrevN(n), want, String(n));
+});
+test('EconomyText.abbrev source keeps the mirrored unit table and the same examples in the Studio spec', () => {
+  const t = read('src/shared/EconomyText.luau'), spec = read('tests/studio/Economy.spec.luau');
+  assert.ok(t.includes('local UNITS = { { 1e3, "K" }, { 1e6, "M" }, { 1e9, "B" }, { 1e12, "T" } }'));
+  assert.ok(/function EconomyText\.abbrev\(n: number\): string/.test(t));
+  assert.ok(/if v < 1000 then/.test(t) && /\("%\.2e"\):format\(n\)/.test(t));
+  for (const [n, want] of ABBREV_CASES) if (!Number.isNaN(n)) assert.ok(spec.includes(`{ ${n}, "${want}" }`), `Studio spec case ${n}`);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

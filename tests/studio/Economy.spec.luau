@@ -9,6 +9,7 @@ local SSS = game:GetService("ServerScriptService")
 local Config = require(RS.Shared.Config)
 local EconomyMath = require(RS.Shared.EconomyMath)
 local WorldData = require(RS.Shared.WorldData)
+local EconomyText = require(RS.Shared.EconomyText)
 local CreatureModel = require(RS.Shared.CreatureModel)
 local EconomyLogic = require(SSS.Server.EconomyLogic)
 local DataService = require(SSS.Server.DataService)
@@ -32,6 +33,33 @@ return function(): number
 	local function item(id: string, rarity: string?): any
 		return { id = id, creature = "Toasty Toado", rarity = rarity or "Common", distance = 10, acquired = 0 }
 	end
+
+	-- Short creature cash (ASK-53); tests/node/run.js holds the same table.
+	for _, case in {
+		{ 0, "0" },
+		{ 7, "7" },
+		{ 37.4, "37" },
+		{ 999, "999" },
+		{ 999.5, "1K" },
+		{ 1000, "1K" },
+		{ 12345, "12.3K" },
+		{ 429687, "429.7K" },
+		{ 999949, "999.9K" },
+		{ 999960, "1M" },
+		{ 2500000, "2.5M" },
+		{ 257812500, "257.8M" },
+		{ 1000000000, "1B" },
+		{ 42000000000, "42B" },
+		{ 1000000000000, "1T" },
+		{ 375000000000000, "375T" },
+		{ 999940000000000, "999.9T" },
+		{ 999960000000000, "1.00e+15" },
+		{ -429687, "-429.7K" },
+	} do
+		local got = EconomyText.abbrev(case[1])
+		check(("abbrev %s -> %s (got %s)"):format(tostring(case[1]), case[2], got), got == case[2])
+	end
+	check("abbrev NaN", EconomyText.abbrev(0 / 0) == "0")
 
 	-- Economy
 	check("slots", EconomyMath.slotCount(1) == 8 and EconomyMath.slotCount(7) == 64)
