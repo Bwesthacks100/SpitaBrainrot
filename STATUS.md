@@ -13,23 +13,27 @@ Branched from origin/main 7025ada.
   (tests/node/run.js "Creature labels (ASK-53)"), same table in tests/studio/Economy.spec.luau. npm test 365/0;
   the spec table run through the real Luau CLI: 0 failures.
 
-- Checkpoint draft: `src/client/CreatureLabels.luau` (build/apply only, NOT wired into Bootstrap yet) and
-  `Config.CreatureLabel` tuning. Mockup built from it in a managed Studio Play session (labels made by hand from
-  the server Info text): docs/screenshots/ask-53/{before-camp,mockup-compact,mockup-expanded,mockup-entrance}.png.
-  Sent to Pam with tell_pam.
+- 447e9e8: checkpoint draft + mockup screenshots, sent to Pam. Approved by agent_reco with Pam's picks:
+  Q1 = nearest pad within 12 studs + hovered pad expands; Q2 = grey "Locked" pill.
+- 219e137: rollout. Pad data as attributes (EconomyService), client `CreatureLabels` (nearest/hover loop) using shared
+  `CreatureLabelView`, ChaseService carry tag in the same pill (no AlwaysOnTop), `abbrev` in ShopClient (pad lines,
+  sell price, "Sold for"), SocialClient trade lines, ChaseHud catch income. Node checks.
+- Final commit: `CreatureLabels.padAt` (hover hit test, testable), client spec tests/studio/CreatureLabels.spec.luau
+  (65 checks pass), after screenshots, state/TESTS T-072, DECISIONS, CURRENT.
+- Verification on build/SpitABrainrot.rbxlx (SHA-256 5b5e2b24...): npm test 371/0; client spec 65 checks; Economy,
+  Chase, Launch, Interface, Progression, Social, Events, Store, Training specs 0 failures; no runtime errors.
 
 ## In progress
-- WAITING for Pam's approval of the formatter + mockup. Do not roll out before it.
+- Nothing. Waiting on the office review.
 
 ## Next step
-- After approval: client `CreatureLabels` module, pad Info data
-  as attributes, ChaseService carry label, `abbrev` in Shop/Social creature cash lines, Studio verification.
+- After the office says the review passed: push and open "PR #19: Compact creature labels..." against main.
 
-## Open decisions (asked Pam)
-- Expand every pad within 12 studs (as specified, up to ~9 cards) vs only the nearest pad + hovered one.
-- Locked pads: keep a grey compact "Locked" pill (default) or show nothing.
+## Open decisions
+- None. Not checked: real-mouse hover (Studio mouse outside the viewport), the carry tag in a live chase, phones.
 
 ## How to test
 - `npm test`
-- Studio: `python3 tools/build_place.py`, launch a managed copy (lesson 20/57), Play,
-  `require(game.ServerScriptService.EconomySpec)()` returns the failure count.
+- Studio: `python3 tools/build_place.py`, launch a managed copy (lesson 20/57). Before Play, add
+  tests/studio/CreatureLabels.spec.luau as ReplicatedStorage.CreatureLabelsSpec (lesson 60). In Play, the client
+  `require` it inside task.spawn -> check count; on the server, `require(game.ServerScriptService.EconomySpec)()` -> failures.

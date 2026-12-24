@@ -92,12 +92,8 @@ local function project(cam: Camera, at: Vector3): (Vector2?, number, number)
 	return Vector2.new(p.X, p.Y), (Vector2.new(q.X, q.Y) - Vector2.new(p.X, p.Y)).Magnitude, p.Z
 end
 
--- The pad whose label or creature is under the mouse (nearest to the camera wins).
-local function hovered(cam: Camera): BasePart?
-	if not UserInputService.MouseEnabled or UserInputService.PreferredInput == Enum.PreferredInput.Touch then
-		return nil
-	end
-	local mouse = UserInputService:GetMouseLocation()
+-- The pad whose label or creature covers a screen point (nearest to the camera wins).
+function CreatureLabels.padAt(cam: Camera, mouse: Vector2): BasePart?
 	local best, bestDepth = nil, math.huge
 	for pad, e in entries do
 		local gui = e.gui
@@ -119,6 +115,13 @@ local function hovered(cam: Camera): BasePart?
 		end
 	end
 	return best
+end
+
+local function hovered(cam: Camera): BasePart?
+	if not UserInputService.MouseEnabled or UserInputService.PreferredInput == Enum.PreferredInput.Touch then
+		return nil
+	end
+	return CreatureLabels.padAt(cam, UserInputService:GetMouseLocation())
 end
 
 -- The creature pad nearest the character, within ExpandDistance.

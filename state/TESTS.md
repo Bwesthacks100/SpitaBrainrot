@@ -827,3 +827,12 @@ Final build `build/ASK52-b.rbxlx` (7,605,256 bytes, SHA-256 `55fa4d29d84608789a2
     file). Client 1: Roblox CoreGui PlayerList/TopBar "Invalid value for enum CreatorType" errors from Studio's local test
     player, not game code. Client 2: asset-content warnings only.
 - Not checked: a real phone or tablet; save/rejoin (no data change).
+## T-072 ASK-53 compact creature labels
+Build `build/SpitABrainrot.rbxlx` (SHA-256 `5b5e2b24294d382771f20b9879fe524a5c5138d4cce66f081e7b51d26f4ce930`), from the working tree that became the ASK-53 test commit. Managed Studio, solo Play, 1 client.
+- npm test 371/0. New: the `EconomyText.abbrev` table (mirror `abbrevN`; the Studio spec holds the same cases), short creature cash in pad lines, inventory, sale, trades and the catch panel, label tuning, the view's Scale size / AlwaysOnTop / pill, pad attributes instead of a server billboard, nearest-or-hovered expansion, carry tag, camp stations untouched.
+- The abbrev table also ran through the real Luau CLI: 0 failures.
+- Client spec `tests/studio/CreatureLabels.spec.luau` (loaded into ReplicatedStorage per lesson 60): 65 checks pass. It dresses the empty Base 8 locally: Scale size, MaxDistance 30, AlwaysOnTop false, pill 0.35 with UICorner and UIStroke, "$429.7K/s" and "$1M/s", rarity colours, Secret lifted, grey "Locked", the nearest pad expands (not the second one within 12), expansion follows the nearest, "Golden Secret", the `padAt` hover hit test (label, creature, corner and off-screen), the label follows Rate, COLLECT ALL / OFFLINE CHEST billboards and prompts, every pet label is past MaxDistance from the camp entrance, and a pet label that overlaps a station sign on screen is behind it.
+- Server specs on the same build: Economy, Chase, Launch, Interface, Progression, Social, Events, Store and Training all 0 failures.
+- Live, with 12 creatures placed through the profile on Base 1: pads carry the Creature/Rarity/Mutation/Rate/Stored attributes and no Info billboard; 12 labels, with only Pad_8 expanded when standing between pads 7 and 8. No script errors in the runtime log.
+- Screenshots in docs/screenshots/ask-53: before-camp (the old labels over the camp signs), mockup-* (the Pam checkpoint), after-camp / after-compact / after-expanded.
+- Not checked: a real hover with a physical mouse (Studio's mouse sat at -1, -1 outside the viewport, so the spec feeds `padAt` a projected point); the carry tag during a live chase run; a phone or tablet.

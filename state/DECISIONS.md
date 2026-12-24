@@ -185,3 +185,15 @@ agent_reco asked for a 32-stud spit alley without breaking any zone or making it
 - The zone 1 tiki gate sign scales with the alley (`SignGateHeight`, `SignGateSize`, `SignGateRaise`, `SignGateDrop`, `SignGatePillarSize`), so its totems stand on the walls' inner faces as they did at 24. A fixed-size sign left the totems 4 studs inside the wider hallway. The palms in front of the gate scale too (`Inner = HALF * 17 / 12`), so they stay clear of the wider sign.
 - The Crystal Caves tunnel already scales evenly to the walkway (`(halfWidth - TunnelInset) / face`). At 32 it is 4/3 larger in every direction and keeps its proportions, with a higher roof, 8 copies instead of 11 and 3 floor tiles instead of 4. ZoneAssetParts' part count is 3,932 (was 4,085; also 28 more candy bricks).
 - Not changed: checkerboard wall blocks (24 is their length along the alley), the candy clouds (`CloudX` +-3, high over the walkway), the skybox canopy, snow width (64), the 3-lane economy (not a width), ChaseMath's `RegionHalfWidth` (60), spawns and the camera (none read the width).
+
+## 2026-12-24 — ASK-53 compact creature labels (PR #19)
+
+agent_reco asked for the creature overhead labels to stop stacking over each other and over the camp signs. Pam approved the checkpoint (formatter plus mockup) with Q1 = B and Q2 = A.
+
+- `EconomyText.abbrev`: K, M, B, T with one decimal and ".0" dropped. Under 1000 it is the rounded whole number; when rounding reaches 1000 it moves to the next unit (999,960 -> 1M); past 999.9T it falls back to e-notation. It is used for creature cash: pad labels, the manager's pad lines, inventory sell price, "Sold for", trade offers and the catch panel's income. Wallet, costs and the base sign total keep `fmt`.
+- The pad label moved from the server to each client. `EconomyService.refreshBase` writes the pad's data as attributes (Creature, Rarity, Mutation, Rate, Stored, Locked). Client `CreatureLabels` draws the label with `CreatureLabelView` (shared, also used by ChaseService's carry tag).
+- BillboardGui sized in studs (Scale), MaxDistance 30, AlwaysOnTop false, LightInfluence 0. Tuning lives in `Config.CreatureLabel`.
+- Compact by default: rarity-coloured "$/s" on a dark pill (RGB 16,16,26 at 0.35, UICorner, UIStroke in the rarity colour). The pill width follows the text, capped at 4.2 studs to stay inside the 7-stud pad spacing. Rarity colours under luminance 0.45 (Secret) are lifted toward white for the text.
+- Expanded (name, rarity line with mutation, $/s, "Stored $"): only the one creature pad nearest the character within 12 studs, plus the one under the mouse (Q1 = B). Expanding every pad within 12 opened up to about 9 cards and brought the clutter back. Touch players get the nearest one only.
+- Locked pads in an open row show a grey compact "Locked" pill (Q2 = A).
+- Camp station billboards and prompts are unchanged. At 30 studs the pet labels are hidden from the camp entrance; up close the station signs, being nearer the camera, draw in front.
