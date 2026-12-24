@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Types = require(Shared:WaitForChild("Types"))
 local WorldData = require(Shared:WaitForChild("WorldData"))
+local TrainingMath = require(Shared:WaitForChild("TrainingMath"))
 
 local Lighting = game:GetService("Lighting")
 local PhysicsService = game:GetService("PhysicsService")
@@ -633,6 +634,96 @@ local function trainLabel(track: string, tier: number): string
 	return ("%s  T%d"):format(TRAIN_NAMES[track], tier)
 end
 
+-- The treadmill's floating sign (ASK-51, Config.Training.Sign): a bolt in the look's IconColor beside "X{n} SPEED"
+-- over "Requirement: N" (TrainingMath.signText). Sized in studs; rewritten on every tier change.
+local function signLabel(gui: BillboardGui, name: string, position: UDim2, size: UDim2, colour: Color3): TextLabel
+	local l = Instance.new("TextLabel")
+	l.Name = name
+	l.Position, l.Size = position, size
+	l.BackgroundTransparency = 1
+	l.TextScaled = true
+	l.Font = Enum.Font.FredokaOne
+	l.TextColor3 = colour
+	l.TextStrokeTransparency = 0
+	l.TextXAlignment = Enum.TextXAlignment.Left
+	l.Parent = gui
+	return l
+end
+
+local function treadmillSign(hitbox: Part, row: any)
+	local S = TRAIN.Sign
+	local gui = hitbox:FindFirstChild("TreadmillSign") :: BillboardGui?
+	if not gui then
+		local g = Instance.new("BillboardGui")
+		g.Name = "TreadmillSign"
+		g.Size = UDim2.fromScale(S.Width, S.Height)
+		g.StudsOffset = Vector3.new(0, TRAIN.HitboxHeight / 2 + S.Lift, 0)
+		g.MaxDistance = S.MaxDistance
+		g.LightInfluence = 0
+		g.AlwaysOnTop = false
+		signLabel(g, "Bolt", UDim2.fromScale(0, 0), UDim2.fromScale(0.26, 1), Color3.new(1, 1, 1)).TextXAlignment = Enum.TextXAlignment.Center
+		signLabel(g, "Speed", UDim2.fromScale(0.27, 0.02), UDim2.fromScale(0.73, 0.58), Color3.new(1, 1, 1))
+		signLabel(g, "Requirement", UDim2.fromScale(0.27, 0.6), UDim2.fromScale(0.73, 0.36), Color3.fromRGB(235, 235, 245))
+		g.Parent = hitbox
+		gui = g
+	end
+	local speed, requirement = TrainingMath.signText(row.Tier)
+	local bolt = (gui :: BillboardGui):FindFirstChild("Bolt") :: TextLabel
+	bolt.Text = S.Bolt
+	bolt.TextColor3 = TRAIN.Looks[row.Look].IconColor
+	((gui :: BillboardGui):FindFirstChild("Speed") :: TextLabel).Text = speed
+	((gui :: BillboardGui):FindFirstChild("Requirement") :: TextLabel).Text = requirement
+end
+
+-- Repaints a treadmill Visual in its look (ASK-51): the source's lightest frame colour (posts and crossbar) takes
+-- Frame and the other frame parts (rails, base, console) Trim. The belt, the screens and hidden parts keep theirs.
+local function paintTreadmill(v: Model, look: any)
+	local parts: { BasePart } = {}
+	local top = -1
+	for _, d in v:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 and d.Name ~= "Conveyor" and d.Name ~= "Screen" then
+			table.insert(parts, d)
+			top = math.max(top, d.Color.R + d.Color.G + d.Color.B)
+		end
+	end
+	for _, p in parts do
+		p.Color = if p.Color.R + p.Color.G + p.Color.B >= top - 1e-3 then look.Frame else look.Trim
+		p.Material = look.Material
+	end
+end
+
+-- The decorated base pad under a look's treadmill (look 4): a plate inside a rim with a stud on each corner, all inert,
+-- sized from the placed Visual's footprint on `ground`. It lives in the Visual, so a look change removes it.
+local function treadmillPad(v: Model, ground: CFrame, spec: any)
+	local box, size = v:GetBoundingBox()
+	local r = ground:ToObjectSpace(box)
+	local function extent(axis: Vector3): number
+		return math.abs(r.RightVector:Dot(axis)) * size.X + math.abs(r.UpVector:Dot(axis)) * size.Y + math.abs(r.LookVector:Dot(axis)) * size.Z
+	end
+	local w, d = extent(Vector3.xAxis) + 2 * spec.Margin, extent(Vector3.zAxis) + 2 * spec.Margin
+	local centre = ground * CFrame.new(r.Position.X, 0, r.Position.Z)
+	local pad = Instance.new("Model")
+	pad.Name = "Pad"
+	local function piece(name: string, s: Vector3, cf: CFrame, colour: Color3, material: Enum.Material, shape: Enum.PartType?)
+		scenery(cpart(pad, name, s, cf, colour, material, shape))
+	end
+	local h, rim = spec.Height, spec.Rim
+	piece("Plate", Vector3.new(w - 2 * rim, h * 0.8, d - 2 * rim), centre * CFrame.new(0, h * 0.4, 0), spec.Plate, Enum.Material.Fabric)
+	for i, side in { -1, 1 } do
+		piece("RimX" .. i, Vector3.new(w, h, rim), centre * CFrame.new(0, h / 2, side * (d - rim) / 2), spec.RimColor, Enum.Material.Foil)
+		piece("RimZ" .. i, Vector3.new(rim, h, d - 2 * rim), centre * CFrame.new(side * (w - rim) / 2, h / 2, 0), spec.RimColor, Enum.Material.Foil)
+	end
+	local n = 0
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			n += 1
+			local at = centre * CFrame.new(sx * (w - rim) / 2, (h + 0.3) / 2, sz * (d - rim) / 2) * CFrame.Angles(0, 0, math.pi / 2)
+			piece("Stud" .. n, Vector3.new(h + 0.3, spec.Stud, spec.Stud), at, spec.RimColor, Enum.Material.Foil, Enum.PartType.Cylinder)
+		end
+	end
+	pad.Parent = v
+end
+
 -- (Re)builds the station's Visual for `tier` and moves the hitbox and walkable surface onto it.
 local function dressTraining(station: Model, track: string, tier: number)
 	local row = rowFor(track, tier)
@@ -640,7 +731,11 @@ local function dressTraining(station: Model, track: string, tier: number)
 	local hitbox = station:FindFirstChild("Hitbox") :: Part
 	station:SetAttribute("Tier", row.Tier)
 	station:SetAttribute("Grade", row.Grade)
-	billboard(hitbox, trainLabel(track, row.Tier), TRAIN.HitboxHeight / 2 + 1.5, 200)
+	if track == "Treadmill" then
+		treadmillSign(hitbox, row)
+	else
+		billboard(hitbox, trainLabel(track, row.Tier), TRAIN.HitboxHeight / 2 + 1.5, 200)
+	end
 	if station:GetAttribute("Look") == row.Look and station:FindFirstChild("Visual") then
 		return
 	end
@@ -668,6 +763,11 @@ local function dressTraining(station: Model, track: string, tier: number)
 		local screen = v:FindFirstChild("Screen")
 		local sx = if screen and screen:IsA("Model") then v:GetPivot():PointToObjectSpace(screen:GetPivot().Position).X else 1
 		placeOnGround(v, ground * CFrame.Angles(0, if sx > 0 then -math.pi / 2 else math.pi / 2, 0))
+		local look = TRAIN.Looks[row.Look]
+		paintTreadmill(v, look)
+		if look.Pad then
+			treadmillPad(v, ground, look.Pad)
+		end
 		local belt = v:FindFirstChild("Conveyor") :: BasePart?
 		if belt then
 			belt.CanCollide = true -- the one walkable part

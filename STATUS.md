@@ -1,4 +1,28 @@
-# ASK-50 — Signage Upgrade
+# ASK-51 — Tiered treadmill looks and sign
+
+Task (agent_reco, ad hoc): four treadmill looks that get better per tier (basic grey/white; icy blue + swirling wisps;
+lavender + glowing outline + floating sparkles; gold + shine aura, light and decorated pad) and a floating sign with a
+tier-coloured bolt, "X{n} SPEED" and "Requirement: N". Approved plan: extend the existing ASK-47 treadmill (one per base,
+the model swaps on upgrade, confirmed by agent_reco), no new remotes, no economy changes. Branched from origin/main 4bf4ed2.
+
+## Done
+- (this commit) Config.Training.Looks full visual spec + GradeRate + Sign; TrainingMath.signText; WorldBuilder paints the
+  treadmill per look, builds the look-4 pad and the TreadmillSign billboard; TrainingFx orbit wisps, Highlight (look 3),
+  PointLight (look 4), graphics/near gating; Node tests (361/0).
+
+## Next step
+Studio: build to a fresh name, launch a managed copy, check Config.Training.Sign exists in the running place, run
+TrainingStations/TrainingFx specs (update the specs for the sign, pad and effects), playtest tiers 1/6/11/16, check the
+bolt glyph renders, screenshots, graphics 1 and reduced motion. Then docs (DECISIONS, TESTS, CURRENT), READY_FOR_REVIEW.
+
+## Open decisions
+- Bolt is a text glyph (Config.Training.Sign.Bolt) so it can be tinted; verify it renders in Studio.
+
+## How to test
+npm test; python3 tools/build_place.py build/<fresh>.rbxlx; managed Studio; specs; tiers via WorldBuilder.setTrainingTier.
+
+## Previous task handoff (ASK-50, inherited)
+
 
 Task: signage replacements, training projectile and existing release audio; one PR after office review.
 

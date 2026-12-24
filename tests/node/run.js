@@ -3118,7 +3118,7 @@ test('stations: one treadmill and one platform per base behind the back fence, i
 test('training effects: belt, glow and emitters per look and grade, nearby only, calm under reduced motion; run animation from the server attribute', () => {
   const c = read('src/client/TrainingFx.luau');
   assert.ok(/if ClientState\.reducedMotion then\s*return/.test(c), 'the belt stops under reduced motion');
-  assert.ok(/near\(st\.model\) and not ClientState\.reducedMotion/.test(c) && /\(entry\.rates\[g\] or 0\) \* st\.grade \/ 5/.test(c), 'emitters by graphics and grade, off with reduced motion');
+  assert.ok(/local close = near\(st\.model\)\s+local on = close and not ClientState\.reducedMotion/.test(c) && /\(entry\.rates\[g\] or 0\) \* \(T\.GradeRate\[st\.grade\] or 1\)/.test(c), 'emitters by graphics and grade, off with reduced motion');
   assert.ok(/if ClientState\.reducedMotion then\s*-- Calm/.test(c), 'popups do not bounce under reduced motion');
   assert.ok(/GetAttribute\("Training"\) == "Treadmill"/.test(c) && /T\.RunAnimation/.test(c) && /Enum\.AnimationPriority\.Action/.test(c));
   assert.ok(/task\.spawn\(TrainingFx\.start\)/.test(read('src/client/Bootstrap.client.luau')));
@@ -3127,6 +3127,61 @@ test('training effects: belt, glow and emitters per look and grade, nearby only,
   assert.ok(/one belt texture after grade round/.test(read('tests/studio/TrainingFx.spec.luau')), 'client regression spec');
   assert.strictEqual(num('RunAnimation'), 913376220);
   for (const look of [2, 3, 4]) assert.ok(new RegExp(`Name = "${['', '', 'Frost', 'Aura', 'Blaze'][look]}"`).test(read('src/shared/Config.luau')), 'look ' + look);
+});
+console.log('Treadmill looks and sign (ASK-51)');
+test('four treadmill looks: each has its colours, material, icon colour and emitters; outline on look 3, light and pad on look 4; mobile budget', () => {
+  const cfg = read('src/shared/Config.luau'), t = cfg.slice(cfg.indexOf('Config.Training = {'), cfg.indexOf('Config.Treadmill = {'));
+  const body = t.slice(t.indexOf('\tLooks = {'), t.indexOf('\tSign = {'));
+  const looks = body.split(/\n\t\t\{\n\t\t\tName = /).slice(1);
+  assert.deepStrictEqual(looks.map((l) => l.match(/^"(\w+)"/)[1]), ['Basic', 'Frost', 'Aura', 'Blaze']);
+  looks.forEach((l, i) => {
+    for (const k of ['Glow', 'Frame', 'Trim', 'IconColor']) assert.ok(new RegExp(`\\n\\t\\t\\t${k} = Color3\\.fromRGB\\(\\d+, \\d+, \\d+\\),`).test(l), `look ${i + 1} ${k}`);
+    assert.ok(/\n\t\t\tMaterial = Enum\.Material\.\w+,/.test(l), `look ${i + 1} Material`);
+    const emitters = [...l.matchAll(/\{ Texture = "rbxassetid:\/\/(\d+)"[^\n]*Rates = \{ (\d+), (\d+), (\d+) \}/g)];
+    assert.ok(emitters.length <= 3, 'at most 3 emitters a station');
+    for (const e of emitters) assert.ok(+e[2] === 0, 'graphics 1 shows no particles');
+    const full = emitters.reduce((a, e) => a + Number(e[4]) * (/Points = (\d+)/.test(e[0]) ? Number(e[0].match(/Points = (\d+)/)[1]) : 1), 0);
+    assert.ok(full <= 20, `look ${i + 1}: ${full} particles a second at full rate`);
+    assert.strictEqual(/Highlight = \{/.test(l), i === 2, 'outline only on look 3');
+    assert.strictEqual(/Light = \{/.test(l), i === 3, 'light only on look 4');
+    assert.strictEqual(/Pad = \{/.test(l), i === 3, 'pad only on look 4');
+    if (i === 0) assert.ok(emitters.length === 0, 'the basic look has no effects');
+    else assert.ok(emitters.length >= 2, `look ${i + 1} has effects`);
+  });
+  assert.ok(/Orbit = \{ Points = \d, Speed = [\d.]+, Margin = [\d.]+ \}/.test(looks[1]) && /Flipbook = true/.test(looks[1]), 'frost wisps swirl');
+  assert.ok(/Material = Enum\.Material\.Ice/.test(looks[1]) && /Material = Enum\.Material\.Foil/.test(looks[3]));
+  assert.ok(/\n\tGradeRate = \{ 0\.6, 0\.7, 0\.8, 0\.9, 1 \},/.test(t), 'five grade rates');
+});
+test('treadmill sign text: X{gain relative to tier 1} SPEED and the purchase requirement, for every tier', () => {
+  assert.deepStrictEqual(M.signText(1), ['X1 SPEED', 'Requirement: 0']);
+  assert.deepStrictEqual(M.signText(2), ['X1.1 SPEED', 'Requirement: 1']);
+  assert.deepStrictEqual(M.signText(20), ['X10.2 SPEED', 'Requirement: 1,680']);
+  M.C.treadmill.forEach((r, i) => {
+    const [speed, req] = M.signText(i + 1);
+    near(Number(speed.match(/^X([\d.]+) SPEED$/)[1]), r.gain / M.C.treadmill[0].gain, 0.05, 'multiplier ' + (i + 1));
+    assert.strictEqual(Number(req.replace('Requirement: ', '').replace(/,/g, '')), r.need, 'requirement matches the purchase gate ' + (i + 1));
+    if (i > 0) assert.strictEqual(M.canBuyTier('Treadmill', i, r.need - 1, 1e15).reason, 'needs_training', 'the sign\'s requirement is what buying checks');
+  });
+  const tm = read('src/shared/TrainingMath.luau');
+  assert.ok(/function TrainingMath\.signText\(tier: number\): \(string, string\)/.test(tm) && /row\.SpeedGainPerTick \/ Config\.Treadmill\.Tiers\[1\]\.SpeedGainPerTick \* 10 \+ 0\.5/.test(tm) && /"Requirement: " \.\. EconomyText\.fmt\(row\.MinSpeedRequirement\)/.test(tm));
+});
+test('treadmill dressing: painted per look, a pad on look 4, a sign with the bolt rewritten on every tier; the platform keeps its label', () => {
+  const wb = read('src/server/WorldBuilder.luau'), dress = wb.slice(wb.indexOf('local function dressTraining'), wb.indexOf('local function buildTraining'));
+  assert.ok(/if track == "Treadmill" then\s+treadmillSign\(hitbox, row\)\s+else\s+billboard\(hitbox, trainLabel/.test(dress), 'sign before the same-look early return');
+  assert.ok(dress.indexOf('treadmillSign(hitbox, row)') < dress.indexOf('station:GetAttribute("Look") == row.Look'));
+  assert.ok(/paintTreadmill\(v, look\)/.test(dress) && /if look\.Pad then\s+treadmillPad\(v, ground, look\.Pad\)/.test(dress));
+  const sign = wb.slice(wb.indexOf('local function treadmillSign'), wb.indexOf('local function paintTreadmill'));
+  assert.ok(/TRAIN\.Looks\[row\.Look\]\.IconColor/.test(sign) && /TrainingMath\.signText\(row\.Tier\)/.test(sign) && /g\.MaxDistance = S\.MaxDistance/.test(sign) && /g\.Name = "TreadmillSign"/.test(sign));
+  const pad = wb.slice(wb.indexOf('local function treadmillPad'), wb.indexOf('local function dressTraining'));
+  assert.ok(/scenery\(cpart\(pad/.test(pad) && /pad\.Parent = v/.test(pad), 'the pad is inert and goes with the Visual');
+});
+test('treadmill effects: outline and light within FxDistance from graphics 2, orbit wisps move only when near and never under reduced motion', () => {
+  const c = read('src/client/TrainingFx.luau');
+  assert.ok(/st\.highlight\.Enabled = close and g >= 2/.test(c) && /st\.light\.Enabled = close and g >= 2/.test(c));
+  assert.ok(/l\.Shadows = false/.test(c) && /h\.DepthMode = Enum\.HighlightDepthMode\.Occluded/.test(c));
+  const beat = c.slice(c.indexOf('RunService.Heartbeat:Connect(function(dt)'));
+  assert.ok(/if ClientState\.reducedMotion then\s+return/.test(beat) && /if close then[\s\S]*o\.attachment\.Position/.test(beat));
+  for (const n of ['TrainingGlow', 'TrainingHighlight', 'TrainingLight']) assert.ok(c.slice(c.indexOf('local function clearFx'), c.indexOf('local function emitter')).includes(`"${n}"`), 'clearFx removes ' + n);
 });
 test('pacing table (ASK-47 Run 1)', () => {
   const r = runPacing(0);

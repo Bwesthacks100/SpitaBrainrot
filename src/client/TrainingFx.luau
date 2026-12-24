@@ -1,9 +1,11 @@
 --!strict
 -- Training feedback (ASK-47), all local and display only; the server decides every gain.
 --  * Stations: the treadmill belt scrolls (the source's belt image as a top-face texture), the console screens and
---    the platform's glow trim take the tier's Look colour, brighter with its Grade, and the Look's source emitters
---    (Config.Training.Looks, dropped by the cleaner) are rebuilt at rates per graphics level times Grade / 5. Only
---    stations within FxDistance of the camera move or emit; reduced motion stops the belt and the particles.
+--    the platform's glow trim take the tier's Look colour, brighter with its Grade, and the Look's emitters
+--    (Config.Training.Looks) are built at rates per graphics level times GradeRate[Grade]; orbit emitters circle the
+--    footprint. The treadmill also gets the look's Highlight outline (look 3) and light (look 4). Only stations within
+--    FxDistance of the camera move, emit, outline or light; graphics 1 shows none of these, and reduced motion stops
+--    the belt and the particles.
 --  * The player: the pack's run animation while the server says you stand on your treadmill (attribute "Training"),
 --    "+N" popups for every TrainingGain (no bounce under reduced motion) and a small Speed / Power HUD on a station.
 local Players = game:GetService("Players")
@@ -67,7 +69,9 @@ function TrainingFx.onSnapshot(fn: () -> ())
 	table.insert(listeners, fn)
 end
 
-type Station = { model: Model, belt: Texture?, emitters: { { emitter: ParticleEmitter, rates: { number } } }, grade: number, look: number }
+type Entry = { emitter: ParticleEmitter, rates: { number } }
+type Orbit = { attachment: Attachment, phase: number, speed: number, rx: number, rz: number }
+type Station = { model: Model, belt: Texture?, holders: { BasePart }, emitters: { Entry }, orbits: { Orbit }, highlight: Highlight?, light: PointLight?, grade: number, look: number }
 local stations: { [Model]: Station } = {}
 
 local function lookOf(n: number): any
@@ -75,14 +79,19 @@ local function lookOf(n: number): any
 end
 
 local function clearFx(st: Station)
-	for _, e in st.emitters do
-		e.emitter.Parent:Destroy()
+	for _, h in st.holders do
+		h:Destroy()
 	end
+	table.clear(st.holders)
 	table.clear(st.emitters)
-	local glow = st.model:FindFirstChild("TrainingGlow")
-	if glow then
-		glow:Destroy()
+	table.clear(st.orbits)
+	for _, name in { "TrainingGlow", "TrainingHighlight", "TrainingLight" } do
+		local old = st.model:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
 	end
+	st.highlight, st.light = nil, nil
 	-- The belt texture lives on the Visual's Conveyor, which survives a grade change: destroy it (and any stray copy)
 	-- so a redress never stacks a second, stationary texture under the scrolling one.
 	if st.belt then
@@ -94,6 +103,42 @@ local function clearFx(st: Station)
 		end
 	end
 	st.belt = nil
+end
+
+local function emitter(spec: any, parent: Instance): ParticleEmitter
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = spec.Texture
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Lifetime = NumberRange.new(spec.Life[1], spec.Life[2])
+	e.Speed = NumberRange.new(spec.Speed[1], spec.Speed[2])
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, spec.Size), NumberSequenceKeypoint.new(1, 0) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	e.Color = ColorSequence.new(spec.Color)
+	e.LightEmission = spec.LightEmission
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-40, 40)
+	if spec.Flipbook then
+		e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
+		e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+	end
+	-- An orbiting point leaves its particles behind (a rising spiral); the others stay with the station.
+	e.LockedToPart = spec.Orbit == nil
+	e.Rate = 0
+	e.Enabled = false
+	e.Parent = parent
+	return e
+end
+
+local function fxPart(name: string, size: Vector3, cf: CFrame, parent: Instance): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+	p.Transparency = 1
+	p.Size = size
+	p.CFrame = cf
+	p.Parent = parent
+	return p
 end
 
 -- Rebuilds one station's effects for its current Look and Grade.
@@ -109,6 +154,7 @@ local function dress(st: Station)
 	st.grade = (model:GetAttribute("Grade") :: number?) or 1
 	local look = lookOf(st.look)
 	local glowColour = Color3.new(0.12, 0.12, 0.16):Lerp(look.Glow, 0.4 + 0.12 * st.grade)
+	local floor = hitbox.CFrame * CFrame.new(0, -hitbox.Size.Y / 2 + 0.3, 0)
 	if model:GetAttribute("Track") == "Treadmill" then
 		local belt = visual:FindFirstChild("Conveyor") :: BasePart?
 		if belt then
@@ -126,6 +172,32 @@ local function dress(st: Station)
 				d.Color = glowColour
 			end
 		end
+		-- The glowing outline (look 3), brighter with the grade.
+		if look.Highlight then
+			local h = Instance.new("Highlight")
+			h.Name = "TrainingHighlight"
+			h.Adornee = visual
+			h.DepthMode = Enum.HighlightDepthMode.Occluded
+			h.FillColor = look.Highlight.Fill
+			h.FillTransparency = look.Highlight.FillTransparency
+			h.OutlineColor = look.Highlight.Outline
+			h.OutlineTransparency = look.Highlight.OutlineTransparency + 0.08 * (5 - st.grade)
+			h.Enabled = false
+			h.Parent = model
+			st.highlight = h
+		end
+		-- The shine (look 4): one shadowless light over the belt.
+		if look.Light then
+			local holder = fxPart("TrainingLight", Vector3.one * 0.2, hitbox.CFrame, model)
+			local l = Instance.new("PointLight")
+			l.Color = look.Light.Color
+			l.Range = look.Light.Range
+			l.Brightness = look.Light.Brightness * T.GradeRate[st.grade]
+			l.Shadows = false
+			l.Enabled = false
+			l.Parent = holder
+			st.light = l
+		end
 	else
 		-- The platform has one model: its four looks are a glow trim around the lane, brighter per grade.
 		local trim = Instance.new("Part")
@@ -139,28 +211,21 @@ local function dress(st: Station)
 		trim.Parent = model
 	end
 	for i, spec in look.Emitters do
-		local holder = Instance.new("Part")
-		holder.Name = "TrainingFx" .. i
-		holder.Anchored, holder.CanCollide, holder.CanTouch, holder.CanQuery, holder.CastShadow = true, false, false, false, false
-		holder.Transparency = 1
-		holder.Size = Vector3.new(hitbox.Size.X, 0.2, hitbox.Size.Z)
-		holder.CFrame = hitbox.CFrame * CFrame.new(0, -hitbox.Size.Y / 2 + 0.3, 0)
-		holder.Parent = model
-		local e = Instance.new("ParticleEmitter")
-		e.Texture = spec.Texture
-		e.Shape = Enum.ParticleEmitterShape.Box
-		e.EmissionDirection = Enum.NormalId.Top
-		e.Lifetime = NumberRange.new(spec.Life[1], spec.Life[2])
-		e.Speed = NumberRange.new(spec.Speed[1], spec.Speed[2])
-		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, spec.Size), NumberSequenceKeypoint.new(1, 0) })
-		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.2), NumberSequenceKeypoint.new(1, 1) })
-		e.Color = ColorSequence.new(spec.Color)
-		e.LightEmission = spec.LightEmission
-		e.LockedToPart = true
-		e.Rate = 0
-		e.Enabled = false
-		e.Parent = holder
-		table.insert(st.emitters, { emitter = e, rates = spec.Rates })
+		local holder = fxPart("TrainingFx" .. i, Vector3.new(hitbox.Size.X, 0.2, hitbox.Size.Z), floor, model)
+		table.insert(st.holders, holder)
+		if spec.Orbit then
+			for k = 1, spec.Orbit.Points do
+				local a = Instance.new("Attachment")
+				a.Parent = holder
+				table.insert(st.emitters, { emitter = emitter(spec, a), rates = spec.Rates })
+				table.insert(st.orbits, {
+					attachment = a, phase = 2 * math.pi * (k - 1) / spec.Orbit.Points, speed = spec.Orbit.Speed,
+					rx = hitbox.Size.X / 2 + spec.Orbit.Margin, rz = hitbox.Size.Z / 2 + spec.Orbit.Margin,
+				})
+			end
+		else
+			table.insert(st.emitters, { emitter = emitter(spec, holder), rates = spec.Rates })
+		end
 	end
 end
 
@@ -168,7 +233,7 @@ local function add(model: Instance)
 	if not (model:IsA("Model") and model:GetAttribute("Track")) or stations[model] then
 		return
 	end
-	local st: Station = { model = model, belt = nil, emitters = {}, grade = 1, look = 1 }
+	local st: Station = { model = model, belt = nil, holders = {}, emitters = {}, orbits = {}, highlight = nil, light = nil, grade = 1, look = 1 }
 	stations[model] = st
 	model:WaitForChild("Hitbox", 10)
 	dress(st)
@@ -189,16 +254,24 @@ local function near(model: Model): boolean
 	return cam ~= nil and hb ~= nil and (cam.CFrame.Position - hb.Position).Magnitude <= T.FxDistance
 end
 
+-- Graphics 1 shows no particles, outline or light; reduced motion stops the particles (the outline and light stay).
 local function refreshEmitters()
 	local g = ClientState.graphics
 	for _, st in stations do
-		local on = near(st.model) and not ClientState.reducedMotion
+		local close = near(st.model)
+		local on = close and not ClientState.reducedMotion
 		for _, entry in st.emitters do
-			entry.emitter.Rate = (entry.rates[g] or 0) * st.grade / 5
+			entry.emitter.Rate = (entry.rates[g] or 0) * (T.GradeRate[st.grade] or 1)
 			entry.emitter.Enabled = on and entry.emitter.Rate > 0
 			if not entry.emitter.Enabled then
 				entry.emitter:Clear()
 			end
+		end
+		if st.highlight then
+			st.highlight.Enabled = close and g >= 2
+		end
+		if st.light then
+			st.light.Enabled = close and g >= 2
 		end
 	end
 end
@@ -376,9 +449,17 @@ function TrainingFx.start()
 		end
 		for _, st in stations do
 			local belt = st.belt
-			if belt and near(st.model) then
+			local close = near(st.model)
+			if belt and close then
 				local speed = T.BeltSpeed * (if st.look >= 4 then 2 else 1)
 				belt.OffsetStudsU = (belt.OffsetStudsU + speed * math.min(dt, 0.1)) % belt.StudsPerTileU
+			end
+			if close then
+				local now = os.clock()
+				for _, o in st.orbits do
+					local a = o.phase + now * o.speed
+					o.attachment.Position = Vector3.new(math.cos(a) * o.rx, 0, math.sin(a) * o.rz)
+				end
 			end
 		end
 	end)
