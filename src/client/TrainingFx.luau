@@ -260,9 +260,13 @@ local function buildGui()
 	popupArea.Parent = gui
 	hud = Instance.new("TextLabel")
 	hud.Name = "TrainingHud"
-	hud.AnchorPoint = Vector2.new(0.5, 0)
-	hud.Position = UDim2.fromScale(0.5, 0.22)
-	hud.Size = UDim2.fromOffset(520, 30)
+	-- Below the character and above the charge meter, clear of the guide card and banners at the top.
+	hud.AnchorPoint = Vector2.new(0.5, 1)
+	hud.Position = UDim2.fromScale(0.5, 0.74)
+	hud.Size = UDim2.new(0.9, 0, 0, 30)
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = Vector2.new(520, 30)
+	limit.Parent = hud
 	hud.BackgroundColor3 = Color3.fromRGB(30, 28, 55)
 	hud.BackgroundTransparency = 0.25
 	hud.Font = Enum.Font.FredokaOne

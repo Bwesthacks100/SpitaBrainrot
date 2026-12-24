@@ -193,7 +193,7 @@ return function(): number
 		local p2: any = e2.profile
 		local after: any = { placements = p2.placements, padCash = p2.padCash, upgrades = p2.upgrades, inventory = p2.inventory, baseLevel = p2.baseLevel, money = p2.money, power = p2.power }
 		check("persist: placements, pad cash, upgrades, inventory, base level, money survive rejoin", same(before, after) and p2.baseLevel == 2 and p2.upgrades.Income == 5 and p2.padCash["5"] ~= nil)
-		check("persist: training tiers and stats survive rejoin (v8)", p2.treadmillTier == 3 and p2.speedLevel == 7.5 and p2.spitPlatformTier == 1)
+		check("persist: training tiers and stats survive rejoin (v8)", p2.treadmillTier == 3 and p2.speedLevel == 7.5 and p2.spitPlatformTier == 2) -- power 14 qualified for tier 2 at migration
 		check("persist: favourite and mutation survive", p2.inventory[2].favorite == true and p2.inventory[2].mutation == "Golden")
 		check("persist: logout time stamped", p2.lastLogout > 0)
 		p2.lastLogout = os.time() - 24 * 3600

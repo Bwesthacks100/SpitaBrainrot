@@ -211,7 +211,7 @@ return function(): number
 		local a: any = e1.profile
 		check("persist: v3 record migrates to v4 with its creature discovered", not e1.loadFailed and a.version == Config.Data.Version and a.discovered.toasty_toado ~= nil and a.discovered.toasty_toado.mutations.Lava == true and a.progression.rebirths == 0)
 		a.money = 1e13
-		table.insert(a.inventory, item("e1", "Epic"))
+		table.insert(a.inventory, item("z12", "Transcendent", { distance = 60000 })) -- the Zone 12 catch
 		local rb = ProgressionLogic.rebirth(a, "tx", ctx())
 		DataService.markDirty(user)
 		local saved = copy({ inv = a.inventory, prog = a.progression, disc = a.discovered, money = a.money, power = a.power })
