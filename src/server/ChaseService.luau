@@ -543,14 +543,15 @@ function ChaseService.start(h: Hooks)
 		end
 		local profile = DataService.get(player)
 		-- Placement assigns the first free pad on the player's base (Economy owns the pads).
-		local ok = profile ~= nil and EconomyLogic.place(profile, itemId, nil).ok
+		local r = if profile then EconomyLogic.place(profile, itemId, nil) else { ok = false, reason = "no_profile" }
+		local ok = r.ok
 		if ok then
 			DataService.markDirty(player)
 			if hooks.onPlaced then
 				hooks.onPlaced(player)
 			end
 		end
-		Remotes.get("PlaceResult"):FireClient(player, itemId, ok)
+		Remotes.get("PlaceResult"):FireClient(player, itemId, ok, r.reason) -- "base_full" offers Equip best (ASK-54)
 	end)
 	RunService.Heartbeat:Connect(step)
 end

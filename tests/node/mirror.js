@@ -357,6 +357,26 @@ function ePlace(p, itemId, pad) {
   p.placements[String(target)] = item.id; item.placed = true;
   return { ok: true, pad: target };
 }
+// EconomyLogic.equipBest (ASK-54): strongest creatures (money/s) onto the pads; weaker ones back to storage.
+function eEquipBest(p) {
+  const slots = eSlots(p);
+  let fixed = 0;
+  const cands = [];
+  for (const it of p.inventory) { if (it.reserved) { if (padOfItem(p, it.id)) fixed++; } else cands.push(it); }
+  const rate = (it) => itemIncome(it.rarity, it.mutation);
+  cands.sort((x, y) => (rate(y) - rate(x)) || ((padOfItem(p, y.id) ? 1 : 0) - (padOfItem(p, x.id) ? 1 : 0)) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+  const keep = new Set(cands.slice(0, Math.max(0, slots - fixed)).map((it) => it.id));
+  const removed = [], placed = [];
+  let banked = 0;
+  for (let i = 1; i <= slots; i++) {
+    const id = p.placements[String(i)];
+    const [it] = id ? eFind(p, id) : [];
+    if (it && !it.reserved && !keep.has(it.id)) { banked += eUnplace(p, i).collected || 0; removed.push(it.id); }
+  }
+  for (const it of cands) if (keep.has(it.id) && !padOfItem(p, it.id) && ePlace(p, it.id).ok) placed.push(it.id);
+  if (!placed.length && !removed.length) return eFail('already_best');
+  return { ok: true, placed, removed, collected: banked };
+}
 function eSwap(p, a, b) {
   const pa = ePad(p, a), pb = ePad(p, b);
   if (!pa || !pb) return eFail('bad_pad');
@@ -890,6 +910,6 @@ module.exports = {
   luckChance, mutationChance, assistBonus, hasRoom, MUTATIONS, pickMutation, nextRarity, rollOutcome, IDLES, CARRY_KEYS, SOUND_KEYS,
   eSnapshotLite, textOf, abbrevN, KINDS, speedFor, spitUnlocked, eEquipSpit, SPIT_IDS, mutationFactor, itemIncome, sellPrice, baseTotal, slotCount, incomeMultiplier, offlineRateFor, storageCapacity, powerFor, upgradeCost, planUpgrade,
   offlineCapSeconds, offlineAmount, effectiveRate, timeToFirstUpgrades, dailyEstimate, newProfile, ePlace, eSwap, eUnplace, eCollect, eCollectAll,
-  eFavorite, eSell, eBuyUpgrade, eAccrue, eAccountOffline, eClaimOffline, totalRate, padRate, slug, recipeFor, signature, roster, zones, zoneFor,
+  eFavorite, eSell, eBuyUpgrade, eEquipBest, eAccrue, eAccountOffline, eClaimOffline, totalRate, padRate, slug, recipeFor, signature, roster, zones, zoneFor,
   localDistance, padLocal, baseRows, compressRun, ORDER, meterValue, tierForMeter, distance, wallSpeed, runnerSpeed, lead, spareSeconds,
   riskLabel, rarityFor, isOnPad, padHalfX, padHalfZ, launchOriginX, predict, newState, begin, cancel, release, flightTime, NUM, value };

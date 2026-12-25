@@ -120,6 +120,28 @@ return function(): number
 	local m2: any = DataService.migrate({ version = 2, money = 9, inventory = { { id = "x", creature = "a", rarity = "Common", distance = 1, acquired = 0, placed = true } } })
 	check("v2 -> current keeps fields and gives placed items pads", m2 ~= nil and m2.version == Config.Data.Version and m2.money == 9 and m2.placements["1"] == "x" and m2.baseLevel == 1)
 
+	-- Equip best (ASK-54): a full base of Commons takes the Rare and the Epic; two Commons go back to storage.
+	local eb = profile()
+	for i = 1, EconomyLogic.slots(eb) do
+		table.insert(eb.inventory, item("c" .. i))
+		EconomyLogic.place(eb, "c" .. i, nil)
+	end
+	table.insert(eb.inventory, item("r", "Rare"))
+	table.insert(eb.inventory, item("e", "Epic"))
+	eb.padCash["2"] = 30
+	local ebCount, ebMoney = #eb.inventory, eb.money
+	check("equip best: a full base refuses a plain place", EconomyLogic.place(eb, "r", nil).reason == "base_full")
+	local ebr = EconomyLogic.equipBest(eb)
+	local stored = 0
+	for _, it in eb.inventory do
+		if not it.placed then
+			stored += 1
+		end
+	end
+	check("equip best: the stronger two go on, two weakest go to storage", ebr.ok and #ebr.placed == 2 and #ebr.removed == 2 and #eb.inventory == ebCount and stored == 2)
+	check("equip best: income rises and the removed pad cash is banked", EconomyLogic.totalRate(eb) == (EconomyLogic.slots(eb) - 2) * EconomyMath.itemIncome("Common", nil) + EconomyMath.itemIncome("Rare", nil) + EconomyMath.itemIncome("Epic", nil) and eb.money - ebMoney == ebr.collected)
+	check("equip best: a second press changes nothing", EconomyLogic.equipBest(eb).reason == "already_best")
+
 	local mig: any = DataService.migrate({ version = 2, money = 1e6, power = 300, speedLevel = 150, inventory = {} })
 	check("migrated stats are kept and the save starts on the tiers it qualifies for", mig.power == 300 and mig.speedLevel == 150 and mig.spitPlatformTier == 8 and mig.treadmillTier == 8)
 	local sold = profile()

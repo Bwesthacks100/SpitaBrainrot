@@ -29,7 +29,7 @@ local onProfileChanged: ((Player) -> ())? = nil
 
 local ACTIONS = {
 	place = true, swap = true, unplace = true, collect = true, collectAll = true, sell = true,
-	sellSpare = true, favorite = true, upgrade = true, claimOffline = true, equipSpit = true,
+	sellSpare = true, favorite = true, upgrade = true, claimOffline = true, equipSpit = true, equipBest = true,
 }
 
 local function rootOf(player: Player): BasePart?
@@ -222,6 +222,8 @@ local function handle(player: Player, action: any, a: any, b: any)
 	local r: EconomyLogic.Result
 	if action == "place" then
 		r = EconomyLogic.place(profile, a, if b == nil then nil else intArg(b) or -1)
+	elseif action == "equipBest" then
+		r = EconomyLogic.equipBest(profile) -- the strongest creatures onto the pads; the rest stay in storage (ASK-54)
 	elseif action == "swap" then
 		r = EconomyLogic.swap(profile, intArg(a), intArg(b))
 	elseif action == "unplace" then

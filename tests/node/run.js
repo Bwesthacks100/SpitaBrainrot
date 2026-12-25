@@ -911,6 +911,48 @@ test('item income = rarity income x mutation factor; base total sums occupied pa
   M.ePlace(p, 'a'); M.ePlace(p, 'b'); // c stays in storage
   assert.strictEqual(M.totalRate(p), 1 + 50);
 });
+test('ASK-54 equip best: the strongest creatures (money/s) go on the pads, the weakest go back to storage, nothing is lost', () => {
+  const p = withItems();
+  for (let i = 0; i < 8; i++) p.inventory.push(mkItem('c' + i, 'Common')); // a full 8-pad base of $1/s creatures
+  for (let i = 0; i < 8; i++) assert.ok(M.ePlace(p, 'c' + i).ok);
+  p.inventory.push(mkItem('r', 'Rare'), mkItem('e', 'Epic'));
+  assert.strictEqual(M.ePlace(p, 'r').reason, 'base_full', 'the base is full: the old "no space" case');
+  p.padCash['3'] = 40; p.padCash['8'] = 5;
+  const before = p.inventory.length, rate0 = M.totalRate(p), money0 = p.money;
+  const r = M.eEquipBest(p);
+  assert.ok(r.ok);
+  assert.deepStrictEqual(r.placed.sort(), ['e', 'r']);
+  assert.strictEqual(r.removed.length, 2);
+  assert.strictEqual(p.inventory.length, before, 'taken-off creatures stay in storage');
+  for (const id of r.removed) { const it = p.inventory.find((x) => x.id === id); assert.ok(it && !it.placed, id + ' is in storage, unplaced'); }
+  assert.ok(M.totalRate(p) > rate0 && M.totalRate(p) === 6 * 1 + 25 + 125);
+  assert.strictEqual(p.money - money0, r.collected, 'stored pad cash of the removed creatures is banked');
+  assert.strictEqual(M.eEquipBest(p).reason, 'already_best', 'a second press changes nothing');
+  // Ties keep the creature already on a pad; reserved (trade) creatures are never moved.
+  const q = withItems();
+  for (let i = 0; i < 8; i++) { q.inventory.push(mkItem('k' + i, 'Rare')); M.ePlace(q, 'k' + i); }
+  q.inventory.push(mkItem('z', 'Rare'));
+  assert.strictEqual(M.eEquipBest(q).reason, 'already_best', 'an equal creature never displaces one on a pad');
+  q.inventory[0].reserved = true; q.inventory[0].rarity = 'Common';
+  q.inventory.push(mkItem('m', 'Mythic'));
+  const rq = M.eEquipBest(q);
+  assert.ok(rq.ok && rq.placed.includes('m') && !rq.removed.includes('k0') && q.inventory[0].placed, 'the reserved weak one stays put');
+  // Fewer creatures than pads: everything goes on, nothing comes off.
+  const few = withItems(mkItem('a', 'Rare'), mkItem('b', 'Common'));
+  const rf = M.eEquipBest(few);
+  assert.ok(rf.ok && rf.placed.length === 2 && rf.removed.length === 0);
+});
+test('ASK-54 equip best: server action, mirror matches the Luau, and the button sits beside "No space available"', () => {
+  const el = read('src/server/EconomyLogic.luau'), es = read('src/server/EconomyService.luau');
+  assert.ok(/function EconomyLogic\.equipBest\(profile: Types\.Profile\): Result/.test(el) && /EconomyMath\.itemIncome\(item\.rarity, item\.mutation\)/.test(el));
+  assert.ok(/local r = EconomyLogic\.unplace\(profile, i\)/.test(el) && /fail\("already_best"\)/.test(el), 'removal goes through unplace (cash banked, item kept)');
+  assert.ok(/equipBest = true,/.test(es) && /r = EconomyLogic\.equipBest\(profile\)/.test(es), 'validated, rate-limited action');
+  const sc = read('src/client/ShopClient.luau'), hud = read('src/client/ChaseHud.luau'), cc = read('src/client/ChaseClient.luau');
+  assert.ok(/base_full = "No space available"/.test(sc) && /equipBestButton\.Visible = action == "place" and not ok and reason == "base_full"/.test(sc) && /request\("equipBest"\)/.test(sc));
+  assert.ok(/elseif full then "No space available"/.test(hud) && /showEquipBest\(full\)/.test(hud));
+  assert.ok(/FireServer\("equipBest"\)/.test(cc) && /ChaseHud\.placed\(itemId, ok, reason\)/.test(cc));
+  assert.ok(/FireClient\(player, itemId, ok, r\.reason\)/.test(read('src/server/ChaseService.luau')), 'the after-run placement says why it failed');
+});
 test('display slots are 8/12/16/24/32/48/64 and base level is clamped', () => {
   assert.deepStrictEqual(M.C.econ.slots, [8, 12, 16, 24, 32, 48, 64]);
   assert.deepStrictEqual([1, 2, 3, 4, 5, 6, 7].map(M.slotCount), [8, 12, 16, 24, 32, 48, 64]);

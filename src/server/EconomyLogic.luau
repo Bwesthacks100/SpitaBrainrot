@@ -139,6 +139,66 @@ function EconomyLogic.place(profile: Types.Profile, itemId: any, pad: any): Resu
 	return { ok = true, pad = target }
 end
 
+-- "Equip best" (ASK-54): the pads end up holding the strongest creatures you own (highest money/s). Weaker pad
+-- creatures are taken off (their stored cash is banked, as unplace does) and stay in your storage, where every
+-- creature already lives, so nothing is lost and storage never overflows. Reserved creatures (in a trade) are left
+-- exactly where they are. Ties keep the creature already on a pad. Returns the ids placed and taken off.
+function EconomyLogic.equipBest(profile: Types.Profile): Result
+	local slots = EconomyLogic.slots(profile)
+	local fixed = 0
+	local candidates: { Types.InventoryItem } = {}
+	for _, item in profile.inventory do
+		if item.reserved then
+			if padOf(profile, item.id) then
+				fixed += 1
+			end
+		else
+			table.insert(candidates, item)
+		end
+	end
+	local function rate(item: Types.InventoryItem): number
+		return EconomyMath.itemIncome(item.rarity, item.mutation)
+	end
+	table.sort(candidates, function(x, y)
+		local rx, ry = rate(x), rate(y)
+		if rx ~= ry then
+			return rx > ry
+		end
+		local px, py = padOf(profile, x.id) ~= nil, padOf(profile, y.id) ~= nil
+		if px ~= py then
+			return px
+		end
+		return x.id < y.id
+	end)
+	local keep: { [string]: boolean } = {}
+	for i = 1, math.min(#candidates, math.max(0, slots - fixed)) do
+		keep[candidates[i].id] = true
+	end
+	local removed: { string } = {}
+	local banked = 0
+	for i = 1, slots do
+		local id = profile.placements[tostring(i)]
+		local item = id and findItem(profile, id)
+		if item and not item.reserved and not keep[item.id] then
+			local r = EconomyLogic.unplace(profile, i)
+			banked += r.collected or 0
+			table.insert(removed, item.id)
+		end
+	end
+	local placed: { string } = {}
+	for _, item in candidates do
+		if keep[item.id] and not padOf(profile, item.id) then
+			if EconomyLogic.place(profile, item.id, nil).ok then
+				table.insert(placed, item.id)
+			end
+		end
+	end
+	if #placed == 0 and #removed == 0 then
+		return fail("already_best")
+	end
+	return { ok = true, placed = placed, removed = removed, collected = banked }
+end
+
 -- Moves a creature to an empty pad or swaps two occupied pads. Stored cash travels with the item.
 function EconomyLogic.swap(profile: Types.Profile, a: any, b: any): Result
 	local pa, pb = padIndex(profile, a), padIndex(profile, b)

@@ -31,6 +31,7 @@ local feedback: TextLabel
 local manage: Frame
 local manageList: ScrollingFrame
 local manageFeedback: TextLabel
+local equipBestButton: TextButton -- beside "No space available" after a placement fails on a full base (ASK-54)
 local shopButtons: { [string]: TextButton } = {}
 local snapshot: { [string]: any } = {}
 local openKind: string? = nil
@@ -47,7 +48,7 @@ local STEPS: { any } = { 1, 5, 10, 25, "MAX" }
 local REASONS: { [string]: string } = {
 	unaffordable = "Not enough cash", max_level = "Already maxed", too_far = "Walk closer to the station",
 	bad_count = "Pick a size", nothing = "Nothing to do", no_profile = "Still loading", favorite = "Unfavourite it first",
-	base_full = "Base is full - buy Base Capacity", pad_taken = "That pad is taken", locked = "Spit further to unlock",
+	base_full = "No space available", already_best = "Your pads already hold your best creatures", pad_taken = "That pad is taken", locked = "Spit further to unlock",
 	already_placed = "Already placed", not_your_base = "That is not your base", storage_full = "Storage full",
 	needs_training = "Train more first", bad_track = "Could not do that",
 }
@@ -445,7 +446,16 @@ function ShopClient.build()
 		Menus.close()
 	end)
 	manageList = UiKit.scroller(manage, 52, 40)
-	manageFeedback = label(manage, UDim2.new(1, -20, 0, 30), UDim2.new(0, 10, 1, -34), 15)
+	manageFeedback = label(manage, UDim2.new(1, -140, 0, 30), UDim2.new(0, 10, 1, -34), 15) -- room for Equip best on the right
+	-- "Equip best" sits beside the "No space available" message: the server puts your strongest creatures (money/s)
+	-- on the pads and the weaker ones go back to storage.
+	equipBestButton = button(manage, "Equip best", UDim2.new(0, 120, 0, 30), Color3.fromRGB(230, 170, 40), function()
+		equipBestButton.Visible = false
+		request("equipBest")
+	end)
+	equipBestButton.AnchorPoint = Vector2.new(1, 0)
+	equipBestButton.Position = UDim2.new(1, -10, 1, -34)
+	equipBestButton.Visible = false
 	Menus.register("inventory", manage, function()
 		manageOpen = true
 		builtKey = ""
@@ -495,6 +505,8 @@ function ShopClient.start()
 		if ok then
 			if action == "upgrade" then
 				text = ("Bought +%d for $%s"):format(data.count or 0, fmt(data.cost or 0))
+			elseif action == "equipBest" then
+				text = ("Equipped your best: %d on, %d back to storage"):format(#(data.placed or {}), #(data.removed or {}))
 			elseif action == "sell" or action == "sellSpare" then
 				text = ("Sold for $%s"):format(EconomyText.abbrev(data.price or 0))
 			else
@@ -507,6 +519,7 @@ function ShopClient.start()
 		local col = if ok then Color3.fromRGB(130, 255, 150) else Color3.fromRGB(255, 130, 120)
 		feedback.Text, feedback.TextColor3 = text, col
 		manageFeedback.Text, manageFeedback.TextColor3 = text, col
+		equipBestButton.Visible = action == "place" and not ok and reason == "base_full"
 	end)
 end
 
