@@ -142,13 +142,32 @@ Remotes.get("ProfileSync").OnServerEvent:Connect(function(player)
 	end
 end)
 
+-- Normal walking speed, 35% above Roblox's 16 (ASK-54). New characters take it from StarterPlayer; the hook also covers
+-- a character that spawned before this ran. The chase sets its own WalkSpeed while it runs and restores this after.
+game:GetService("StarterPlayer").CharacterWalkSpeed = Config.WalkCap.BaseWalkSpeed
+local function baseWalk(char: Model)
+	local hum = char:WaitForChild("Humanoid", 10)
+	local owner = Players:GetPlayerFromCharacter(char)
+	if hum and hum:IsA("Humanoid") and owner and hum.WalkSpeed > 0 and ChaseService.canStart(owner) then
+		hum.WalkSpeed = Config.WalkCap.BaseWalkSpeed
+	end
+end
+local function watchCharacter(p: Player)
+	p.CharacterAdded:Connect(baseWalk)
+	if p.Character then
+		task.spawn(baseWalk, p.Character)
+	end
+end
+
 -- Slot assignment is synchronous so RespawnLocation is set before the first character spawns.
 Players.PlayerAdded:Connect(function(p)
 	assignSlot(p)
+	watchCharacter(p)
 	task.spawn(onJoin, p)
 end)
 for _, p in Players:GetPlayers() do
 	assignSlot(p)
+	watchCharacter(p)
 	task.spawn(onJoin, p)
 end
 Players.PlayerRemoving:Connect(function(p)

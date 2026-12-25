@@ -173,7 +173,7 @@ local function unfreeze(rec: Rec, speed: number?)
 	end
 	if hum then
 		local s = rec.saved
-		hum.WalkSpeed = speed or (s and s.walkSpeed) or Config.Chase.DefaultWalkSpeed
+		hum.WalkSpeed = speed or (s and s.walkSpeed) or Config.WalkCap.BaseWalkSpeed
 		hum.JumpPower = if s then s.jumpPower else 50
 		hum.JumpHeight = if s then s.jumpHeight else 7.2
 	end

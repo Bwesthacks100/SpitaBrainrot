@@ -3056,6 +3056,18 @@ test('tier rows: 20 per track, cost x3.2 from $1,000, gains x1.13, rising requir
   }
   M.C.platform.forEach((r, i) => assert.ok(i === 0 ? r.window === 0 : r.window > M.C.platform[i - 1].window && M.C.tiers.SuperPerfect.meter - r.window > M.C.tiers.Perfect.meter, 'window ' + (i + 1)));
 });
+test('ASK-54: normal walking is 35% faster (16 -> 21.6) outside the chase; the chase WalkSpeed curve is unchanged', () => {
+  const cfg = read('src/shared/Config.luau');
+  const base = Number(/BaseWalkSpeed = ([0-9.]+),/.exec(cfg)[1]);
+  assert.ok(Math.abs(base - 16 * 1.35) < 1e-9, 'Roblox default 16 + 35%');
+  assert.ok(M.C.walk.min === 20 && M.C.walk.knee === 60 && M.C.walk.max === 120, 'soft cap untouched');
+  assert.ok(base < M.C.walk.max, 'below the WalkSpeed soft cap');
+  const boot = read('src/server/Bootstrap.server.luau');
+  assert.ok(/StarterPlayer"\)\.CharacterWalkSpeed = Config\.WalkCap\.BaseWalkSpeed/.test(boot) && /ChaseService\.canStart\(owner\)/.test(boot), 'set for new characters, never mid-chase');
+  assert.ok(/or Config\.WalkCap\.BaseWalkSpeed/.test(read('src/server/ChaseService.luau')) && !/DefaultWalkSpeed/.test(cfg), 'the chase restores the new base speed');
+  // Training never multiplies it: the treadmill grows the logical speed level, which only the chase reads.
+  assert.ok(!/WalkSpeed/.test(read('src/server/TrainingService.luau')) && !/WalkSpeed/.test(read('src/server/TrainingLogic.luau')));
+});
 test('WalkSpeed soft cap: exact from 20 to the knee, smooth above it, never above 120; 1,200 studs take about 10 s at the cap', () => {
   assert.deepStrictEqual(M.C.walk, { min: 20, knee: 60, max: 120 });
   assert.strictEqual(M.walkSpeed(0), 20); assert.strictEqual(M.walkSpeed(-5), 20); assert.strictEqual(M.walkSpeed(NaN), 20); assert.strictEqual(M.walkSpeed(Infinity), 20);

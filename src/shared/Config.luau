@@ -24,6 +24,10 @@ Config.Balance = {
 -- above it (1,200 studs at 120 studs/s is a 10 s run), and raised to WalkMin below it. ChaseMath.runPlan scales the
 -- wall by the same factor, so who wins never changes; only the seconds stretch or shrink.
 Config.WalkCap = {
+	-- ASK-54: the normal (out-of-chase) WalkSpeed in the lobby, camps and on the way to the pad: Roblox's default 16
+	-- plus 35%. The chase runner's WalkSpeed below is set by ChaseMath.runPlan and does not use it. Training (PR #15)
+	-- grows the logical speed level only, so the treadmill never multiplies this value.
+	BaseWalkSpeed = 21.6,
 	WalkMin = 20, -- the level-0 runner on the 1:1 zones
 	WalkKnee = 60,
 	WalkMax = 120,
@@ -313,7 +317,6 @@ Config.Chase = {
 	ClaimRateWindow = 2,
 	DissolveSeconds = 1.0,
 	ResultSeconds = 6,
-	DefaultWalkSpeed = 16, -- restored when the saved value is unavailable
 }
 
 -- Fixed creature list per rarity; the server picks one at random on impact (collection.md).
