@@ -36,7 +36,7 @@ def model_items(sub):
         items[f]=x[start:end]
         for m in re.finditer(r'<SharedString md5="([^"]+)">([^<]*)</SharedString>',x[end:]): shared.setdefault(m.group(1),m.group(2))
     return list(items.values())
-rs=svc('ReplicatedStorage',[folder('Shared',load('src/shared','m')),folder('Assets',[pbr_item,folder('ZoneModels',model_items('zone-models')),folder('ShopModels',model_items('shop-models')),folder('StationChests',model_items('station-chests')),folder('Training',model_items('training')),folder('Signage',model_items('signage'))])])
+rs=svc('ReplicatedStorage',[folder('Shared',load('src/shared','m')),folder('Assets',[pbr_item,folder('ZoneModels',model_items('zone-models')),folder('ShopModels',model_items('shop-models')),folder('StationChests',model_items('station-chests')),folder('Training',model_items('training')),folder('Signage',model_items('signage')),folder('WorldEvents',model_items('world-events'))])])
 # The station chests' unions name the "Studs" MaterialVariant, which only works from MaterialService.
 studs=open(root+'/assets/material-variants/Studs.rbxmx').read()
 mats=svc('MaterialService',[studs[studs.index('<Item'):studs.rindex('</roblox>')]])
