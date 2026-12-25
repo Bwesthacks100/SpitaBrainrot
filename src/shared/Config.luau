@@ -2314,9 +2314,9 @@ Config.WorldEventScenes = {
 		SoundRange = 220,
 	},
 	Alien = {
-		Spot = Vector3.new(30, 0, 14), -- landing spot from the plaza centre, between the fountain and the station ring
-		HoverHeight = 18, -- ship base above the plaza floor while landed
-		ShipScale = 1.8, -- 21 studs across in the asset, 38 here
+		Spot = Vector3.new(29, 0, 8), -- landing spot from the plaza centre: radius 30 at 105 degrees, between the Trade and Mutation pads
+		HoverHeight = 22, -- ship base above the plaza floor while landed (station tags stay visible underneath)
+		ShipScale = 1.6, -- 21 studs across in the asset, 34 here
 		FlyFrom = Vector3.new(-260, 220, -160), -- arrives from here (relative to the spot) and leaves the opposite way
 		ArriveSeconds = 6,
 		LeaveSeconds = 5,

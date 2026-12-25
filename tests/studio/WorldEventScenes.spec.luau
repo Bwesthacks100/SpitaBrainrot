@@ -46,12 +46,12 @@ local function allInert(f: Instance): boolean
 	end
 	return true
 end
-local function reset()
-	setEvent(nil)
+local function reset() -- immediate stop first: clearing the attribute alone starts the animated end
 	local cur = Scenes.current()
 	if cur then
 		cur.stop(true)
 	end
+	setEvent(nil)
 	task.wait(0.1)
 end
 
