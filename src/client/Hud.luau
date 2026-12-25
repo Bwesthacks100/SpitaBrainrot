@@ -168,6 +168,11 @@ function Hud.notice(text: string)
 	end)
 end
 
+-- Whether the chase has collapsed the HUD (notices would not be seen).
+function Hud.inPursuit(): boolean
+	return collapsed
+end
+
 -- True while the player is being chased: only the chase HUD stays.
 function Hud.setPursuit(on: boolean)
 	if on == collapsed then

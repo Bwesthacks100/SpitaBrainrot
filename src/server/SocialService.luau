@@ -548,8 +548,12 @@ function SocialService.showOnRankingsBoard(index: number): string?
 		if row then
 			local e = entries[i]
 			row.Text = if e then SocialService.boardRow(i, e) else ""
+			row.Visible = e ~= nil
 		end
 	end
+	-- Only filled rows take room, so a short board does not scroll through empty ones.
+	local frame = list :: ScrollingFrame
+	frame.CanvasSize = UDim2.fromOffset(0, math.max(1, #entries) * Config.RankingsBoard.RankBoardRowPx)
 	return def.Id
 end
 

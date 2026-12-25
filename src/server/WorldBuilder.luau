@@ -521,8 +521,12 @@ end
 function WorldBuilder.buildRankingsBoard(lobby: Instance, angle: number): Part
 	local R = Config.RankingsBoard
 	local c = Config.World.PlazaCenter
-	local base = Vector3.new(c.X + math.sin(angle) * R.RankBoardRadius, 1 + R.RankBoardHeight / 2, c.Z - math.cos(angle) * R.RankBoardRadius)
+	local base = Vector3.new(c.X + math.sin(angle) * R.RankBoardRadius, 1 + R.RankBoardLift + R.RankBoardHeight / 2, c.Z - math.cos(angle) * R.RankBoardRadius)
 	local board = scenery(cpart(lobby, "RankingsBoard", Vector3.new(R.RankBoardWidth, R.RankBoardHeight, 1), CFrame.lookAt(base, Vector3.new(c.X, base.Y, c.Z)), Color3.fromRGB(28, 24, 48)))
+	for _, side in { -1, 1 } do
+		local post = board.CFrame * CFrame.new(side * (R.RankBoardWidth / 2 - 1), -(R.RankBoardHeight + R.RankBoardLift) / 2, 0.6)
+		scenery(cpart(board, "Post" .. side, Vector3.new(1, R.RankBoardLift, 1), post, Color3.fromRGB(105, 64, 38), Enum.Material.Wood))
+	end
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Gui"
 	gui.Face = Enum.NormalId.Front

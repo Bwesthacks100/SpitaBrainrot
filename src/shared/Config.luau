@@ -2151,6 +2151,7 @@ Config.RankingsBoard = {
 	RankBoardRadius = 56, -- studs from the plaza centre (the stations stand at 46, the plaza edge is 60)
 	RankBoardWidth = 16,
 	RankBoardHeight = 20,
+	RankBoardLift = 10, -- the panel stands on two posts this high, above the station's floating RANKINGS label
 	RankBoardPixelsPerStud = 50,
 	RankBoardTitlePx = 130,
 	RankBoardRowPx = 46,

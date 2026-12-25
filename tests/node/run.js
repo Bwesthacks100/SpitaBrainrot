@@ -1005,6 +1005,7 @@ test('ASK-54 #8: spit style notice (once per style, reminder once per session un
   const sc = read('src/client/ShopClient.luau');
   assert.ok(/local function refreshStyles\(\)/.test(sc) && /openKind == "SpitPlatform" and sp ~= nil/.test(sc) && /request\("equipSpit", s\.id\)/.test(sc), 'the Spit shop lists the styles with Equip buttons');
   assert.ok(/SpitStyleNotice\.start\(\)/.test(read('src/client/Bootstrap.client.luau')));
+  assert.ok(/if Hud\.inPursuit\(\) then\s*waiting = true/.test(sn) && /elseif waiting then\s*check\(spot\)/.test(sn), 'a mid-chase unlock waits until the HUD is back');
 });
 test('display slots are 8/12/16/24/32/48/64 and base level is clamped', () => {
   assert.deepStrictEqual(M.C.econ.slots, [8, 12, 16, 24, 32, 48, 64]);

@@ -55,7 +55,13 @@ function SpitStyleNotice.start()
 		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 		return root ~= nil and LaunchMath.isOnPad(root.Position, LaunchMath.padSpec(), 0)
 	end
+	local waiting = false -- a notice that arrived mid-chase (a far spit unlocks styles) waits until the HUD is back
 	local function check(spot: boolean)
+		if Hud.inPursuit() then
+			waiting = true
+			return
+		end
+		waiting = false
 		local text, seenId = SpitStyleNotice.decide(styles, equipped, spot, reminded)
 		if not text then
 			return
@@ -85,6 +91,8 @@ function SpitStyleNotice.start()
 			local spot = atSpot()
 			if spot and not wasAtSpot then
 				check(true)
+			elseif waiting then
+				check(spot)
 			end
 			wasAtSpot = spot
 		end
