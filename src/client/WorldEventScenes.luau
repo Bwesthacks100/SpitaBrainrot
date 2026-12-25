@@ -23,7 +23,7 @@ local A = S.Alien
 local SHIP_ID, ALIEN_ID = "93095867317942", "4709665913"
 local FOLDER = "SpitWorldEventScene"
 
-export type Scene = { id: string, folder: Folder, phase: string, stop: (immediate: boolean) -> (), refresh: (() -> ())? }
+export type Scene = { id: string, folder: Folder, phase: string, stop: (immediate: boolean) -> (), refresh: (() -> ())?, pulse: (() -> ())? }
 
 local WorldEventScenes = {}
 local current: Scene? = nil
@@ -233,9 +233,12 @@ local function volcano(id: string): Scene
 			shookHum = nil
 		end
 	end
+	-- Optional and light: off with reduced motion or the shake setting, never while the chase owns the camera.
+	local function shakeAllowed(): boolean
+		return not (ClientState.reducedMotion or not ClientState.shake or ClientState.runCamera)
+	end
 	local function shake()
-		-- Optional and light: off with reduced motion or the shake setting, never while the chase owns the camera.
-		if ClientState.reducedMotion or not ClientState.shake or ClientState.runCamera then
+		if not shakeAllowed() then
 			return
 		end
 		local hum = humanoid()
@@ -253,7 +256,7 @@ local function volcano(id: string): Scene
 		local t0 = os.clock()
 		shakeConn = RunService.RenderStepped:Connect(function()
 			local t = os.clock() - t0
-			if t >= V.ShakeSeconds or ClientState.runCamera then
+			if t >= V.ShakeSeconds or not shakeAllowed() then -- a setting switched off mid-pulse stops it at once
 				endShake()
 				return
 			end
@@ -282,6 +285,7 @@ local function volcano(id: string): Scene
 		folder = folder,
 		phase = "erupting",
 		refresh = refresh,
+		pulse = pulse, -- one eruption burst now (the spec uses it; the loop above calls it every PulseSeconds)
 		stop = function(immediate: boolean)
 			if not alive then
 				if immediate then

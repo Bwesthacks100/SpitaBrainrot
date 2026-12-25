@@ -92,6 +92,30 @@ task.wait(1.2) -- the first eruption pulse (1 s after the start) with shake off 
 local hum = (Players.LocalPlayer.Character :: Model):FindFirstChildOfClass("Humanoid") :: Humanoid
 check(hum.CameraOffset == Vector3.zero, "no shake with the shake setting off")
 
+-- Shake on: a pulse near the vent offsets the camera; switching reduced motion on, or the shake setting off, mid-pulse
+-- stops it on the next frame. The camera is parked 30 studs from the vent (Scriptable) and given back afterwards.
+local cam = workspace.CurrentCamera :: Camera
+local oldType, oldCf = cam.CameraType, cam.CFrame
+cam.CameraType = Enum.CameraType.Scriptable
+for _, toggle in { "reducedMotion", "shake" } do
+	state.shake, state.reducedMotion = true, false
+	cam.CFrame = CFrame.lookAt(vent.Position + Vector3.new(0, 0, -30), vent.Position)
+	local pulse = (v :: any).pulse :: () -> ()
+	pulse()
+	task.wait(0.15)
+	check(hum.CameraOffset.Magnitude > 0, "a pulse near the vent shakes the camera (before " .. toggle .. ")")
+	if toggle == "reducedMotion" then
+		state.reducedMotion = true
+	else
+		state.shake = false
+	end
+	task.wait(0.1)
+	check(hum.CameraOffset == Vector3.zero, toggle .. " switched mid-pulse stops the shake at once")
+	task.wait(V.ShakeSeconds)
+end
+state.shake, state.reducedMotion = false, false
+cam.CameraType, cam.CFrame = oldType, oldCf
+
 -- Volcano ends: fountain colours back at once, emitters off, folder gone after the sink.
 setEvent(nil)
 check(blob.Color == green and spray.Enabled, "fountain restored on the end")

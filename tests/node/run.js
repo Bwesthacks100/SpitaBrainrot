@@ -3451,7 +3451,9 @@ test('WorldEventScenes: driven by the WorldEvent attribute, inert parts, shake o
   assert.ok(src.includes('p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false'), 'one inert() for every part');
   assert.ok((src.match(/inert\(/g) || []).length >= 3, 'inert() used for built parts and model parts');
   assert.ok(src.includes('workspace:GetAttributeChangedSignal("WorldEvent"):Connect(WorldEventScenes.sync)'));
-  assert.ok(/if ClientState\.reducedMotion or not ClientState\.shake or ClientState\.runCamera then\n\t\t\treturn/.test(src), 'shake honours reduced motion, the shake setting and the chase camera');
+  assert.ok(src.includes('return not (ClientState.reducedMotion or not ClientState.shake or ClientState.runCamera)'), 'shake honours reduced motion, the shake setting and the chase camera');
+  assert.ok(/if not shakeAllowed\(\) then\n\t\t\treturn/.test(src), 'no pulse shake starts while a setting forbids it');
+  assert.ok(/if t >= V\.ShakeSeconds or not shakeAllowed\(\) then/.test(src), 'a setting switched off mid-pulse stops the shake on the next frame');
   assert.ok(src.includes('hum.CameraOffset = Vector3.zero') || src.includes('shookHum.CameraOffset = Vector3.zero'), 'the camera offset is reset');
   assert.ok(src.includes('restore()') && src.includes('saved[p] = p.Color'), 'the fountain colours come back');
   assert.ok((src.match(/folder:Destroy\(\)/g) || []).length >= 3, 'each scene destroys its folder');
