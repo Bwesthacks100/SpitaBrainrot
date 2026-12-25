@@ -17,12 +17,15 @@ PR title "PR #21: ...". Branched from origin/main cb7b239.
   client Studio spec tests/studio/WorldEventScenes.spec.luau, 4 node tests.
 - a241f74: landing spot between the Trade and Mutation pads, hover 22, ship x1.6; screenshots docs/screenshots/ask-55.
 - Docs: ZONE-ASSET-AUDIT (ASK-55 section), ASSET-INVENTORY, state/DECISIONS, TESTS T-073, CURRENT.
-- Verified: npm test 375/0; client spec 36 checks; 9 server specs 0 failures; no runtime errors; phone profile.
+- Verified: npm test 375/0; client spec 39 checks; 9 server specs 0 failures; no runtime errors; phone profile.
 - Part b proposal sent to Pam (per-player claims, zone-based creature, storage respected, 2 per event, deterministic
   shared AlienPath + server-owned prompts, quota persisted, rate limited). Waiting for approval; nothing built.
 
+- 5c2146d: the ship leaves from where it is when the event ends mid-arrival (was a jump to the landing spot); spec case.
+- Final build build/Ask55final.rbxlx (SHA-256 0aca474246c1...): client spec 39 checks, 9 server specs 0 failures.
+
 ## In progress
-- Final build + client spec rerun on the final tree, then READY_FOR_REVIEW.
+- Waiting for the office review (READY_FOR_REVIEW) and for agent_reco's answers on part b.
 
 ## Next step
 - After the office review passes: push, open "PR #21: ..." against main. Part b only after approval (proposed as PR #22).

@@ -324,7 +324,7 @@ local function template(id: string): Model?
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local folder = assets and assets:FindFirstChild("WorldEvents")
 	local root = folder and folder:FindFirstChild(id)
-	-- The cleaned file wraps the exported model (pivot at the base centre) in a Model named by the id.
+	-- The cleaned file wraps the exported model in a Model named by the id (its pivot reads as the box centre).
 	local inner = root and root:FindFirstChildWhichIsA("Model")
 	return if inner then inner :: Model else nil
 end

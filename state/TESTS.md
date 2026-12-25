@@ -847,10 +847,10 @@ Build `build/SpitABrainrot.rbxlx` (SHA-256 `5b5e2b24294d382771f20b9879fe524a5c51
 
 - `npm test`: the four new ASK-55 node checks (cleaned models, embedding + manifest, Config.WorldEventScenes, module contracts) pass.
 - Asset audit in a throwaway baseplate (raw InsertService:LoadAsset): 0 scripts in 4709665913 and 93095867317942.
-- Client spec `tests/studio/WorldEventScenes.spec.luau` (added to ReplicatedStorage with Play stopped, run with eval_client_runtime): 36 checks, 0 failures. It covers volcano start, rates for graphics 1-3, the cone rise, inert parts, the budget and no shake with the setting off. The end restores the fountain, stops the emitters and destroys the folder. It also covers the alien arrival, landing, beam, alien count and floor contact, the ship hover height, the departure and destruction, a mid-event join (landed, graphics 1 count), a last-seconds join (nothing) and a volcano -> alien switch.
+- Client spec `tests/studio/WorldEventScenes.spec.luau` (added to ReplicatedStorage with Play stopped, run with eval_client_runtime) on the final build build/Ask55final.rbxlx (SHA-256 0aca474246c1...): 39 checks, 0 failures. It covers volcano start, rates for graphics 1-3, the cone rise, inert parts, the budget and no shake with the setting off. The end restores the fountain, stops the emitters and destroys the folder. It also covers the alien arrival, landing, beam, alien count and floor contact, the ship hover height, the departure and destruction, a mid-event join (landed, graphics 1 count), a last-seconds join (nothing), an end during the arrival (the ship turns away without jumping and is cleaned up) and a volcano -> alien switch.
 - Live Play with the server attributes set by hand:
   - Volcano: the shake peaks at 0.11 studs about 36 studs from the vent and returns to 0.
   - Alien: walking direction matches facing (dot 0.99-1.00). After the end: 0 folders, 0 parts, no tint left.
   - iPhone 11 device profile at graphics 1: alien 168 parts.
-- Server specs Events, Interface, Economy, Chase, Launch, Progression, Social, Store, Training: 0 failures. No runtime errors.
+- Server specs Events, Interface, Economy, Chase, Launch, Progression, Social, Store, Training on the final build: 0 failures. No runtime errors.
 - Not checked: frame time on a real phone; a multiplayer run (the scene is per client and reads only replicated attributes); a real scheduled event start (the attributes were set by hand on the server).

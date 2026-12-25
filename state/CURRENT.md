@@ -8,7 +8,7 @@ Part a is done. `src/client/WorldEventScenes.luau` (tuning in `Config.WorldEvent
 
 Each scene is one folder, destroyed when the event ends. Models are cleaned (0 scripts) in `assets/world-events`, embedded as `ReplicatedStorage.Assets.WorldEvents` and listed in the manifest.
 
-Tests: npm test; the client spec tests/studio/WorldEventScenes.spec.luau, 36 checks; server specs 0 failures (state/TESTS.md T-073). Screenshots in docs/screenshots/ask-55.
+Tests: npm test; the client spec tests/studio/WorldEventScenes.spec.luau, 39 checks; server specs 0 failures (state/TESTS.md T-073). Screenshots in docs/screenshots/ask-55.
 
 Part b (aliens carrying catchable monsters) has been proposed to Pam and is waiting for approval. It is not built.
 
