@@ -219,3 +219,12 @@ agent_reco asked for the volcano and alien world events to be visible. They were
 - The manifest gets a `worldEventModels` section. `externalAssets` stays [] because nothing is loaded by id at runtime.
 - Events countdown fix (assigned by Pam). The Events > World countdown froze at 0:00 because the panel was only synced on request, and "Next" showed the running event. Now `EventsMath.upcoming` returns the next event that has not started (the tick only asks while none runs, so its "starting soon" warning is unchanged), and `startEvent` / `endEvent` call `syncAll()` so every open panel gets the new active / next at once.
 - Part b (aliens carrying catchable monsters): agent_reco approved all five recommendations. Every player can catch each alien's monster once. The catch is a creature from your best zone, one rarity higher. No catch with full storage. 2 per player per event. A separate PR #22 after #21 merges. Not built in #21.
+
+## 2026-12-25 — ASK-54 PR #20 upgrades batch
+- Training tiers are sold only at the lobby Speed / Spit shops; the stations have no prompt and TrainingService "buy" checks the shop counter only.
+- Guide order: pad, charge, run, place, collect, treadmill (a treadmill gain), trainer (a platform hit; HOLD hint while standing on it), Speed shop, Spit shop (opening the shop counts). Saved stages keep their numbers; `done` profiles stay done.
+- "Spit level" for the volume rule is the Power stat (the HUD value); the 0-200 powerLevel sound scale never reaches 400.
+- Base WalkSpeed 21.6 outside the chase only; the chase curve (WalkMin 20) is unchanged, so a level-0 chase runner is slightly slower than walking (raised with Pam).
+- Launch pad: AlleyWidth - 2 x PadWallGap (1) by PadDepth (12); the launch X is clamped onto the pad so the lag slack never lands a shot in a wall.
+- Equip best keeps the strongest non-reserved creatures (EconomyMath.itemIncome) on the pads; removed ones are unplaced (cash banked) and stay in storage, which every creature already lives in, so nothing is lost and storage never overflows. Ties keep the creature already on a pad.
+- Flight camera: always on the alley axis; the reveal turn interpolates eye and focus with a lift instead of a CFrame lerp.

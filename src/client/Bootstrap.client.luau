@@ -130,7 +130,11 @@ InputController.start({
 			trainingRequest:FireServer("hitBegin")
 		else
 			chargeBegin:FireServer()
-			CameraRig.faceAlley() -- a launch pad charge always looks straight down the hallway (ASK-54)
+			local char = player.Character
+			local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root and LaunchMath.isOnPad(root.Position, LaunchMath.padSpec(), 0) then
+				CameraRig.faceAlley() -- a launch pad charge always looks straight down the hallway (ASK-54)
+			end
 		end
 		SpitAnimator.beginCharge()
 		ChargeMeter.show(true)

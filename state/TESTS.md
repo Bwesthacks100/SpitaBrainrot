@@ -864,3 +864,16 @@ Build `build/SpitABrainrot.rbxlx` (SHA-256 `5b5e2b24294d382771f20b9879fe524a5c51
   - Volcano end: both restored the fountain, the spray and a zero CameraOffset.
   - No errors on the server or either client.
 - Not checked: frame time on a real phone; the Events countdown fix on the real 30-minute schedule (checked on a shortened one).
+
+## T-073 ASK-54 PR #20 upgrades batch
+- `npm test`: 380 passed, 0 failed (new checks: station prompts gone and shop-only buys, the 9-step guide order and the trainer HOLD hint, skin-coloured cheeks, quiet release above Power 400, alley-axis flight camera and up-and-over reveal turn, base walk 21.6, rectangle pad, plaza station prompts, Equip best mirror + source).
+- Studio, build/Check54.rbxlx then build/Check54b.rbxlx (after the camera fix), managed copies:
+  - Server specs Economy, Interface, Training, Launch, Chase, Progression, Social, Events, Store: 0 failures. TrainingStationsSpec: 2733 checks (no prompt on any hitbox).
+  - Client specs Animator (2 cheeks equal `skinColor`, no drift) and SpitAudio (80% at Power 401, full at 400): PASS.
+  - Live: WalkSpeed 21.6; LaunchPad Block 30 x 0.4 x 12; all 12 plaza stations have a prompt; Store/Passes/VIP -> store, Trade/Mailbox/Rankings -> social (Rankings on Boards), Events -> events, Index -> index.
+  - Equip best: 8 Commons on pads + a Rare in storage; PlaceCreature -> "No space available" + Equip best; equipBest -> Rare on a pad, one Common back in storage, inventory 9 -> 9, rate 8.8 -> 35.2. Items panel shows the button beside the message.
+  - Guide at stage 7: the HOLD hint shows on the spit platform and hides off it.
+  - Camera: a 54-stud shot started side-on; the look vector's sideways share was 0.00 on all 45 samples through flight, reveal and countdown.
+  - No script errors in the runtime log.
+- Screenshots: docs/screenshots/ask-54.
+- Not checked: phones/tablets, a real mouse/touch press of Equip best (the remote it sends was fired), multiplayer.

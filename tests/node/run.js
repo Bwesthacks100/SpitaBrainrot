@@ -885,7 +885,7 @@ test('ASK-54: the flight camera always looks straight down the hallway (alley ax
   assert.ok(/function CameraRig\.flightEye\(follow: Vector3\): Vector3/.test(r) && /Config\.World\.Forward/.test(r));
   assert.ok(!/Vector3\.new\(60, 18, 0\)/.test(r), 'the reduced-motion side view is gone');
   assert.ok(!/-dir\.Unit/.test(begin) && (begin.match(/CameraRig\.flightEye\(/g) || []).length === 2, 'both paths use the alley axis, not the shot direction');
-  assert.ok(/CameraRig\.faceAlley\(\) -- a launch pad charge/.test(read('src/client/Bootstrap.client.luau')), 'charging at the pad turns the camera down the alley');
+  assert.ok(/if root and LaunchMath\.isOnPad\(root\.Position, LaunchMath\.padSpec\(\), 0\) then\s*CameraRig\.faceAlley\(\) -- a launch pad charge/.test(read('src/client/Bootstrap.client.luau')), 'only a charge on the pad turns the camera down the alley');
   const f = read('src/client/FlightController.luau');
   assert.strictEqual((f.match(/CameraRig\.recover\(true\)/g) || []).length, 2, 'the hand-back keeps facing the alley');
   // Eye for a point at the pad (Forward = 0,0,-1): 26 studs toward home and 12 up, so the view looks along -Z.
