@@ -198,7 +198,7 @@ agent_reco asked for the creature overhead labels to stop stacking over each oth
 - Locked pads in an open row show a grey compact "Locked" pill (Q2 = A).
 - Camp station billboards and prompts are unchanged. At 30 studs the pet labels are hidden from the camp entrance; up close the station signs, being nearer the camera, draw in front.
 
-## 2026-12-25 — ASK-55 visible Volcano and Alien Visit world events (PR #21)
+## 2026-12-25 — ASK-55 visible Volcano and Alien Visit world events (PR #20)
 
 agent_reco asked for the volcano and alien world events to be visible. They were only a tint, a particle shower and a banner. Part a is client-only and driven by the existing workspace attributes (WorldEvent, WorldEventEnds). Part b (catchable monsters) is a proposal sent to Pam and not built.
 
@@ -218,18 +218,19 @@ agent_reco asked for the volcano and alien world events to be visible. They were
 - Sounds: built-in `rbxasset://sounds` only (Rocket whoosh, impact_explosion_03, HalloweenGhost), 3D, through the Effects sound group. No new asset ids to license.
 - The manifest gets a `worldEventModels` section. `externalAssets` stays [] because nothing is loaded by id at runtime.
 - Events countdown fix (assigned by Pam). The Events > World countdown froze at 0:00 because the panel was only synced on request, and "Next" showed the running event. Now `EventsMath.upcoming` returns the next event that has not started (the tick only asks while none runs, so its "starting soon" warning is unchanged), and `startEvent` / `endEvent` call `syncAll()` so every open panel gets the new active / next at once.
-- Part b (aliens carrying catchable monsters): agent_reco approved all five recommendations. Every player can catch each alien's monster once. The catch is a creature from your best zone, one rarity higher. No catch with full storage. 2 per player per event. A separate PR #22 after #21 merges. Not built in #21.
+- Part b (aliens carrying catchable monsters): agent_reco approved all five recommendations. Every player can catch each alien's monster once. The catch is a creature from your best zone, one rarity higher. No catch with full storage. 2 per player per event. A separate PR #22 after #21 merges. Not built in #20.
 
-## 2026-12-25 — ASK-54 PR #20 upgrades batch
+## 2026-12-25 — ASK-54 PR #21 upgrades batch
 - Training tiers are sold only at the lobby Speed / Spit shops; the stations have no prompt and TrainingService "buy" checks the shop counter only.
 - Guide order: pad, charge, run, place, collect, treadmill (a treadmill gain), trainer (a platform hit; HOLD hint while standing on it), Speed shop, Spit shop (opening the shop counts). Saved stages keep their numbers; `done` profiles stay done.
 - "Spit level" for the volume rule is the Power stat (the HUD value); the 0-200 powerLevel sound scale never reaches 400.
-- Base WalkSpeed 21.6 outside the chase only; the chase curve (WalkMin 20) is unchanged, so a level-0 chase runner is slightly slower than walking (raised with Pam).
-- Launch pad: AlleyWidth - 2 x PadWallGap (1) by PadDepth (12); the launch X is clamped onto the pad so the lag slack never lands a shot in a wall.
+- Base WalkSpeed 21.6 outside the chase only; the chase curve (WalkMin 20) is unchanged, so a level-0 chase runner is slightly slower than walking.
+- Launch pad: AlleyWidth - 2 x PadWallGap (2) by PadDepth (12); the launch X is clamped onto the pad so the lag slack never lands a shot in a wall.
 - Equip best keeps the strongest non-reserved creatures (EconomyMath.itemIncome) on the pads; removed ones are unplaced (cash banked) and stay in storage, which every creature already lives in, so nothing is lost and storage never overflows. Ties keep the creature already on a pad.
 - Flight camera: always on the alley axis; the reveal turn interpolates eye and focus with a lift instead of a CFrame lerp.
 - (Approved by Pam) Boards: BoardTop 100, headline order Longest spit, Rebirths, Lifetime money, Income/s; display names cached per server. Plaza Rankings board (Config.RankingsBoard) rotates the headline boards every BoardDisplaySeconds; client scrolls only filled rows, never under reduced motion. leaderstats show Longest Spit and Rebirths. Neither Creator Store UI kit was imported.
 - (Approved) Spit styles: profile.spitSeen; one notice names the newest unseen style and marks the earlier ones; reminder at the launch pad / spit platform once per session while Basic is equipped; a mid-chase unlock waits until the HUD is back. Spit shop lists the styles. Config.SpitStyleBonus ships with SpitBonusEnabled = 0 (Fire +5% distance, Ice wall -5%, Toxic +5% mutation, Rainbow +3% luck); Galaxy has no row.
-- (Approved) #10a: EventsMath.nextAfter for the panel's "Next"; EventsService re-syncs on event start/end. No EventsClient change.
+- #10a stays with PR #20 (`EventsMath.upcoming` and `EventsService`). The only ASK-54 change in `EventsClient` is the plaza station handler.
+- The Rankings board keeps its 12-second rotation. Long lists scroll fast enough to reach the last rank with both pauses intact. Short lists retain their 40 pixels per second pace.
 - Launch pad vs ASK-52 dressing: PadWallGap 2 (pad 28 x 12 at AlleyWidth 32) keeps it off the vine panels; the Grassland tiki idols (TikiAt 6 -> 20) and torches (TorchFrom 13 -> 27, same 7-stud gap) now start just past the pad's far edge (18 studs past the gate). LaneHalfWidth (HALF - 4) belongs to later zones and never reaches the pad.
 - agent_reco: WalkMin stays 20; the chase speed is unchanged even though normal walking (21.6) is a little faster than a level-0 chase runner.
