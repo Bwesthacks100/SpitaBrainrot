@@ -52,29 +52,39 @@ PR title was "PR #21: ...", retitled "PR #20: ..." to match GitHub. Branched fro
 # ASK-54 — PR #20: Spit a Brainrot upgrades batch
 
 Task (agent_reco, ad hoc): one batch PR titled "PR #20: ...", branched from a freshly fetched origin/main (cb7b239).
-Parallel workers: Nia (PR #17 treadmill visual tiers), Rex (PR #18 alley 24->32 + zone effects), Pia (PR #19 labels,
-merged). Coordinate overlaps through Pam (tell_pam); don't redo their work.
+Parallel workers named in the brief: Nia (PR #17 treadmill tiers), Rex (PR #18 alley 24->32), Pia (PR #19 labels).
+All three are already merged into main (7371e7e, 7025ada, cb7b239), so this branch builds on them.
 
 BUILD: 1 no upgrade prompt on spit trainer/treadmill (shops only) · 2 face bubbles match skin colour · 3 tutorial order
 spit -> collect -> treadmill -> spit trainer (HOLD hint on arrival) -> Speed shop -> Spit shop · 4 "Equip best" next to
-"no space" · 5 base walk speed +35% (check soft cap / PR #15 treadmill multipliers) · 7 camera always straight down the
-hallway · 9 spit platform -> large rectangle from Config.World.AlleyWidth · 11 spit sound -20% above spit level 400 ·
-12 plain prompt fixes for the plaza stations.
+"no space" · 5 base walk speed +35% · 7 camera straight down the hallway · 9 rectangle launch pad from AlleyWidth ·
+11 spit sound -20% above spit level 400 · 12 plain prompt fixes for the plaza stations.
 RESEARCH (sent to Pam, waiting for approval before building): 6 leaderboard · 8 spit style notice + bonuses ·
 10 volcano / events · 12 explanation.
 
 ## Done
 - Research report sent to Pam (6, 8, 10, 12).
-- #1 + #3: see the commit after this STATUS (station prompts removed, buy only at the shop counter; 9-step guide).
+- 3168ea8 #1 + #3: station prompts removed, buy only at the shop counter; 9-step guide, HOLD hint on the trainer.
+- adc4ecd #2: cheeks use BodyColors.HeadColor3 (else head colour).
+- b04397a #11: Config.SpitAudio QuietAbovePower 400 / QuietVolumeScale 0.8; shots carry `power`.
+- 8f451b6 #7: CameraRig.flightEye on the alley axis (no reduced-motion side view); faceAlley on pad charge / hand-back.
+- f03fd65 #5: Config.WalkCap.BaseWalkSpeed 21.6 (16 + 35%) via StarterPlayer + CharacterAdded; chase curve unchanged.
+- 493e05a #9: LaunchMath.padSpec rectangle (AlleyWidth - 2 x PadWallGap by PadDepth 12); launch X clamped to the pad.
+- 4b862f6 #12: every plaza station has an Open prompt; Store/Passes/VIP -> store, Trade/Mailbox/Rankings -> social tab,
+  Events -> events.
+- 975ebf6 #4: EconomyLogic.equipBest + "equipBest" action; button beside "No space available" (ChaseHud, Items).
+- npm test 379/0.
 
 ## In progress
-- The remaining BUILD items, one commit each.
+- Studio verification of the visible changes (screenshots) and the touched specs.
 
 ## Next step
-- #2 face bubbles (src/client/SpitAnimator.luau).
+- Build `build/Check54.rbxlx`, launch a managed copy, run Economy/Interface/Training/TrainingStations specs plus the
+  Animator and SpitAudio client specs, screenshot pad, prompts, Equip best, tutorial trainer hint.
 
 ## Open decisions
 - #6 / #8: waiting for Pam / agent_reco approval. #10: proposed as a follow-up.
+- #5 note: base walk 21.6 is above the level-0 chase runner's WalkSpeed (WalkMin 20); left unchanged as planned.
 
 ## How to test
 - `npm test`
