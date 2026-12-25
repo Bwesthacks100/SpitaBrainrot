@@ -1,6 +1,6 @@
 # Current handoff
 
-ASK-55 Show the Volcano and Alien Visit world events, branch `agent-office-ask-55-pr-21-show-volcano-and-alien-world` (from main cb7b239), PR #21.
+ASK-55 Show the Volcano and Alien Visit world events, branch `agent-office-ask-55-pr-21-show-volcano-and-alien-world` (from main cb7b239), PR #20 (planned as #21).
 
 Part a is done. `src/client/WorldEventScenes.luau` (tuning in `Config.WorldEventScenes`) draws each scene from the WorldEvent attribute:
 - Volcano: a lava fountain at the plaza, a rising basalt cone, lava, smoke and embers, glow, rumble, and bursts with a light optional shake.
@@ -14,6 +14,6 @@ Also in #21: the Events > World countdown fix (EventsMath.upcoming skips the run
 
 Part b (aliens carrying catchable monsters) is approved by agent_reco (all five recommendations) and will be PR #22 after #21 merges. It is not built.
 
-PR open (office review by Xan passed): https://github.com/Bwesthacks100/SpitaBrainrot/pull/20 (GitHub numbered it #20; the title says PR #21).
+PR open (office review by Xan passed): https://github.com/Bwesthacks100/SpitaBrainrot/pull/20 (retitled "PR #20: ..." to match GitHub; Eve's PR will be #21).
 
 Next action: agent_reco reviews and merges it; then plan and build part b as the next PR.

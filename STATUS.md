@@ -1,12 +1,12 @@
-# ASK-55 — PR #21: show the Volcano and Alien world events
+# ASK-55 — PR #20 (first planned as #21): show the Volcano and Alien world events
 
 Task (agent_reco, ad hoc): world events volcano and alien only tint the screen and shower particles; nothing is
 modelled. Part a (client-side, driven by the existing WorldEvent attributes): a volcano eruption at the plaza fountain
 (lava/smoke, glow, light shake, sound) and an alien ship (asset 93095867317942) that flies in, lands with a beam, aliens
 (asset 4709665913) idle near it, then it leaves. Mobile budget, full cleanup, assets in assets/world-events + manifest.
 Part b (aliens carrying catchable monsters): proposal only, to Pam via tell_pam; wait for approval, do not build.
-Eve works on PR #20 in parallel (leaderboard, station prompts, spit styles, speed, camera): stay out of those.
-PR title "PR #21: ...". Branched from origin/main cb7b239.
+Eve works on her PR in parallel (now titled PR #21) (leaderboard, station prompts, spit styles, speed, camera): stay out of those.
+PR title was "PR #21: ...", retitled "PR #20: ..." to match GitHub. Branched from origin/main cb7b239.
 
 ## Done
 - Told Pam the file list (Config block after WorldEventLooks, EventsClient start call, build/project/manifest, new files).
@@ -27,14 +27,14 @@ PR title "PR #21: ...". Branched from origin/main cb7b239.
 - c9408fe (review, Xan): shake rechecks reduced motion and the shake setting every frame of a pulse; spec toggles both
   mid-pulse. Client spec 43 checks; two-client multiplayer run (mid-event join, server-driven start/end) recorded in T-074.
 
-- Office review (Xan) passed for ebabcf6. Opened [the PR](https://github.com/Bwesthacks100/SpitaBrainrot/pull/20) against main, titled "PR #21: visible Volcano and Alien
-  Visit world events (+ Events countdown fix) (ASK-55)". GitHub numbered it #20 (Eve's PR was not open yet); the title keeps "PR #21".
+- Office review (Xan) passed for ebabcf6. Opened [the PR](https://github.com/Bwesthacks100/SpitaBrainrot/pull/20) against main, titled "PR #21: ..."; GitHub numbered it #20 (Eve's PR was not open yet), so agent_reco chose to retitle
+  it "PR #20: visible Volcano and Alien Visit world events (+ Events countdown fix) (ASK-55)". Eve's becomes "PR #21: ...".
 
 ## In progress
 - Nothing.
 
 ## Next step
-- agent_reco reviews and merges the PR (GitHub #20, titled PR #21). Then part b as the next PR from main; post the plan first.
+- agent_reco reviews and merges PR #20. Then part b as the next PR from main; post the plan first.
 
 ## Open decisions
 - None. Part b approved by agent_reco (all five recommendations: per-player claims, best zone + 1 rarity, no catch

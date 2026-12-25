@@ -1,6 +1,6 @@
 # ASK-55 PR draft
 
-Title: **PR #21: visible Volcano and Alien Visit world events (+ Events countdown fix) (ASK-55)**
+Title: **PR #20: visible Volcano and Alien Visit world events (+ Events countdown fix) (ASK-55)**
 
 Base: `main`. Head: `agent-office-ask-55-pr-21-show-volcano-and-alien-world`. The body below is posted as written once the office review passes.
 
@@ -42,7 +42,7 @@ When the event ends, the cone sinks, the emitters stop and the fountain gets its
   - `tools/build_place.py`, `default.project.json`, `tools/gen_manifest.js`, `assets/manifest.json`.
   - `tests/node/run.js` and `tests/node/events.test.js`: tests added.
   - docs and state files.
-- I stayed out of Eve's PR #20 areas (leaderboard, station prompts, spit styles, speed, camera, `WorldBuilder`, `Bootstrap`). We both edit `Config.luau`, `run.js` and `build_place.py`, in separate places, so whichever PR merges second rebases.
+- I stayed out of Eve's areas (her PR, now titled PR #21, (leaderboard, station prompts, spit styles, speed, camera, `WorldBuilder`, `Bootstrap`)). We both edit `Config.luau`, `run.js` and `build_place.py`, in separate places, so whichever PR merges second rebases.
 
 ## Verification
 - `npm test`: 376 passed, 0 failed. New checks cover:
