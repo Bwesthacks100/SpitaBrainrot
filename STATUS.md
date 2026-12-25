@@ -73,19 +73,25 @@ RESEARCH (sent to Pam, waiting for approval before building): 6 leaderboard · 8
 - 4b862f6 #12: every plaza station has an Open prompt; Store/Passes/VIP -> store, Trade/Mailbox/Rankings -> social tab,
   Events -> events.
 - 975ebf6 #4: EconomyLogic.equipBest + "equipBest" action; button beside "No space available" (ChaseHud, Items).
-- npm test 379/0.
+- f3095f3 #7 follow-up: the reveal turn toward home used a CFrame lerp that swung through a side view; it now lifts
+  over the top on the alley axis (sideways share 0.00 on every sampled frame). Items Equip best moved inside the panel.
+- dc7ee17: faceAlley only when the charge starts on the launch pad; screenshots docs/screenshots/ask-54; TESTS T-073;
+  DECISIONS.
+- npm test 380/0. Studio: 9 gameplay specs 0 failures, TrainingStationsSpec 2733 checks, Animator + SpitAudio client
+  specs PASS, live checks per T-073. Screenshots shared.
 
 ## In progress
-- Studio verification of the visible changes (screenshots) and the touched specs.
+- Waiting for the office review (READY_FOR_REVIEW printed at dc7ee17 or later), and for Pam / agent_reco on #6 and #8.
 
 ## Next step
-- Build `build/Check54.rbxlx`, launch a managed copy, run Economy/Interface/Training/TrainingStations specs plus the
-  Animator and SpitAudio client specs, screenshot pad, prompts, Equip best, tutorial trainer hint.
+- On review pass: open "PR #20: ..." against main with every item and its status (#6/#8 waiting for approval, #10
+  proposed as follow-up). If #6/#8 get approved first, build them per the research report, then re-run the checks.
 
 ## Open decisions
-- #6 / #8: waiting for Pam / agent_reco approval. #10: proposed as a follow-up.
-- #5 note: base walk 21.6 is above the level-0 chase runner's WalkSpeed (WalkMin 20); left unchanged as planned.
+- #6 leaderboard (4 headline boards, BoardTop 100, physical board; import neither asset) and #8 spit-style notice + optional
+  bonuses: waiting for approval. #10: follow-up proposal (frozen Events countdown, real volcano, alien landing).
+- #5: walk 21.6 > level-0 chase runner 20 (WalkMin); option WalkMin 27 raised with Pam.
 
 ## How to test
 - `npm test`
-- Studio: `python3 tools/build_place.py build/<name>.rbxlx`, launch a managed copy (lessons 20/57), run the specs.
+- Studio: `python3 tools/build_place.py build/<name>.rbxlx`, launch a managed copy (lessons 20/57); client specs per lesson 60.
