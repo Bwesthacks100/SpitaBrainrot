@@ -132,7 +132,7 @@ function FlightController.play(result: Types.ShotResult)
 			ClientState.bestDistance = result.personalBest or ClientState.bestDistance
 			task.delay(0.8, function()
 				if currentOwnFlight == myFlight and not ClientState.runCamera then
-					CameraRig.recover()
+					CameraRig.recover(true) -- back to the normal camera, still facing down the alley (ASK-54)
 				end
 			end)
 			task.delay(4, function()
@@ -178,7 +178,7 @@ function FlightController.play(result: Types.ShotResult)
 			finish()
 		end
 		if mine and currentOwnFlight == myFlight and CameraRig.isActive() and not ClientState.runCamera then
-			CameraRig.recover()
+			CameraRig.recover(true)
 		end
 	end)
 end

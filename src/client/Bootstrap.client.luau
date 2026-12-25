@@ -20,6 +20,7 @@ local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local ChargeMeter = require(script.Parent:WaitForChild("ChargeMeter"))
 local SpitAnimator = require(script.Parent:WaitForChild("SpitAnimator"))
+local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local FlightController = require(script.Parent:WaitForChild("FlightController"))
 local ChaseHud = require(script.Parent:WaitForChild("ChaseHud"))
 local ChaseClient = require(script.Parent:WaitForChild("ChaseClient"))
@@ -129,6 +130,7 @@ InputController.start({
 			trainingRequest:FireServer("hitBegin")
 		else
 			chargeBegin:FireServer()
+			CameraRig.faceAlley() -- a launch pad charge always looks straight down the hallway (ASK-54)
 		end
 		SpitAnimator.beginCharge()
 		ChargeMeter.show(true)

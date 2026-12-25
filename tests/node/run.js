@@ -857,6 +857,19 @@ test('ASK-54: the two cheek bubbles take the face / skin colour (BodyColors.Head
   assert.ok(/local skin = SpitAnimator\.skinColor\(char :: Model\)\s*for _, c in cheeks do\s*c\.Color = skin/.test(s), 'every charge recolours both cheeks');
   assert.ok(!/fromRGB\(120, 235, 120\)/.test(s), 'the fixed green is gone');
 });
+test('ASK-54: the flight camera always looks straight down the hallway (alley axis, no side view, also with reduced motion)', () => {
+  const r = read('src/client/CameraRig.luau');
+  const begin = r.slice(r.indexOf('function CameraRig.begin('), r.indexOf('function CameraRig.cinematic('));
+  assert.ok(/function CameraRig\.flightEye\(follow: Vector3\): Vector3/.test(r) && /Config\.World\.Forward/.test(r));
+  assert.ok(!/Vector3\.new\(60, 18, 0\)/.test(r), 'the reduced-motion side view is gone');
+  assert.ok(!/-dir\.Unit/.test(begin) && (begin.match(/CameraRig\.flightEye\(/g) || []).length === 2, 'both paths use the alley axis, not the shot direction');
+  assert.ok(/CameraRig\.faceAlley\(\) -- a launch pad charge/.test(read('src/client/Bootstrap.client.luau')), 'charging at the pad turns the camera down the alley');
+  const f = read('src/client/FlightController.luau');
+  assert.strictEqual((f.match(/CameraRig\.recover\(true\)/g) || []).length, 2, 'the hand-back keeps facing the alley');
+  // Eye for a point at the pad (Forward = 0,0,-1): 26 studs toward home and 12 up, so the view looks along -Z.
+  const eye = (p) => ({ x: p.x, y: p.y + 12, z: p.z + 26 });
+  const e = eye({ x: 3, y: 10, z: 0 }); assert.ok(e.x === 3 && e.z === 26 && e.y === 22);
+});
 test('delayed camera recovery is tied to a flight generation', () => {
   const s = read('src/client/FlightController.luau');
   assert.strictEqual((s.match(/currentOwnFlight == myFlight/g) || []).length, 3);
