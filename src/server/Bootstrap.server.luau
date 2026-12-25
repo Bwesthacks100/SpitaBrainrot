@@ -52,6 +52,7 @@ local function sync(player: Player)
 	local profile = DataService.get(player)
 	if profile then
 		Remotes.get("ProfileSync"):FireClient(player, profile.bestDistance, profile.settings, profile.power * StoreLogic.power(profile), profile.speedLevel * StoreLogic.speed(profile))
+		SocialService.leaderstats(player) -- the player list's Longest Spit and Rebirths (ASK-54)
 	end
 end
 

@@ -346,7 +346,9 @@ module.exports = function register({ test, assert, read }) {
     assert.strictEqual(SO.alertLevel('Divine'), 'global'); assert.strictEqual(SO.alertLevel('Transcendent'), 'global'); assert.strictEqual(SO.alertLevel('Bogus'), null);
   });
   test('leaderboards: all nine boards, whole non-negative scores, stable ranking, and a changed stat moves the player', () => {
-    assert.deepStrictEqual(SO.S.Boards.map((b) => b.stat), ['power', 'speed', 'longestSpit', 'lifetimeMoney', 'income', 'rebirths', 'discoveries', 'escapes', 'bestStreak']);
+    // ASK-54: the four headline boards lead (Longest spit, Rebirths, Lifetime money, Income/s), the rest follow.
+    assert.deepStrictEqual(SO.S.Boards.map((b) => b.stat), ['longestSpit', 'rebirths', 'lifetimeMoney', 'income', 'power', 'speed', 'discoveries', 'escapes', 'bestStreak']);
+    assert.strictEqual(SO.S.BoardTop, 100, 'a real top 100');
     assert.deepStrictEqual([SO.boardScore(12.9), SO.boardScore(-4), SO.boardScore(NaN), SO.boardScore(Infinity), SO.boardScore(1e300)], [12, 0, 0, 0, SO.S.BoardScoreMax]);
     const e = (userId, score) => ({ userId, name: 'p' + userId, score });
     assert.deepStrictEqual(SO.rank([e(3, 5), e(1, 9), e(2, 5)], 2).map((x) => x.userId), [1, 2], 'ties go to the lower user id');

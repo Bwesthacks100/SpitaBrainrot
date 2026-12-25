@@ -16,6 +16,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local SocialMath = require(Shared:WaitForChild("SocialMath"))
+local EconomyText = require(Shared:WaitForChild("EconomyText"))
 local Util = require(Shared:WaitForChild("Util"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
@@ -369,11 +370,22 @@ export type BoardBackend = {
 	top: (boardId: string, n: number) -> { SocialMath.Entry }?,
 }
 
+-- Display names of stored entries, looked up once per user per server: a top 100 refreshed every minute would
+-- otherwise make 100 web calls per board per refresh (ASK-54).
+local nameCache: { [number]: string } = {}
 local function names(userId: number): string
+	local known = nameCache[userId]
+	if known then
+		return known
+	end
 	local ok, name = pcall(function()
 		return Players:GetNameFromUserIdAsync(userId)
 	end)
-	return if ok and type(name) == "string" then name else "Player " .. userId
+	if ok and type(name) == "string" then
+		nameCache[userId] = name
+		return name
+	end
+	return "Player " .. userId
 end
 
 local function realBoards(): BoardBackend
@@ -480,6 +492,65 @@ function SocialService.board(boardId: string): { SocialMath.Entry }
 		boardCache[boardId] = c
 	end
 	return SocialMath.merge(c.entries, liveEntries(boardId), S.BoardTop)
+end
+
+-- ---- player list and the plaza board (ASK-54) ----
+
+-- Keeps "leaderstats" (the player list) on the Config.Social.Leaderstats stats. Called on join and on every sync.
+function SocialService.leaderstats(player: Player)
+	local stats = statsOf(player)
+	if not stats then
+		return
+	end
+	local folder = player:FindFirstChild("leaderstats")
+	if not folder then
+		local f = Instance.new("Folder")
+		f.Name = "leaderstats"
+		f.Parent = player
+		folder = f
+	end
+	for i, def in S.Leaderstats do
+		local iv = (folder :: Instance):FindFirstChild(def.Label) :: IntValue?
+		if not iv then
+			local made = Instance.new("IntValue")
+			made.Name = def.Label
+			made:SetAttribute("Order", i)
+			made.Parent = folder
+			iv = made
+		end
+		local value = iv :: IntValue
+		value.Value = SocialMath.boardScore(stats[def.Stat])
+	end
+end
+
+-- One row of the plaza board: "1. Name   12.3K".
+function SocialService.boardRow(rank: number, e: SocialMath.Entry): string
+	return ("%d. %s   %s"):format(rank, e.name, EconomyText.abbrev(e.score))
+end
+
+-- Writes headline board `index` (1..HeadlineBoards) onto the plaza Rankings board. Returns the board id written.
+function SocialService.showOnRankingsBoard(index: number): string?
+	local lobby = workspace:FindFirstChild("Lobby")
+	local board = lobby and lobby:FindFirstChild("RankingsBoard")
+	local gui = board and board:FindFirstChild("Gui")
+	local list = gui and gui:FindFirstChild("List")
+	local def = S.Boards[index]
+	if not (gui and list and def) then
+		return nil
+	end
+	local entries = SocialService.board(def.Id)
+	local title = gui:FindFirstChild("Title") :: TextLabel?
+	if title then
+		title.Text = ("TOP %d  -  %s"):format(S.BoardTop, def.Name:upper())
+	end
+	for i = 1, S.BoardTop do
+		local row = list:FindFirstChild("Row" .. i) :: TextLabel?
+		if row then
+			local e = entries[i]
+			row.Text = if e then SocialService.boardRow(i, e) else ""
+		end
+	end
+	return def.Id
 end
 
 -- ---- requests ----
@@ -707,6 +778,7 @@ end
 function SocialService.onJoin(player: Player)
 	SocialService.reconcile(player)
 	SocialService.sync(player)
+	SocialService.leaderstats(player)
 	task.spawn(function()
 		player:SetAttribute("FriendsLuck", SocialMath.friendsLuck(friendsInServer(player)))
 	end)
@@ -766,6 +838,18 @@ function SocialService.start(h: { busy: (Player) -> boolean, changed: (Player) -
 		while true do
 			task.wait(S.BoardRefreshSeconds)
 			SocialService.pushBoards()
+		end
+	end)
+	-- The plaza board rotates through the headline boards (each read through the BoardRefreshSeconds cache).
+	task.spawn(function()
+		local index = 0
+		while true do
+			index = index % math.min(S.HeadlineBoards, #S.Boards) + 1
+			local ok, err = pcall(SocialService.showOnRankingsBoard, index)
+			if not ok then
+				warn("[Spit] rankings board failed: " .. tostring(err))
+			end
+			task.wait(S.BoardDisplaySeconds)
 		end
 	end)
 	-- SubscribeAsync can block for a long time (or forever in an unpublished place): never on the bootstrap thread.

@@ -2077,6 +2077,29 @@ test('ASK-54: every plaza station has an Open prompt and Store/Passes/VIP, Trade
   for (const st of names) assert.ok(handled.has(st), st + ' has a handler');
   assert.ok(/d\.Triggered:Connect/.test(read('src/server/ProgressionService.luau')), 'ProgressionService wires every station prompt');
 });
+test('ASK-54 #6: top 100, four headline boards, a plaza Rankings board and leaderstats (Longest Spit, Rebirths)', () => {
+  const cfg = read('src/shared/Config.luau');
+  assert.ok(/BoardTop = 100,/.test(cfg) && /HeadlineBoards = 4,/.test(cfg) && /BoardRefreshSeconds = 60,/.test(cfg), 'top 100 behind the 60 s cache');
+  assert.ok(/\{ Label = "Longest Spit", Stat = "longestSpit" \}/.test(cfg) && /\{ Label = "Rebirths", Stat = "rebirths" \}/.test(cfg));
+  const ss = read('src/server/SocialService.luau');
+  assert.ok(/local nameCache: \{ \[number\]: string \} = \{\}/.test(ss) && /nameCache\[userId\] = name/.test(ss), 'names are looked up once per user, not 100 times a minute');
+  assert.ok(/function SocialService\.leaderstats\(player: Player\)/.test(ss) && /f\.Name = "leaderstats"/.test(ss) && /SocialService\.leaderstats\(player\)/.test(ss));
+  assert.ok(/SocialService\.leaderstats\(player\) -- the player list/.test(read('src/server/Bootstrap.server.luau')), 'kept current on every stats sync');
+  assert.ok(/function SocialService\.showOnRankingsBoard\(index: number\)/.test(ss) && /math\.min\(S\.HeadlineBoards, #S\.Boards\)/.test(ss) && /task\.wait\(S\.BoardDisplaySeconds\)/.test(ss));
+  const wb = read('src/server/WorldBuilder.luau');
+  assert.ok(/function WorldBuilder\.buildRankingsBoard\(lobby: Instance, angle: number\): Part/.test(wb) && /if st\.name == "Rankings" then\s*WorldBuilder\.buildRankingsBoard\(lobby, a\)/.test(wb));
+  assert.ok(/for i = 1, Config\.Social\.BoardTop do/.test(wb) && /gui\.SizingMode = Enum\.SurfaceGuiSizingMode\.PixelsPerStud/.test(wb));
+  const rb = read('src/client/RankingsBoard.luau');
+  assert.ok(/ClientState\.reducedMotion then\s*list\.CanvasPosition = Vector2\.zero/.test(rb) && /RankBoardViewDistance/.test(rb), 'scrolls locally, never under reduced motion');
+  assert.ok(/task\.spawn\(RankingsBoard\.start\)/.test(read('src/client/Bootstrap.client.luau')));
+  // Scroll cycle mirror: pause at the top, scroll at RankBoardScrollPx, pause at the bottom.
+  const n = (k) => Number(new RegExp(k + ' = ([0-9.]+),').exec(cfg)[1]);
+  const px = n('RankBoardScrollPx'), pause = n('RankBoardPauseSeconds');
+  const off = (t, range) => { if (range <= 0) return 0; const cyc = pause * 2 + range / px, u = t % cyc; return u < pause ? 0 : Math.min(range, (u - pause) * px); };
+  assert.strictEqual(off(1, 1000), 0); assert.strictEqual(off(pause + 2, 1000), 2 * px); assert.strictEqual(off(pause + 1000 / px + 1, 1000), 1000); assert.strictEqual(off(pause * 2 + 1000 / px + 0.5, 1000), 0, 'starts over');
+  // The board sits between the station ring (46) and the plaza edge (60).
+  assert.ok(n('RankBoardRadius') > 46 + 5 && n('RankBoardRadius') < 60);
+});
 test('fusion validates ownership, favourites, pads, matching and the end of the ladder', () => {
   const p = trio();
   assert.strictEqual(M.fusePlan(p, ['t1', 't2']).reason, 'bad_count'); assert.strictEqual(M.fusePlan(p, 'x').reason, 'bad_count');

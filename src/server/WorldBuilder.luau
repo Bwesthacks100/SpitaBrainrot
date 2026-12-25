@@ -509,7 +509,63 @@ function WorldBuilder.buildPlaza(lobby: Folder)
 		local tag = scenery(cpart(stations, st.name .. "_Tag", Vector3.new(1, 1, 1), CFrame.new(pos + Vector3.new(0, 6, 0)), st.color, Enum.Material.Neon, Enum.PartType.Ball))
 		tag.Transparency = 0.4
 		billboard(tag, st.name:upper(), 2.5, 200)
+		if st.name == "Rankings" then
+			WorldBuilder.buildRankingsBoard(lobby, a)
+		end
 	end
+end
+
+-- The plaza Rankings board (ASK-54, Config.RankingsBoard): an opaque panel behind the Rankings station facing the
+-- fountain, with a SurfaceGui holding a title and a scrolling list of one row per rank. SocialService writes the
+-- text; the client (RankingsBoard) only scrolls it.
+function WorldBuilder.buildRankingsBoard(lobby: Instance, angle: number): Part
+	local R = Config.RankingsBoard
+	local c = Config.World.PlazaCenter
+	local base = Vector3.new(c.X + math.sin(angle) * R.RankBoardRadius, 1 + R.RankBoardHeight / 2, c.Z - math.cos(angle) * R.RankBoardRadius)
+	local board = scenery(cpart(lobby, "RankingsBoard", Vector3.new(R.RankBoardWidth, R.RankBoardHeight, 1), CFrame.lookAt(base, Vector3.new(c.X, base.Y, c.Z)), Color3.fromRGB(28, 24, 48)))
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Gui"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = R.RankBoardPixelsPerStud
+	gui.LightInfluence = 0
+	gui.Parent = board
+	local title = Instance.new("TextLabel")
+	title.Name = "Title"
+	title.Size = UDim2.new(1, 0, 0, R.RankBoardTitlePx)
+	title.BackgroundColor3 = Color3.fromRGB(255, 220, 60)
+	title.TextColor3 = Color3.fromRGB(28, 24, 48)
+	title.Font = Enum.Font.FredokaOne
+	title.TextScaled = true
+	title.Text = "TOP 100"
+	title.Parent = gui
+	local list = Instance.new("ScrollingFrame")
+	list.Name = "List"
+	list.Position = UDim2.fromOffset(0, R.RankBoardTitlePx)
+	list.Size = UDim2.new(1, 0, 1, -R.RankBoardTitlePx)
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.ScrollBarThickness = 8
+	list.CanvasSize = UDim2.fromOffset(0, Config.Social.BoardTop * R.RankBoardRowPx)
+	list.Parent = gui
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = list
+	for i = 1, Config.Social.BoardTop do
+		local row = Instance.new("TextLabel")
+		row.Name = "Row" .. i
+		row.LayoutOrder = i
+		row.Size = UDim2.new(1, -12, 0, R.RankBoardRowPx)
+		row.BackgroundTransparency = if i % 2 == 0 then 1 else 0.85
+		row.BackgroundColor3 = Color3.new(1, 1, 1)
+		row.TextColor3 = if i <= 3 then Color3.fromRGB(255, 220, 60) else Color3.new(1, 1, 1)
+		row.Font = Enum.Font.GothamBold
+		row.TextSize = 30
+		row.TextXAlignment = Enum.TextXAlignment.Left
+		row.Text = ""
+		row.Parent = list
+	end
+	return board
 end
 
 local function baseFrame(slot: number): CFrame

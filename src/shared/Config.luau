@@ -2104,21 +2104,44 @@ Config.Social = {
 	GlobalTopic = "SpitRareFinds",
 	SessionPollSeconds = 0.5, -- how often open trades are ticked (countdown, expiry, commit)
 	SweepSeconds = 15, -- how often transfers are reconciled and achievements checked
-	BoardTop = 10,
+	BoardTop = 100, -- ASK-54: a real top 100 (one GetSortedAsync page of 100 per board per refresh)
 	BoardRefreshSeconds = 60,
+	HeadlineBoards = 4, -- the first this many Boards lead the panel and rotate on the Rankings board in the plaza
+	BoardDisplaySeconds = 12, -- the plaza Rankings board shows each headline board this long
 	BoardStoreName = "SpitBrainrotBoards",
 	BoardScoreMax = 9007199254740991, -- OrderedDataStore values are integers
+	-- Headline boards first (ASK-54): the achievements players compete on. Power and Speed are inputs, so they follow.
 	Boards = {
-		{ Id = "power", Name = "Power", Stat = "power" },
-		{ Id = "speed", Name = "Speed", Stat = "speed" },
 		{ Id = "spit", Name = "Longest spit", Stat = "longestSpit" },
+		{ Id = "rebirths", Name = "Rebirths", Stat = "rebirths" },
 		{ Id = "money", Name = "Lifetime money", Stat = "lifetimeMoney" },
 		{ Id = "income", Name = "Income / s", Stat = "income" },
-		{ Id = "rebirths", Name = "Rebirths", Stat = "rebirths" },
+		{ Id = "power", Name = "Power", Stat = "power" },
+		{ Id = "speed", Name = "Speed", Stat = "speed" },
 		{ Id = "discoveries", Name = "Discoveries", Stat = "discoveries" },
 		{ Id = "escapes", Name = "Escapes", Stat = "escapes" },
 		{ Id = "streak", Name = "Win streak", Stat = "bestStreak" },
 	},
+	-- The player list (leaderstats, ASK-54): these stats show beside every name in the server.
+	Leaderstats = {
+		{ Label = "Longest Spit", Stat = "longestSpit" },
+		{ Label = "Rebirths", Stat = "rebirths" },
+	},
+}
+
+-- The plaza Rankings board (ASK-54): a SurfaceGui panel behind the Rankings station, facing the fountain. The server
+-- writes the current headline board's top 100; each client scrolls it slowly while it is in view (not under
+-- reduced motion). Studs and pixels; one row per rank.
+Config.RankingsBoard = {
+	RankBoardRadius = 56, -- studs from the plaza centre (the stations stand at 46, the plaza edge is 60)
+	RankBoardWidth = 16,
+	RankBoardHeight = 20,
+	RankBoardPixelsPerStud = 50,
+	RankBoardTitlePx = 130,
+	RankBoardRowPx = 46,
+	RankBoardScrollPx = 40, -- pixels per second the list scrolls
+	RankBoardPauseSeconds = 2.5, -- held at the top before scrolling and at the bottom before starting over
+	RankBoardViewDistance = 90, -- only a camera this close scrolls it
 }
 
 -- Achievements unlock once from a records stat reaching Goal; Reward is cash, Title (optional) becomes selectable.
