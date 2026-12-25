@@ -152,6 +152,29 @@ check((a :: any).phase == "leaving", "leaving on the end")
 task.wait(UP + A.LeaveSeconds + 0.8)
 check(#folders() == 0 and Scenes.partCount() == 0, "alien scene destroyed after leaving")
 
+-- The event ends while the ship is still arriving: it turns away from where it is (no jump) and is cleaned up.
+local function centre(m: Model): Vector3
+	local sum, n = Vector3.zero, 0
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			sum += d.Position
+			n += 1
+		end
+	end
+	return sum / n
+end
+setEvent("alien", Config.Events.WorldDuration)
+local early = Scenes.current()
+task.wait(A.ArriveSeconds * 0.4)
+local earlyShip = folders()[1]:FindFirstChild("AlienShip") :: Model
+local before = centre(earlyShip)
+setEvent(nil)
+check(early ~= nil and early.phase == "leaving", "leaving mid-arrival")
+task.wait(0.1)
+check((centre(earlyShip) - before).Magnitude < 8, "no jump when it leaves mid-arrival")
+task.wait(A.LeaveSeconds + 0.5)
+check(#folders() == 0, "mid-arrival departure cleaned up")
+
 -- Join mid-event: already landed, with the low-graphics alien count.
 state.graphics = 1
 setEvent("alien", 120)

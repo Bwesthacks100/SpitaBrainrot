@@ -386,8 +386,8 @@ local function alien(id: string): Scene
 	ship:PivotTo(from)
 	local shipMv = mover(ship, 0)
 	ship.Parent = folder
-	local hum = sound(shipMv.parts[1], A.HumId, A.HumVolume, A.HumPitch, A.SoundRange, true)
-	hum:Play()
+	local drone = sound(shipMv.parts[1], A.HumId, A.HumVolume, A.HumPitch, A.SoundRange, true)
+	drone:Play()
 
 	-- Beam: a see-through Neon column from the ship to the floor, with a light where it lands.
 	local beam = part(folder, "Beam", Vector3.new(A.HoverHeight, A.BeamWidth, A.BeamWidth), CFrame.new(spot + Vector3.new(0, A.HoverHeight / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)))
@@ -441,6 +441,11 @@ local function alien(id: string): Scene
 		spawnAliens(true)
 	end
 	local spin = 0
+	local shipAt, leaveFrom = from, landed -- where the ship is (without its spin), and where its flight away starts
+	local function moveShip(cf: CFrame)
+		shipAt = cf
+		moveTo(shipMv, cf * CFrame.Angles(0, spin, 0))
+	end
 	local conn: RBXScriptConnection? = nil
 	local function finish()
 		if conn then
@@ -455,6 +460,10 @@ local function alien(id: string): Scene
 		end
 		phase, phaseAt = "leaving", os.clock()
 		scene.phase = phase
+		leaveFrom = shipAt
+		if #walkers == 0 then -- still arriving: no aliens to collect, fly off from where it is
+			phaseAt -= UP
+		end
 	end
 	conn = RunService.Heartbeat:Connect(function(dt)
 		if phase == "gone" then
@@ -468,11 +477,11 @@ local function alien(id: string): Scene
 		local _, remaining = elapsed()
 		if phase ~= "leaving" and remaining and remaining <= A.LeaveSeconds + UP then
 			beginLeave()
-			t = 0
+			t = now - phaseAt
 		end
 		if phase == "arriving" then
 			local k = smooth(t / A.ArriveSeconds)
-			moveTo(shipMv, from:Lerp(landed, k) * CFrame.Angles(0, spin, 0))
+			moveShip(from:Lerp(landed, k))
 			if t >= A.ArriveSeconds then
 				phase, phaseAt = "landed", now
 				scene.phase = phase
@@ -480,7 +489,7 @@ local function alien(id: string): Scene
 				spawnAliens(false)
 			end
 		elseif phase == "landed" then
-			moveTo(shipMv, landed * CFrame.new(0, bob, 0) * CFrame.Angles(0, spin, 0))
+			moveShip(landed * CFrame.new(0, bob, 0))
 			for _, w in walkers do
 				if w.y > 0 then -- floating down the beam
 					w.down -= dt
@@ -513,7 +522,7 @@ local function alien(id: string): Scene
 					w.y = math.min(A.HoverHeight, w.y + dt * A.HoverHeight / UP)
 					moveTo(w.mv, CFrame.new(w.pos + Vector3.new(0, w.y, 0)) * CFrame.Angles(0, w.yaw, 0))
 				end
-				moveTo(shipMv, landed * CFrame.new(0, bob, 0) * CFrame.Angles(0, spin, 0))
+				moveShip(landed * CFrame.new(0, bob, 0))
 			else
 				if #walkers > 0 then
 					for _, w in walkers do
@@ -523,9 +532,10 @@ local function alien(id: string): Scene
 					setBeam(false, 0.4)
 					phaseAt = now - UP
 					t = UP
+					leaveFrom = shipAt
 				end
-				local k = (t - UP) / A.LeaveSeconds
-				moveTo(shipMv, landed:Lerp(away, k * k) * CFrame.Angles(0, spin, 0))
+				local k = math.clamp((t - UP) / A.LeaveSeconds, 0, 1)
+				moveShip(leaveFrom:Lerp(away, k * k))
 				if k >= 1 then
 					phase = "gone"
 					scene.phase = phase
