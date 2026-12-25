@@ -218,9 +218,10 @@ local function onRunState(st: Types.RunState)
 		CameraRig.cinematic(function()
 			local _, root = character()
 			local p = if root then root.Position else at
-			-- Behind the runner (farther from home), looking toward home.
+			-- Behind the runner (farther from home), looking straight up the hallway toward home (ASK-54: along the
+			-- alley axis, not angled at the pad's centre).
 			local eye = p + Config.World.Forward * 22 + Vector3.new(0, 10, 0)
-			return CFrame.lookAt(eye, Vector3.new(home.X, p.Y + 4, home.Z))
+			return CFrame.lookAt(eye, Vector3.new(p.X, p.Y + 4, home.Z))
 		end, if ClientState.reducedMotion then 0.05 else Config.Chase.CinematicSeconds)
 		-- After cinematic(): it recovers an active flight camera first, which would re-enable controls.
 		CameraRig.setControlsEnabled(false)

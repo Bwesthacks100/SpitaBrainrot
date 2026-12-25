@@ -130,6 +130,21 @@ function CameraRig.begin(getFocus: () -> (Vector3, Vector3)?, reduced: boolean)
 	end)
 end
 
+-- One frame of the cinematic move (ASK-54): eye and focus point each slide from the start view to the target
+-- view, with the eye lifted over the top in the middle. A plain CFrame lerp between "down the hallway" and
+-- "back toward home" swung the camera through a side view; this keeps the look in the hallway's own plane
+-- whenever both views are, so the turn goes up and over instead of sideways.
+function CameraRig.cinematicFrame(startCF: CFrame, target: CFrame, a: number): CFrame
+	local reach = 30
+	local eye = startCF.Position:Lerp(target.Position, a) + Vector3.new(0, math.sin(a * math.pi) * 18, 0)
+	local focus = (startCF.Position + startCF.LookVector * reach):Lerp(target.Position + target.LookVector * reach, a)
+	local flat = Vector3.new(focus.X - eye.X, 0, focus.Z - eye.Z)
+	if flat.Magnitude < 0.05 then
+		focus += target.LookVector * 0.1 -- never look exactly straight down (lookAt has no roll then)
+	end
+	return CFrame.lookAt(eye, focus)
+end
+
 -- Smooth move from the current view to `getTarget()` over `seconds`, then holds it. Scriptable
 -- until recover() runs. Used for the cinematic move to the impact point.
 function CameraRig.cinematic(getTarget: () -> CFrame?, seconds: number)
@@ -153,7 +168,7 @@ function CameraRig.cinematic(getTarget: () -> CFrame?, seconds: number)
 			end
 			local a = math.clamp((os.clock() - t0) / seconds, 0, 1)
 			a = a * a * (3 - 2 * a)
-			cam.CFrame = startCF:Lerp(target, a)
+			cam.CFrame = if a >= 1 then target else CameraRig.cinematicFrame(startCF, target, a)
 		end)
 		if not ok then
 			CameraRig.recover()

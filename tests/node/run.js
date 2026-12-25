@@ -892,6 +892,21 @@ test('ASK-54: the flight camera always looks straight down the hallway (alley ax
   const eye = (p) => ({ x: p.x, y: p.y + 12, z: p.z + 26 });
   const e = eye({ x: 3, y: 10, z: 0 }); assert.ok(e.x === 3 && e.z === 26 && e.y === 22);
 });
+test('ASK-54: the reveal turn toward home goes up and over, never through a side view', () => {
+  const r = read('src/client/CameraRig.luau');
+  assert.ok(/function CameraRig\.cinematicFrame\(startCF: CFrame, target: CFrame, a: number\): CFrame/.test(r));
+  assert.ok(/CameraRig\.cinematicFrame\(startCF, target, a\)/.test(r) && !/startCF:Lerp\(target, a\)/.test(r), 'no plain CFrame lerp');
+  // Mirror: start behind the ball looking down the alley (-Z), end behind the runner looking home (+Z), both at x = 4.
+  const lerp = (p, q, a) => p + (q - p) * a;
+  const start = { eye: [4, 22, 26], look: [0, -0.4, -0.92] }, end = { eye: [4, 11, -22], look: [0, -0.2, 0.98] };
+  for (let i = 1; i < 20; i++) {
+    const a = i / 20;
+    const eye = start.eye.map((v, k) => lerp(v, end.eye[k], a)); eye[1] += Math.sin(a * Math.PI) * 18;
+    const focus = start.eye.map((v, k) => lerp(v + start.look[k] * 30, end.eye[k] + end.look[k] * 30, a));
+    const d = focus.map((v, k) => v - eye[k]), len = Math.hypot(...d);
+    assert.ok(Math.abs(d[0] / len) < 1e-9, `frame ${i}: no sideways look`);
+  }
+});
 test('delayed camera recovery is tied to a flight generation', () => {
   const s = read('src/client/FlightController.luau');
   assert.strictEqual((s.match(/currentOwnFlight == myFlight/g) || []).length, 3);

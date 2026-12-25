@@ -453,8 +453,8 @@ function ShopClient.build()
 		equipBestButton.Visible = false
 		request("equipBest")
 	end)
-	equipBestButton.AnchorPoint = Vector2.new(1, 0)
-	equipBestButton.Position = UDim2.new(1, -10, 1, -34)
+	equipBestButton.AnchorPoint = Vector2.new(1, 1) -- bottom-aligned: the touch minimum makes it taller than the label
+	equipBestButton.Position = UDim2.new(1, -10, 1, -4)
 	equipBestButton.Visible = false
 	Menus.register("inventory", manage, function()
 		manageOpen = true
