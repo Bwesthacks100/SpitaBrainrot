@@ -847,7 +847,7 @@ Build `build/SpitABrainrot.rbxlx` (SHA-256 `5b5e2b24294d382771f20b9879fe524a5c51
 
 - `npm test`: the four new ASK-55 node checks (cleaned models, embedding + manifest, Config.WorldEventScenes, module contracts) pass.
 - Asset audit in a throwaway baseplate (raw InsertService:LoadAsset): 0 scripts in 4709665913 and 93095867317942.
-- Client spec `tests/studio/WorldEventScenes.spec.luau` (added to ReplicatedStorage with Play stopped, run with eval_client_runtime) on the final build build/Ask55final.rbxlx (SHA-256 0aca474246c1...): 39 checks, 0 failures. It covers volcano start, rates for graphics 1-3, the cone rise, inert parts, the budget and no shake with the setting off. The end restores the fountain, stops the emitters and destroys the folder. It also covers the alien arrival, landing, beam, alien count and floor contact, the ship hover height, the departure and destruction, a mid-event join (landed, graphics 1 count), a last-seconds join (nothing), an end during the arrival (the ship turns away without jumping and is cleaned up) and a volcano -> alien switch.
+- Client spec `tests/studio/WorldEventScenes.spec.luau` (added to ReplicatedStorage with Play stopped, run with eval_client_runtime) on build/Ask55mp.rbxlx (SHA-256 f5e96dbd50ad..., commit c9408fe): 43 checks, 0 failures. It covers volcano start, rates for graphics 1-3, the cone rise, inert parts, the budget and no shake with the setting off. It also covers the shake with the setting on near the vent, and that switching reduced motion on (and, separately, the shake setting off) mid-pulse zeroes the camera offset on the next frame (review fix). The end restores the fountain, stops the emitters and destroys the folder. It also covers the alien arrival, landing, beam, alien count and floor contact, the ship hover height, the departure and destruction, a mid-event join (landed, graphics 1 count), a last-seconds join (nothing), an end during the arrival (the ship turns away without jumping and is cleaned up) and a volcano -> alien switch.
 - Live Play with the server attributes set by hand:
   - Volcano: the shake peaks at 0.11 studs about 36 studs from the vent and returns to 0.
   - Alien: walking direction matches facing (dot 0.99-1.00). After the end: 0 folders, 0 parts, no tint left.
@@ -857,4 +857,10 @@ Build `build/SpitABrainrot.rbxlx` (SHA-256 `5b5e2b24294d382771f20b9879fe524a5c51
   - At the start, a sync in the same second with active = the event and Next = the following slot, 74 s ahead.
   - At the end, a sync in the same second with no active event.
   - EventsSpec 0 failures.
-- Not checked: frame time on a real phone; a multiplayer run (the scene is per client and reads only replicated attributes); a real scheduled event start (the attributes were set by hand on the server).
+- Multiplayer (Studio server + clients, multiplayer_playtest, same build). Each event was driven from the server by setting the workspace attributes:
+  - Alien: Player1 saw the ship arrive and land. Player2 joined 54 s into the event and saw it already landed (3 aliens, 174 parts).
+  - Alien end: both clients played the departure and cleaned up (0 parts, no folder, no tint).
+  - Volcano: both clients erupted (6 parts, lava fountain) while the server's plaza stayed green with no scene folder, so the scene is local only.
+  - Volcano end: both restored the fountain, the spray and a zero CameraOffset.
+  - No errors on the server or either client.
+- Not checked: frame time on a real phone; the Events countdown fix on the real 30-minute schedule (checked on a shortened one).

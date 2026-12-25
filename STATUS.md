@@ -24,6 +24,9 @@ PR title "PR #21: ...". Branched from origin/main cb7b239.
 - 5c2146d: the ship leaves from where it is when the event ends mid-arrival (was a jump to the landing spot); spec case.
 - Final build build/Ask55final.rbxlx (SHA-256 0aca474246c1...): client spec 39 checks, 9 server specs 0 failures.
 
+- c9408fe (review, Xan): shake rechecks reduced motion and the shake setting every frame of a pulse; spec toggles both
+  mid-pulse. Client spec 43 checks; two-client multiplayer run (mid-event join, server-driven start/end) recorded in T-074.
+
 ## In progress
 - Events countdown fix (Pam's assignment): EventsMath.upcoming skips the running event; startEvent/endEvent syncAll().
   Node tests pass; live check with a shortened schedule in a Studio copy.
