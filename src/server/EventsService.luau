@@ -159,6 +159,13 @@ function EventsService.refreshBonuses(t: number): boolean
 	return false
 end
 
+-- Every open Events panel gets the new active / next event at once, so its countdown never sits at 0:00.
+local function syncAll()
+	for _, p in Players:GetPlayers() do
+		EventsService.sync(p)
+	end
+end
+
 local function startEvent(ev: any)
 	local d = ev.def
 	BonusLogic.setWorld(d.Income, d.Luck, d.Mutation)
@@ -166,6 +173,7 @@ local function startEvent(ev: any)
 	workspace:SetAttribute("WorldEventEnds", ev.endsAt)
 	workspace:SetAttribute("WorldEvent", ev.id)
 	applyAttributes()
+	syncAll()
 	hooks.announce("event", ("%s has begun! It lasts %d minutes."):format(d.Name, math.floor(E.WorldDuration / 60)), { id = ev.id })
 end
 
@@ -176,6 +184,7 @@ local function endEvent(ev: any)
 	workspace:SetAttribute("WorldEventName", nil)
 	workspace:SetAttribute("WorldEventEnds", nil)
 	applyAttributes()
+	syncAll()
 	hooks.announce("event", ev.def.Name .. " has ended.", { id = ev.id })
 end
 

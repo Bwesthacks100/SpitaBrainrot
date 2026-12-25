@@ -78,7 +78,7 @@ function eventOf(slot) {
   return { slot, id: def.Id, def, startsAt, endsAt: startsAt + E.WorldDuration };
 }
 function activeEvent(t) { const ev = eventOf(slotOf(t)); return t >= ev.startsAt && t < ev.endsAt ? ev : null; }
-function upcoming(t) { const slot = slotOf(t), ev = eventOf(slot); return t < ev.endsAt ? ev : eventOf(slot + 1); }
+function upcoming(t) { const slot = slotOf(t), ev = eventOf(slot); return t < ev.startsAt ? ev : eventOf(slot + 1); }
 const loginReward = (streak) => T.login[(streak - 1) % T.login.length];
 const claimedCount = (cal) => Object.keys(cal.claimed).length;
 function calendarStale(cal, today) {

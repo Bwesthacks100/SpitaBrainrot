@@ -47,6 +47,20 @@ module.exports = function register({ test, assert, read }) {
     const ev = X.eventOf(5000);
     assert.strictEqual(X.activeEvent(ev.startsAt - 1), null); assert.strictEqual(X.activeEvent(ev.startsAt).id, ev.id); assert.strictEqual(X.activeEvent(ev.endsAt - 1).id, ev.id); assert.strictEqual(X.activeEvent(ev.endsAt), null);
     assert.strictEqual(X.upcoming(ev.startsAt - 5).slot, 5000); assert.strictEqual(X.upcoming(ev.endsAt + 1).slot, 5001);
+    // While an event runs, "Next" is the following slot's event, never the running one (it froze the World tab).
+    assert.strictEqual(X.upcoming(ev.startsAt).slot, 5001); assert.strictEqual(X.upcoming(ev.endsAt - 1).slot, 5001);
+    assert.ok(X.upcoming(ev.startsAt).startsAt > ev.endsAt, 'the next event starts after the running one ends');
+  });
+  test('World tab countdown: the next event is never the running one, and every event start and end re-syncs the panel', () => {
+    const em = read('src/shared/EventsMath.luau');
+    assert.ok(/function EventsMath\.upcoming[\s\S]*?if t < ev\.startsAt then/.test(em), 'upcoming skips the running event (mirror matches)');
+    const sv = read('src/server/EventsService.luau');
+    const body = (name) => sv.slice(sv.indexOf('local function ' + name), sv.indexOf('\nend', sv.indexOf('local function ' + name)));
+    assert.ok(/for _, p in Players:GetPlayers\(\) do\n\t\tEventsService\.sync\(p\)/.test(body('syncAll')));
+    for (const fn of ['startEvent', 'endEvent']) assert.ok(body(fn).includes('syncAll()'), fn + ' re-syncs every panel');
+    assert.ok(sv.indexOf('local function syncAll') > sv.indexOf('function EventsService.sync('), 'sync is defined before syncAll uses it');
+    // The tick only asks for the upcoming event while none runs, so its start warning is unchanged.
+    assert.ok(/if not ev then\n\t\tlocal nextEv = EventsMath\.upcoming\(t\)/.test(sv));
   });
 
   console.log('Events (10): chest, login, playtime');

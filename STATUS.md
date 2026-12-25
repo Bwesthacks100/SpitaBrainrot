@@ -16,7 +16,7 @@ PR title "PR #21: ...". Branched from origin/main cb7b239.
 - f4cb992: stepped basalt cone, base-centred BulkMoveTo mover with alien yaw, elapsed from Config.Events.WorldDuration,
   client Studio spec tests/studio/WorldEventScenes.spec.luau, 4 node tests.
 - a241f74: landing spot between the Trade and Mutation pads, hover 22, ship x1.6; screenshots docs/screenshots/ask-55.
-- Docs: ZONE-ASSET-AUDIT (ASK-55 section), ASSET-INVENTORY, state/DECISIONS, TESTS T-073, CURRENT.
+- Docs: ZONE-ASSET-AUDIT (ASK-55 section), ASSET-INVENTORY, state/DECISIONS, TESTS T-074, CURRENT.
 - Verified: npm test 375/0; client spec 39 checks; 9 server specs 0 failures; no runtime errors; phone profile.
 - Part b proposal sent to Pam (per-player claims, zone-based creature, storage respected, 2 per event, deterministic
   shared AlienPath + server-owned prompts, quota persisted, rate limited). Waiting for approval; nothing built.
@@ -25,13 +25,16 @@ PR title "PR #21: ...". Branched from origin/main cb7b239.
 - Final build build/Ask55final.rbxlx (SHA-256 0aca474246c1...): client spec 39 checks, 9 server specs 0 failures.
 
 ## In progress
-- Waiting for the office review (READY_FOR_REVIEW) and for agent_reco's answers on part b.
+- Events countdown fix (Pam's assignment): EventsMath.upcoming skips the running event; startEvent/endEvent syncAll().
+  Node tests pass; live check with a shortened schedule in a Studio copy.
 
 ## Next step
-- After the office review passes: push, open "PR #21: ..." against main. Part b only after approval (proposed as PR #22).
+- Commit the countdown fix, READY_FOR_REVIEW; after the office review passes open "PR #21: ..." against main.
+- Then PR #22 (part b) from main once #21 is merged.
 
 ## Open decisions
-- Part b Q1-Q4 (see the proposal sent to Pam).
+- None. Part b approved by agent_reco (all five recommendations: per-player claims, best zone + 1 rarity, no catch
+  with full storage, 2 per event, separate PR #22 after #21 merges). Build it from main after #21 merges; post the plan first.
 
 ## How to test
 - `npm test`

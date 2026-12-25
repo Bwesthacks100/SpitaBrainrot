@@ -8,8 +8,10 @@ Part a is done. `src/client/WorldEventScenes.luau` (tuning in `Config.WorldEvent
 
 Each scene is one folder, destroyed when the event ends. Models are cleaned (0 scripts) in `assets/world-events`, embedded as `ReplicatedStorage.Assets.WorldEvents` and listed in the manifest.
 
-Tests: npm test; the client spec tests/studio/WorldEventScenes.spec.luau, 39 checks; server specs 0 failures (state/TESTS.md T-073). Screenshots in docs/screenshots/ask-55.
+Tests: npm test; the client spec tests/studio/WorldEventScenes.spec.luau, 39 checks; server specs 0 failures (state/TESTS.md T-074). Screenshots in docs/screenshots/ask-55.
 
-Part b (aliens carrying catchable monsters) has been proposed to Pam and is waiting for approval. It is not built.
+Also in #21: the Events > World countdown fix (EventsMath.upcoming skips the running event; EventsService re-syncs every panel on event start and end).
 
-Next action: office review of PR #21; then agent_reco answers the part b questions (Q1-Q4).
+Part b (aliens carrying catchable monsters) is approved by agent_reco (all five recommendations) and will be PR #22 after #21 merges. It is not built.
+
+Next action: office review of PR #21; after it merges, plan and build part b as PR #22.

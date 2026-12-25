@@ -843,7 +843,7 @@ Build `build/SpitABrainrot.rbxlx` (SHA-256 `5b5e2b24294d382771f20b9879fe524a5c51
   - No errors on the server, client-1 or the edit peer.
 - Not checked: a real hover with a physical mouse (Studio's mouse sat at -1, -1 outside the viewport, so the spec feeds `padAt` a projected point); the carry tag during a live chase run; a phone or tablet.
 
-## T-073 ASK-55 Volcano and Alien Visit scenes
+## T-074 ASK-55 Volcano and Alien Visit scenes
 
 - `npm test`: the four new ASK-55 node checks (cleaned models, embedding + manifest, Config.WorldEventScenes, module contracts) pass.
 - Asset audit in a throwaway baseplate (raw InsertService:LoadAsset): 0 scripts in 4709665913 and 93095867317942.
@@ -853,4 +853,8 @@ Build `build/SpitABrainrot.rbxlx` (SHA-256 `5b5e2b24294d382771f20b9879fe524a5c51
   - Alien: walking direction matches facing (dot 0.99-1.00). After the end: 0 folders, 0 parts, no tint left.
   - iPhone 11 device profile at graphics 1: alien 168 parts.
 - Server specs Events, Interface, Economy, Chase, Launch, Progression, Social, Store, Training on the final build: 0 failures. No runtime errors.
+- Events countdown fix: node tests (upcoming skips the running slot; startEvent/endEvent call syncAll). Live in a Studio copy with Config.Events patched to WorldPeriod 90 / WorldDuration 20 / WorldWarnSeconds 10 (the repo keeps 1800/300/60), the client logged EventsSync:
+  - At the start, a sync in the same second with active = the event and Next = the following slot, 74 s ahead.
+  - At the end, a sync in the same second with no active event.
+  - EventsSpec 0 failures.
 - Not checked: frame time on a real phone; a multiplayer run (the scene is per client and reads only replicated attributes); a real scheduled event start (the attributes were set by hand on the server).
