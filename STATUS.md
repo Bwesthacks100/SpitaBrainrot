@@ -85,6 +85,10 @@ RESEARCH (sent to Pam, waiting for approval before building): 6 leaderboard · 8
   notice, Spit shop style list, bonuses behind SpitBonusEnabled = 0); e37847d (board on posts, only filled rows
   scroll, notice waits out a chase). npm test 382/0; Studio specs all 0 failures (TESTS T-073).
 
+- 03b393f: checked against the merged #17/#18 (origin/main still cb7b239 = branch base, no rebase needed). The pad
+  was under the Grassland idols, first torches and vine panels: PadWallGap 2 (28 x 12), TikiAt 20, TorchFrom 27.
+  All 13 embedded specs pass on build/Check54f; npm test 382/0.
+
 ## In progress
 - Waiting for the office review of the final commit.
 
