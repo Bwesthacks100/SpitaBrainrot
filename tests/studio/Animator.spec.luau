@@ -16,6 +16,16 @@ for i = 1, 60 do
 	task.wait()
 end
 local moved = (root.Position - before).Magnitude
+-- ASK-54: both cheek bubbles match the face / skin colour.
+local skin = SpitAnimator.skinColor(char)
+local cheeksSeen = 0
+for _, c in (char:FindFirstChild("Head") :: BasePart):GetChildren() do
+	if c.Name == "SpitCheek" and c:IsA("BasePart") then
+		cheeksSeen += 1
+		assert(c.Color == skin, "cheek colour " .. tostring(c.Color) .. " is not the skin colour " .. tostring(skin))
+	end
+end
+assert(cheeksSeen == 2, "expected 2 cheek bubbles, saw " .. cheeksSeen)
 SpitAnimator.cancel()
 assert(moved < 0.5, ("HumanoidRootPart moved %.2f studs while charging"):format(moved))
 print("Animator spec PASS: moved " .. moved)

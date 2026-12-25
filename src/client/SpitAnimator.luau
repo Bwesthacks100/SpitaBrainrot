@@ -8,6 +8,8 @@ local ClientState = require(script.Parent:WaitForChild("ClientState"))
 
 local SpitAnimator = {}
 
+local CHEEK_FALLBACK = Color3.fromRGB(234, 184, 146) -- a skin tone for a rig with no head or BodyColors
+
 local char: Model? = nil
 local cheeks: { Part } = {}
 local highlight: Highlight? = nil
@@ -91,6 +93,20 @@ function SpitAnimator.attach(character: Model)
 	end)
 end
 
+-- The cheek colour (ASK-54): the character's own face / skin colour, from BodyColors (HeadColor3) when the avatar
+-- has one, else the head part's colour, so the two bubbles read as puffed cheeks on any avatar.
+function SpitAnimator.skinColor(character: Model): Color3
+	local bc = character:FindFirstChildOfClass("BodyColors")
+	if bc then
+		return bc.HeadColor3
+	end
+	local head = character:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		return head.Color
+	end
+	return CHEEK_FALLBACK
+end
+
 function SpitAnimator.beginCharge()
 	if not char then
 		return
@@ -103,7 +119,6 @@ function SpitAnimator.beginCharge()
 			c.Name = "SpitCheek"
 			c.Shape = Enum.PartType.Ball
 			c.Material = Enum.Material.SmoothPlastic
-			c.Color = Color3.fromRGB(120, 235, 120)
 			c.CanCollide, c.CanQuery, c.CanTouch, c.Massless = false, false, false, true
 			c.Size = Vector3.one * 0.35
 			c.Parent = head
@@ -116,6 +131,10 @@ function SpitAnimator.beginCharge()
 			w.Parent = c
 			table.insert(cheeks, c)
 		end
+	end
+	local skin = SpitAnimator.skinColor(char :: Model)
+	for _, c in cheeks do
+		c.Color = skin -- re-read on every charge: the avatar's colours may load after the first one
 	end
 	if not highlight then
 		local h = Instance.new("Highlight")

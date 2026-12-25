@@ -851,6 +851,12 @@ test('cheeks use a Weld offset, never a world CFrame write; no WeldConstraint', 
   const s = read('src/client/SpitAnimator.luau');
   assert.ok(!s.includes('WeldConstraint') && !/c\.CFrame\s*=/.test(s) && s.includes('w.C0 ='));
 });
+test('ASK-54: the two cheek bubbles take the face / skin colour (BodyColors.HeadColor3, else the head), set on every charge', () => {
+  const s = read('src/client/SpitAnimator.luau');
+  assert.ok(/function SpitAnimator\.skinColor\(character: Model\): Color3/.test(s) && /bc\.HeadColor3/.test(s) && /return head\.Color/.test(s));
+  assert.ok(/local skin = SpitAnimator\.skinColor\(char :: Model\)\s*for _, c in cheeks do\s*c\.Color = skin/.test(s), 'every charge recolours both cheeks');
+  assert.ok(!/fromRGB\(120, 235, 120\)/.test(s), 'the fixed green is gone');
+});
 test('delayed camera recovery is tied to a flight generation', () => {
   const s = read('src/client/FlightController.luau');
   assert.strictEqual((s.match(/currentOwnFlight == myFlight/g) || []).length, 3);
