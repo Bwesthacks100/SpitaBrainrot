@@ -877,3 +877,9 @@ Build `build/SpitABrainrot.rbxlx` (SHA-256 `5b5e2b24294d382771f20b9879fe524a5c51
   - No script errors in the runtime log.
 - Screenshots: docs/screenshots/ask-54.
 - Not checked: phones/tablets, a real mouse/touch press of Equip best (the remote it sends was fired), multiplayer.
+- Approved follow-ups (#6, #8, #10a), build/Check54c then build/Check54d (SHA in STATUS):
+  - npm test 382/0. Server specs Economy (now with spit-style bonus and seen checks), Interface, Training, Launch, Chase, Progression, Social, Events (nextAfter), Store: 0 failures; TrainingStationsSpec 2733.
+  - #6 live: leaderstats Longest Spit / Rebirths follow the profile (1234 / 3); RankingsBoard has 100 rows, rotates the four headline boards; with a 30-entry test backend 31 rows show and the client scrolls (CanvasPosition 0 -> 179 in 4 s); the board stands on two posts above the station label.
+  - #8 live: unlocking Fire shows "New spit style unlocked: Fire - open the Spit shop to equip"; spitSeen gets slime, bubblegum and fire in one request; the Spit shop panel (405 px) lists the styles and Equip sets profile.spit = "fire"; the Speed shop stays 226 px with no style list.
+  - #10a: EventsService snapshot "next" skips the running event (spec + node); startEvent / endEvent re-sync every player.
+  - No script errors.

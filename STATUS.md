@@ -80,17 +80,20 @@ RESEARCH (sent to Pam, waiting for approval before building): 6 leaderboard · 8
 - npm test 380/0. Studio: 9 gameplay specs 0 failures, TrainingStationsSpec 2733 checks, Animator + SpitAudio client
   specs PASS, live checks per T-073. Screenshots shared.
 
+- Approved follow-ups from Pam: 3558728 #10(a) (EventsMath.nextAfter + re-sync on event start/end, server only);
+  073d0bd #6 (top 100, headline boards first, plaza Rankings board, leaderstats, cached names); e821252 #8 (style
+  notice, Spit shop style list, bonuses behind SpitBonusEnabled = 0); e37847d (board on posts, only filled rows
+  scroll, notice waits out a chase). npm test 382/0; Studio specs all 0 failures (TESTS T-073).
+
 ## In progress
-- Waiting for the office review (READY_FOR_REVIEW printed at dc7ee17 or later), and for Pam / agent_reco on #6 and #8.
+- Waiting for the office review of the final commit.
 
 ## Next step
-- On review pass: open "PR #20: ..." against main with every item and its status (#6/#8 waiting for approval, #10
-  proposed as follow-up). If #6/#8 get approved first, build them per the research report, then re-run the checks.
+- On review pass: open "PR #20: ..." against main listing every item and its status (#10 b/c are Bo's PR #21).
 
 ## Open decisions
-- #6 leaderboard (4 headline boards, BoardTop 100, physical board; import neither asset) and #8 spit-style notice + optional
-  bonuses: waiting for approval. #10: follow-up proposal (frozen Events countdown, real volcano, alien landing).
 - #5: walk 21.6 > level-0 chase runner 20 (WalkMin); option WalkMin 27 raised with Pam.
+- #8 bonuses are off until the owner sets Config.SpitStyleBonus.SpitBonusEnabled = 1.
 
 ## How to test
 - `npm test`
