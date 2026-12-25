@@ -113,8 +113,7 @@ function ShotService.start(onPlaced: ((Player) -> ())?)
 			return rejectTo(player, r.reason or "no_character")
 		end
 		local distance = r.distance :: number
-		local pad = WorldBuilder.padSpec().position
-		local launchOrigin = Vector3.new(origin.X, pad.Y, origin.Z)
+		local launchOrigin = LaunchMath.launchOrigin(origin, WorldBuilder.padSpec())
 		local logicalImpact = launchOrigin + WorldBuilder.Forward * distance
 		local newBest = distance > profile.bestDistance
 		if newBest then

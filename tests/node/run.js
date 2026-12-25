@@ -168,9 +168,31 @@ test('shot from outside the pad is rejected (begin and release)', () => {
 });
 test('pad geometry: inside, slack edge, outside, NaN', () => {
   assert.ok(M.isOnPad(0, 0, 0, 0, 3));
-  assert.ok(M.isOnPad(M.C.shot.PadRadius + 3, 0, 0, 0, 3));
-  assert.ok(!M.isOnPad(M.C.shot.PadRadius + 3.01, 0, 0, 0, 3));
+  assert.ok(M.isOnPad(M.padHalfX() + 3, 0, 0, 0, 3));
+  assert.ok(!M.isOnPad(M.padHalfX() + 3.01, 0, 0, 0, 3));
+  assert.ok(M.isOnPad(0, M.padHalfZ() + 3, 0, 0, 3));
+  assert.ok(!M.isOnPad(0, -M.padHalfZ() - 3.01, 0, 0, 3));
+  assert.ok(M.isOnPad(M.padHalfX(), M.padHalfZ(), 0, 0, 0), 'the corners count: it is a rectangle, not a circle');
   assert.ok(!M.isOnPad(NaN, 0, 0, 0, 3));
+});
+test('ASK-54: the launch pad is a large rectangle sized from Config.World.AlleyWidth, 1 stud short of each wall', () => {
+  const cfg = read('src/shared/Config.luau');
+  const width = Number(/AlleyWidth = (\d+),/.exec(cfg)[1]);
+  assert.strictEqual(M.padHalfX() * 2, width - 2, 'almost reaches both walls');
+  assert.ok(M.padHalfX() * 2 > 2 * 6 * 2, 'much larger than the old 12-stud circle');
+  assert.ok(M.padHalfZ() * 2 === 12 && M.C.shot.PadDepth === 12);
+  assert.ok(num('SafeLineZ') > M.padHalfZ() + M.C.shot.PadSlack, 'the pad stays on the alley side of the safe line');
+  const lm = read('src/shared/LaunchMath.luau');
+  assert.ok(/halfX = Config\.World\.AlleyWidth \/ 2 - S\.PadWallGap/.test(lm) && /math\.abs\(dx\) <= pad\.halfX \+ slack and math\.abs\(dz\) <= pad\.halfZ \+ slack/.test(lm));
+  const wb = read('src/server/WorldBuilder.luau');
+  assert.ok(/part\(lobby, "LaunchPad", Vector3\.new\(spec\.halfX \* 2, 0\.4, spec\.halfZ \* 2\)/.test(wb) && !/PadRadius/.test(wb + cfg) && !/Enum\.PartType\.Cylinder\n\tpadPart/.test(wb));
+  // The launch X stays on the pad, so the lag slack never puts a landing point in a wall.
+  assert.strictEqual(M.launchOriginX(M.padHalfX() + 3, 0), M.padHalfX());
+  assert.strictEqual(M.launchOriginX(-40, 0), -M.padHalfX());
+  assert.strictEqual(M.launchOriginX(4, 0), 4);
+  assert.ok(M.padHalfX() < width / 2, 'inside the wall face');
+  assert.ok(/LaunchMath\.launchOrigin\(origin, WorldBuilder\.padSpec\(\)\)/.test(read('src/server/ShotService.luau')));
+  assert.ok(/LaunchMath\.isOnPad\(r\.Position, LaunchMath\.padSpec\(\), 0\)/.test(read('src/client/TutorialClient.luau')), 'the guide uses the same rectangle');
 });
 test('cancelled input: no shot, no cooldown, can start again', () => {
   const st = M.newState();

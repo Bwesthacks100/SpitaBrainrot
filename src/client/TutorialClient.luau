@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local TutorialLogic = require(Shared:WaitForChild("TutorialLogic"))
+local LaunchMath = require(Shared:WaitForChild("LaunchMath"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 
@@ -393,8 +394,7 @@ function TutorialClient.start()
 		end
 		if r and not facts.onPad and os.clock() - lastCheck > Config.Tutorial.PadPollSeconds then
 			lastCheck = os.clock()
-			local d = Vector3.new(r.Position.X - Config.World.PadPosition.X, 0, r.Position.Z - Config.World.PadPosition.Z).Magnitude
-			if d <= Config.Shot.PadRadius then
+			if LaunchMath.isOnPad(r.Position, LaunchMath.padSpec(), 0) then
 				setFact("onPad")
 			end
 		end

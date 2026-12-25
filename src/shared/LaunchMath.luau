@@ -134,13 +134,25 @@ function LaunchMath.predict(power: number, speedLevel: number, meter: number, lo
 end
 
 -- Horizontal distance from pad centre must be within radius + slack. Height is ignored.
+-- The launch pad rectangle (ASK-54): as wide as the hallway minus PadWallGap at each wall, PadDepth long.
+function LaunchMath.padSpec(): Types.PadSpec
+	local S = Config.Shot
+	return { position = Config.World.PadPosition, halfX = Config.World.AlleyWidth / 2 - S.PadWallGap, halfZ = S.PadDepth / 2 }
+end
+
 function LaunchMath.isOnPad(pos: Vector3, pad: Types.PadSpec, slack: number): boolean
 	if not (Util.isFiniteNumber(pos.X) and Util.isFiniteNumber(pos.Z)) then
 		return false
 	end
 	local dx, dz = pos.X - pad.position.X, pos.Z - pad.position.Z
-	local r = pad.radius + slack
-	return dx * dx + dz * dz <= r * r
+	return math.abs(dx) <= pad.halfX + slack and math.abs(dz) <= pad.halfZ + slack
+end
+
+-- Where a shot from `pos` leaves (ASK-54): the player's spot on the pad, with X kept on the pad itself so the lag
+-- slack can never put the landing point inside a wall.
+function LaunchMath.launchOrigin(pos: Vector3, pad: Types.PadSpec): Vector3
+	local x = math.clamp(pos.X, pad.position.X - pad.halfX, pad.position.X + pad.halfX)
+	return Vector3.new(x, pad.position.Y, pos.Z)
 end
 
 function LaunchMath.flightTime(d: number): number

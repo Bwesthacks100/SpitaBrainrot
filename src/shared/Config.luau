@@ -73,7 +73,10 @@ Config.Shot = {
 	TimestampTolerance = 1.0, -- allowed |client claim - server measurement|
 	CooldownSeconds = 1.0, -- after flight lands
 	MaxDistance = 100000, -- clamps launch distance (logical studs; WorldData.localDistance maps it onto the alley)
-	PadRadius = 6,
+	-- The launch pad is a rectangle across the hallway (ASK-54, was a 6-stud-radius circle): it stops PadWallGap studs
+	-- short of each wall, so its width follows Config.World.AlleyWidth (LaunchMath.padSpec), and is PadDepth long.
+	PadWallGap = 1,
+	PadDepth = 12,
 	PadSlack = 3, -- extra studs of lag tolerance for the server check
 	RateLimitCount = 12,
 	RateLimitWindow = 2,

@@ -37,7 +37,7 @@ const C = {
   tiers: Object.fromEntries(ORDER.map((n) => [n, tier(n)])),
   risk: { comfortable: num('ComfortableSpare'), close: num('CloseSpare'), dangerous: num('DangerousSpare') },
   shot: Object.fromEntries(['MeterPeriod', 'MinHoldSeconds', 'MaxChargeSeconds', 'TimestampTolerance',
-    'CooldownSeconds', 'MaxDistance', 'PadRadius', 'PadSlack', 'MinTime'].map((k) => [k, k === 'MinTime' ? 0 : num(k)])),
+    'CooldownSeconds', 'MaxDistance', 'PadWallGap', 'PadDepth', 'PadSlack', 'MinTime'].map((k) => [k, k === 'MinTime' ? 0 : num(k)])),
   flight: { MinTime: num('MinTime'), MaxTime: num('MaxTime'), TimePerStud: num('TimePerStud') },
   rarity: [...cfgSrc.matchAll(/\{ Bound = ([0-9.]+|math\.huge), Name = "(\w+)" \}/g)]
     .map((m) => ({ bound: m[1] === 'math.huge' ? Infinity : Number(m[1]), name: m[2] })),
@@ -53,8 +53,12 @@ const spareSeconds = (d, lvl) => (d + lead(d)) / wallSpeed(d) - d / runnerSpeed(
 const riskLabel = (s) => (s >= C.risk.comfortable ? 'comfortable' : s >= C.risk.close ? 'close' : s >= C.risk.dangerous ? 'dangerous' : 'upgrade');
 const rarityFor = (d) => (C.rarity.find((r) => d <= r.bound) || C.rarity[C.rarity.length - 1]).name;
 const flightTime = (d) => Math.max(C.flight.MinTime, Math.min(C.flight.MaxTime, C.flight.MinTime + d * C.flight.TimePerStud));
+// LaunchMath.padSpec / isOnPad / launchOrigin (ASK-54: a rectangle almost as wide as the hallway).
+const padHalfX = () => num('AlleyWidth') / 2 - C.shot.PadWallGap;
+const padHalfZ = () => C.shot.PadDepth / 2;
 const isOnPad = (x, z, px, pz, slack) => Number.isFinite(x) && Number.isFinite(z) &&
-  (x - px) ** 2 + (z - pz) ** 2 <= (C.shot.PadRadius + slack) ** 2;
+  Math.abs(x - px) <= padHalfX() + slack && Math.abs(z - pz) <= padHalfZ() + slack;
+const launchOriginX = (x, px) => Math.min(px + padHalfX(), Math.max(px - padHalfX(), x));
 // WalkSpeed soft cap (LaunchMath.walkSpeed / compression / capFactor / physicalSpare).
 C.walk = { min: num('WalkMin'), knee: num('WalkKnee'), max: num('WalkMax') };
 function walkSpeed(v) {
@@ -888,4 +892,4 @@ module.exports = {
   offlineCapSeconds, offlineAmount, effectiveRate, timeToFirstUpgrades, dailyEstimate, newProfile, ePlace, eSwap, eUnplace, eCollect, eCollectAll,
   eFavorite, eSell, eBuyUpgrade, eAccrue, eAccountOffline, eClaimOffline, totalRate, padRate, slug, recipeFor, signature, roster, zones, zoneFor,
   localDistance, padLocal, baseRows, compressRun, ORDER, meterValue, tierForMeter, distance, wallSpeed, runnerSpeed, lead, spareSeconds,
-  riskLabel, rarityFor, isOnPad, predict, newState, begin, cancel, release, flightTime, NUM, value };
+  riskLabel, rarityFor, isOnPad, padHalfX, padHalfZ, launchOriginX, predict, newState, begin, cancel, release, flightTime, NUM, value };

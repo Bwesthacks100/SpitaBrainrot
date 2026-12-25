@@ -175,7 +175,8 @@ export type RunSync = {
 
 export type PadSpec = {
 	position: Vector3,
-	radius: number,
+	halfX: number, -- across the hallway
+	halfZ: number, -- along it
 }
 
 return {}

@@ -64,7 +64,7 @@ return function(): number
 	check("UiService tutorial actions", UiService.apply(p, "tutorial", "skip", nil) and p.tutorial.done and UiService.apply(p, "tutorial", "restart", nil) and not p.tutorial.done and not UiService.apply(p, "tutorial", "advance", 9) and not UiService.apply(p, "nope", nil, nil))
 
 	-- replay with everything already satisfied is drained one acknowledgement at a time
-	local all = { onPad = true, shot = true, won = true, placed = true, collected = true, upgraded = true }
+	local all = { onPad = true, shot = true, won = true, placed = true, collected = true, treadmill = true, trainer = true, speedShop = true, spitShop = true }
 	local st = TutorialLogic.default()
 	local pending, sentAt, now, sent = 0, -99, 0, 0
 	for _ = 1, 100 do

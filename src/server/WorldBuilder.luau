@@ -8,6 +8,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Types = require(Shared:WaitForChild("Types"))
 local WorldData = require(Shared:WaitForChild("WorldData"))
 local TrainingMath = require(Shared:WaitForChild("TrainingMath"))
+local LaunchMath = require(Shared:WaitForChild("LaunchMath"))
 
 local Lighting = game:GetService("Lighting")
 local PhysicsService = game:GetService("PhysicsService")
@@ -84,7 +85,7 @@ local function part(parent: Instance, name: string, size: Vector3, pos: Vector3,
 end
 
 function WorldBuilder.padSpec(): Types.PadSpec
-	return { position = Config.World.PadPosition, radius = Config.Shot.PadRadius }
+	return LaunchMath.padSpec()
 end
 
 function WorldBuilder.build()
@@ -98,10 +99,9 @@ function WorldBuilder.build()
 	-- Lobby floor: pad sits at its front edge.
 	part(lobby, "Floor", Vector3.new(120, 2, 90), Vector3.new(0, 0, 25), Color3.fromRGB(190, 190, 200))
 
-	local padPart = part(lobby, "LaunchPad", Vector3.new(Config.Shot.PadRadius * 2, 0.4, Config.Shot.PadRadius * 2), pad, Color3.fromRGB(150, 70, 210))
-	padPart.Shape = Enum.PartType.Cylinder
-	padPart.Size = Vector3.new(0.4, Config.Shot.PadRadius * 2, Config.Shot.PadRadius * 2)
-	padPart.Orientation = Vector3.new(0, 0, 90)
+	-- A large rectangle that almost reaches both walls (ASK-54); its size comes from Config.World.AlleyWidth.
+	local spec = LaunchMath.padSpec()
+	part(lobby, "LaunchPad", Vector3.new(spec.halfX * 2, 0.4, spec.halfZ * 2), pad, Color3.fromRGB(150, 70, 210))
 
 	-- Safe line: bright strip on the lobby side of the pad (runners must cross back over it).
 	part(safe, "SafeLine", Vector3.new(120, 0.2, 2), Vector3.new(0, 1.05, Config.World.SafeLineZ), Color3.fromRGB(80, 220, 120))
