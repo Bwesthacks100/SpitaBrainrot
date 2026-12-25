@@ -492,7 +492,9 @@ function WorldBuilder.buildPlaza(lobby: Folder)
 	end
 	local sign = scenery(cpart(plaza, "FountainSign", Vector3.new(28, 6, 1), CFrame.new(c.X, 50, c.Z), Color3.fromRGB(30, 30, 50)))
 	titleSign(sign)
-	-- Station pads on the ring (marked, with labels; the features behind them come in later tasks).
+	-- Station pads on the ring, each with an "Open" prompt (ProgressionService sends ShopOpen with the station name).
+	-- ASK-54: the stations without a screen of their own (Store, Trade, Mailbox, Events, Passes, Rankings, VIP) had no
+	-- prompt at all; they now open the existing panel for their feature (Store, Social tabs, Events).
 	local stations = Instance.new("Folder")
 	stations.Name = "Stations"
 	stations.Parent = lobby
@@ -503,9 +505,7 @@ function WorldBuilder.buildPlaza(lobby: Folder)
 		pad.Transparency = 0.2
 		pad.CanCollide = false
 		pad:SetAttribute("Station", st.name)
-		if st.screen then -- stations with a screen of their own open it from a prompt (ProgressionService)
-			prompt(pad, "Open", st.name, { Kind = "Station", Station = st.name })
-		end
+		prompt(pad, "Open", st.name, { Kind = "Station", Station = st.name })
 		local tag = scenery(cpart(stations, st.name .. "_Tag", Vector3.new(1, 1, 1), CFrame.new(pos + Vector3.new(0, 6, 0)), st.color, Enum.Material.Neon, Enum.PartType.Ball))
 		tag.Transparency = 0.4
 		billboard(tag, st.name:upper(), 2.5, 200)

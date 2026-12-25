@@ -241,6 +241,11 @@ function EventsClient.start()
 			Sfx.play("Denied")
 		end
 	end)
+	Remotes.get("ShopOpen").OnClientEvent:Connect(function(kind: string)
+		if kind == "Events" then -- the plaza station (ASK-54)
+			Menus.open("events")
+		end
+	end)
 	workspace:GetAttributeChangedSignal("WorldEvent"):Connect(applyEffects)
 	SettingsApply.onChange(function()
 		if workspace:GetAttribute("WorldEvent") then

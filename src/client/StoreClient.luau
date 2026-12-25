@@ -52,6 +52,12 @@ function StoreClient.start()
 	Menus.registerButton({ id = "store", side = "left", label = "Store", icon = "🛒", order = 60, available = function()
 		return true
 	end })
+	-- Plaza stations (ASK-54): Store, Passes and VIP all open the store panel; purchases stay as the catalog allows.
+	Remotes.get("ShopOpen").OnClientEvent:Connect(function(kind: string)
+		if kind == "Store" or kind == "Passes" or kind == "VIP" then
+			Menus.open("store")
+		end
+	end)
 	Remotes.get("StoreSync").OnClientEvent:Connect(function(snap: { any })
 		items = snap
 		local p = panel

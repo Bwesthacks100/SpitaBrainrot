@@ -2006,6 +2006,20 @@ test('fusion: three identical creatures become one stronger version; the preview
   assert.deepStrictEqual(M.fuse(p, ['t1', 't2', 't3'], 'f1', ctx()), { ok: false, reason: 'repeat' }, 'committed once');
   assert.strictEqual(M.fuse(p, ['t1', 't2', 't3'], 'f2', ctx()).reason, 'unknown_item', 'the inputs are gone');
 });
+test('ASK-54: every plaza station has an Open prompt and Store/Passes/VIP, Trade/Mailbox/Rankings and Events open their panel', () => {
+  const wb = read('src/server/WorldBuilder.luau');
+  const plaza = wb.slice(wb.indexOf('function WorldBuilder.buildPlaza'), wb.indexOf('local function baseFrame'));
+  assert.ok(/\n\t\tprompt\(pad, "Open", st\.name, \{ Kind = "Station", Station = st\.name \}\)/.test(plaza) && !/if st\.screen then/.test(plaza), 'no station is left without a prompt');
+  const store = read('src/client/StoreClient.luau'), social = read('src/client/SocialClient.luau'), events = read('src/client/EventsClient.luau');
+  assert.ok(/kind == "Store" or kind == "Passes" or kind == "VIP" then\s*Menus\.open\("store"\)/.test(store));
+  assert.ok(/\{ Trade = "trade", Mailbox = "mail", Rankings = "boards" \}/.test(social) && /p:setTab\(tab\)\s*Menus\.open\("social"\)/.test(social));
+  assert.ok(/kind == "Events" then[^\n]*\n\s*Menus\.open\("events"\)/.test(events));
+  const handled = new Set(['Index', 'Rebirth', 'Mutation', 'Fusion', 'Tutorial', 'Store', 'Passes', 'VIP', 'Trade', 'Mailbox', 'Rankings', 'Events']);
+  const names = [...wb.slice(wb.indexOf('local STATIONS = {'), wb.indexOf('WorldBuilder.StationNames')).matchAll(/name = "(\w+)"/g)].map((m) => m[1]);
+  assert.strictEqual(names.length, 12);
+  for (const st of names) assert.ok(handled.has(st), st + ' has a handler');
+  assert.ok(/d\.Triggered:Connect/.test(read('src/server/ProgressionService.luau')), 'ProgressionService wires every station prompt');
+});
 test('fusion validates ownership, favourites, pads, matching and the end of the ladder', () => {
   const p = trio();
   assert.strictEqual(M.fusePlan(p, ['t1', 't2']).reason, 'bad_count'); assert.strictEqual(M.fusePlan(p, 'x').reason, 'bad_count');
