@@ -2136,11 +2136,23 @@ test('ASK-54 #6: top 100, four headline boards, a plaza Rankings board and leade
   const rb = read('src/client/RankingsBoard.luau');
   assert.ok(/ClientState\.reducedMotion then\s*list\.CanvasPosition = Vector2\.zero/.test(rb) && /RankBoardViewDistance/.test(rb), 'scrolls locally, never under reduced motion');
   assert.ok(/task\.spawn\(RankingsBoard\.start\)/.test(read('src/client/Bootstrap.client.luau')));
-  // Scroll cycle mirror: pause at the top, scroll at RankBoardScrollPx, pause at the bottom.
+  // Leave time for both pauses even with all 100 rows filled.
   const n = (k) => Number(new RegExp(k + ' = ([0-9.]+),').exec(cfg)[1]);
   const px = n('RankBoardScrollPx'), pause = n('RankBoardPauseSeconds');
-  const off = (t, range) => { if (range <= 0) return 0; const cyc = pause * 2 + range / px, u = t % cyc; return u < pause ? 0 : Math.min(range, (u - pause) * px); };
-  assert.strictEqual(off(1, 1000), 0); assert.strictEqual(off(pause + 2, 1000), 2 * px); assert.strictEqual(off(pause + 1000 / px + 1, 1000), 1000); assert.strictEqual(off(pause * 2 + 1000 / px + 0.5, 1000), 0, 'starts over');
+  const display = n('BoardDisplaySeconds');
+  assert.ok(display > 2 * pause && px > 0);
+  const off = (t, range) => {
+    if (range <= 0) return 0;
+    const speed = Math.max(px, range / (display - 2 * pause));
+    const u = t % (pause * 2 + range / speed);
+    return Math.max(0, Math.min(range, (u - pause) * speed));
+  };
+  assert.strictEqual(off(1, 200), 0);
+  assert.strictEqual(off(pause + 2, 200), 2 * px);
+  assert.strictEqual(off(pause + 200 / px + 1, 200), 200);
+  assert.strictEqual(off(pause * 2 + 200 / px + 0.5, 200), 0, 'starts over');
+  const full = n('BoardTop') * n('RankBoardRowPx') - n('RankBoardHeight') * n('RankBoardPixelsPerStud') + n('RankBoardTitlePx');
+  assert.strictEqual(off(display - pause / 2, full), full, 'rank 100 appears before the title changes');
   // The board sits between the station ring (46) and the plaza edge (60).
   assert.ok(n('RankBoardRadius') > 46 + 5 && n('RankBoardRadius') < 60);
 });

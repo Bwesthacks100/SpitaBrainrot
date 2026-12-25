@@ -2157,7 +2157,7 @@ Config.RankingsBoard = {
 	RankBoardPixelsPerStud = 50,
 	RankBoardTitlePx = 130,
 	RankBoardRowPx = 46,
-	RankBoardScrollPx = 40, -- pixels per second the list scrolls
+	RankBoardScrollPx = 40, -- minimum pixels per second, faster for long lists to finish before rotation
 	RankBoardPauseSeconds = 2.5, -- held at the top before scrolling and at the bottom before starting over
 	RankBoardViewDistance = 90, -- only a camera this close scrolls it
 }

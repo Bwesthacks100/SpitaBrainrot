@@ -1,6 +1,6 @@
 --!strict
 -- The plaza Rankings board (ASK-54, Config.RankingsBoard). The server writes the title and the top-100 rows; this only
--- scrolls the list, locally: it waits at the top, scrolls down at RankBoardScrollPx per second while the camera is
+-- scrolls the list locally. It waits at the top, scrolls down while the camera is
 -- within RankBoardViewDistance, waits at the bottom and starts over. A new board (title change) starts at the top.
 -- Reduced motion keeps it at the top; nothing here changes what the board says.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,13 +16,16 @@ function RankingsBoard.offsetAt(t: number, range: number): number
 	if range <= 0 then
 		return 0
 	end
-	local scroll = range / R.RankBoardScrollPx
+	-- A title change resets the timer. Speed up long lists so the last rank gets its pause too.
+	local available = Config.Social.BoardDisplaySeconds - 2 * R.RankBoardPauseSeconds
+	local speed = math.max(R.RankBoardScrollPx, range / available)
+	local scroll = range / speed
 	local cycle = R.RankBoardPauseSeconds * 2 + scroll
 	local u = t % cycle
 	if u < R.RankBoardPauseSeconds then
 		return 0
 	end
-	return math.min(range, (u - R.RankBoardPauseSeconds) * R.RankBoardScrollPx)
+	return math.min(range, (u - R.RankBoardPauseSeconds) * speed)
 end
 
 function RankingsBoard.start()
