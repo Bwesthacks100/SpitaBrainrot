@@ -10,23 +10,31 @@ PR title "PR #21: ...". Branched from origin/main cb7b239.
 
 ## Done
 - Told Pam the file list (Config block after WorldEventLooks, EventsClient start call, build/project/manifest, new files).
-- Asset audit (throwaway baseplate, raw InsertService:LoadAsset, nothing sanitised): both assets have 0 scripts.
-  Alien 4709665913: 1 MeshPart + 2 Neon eye Parts + 1 Weld, 6.9 studs tall. Ship 93095867317942: 132 MeshParts + 32 Parts
-  + 235 BTWelds, 21 x 9.9 x 21 studs, ~34k triangles. Pivoted to the origin (base on y = 0), exported, cleaned with
-  tools/rbxm_to_rbxmx.py (welds dropped, parts anchored, no collide/touch/query) into assets/world-events.
-- default.project.json + tools/build_place.py: ReplicatedStorage.Assets.WorldEvents. tools/gen_manifest.js writes a
-  `worldEventModels` section (externalAssets stays [] because nothing is loaded by id at runtime).
+- d21abbd: asset audit (raw InsertService load: 0 scripts in both), cleaned copies in assets/world-events,
+  default.project.json + tools/build_place.py (Assets.WorldEvents), manifest `worldEventModels`.
+- 844d3e3: Config.WorldEventScenes + src/client/WorldEventScenes.luau, started from EventsClient.start.
+- f4cb992: stepped basalt cone, base-centred BulkMoveTo mover with alien yaw, elapsed from Config.Events.WorldDuration,
+  client Studio spec tests/studio/WorldEventScenes.spec.luau, 4 node tests.
+- a241f74: landing spot between the Trade and Mutation pads, hover 22, ship x1.6; screenshots docs/screenshots/ask-55.
+- Docs: ZONE-ASSET-AUDIT (ASK-55 section), ASSET-INVENTORY, state/DECISIONS, TESTS T-073, CURRENT.
+- Verified: npm test 375/0; client spec 36 checks; 9 server specs 0 failures; no runtime errors; phone profile.
+- Part b proposal sent to Pam (per-player claims, zone-based creature, storage respected, 2 per event, deterministic
+  shared AlienPath + server-owned prompts, quota persisted, rate limited). Waiting for approval; nothing built.
 
 ## In progress
-- Config.WorldEventScenes + src/client/WorldEventScenes.luau (volcano + alien scenes), node tests, Studio spec.
+- Final build + client spec rerun on the final tree, then READY_FOR_REVIEW.
 
 ## Next step
-- Write the client module, started from EventsClient.start.
+- After the office review passes: push, open "PR #21: ..." against main. Part b only after approval (proposed as PR #22).
 
 ## Open decisions
-- None yet. Part b proposal not sent yet.
+- Part b Q1-Q4 (see the proposal sent to Pam).
 
 ## How to test
 - `npm test`
-- Studio: `python3 tools/build_place.py`, launch a managed copy, solo_playtest, on the server set
-  `workspace:SetAttribute("WorldEvent", "volcano")` (or "alien") plus WorldEventName/WorldEventEnds; clear to end.
+- Studio: `python3 tools/build_place.py build/Check.rbxlx`, launch a managed copy, check
+  `require(Config).WorldEventScenes` exists (stale autosave trap). With Play stopped, add the spec file as
+  ReplicatedStorage.WorldEventScenesSpec (execute_luau, Source = file text). Start Play; in the client
+  `task.spawn(function() _G.R = require(game.ReplicatedStorage.WorldEventScenesSpec) end)` and poll `_G.R` (~30 s).
+- Live look: on the server `workspace:SetAttribute("WorldEventEnds", os.time() + 300)` then
+  `workspace:SetAttribute("WorldEvent", "volcano")` (or "alien"); set WorldEvent to nil to end it.

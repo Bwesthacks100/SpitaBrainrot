@@ -842,3 +842,15 @@ Build `build/SpitABrainrot.rbxlx` (SHA-256 `5b5e2b24294d382771f20b9879fe524a5c51
   - Player2 left: Base2 attributes cleared and client-1 showed no Base2 labels.
   - No errors on the server, client-1 or the edit peer.
 - Not checked: a real hover with a physical mouse (Studio's mouse sat at -1, -1 outside the viewport, so the spec feeds `padAt` a projected point); the carry tag during a live chase run; a phone or tablet.
+
+## T-073 ASK-55 Volcano and Alien Visit scenes
+
+- `npm test`: the four new ASK-55 node checks (cleaned models, embedding + manifest, Config.WorldEventScenes, module contracts) pass.
+- Asset audit in a throwaway baseplate (raw InsertService:LoadAsset): 0 scripts in 4709665913 and 93095867317942.
+- Client spec `tests/studio/WorldEventScenes.spec.luau` (added to ReplicatedStorage with Play stopped, run with eval_client_runtime): 36 checks, 0 failures. It covers volcano start, rates for graphics 1-3, the cone rise, inert parts, the budget and no shake with the setting off. The end restores the fountain, stops the emitters and destroys the folder. It also covers the alien arrival, landing, beam, alien count and floor contact, the ship hover height, the departure and destruction, a mid-event join (landed, graphics 1 count), a last-seconds join (nothing) and a volcano -> alien switch.
+- Live Play with the server attributes set by hand:
+  - Volcano: the shake peaks at 0.11 studs about 36 studs from the vent and returns to 0.
+  - Alien: walking direction matches facing (dot 0.99-1.00). After the end: 0 folders, 0 parts, no tint left.
+  - iPhone 11 device profile at graphics 1: alien 168 parts.
+- Server specs Events, Interface, Economy, Chase, Launch, Progression, Social, Store, Training: 0 failures. No runtime errors.
+- Not checked: frame time on a real phone; a multiplayer run (the scene is per client and reads only replicated attributes); a real scheduled event start (the attributes were set by hand on the server).

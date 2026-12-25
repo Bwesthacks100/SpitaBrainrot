@@ -504,3 +504,14 @@ agent_reco asked for a read-only audit first (Phase 1, reported to Pam), then ap
 **In game (`WorldBuilder.buildTraining`):** a slab behind every base's back fence carries one treadmill (x -14) and one platform (x 14), clear of the pads, chests, sign, spawn and the base floor (`TrainingStations.spec`, 2373 checks over 8 bases). Visuals are anchored and inert; only the treadmill's belt and the platform's invisible Deck collide. The Hitbox (invisible, no collide/query/touch) carries the label and the "Upgrade" prompt. The tier picks the look (`Look` 1-4) and the effects (`Grade` 1-5).
 
 Screenshots (`docs/screenshots/ask-47`): 1 treadmill training (popup and HUD), 2 platform charge, 3 platform hit popup, 4 tier panel after a purchase, 5 Treadmill T16 and Spit Platform T18, 6 the rebirth confirmation.
+
+## ASK-55 · Alien Visit models (PR #21) · 2026-12-25
+
+agent_reco supplied two Creator Store assets for the Alien Visit world event: alien 4709665913 "alien" by vegetanija2 (verified creator, free, 2020) and ship 93095867317942 "Alien Ship" by Tristanwitchboy (verified creator, free, 2024). Both were loaded with `InsertService:LoadAsset` into ServerStorage of a throwaway baseplate Studio, which does not sanitise, and every descendant was listed: **0 scripts in either** (get_asset_details and preview_asset also report 0). Each was cloned to the origin with its base on y = 0, exported with `export_rbxm` and cleaned by `tools/rbxm_to_rbxmx.py` (no `--rig`) into `assets/world-events/<id>.rbxmx`. They are embedded as `ReplicatedStorage.Assets.WorldEvents.<id>.<Alien|AlienShip>` and listed in `assets/manifest.json` (`worldEventModels`). **Rights for a public release remain unverified**, like the other Creator Store models.
+
+| Asset | Contents as inspected | Kept | Dropped | Size |
+|---|---|---|---|---|
+| 4709665913 alien | 1 MeshPart (mesh 433242662, texture 433242681), 2 Neon eye Parts, 1 Weld | 1 MeshPart + 2 Parts | Weld | 1.9 × 6.9 × 2.0 (×1.5 in game) |
+| 93095867317942 Alien Ship | 132 MeshParts, 32 Parts (Concrete / Neon / SmoothPlastic), 235 BTWelds, ~34k triangles | 164 parts | 235 Welds | 21.0 × 9.9 × 21.2 (×1.6 in game) |
+
+The client (`src/client/WorldEventScenes.luau`) clones them only while the Alien Visit runs and moves them with `workspace:BulkMoveTo`. Every part is anchored, with collision, touch and query off. The ship is the bulk of the scene budget (`Config.WorldEventScenes.MaxParts` = 200): 164 + beam + 1-3 aliens × 3. The alien's front (its eyes) faces about 61° from -Z, so `AlienYaw` turns it to walk forward. Screenshots in `docs/screenshots/ask-55`.

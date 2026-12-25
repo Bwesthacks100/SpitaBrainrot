@@ -1,13 +1,15 @@
 # Current handoff
 
-ASK-53 Clean up overlapping creature labels, branch `agent-office-ask-53-clean-up-overlapping-brainrot` (from main 7025ada).
+ASK-55 Show the Volcano and Alien Visit world events, branch `agent-office-ask-55-pr-21-show-volcano-and-alien-world` (from main cb7b239), PR #21.
 
-Creature cash is shortened by `EconomyText.abbrev` ($429.7K/s, $257.8M). Pad labels are now drawn by each client (`src/client/CreatureLabels.luau`, look in `src/shared/CreatureLabelView.luau`) from pad attributes written by `EconomyService.refreshBase`. They are sized in studs, MaxDistance 30, not AlwaysOnTop, compact rarity-coloured "$/s" pills, with the full card only for the nearest pad within 12 studs and the hovered one. Locked pads show a grey "Locked" pill. The chase carry tag uses the same pill. Camp signs are unchanged and stay clear.
+Part a is done. `src/client/WorldEventScenes.luau` (tuning in `Config.WorldEventScenes`) draws each scene from the WorldEvent attribute:
+- Volcano: a lava fountain at the plaza, a rising basalt cone, lava, smoke and embers, glow, rumble, and bursts with a light optional shake.
+- Alien Visit: the ship (93095867317942) flies in and lands over a beam, aliens (4709665913) wander, then all of it leaves before the end.
 
-Tests: npm test 371/0; client spec tests/studio/CreatureLabels.spec.luau 65 checks; server gameplay specs 0 failures; a two-client multiplayer run (both see each other's labels and updates, proximity expansion per client) (state/TESTS.md T-072). Decisions in state/DECISIONS.md. Screenshots in docs/screenshots/ask-53.
+Each scene is one folder, destroyed when the event ends. Models are cleaned (0 scripts) in `assets/world-events`, embedded as `ReplicatedStorage.Assets.WorldEvents` and listed in the manifest.
 
-Open: real-mouse hover and the live carry tag are unchecked in Studio.
+Tests: npm test; the client spec tests/studio/WorldEventScenes.spec.luau, 36 checks; server specs 0 failures (state/TESTS.md T-073). Screenshots in docs/screenshots/ask-55.
 
-PR #19 open (office review by Xan passed): https://github.com/Bwesthacks100/SpitaBrainrot/pull/19
+Part b (aliens carrying catchable monsters) has been proposed to Pam and is waiting for approval. It is not built.
 
-Next action: agent_reco reviews PR #19, then merges.
+Next action: office review of PR #21; then agent_reco answers the part b questions (Q1-Q4).
