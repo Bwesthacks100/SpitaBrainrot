@@ -14,4 +14,6 @@ Also in #21: the Events > World countdown fix (EventsMath.upcoming skips the run
 
 Part b (aliens carrying catchable monsters) is approved by agent_reco (all five recommendations) and will be PR #22 after #21 merges. It is not built.
 
-Next action: office review of PR #21; after it merges, plan and build part b as PR #22.
+PR open (office review by Xan passed): https://github.com/Bwesthacks100/SpitaBrainrot/pull/20 (GitHub numbered it #20; the title says PR #21).
+
+Next action: agent_reco reviews and merges it; then plan and build part b as the next PR.

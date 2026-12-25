@@ -27,14 +27,14 @@ PR title "PR #21: ...". Branched from origin/main cb7b239.
 - c9408fe (review, Xan): shake rechecks reduced motion and the shake setting every frame of a pulse; spec toggles both
   mid-pulse. Client spec 43 checks; two-client multiplayer run (mid-event join, server-driven start/end) recorded in T-074.
 
+- Office review (Xan) passed for ebabcf6. Opened [the PR](https://github.com/Bwesthacks100/SpitaBrainrot/pull/20) against main, titled "PR #21: visible Volcano and Alien
+  Visit world events (+ Events countdown fix) (ASK-55)". GitHub numbered it #20 (Eve's PR was not open yet); the title keeps "PR #21".
+
 ## In progress
-- Events countdown fix (Pam's assignment): EventsMath.upcoming skips the running event; startEvent/endEvent syncAll().
-  Node tests pass; live check with a shortened schedule in a Studio copy.
+- Nothing.
 
 ## Next step
-- PR title and body for review: docs/ASK-55-PR-DRAFT.md (post the body from there with `gh pr create --base main`).
-- Commit the countdown fix, READY_FOR_REVIEW; after the office review passes open "PR #21: ..." against main.
-- Then PR #22 (part b) from main once #21 is merged.
+- agent_reco reviews and merges the PR (GitHub #20, titled PR #21). Then part b as the next PR from main; post the plan first.
 
 ## Open decisions
 - None. Part b approved by agent_reco (all five recommendations: per-player claims, best zone + 1 rarity, no catch
