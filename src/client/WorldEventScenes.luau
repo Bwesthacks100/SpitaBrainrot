@@ -88,19 +88,15 @@ local function newFolder(id: string): Folder
 	return f
 end
 
--- Seconds since the running event started (from its end time and Config.WorldEvents), or nil when unknown.
-local function elapsed(id: string): (number?, number?)
+-- Seconds since the running event started and seconds left (every event lasts Config.Events.WorldDuration, see
+-- EventsMath.eventOf), or nil when the end time is unknown.
+local function elapsed(): (number?, number?)
 	local ends = workspace:GetAttribute("WorldEventEnds")
 	if type(ends) ~= "number" then
 		return nil, nil
 	end
 	local left = ends - workspace:GetServerTimeNow()
-	for _, e in Config.WorldEvents do
-		if e.Id == id then
-			return e.Seconds - left, left
-		end
-	end
-	return nil, left
+	return Config.Events.WorldDuration - left, left
 end
 
 local function humanoid(): Humanoid?
@@ -124,8 +120,8 @@ local function volcano(id: string): Scene
 	lava.Lifetime = NumberRange.new(V.LavaLife[1], V.LavaLife[2])
 	lava.SpreadAngle = Vector2.new(V.LavaSpread, V.LavaSpread)
 	lava.Acceleration = Vector3.new(0, V.Gravity, 0)
-	lava.LightEmission = 1
-	local embers = emitter(vent, "Embers", V.LavaTexture)
+	lava.LightEmission = 0.5
+	local embers = emitter(vent, "Embers", V.EmberTexture)
 	embers.Color = ColorSequence.new(Color3.fromRGB(255, 200, 80), V.LavaColor)
 	embers.Size = NumberSequence.new(0.5, 0.1)
 	embers.Speed = NumberRange.new(V.LavaSpeed[1] * 0.5, V.LavaSpeed[2])
@@ -146,6 +142,43 @@ local function volcano(id: string): Scene
 	glow.Brightness = V.GlowBrightness
 	glow.Range = V.GlowRange
 	glow.Parent = vent
+	-- The cone: stepped basalt cylinders with a glowing lava rim, risen out of the floor (and sunk again on stop).
+	local cone = Instance.new("Model")
+	cone.Name = "Cone"
+	cone.Parent = folder
+	local steps = #V.ConeRadii
+	local stepH = V.ConeTop / steps
+	local function slab(name: string, r: number, h: number, y: number, color: Color3, mat: Enum.Material): Part
+		local p = part(cone, name, Vector3.new(h, r * 2, r * 2), CFrame.new(centre.X, centre.Y + y, centre.Z) * CFrame.Angles(0, 0, math.rad(90)))
+		p.Shape = Enum.PartType.Cylinder
+		p.Transparency = 0
+		p.Color = color
+		p.Material = mat
+		return p
+	end
+	for i, r in V.ConeRadii do
+		slab("Step" .. i, r, stepH, stepH * (i - 0.5), V.RockColor, Enum.Material.Basalt)
+	end
+	slab("Rim", V.ConeRadii[steps] + 0.5, 0.4, V.ConeTop, V.LavaColor, Enum.Material.Neon)
+	local risen = cone:GetPivot()
+	cone:PivotTo(risen - Vector3.new(0, V.ConeTop + 1, 0))
+	local riseConn: RBXScriptConnection? = nil
+	local function move(up: boolean)
+		if riseConn then
+			riseConn:Disconnect()
+		end
+		local t0 = os.clock()
+		riseConn = RunService.Heartbeat:Connect(function()
+			local k = math.clamp((os.clock() - t0) / V.RiseSeconds, 0, 1)
+			local h = if up then 1 - k else k
+			cone:PivotTo(risen - Vector3.new(0, (V.ConeTop + 1) * h * h, 0))
+			if k >= 1 and riseConn then
+				riseConn:Disconnect()
+				riseConn = nil
+			end
+		end)
+	end
+	move(true)
 	local rumble = sound(vent, V.RumbleId, V.RumbleVolume, V.RumblePitch, V.SoundRange, true)
 	local boom = sound(vent, V.BoomId, V.BoomVolume, V.BoomPitch, V.SoundRange, false)
 	rumble:Play()
@@ -252,24 +285,34 @@ local function volcano(id: string): Scene
 		stop = function(immediate: boolean)
 			if not alive then
 				if immediate then
+					if riseConn then
+						riseConn:Disconnect()
+						riseConn = nil
+					end
 					folder:Destroy()
 				end
 				return
 			end
 			alive = false
 			scene.phase = "ending"
+			move(false)
 			endShake()
 			restore()
 			lava.Enabled, smoke.Enabled, embers.Enabled = false, false, false
 			rumble:Stop()
-			if immediate then
+			local function finish()
+				if riseConn then
+					riseConn:Disconnect()
+					riseConn = nil
+				end
 				folder:Destroy()
+			end
+			if immediate then
+				finish()
 				return
 			end
 			TweenService:Create(glow, TweenInfo.new(V.FadeSeconds), { Brightness = 0 }):Play()
-			task.delay(V.FadeSeconds, function()
-				folder:Destroy()
-			end)
+			task.delay(math.max(V.FadeSeconds, V.RiseSeconds), finish)
 		end,
 	}
 	return scene
@@ -286,16 +329,20 @@ local function template(id: string): Model?
 	return if inner then inner :: Model else nil
 end
 
--- A model moved each frame with one BulkMoveTo: each part's offset from the pivot is read once.
+-- A model moved each frame with one BulkMoveTo: each part's offset is read once, from the base centre of the
+-- model's bounding box (the templates pivot at their middle), turned by `yaw` degrees so its front faces -Z.
+-- BulkMoveTo leaves the Model's WorldPivot behind, so read positions from the parts, not GetPivot.
 type Mover = { parts: { BasePart }, offsets: { CFrame }, cfs: { CFrame } }
-local function mover(m: Model): Mover
-	local pivot = m:GetPivot()
+local function mover(m: Model, yaw: number): Mover
+	local box, size = m:GetBoundingBox()
+	local base = CFrame.new(box.Position - Vector3.new(0, size.Y / 2, 0))
+	local turn = CFrame.Angles(0, math.rad(yaw), 0)
 	local mv: Mover = { parts = {}, offsets = {}, cfs = {} }
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") then
 			inert(d)
 			table.insert(mv.parts, d)
-			table.insert(mv.offsets, pivot:ToObjectSpace(d.CFrame))
+			table.insert(mv.offsets, turn * base:ToObjectSpace(d.CFrame))
 		end
 	end
 	return mv
@@ -337,7 +384,7 @@ local function alien(id: string): Scene
 	ship.Name = "AlienShip"
 	ship:ScaleTo(A.ShipScale)
 	ship:PivotTo(from)
-	local shipMv = mover(ship)
+	local shipMv = mover(ship, 0)
 	ship.Parent = folder
 	local hum = sound(shipMv.parts[1], A.HumId, A.HumVolume, A.HumPitch, A.SoundRange, true)
 	hum:Play()
@@ -373,7 +420,7 @@ local function alien(id: string): Scene
 			m:ScaleTo(A.AlienScale)
 			local a = (i - 1) * math.pi * 2 / A.AlienCounts[level()] + rng:NextNumber(0, 0.5)
 			local pos = spot + Vector3.new(math.cos(a), 0, math.sin(a)) * rng:NextNumber(2, A.WanderRadius * 0.5)
-			local w: Walker = { model = m, mv = mover(m), pos = pos, yaw = a, target = nil, idleUntil = os.clock() + rng:NextNumber(A.IdleSeconds[1], A.IdleSeconds[2]), y = if instant then 0 else A.HoverHeight, down = (i - 1) * 0.6 }
+			local w: Walker = { model = m, mv = mover(m, A.AlienYaw), pos = pos, yaw = a, target = nil, idleUntil = os.clock() + rng:NextNumber(A.IdleSeconds[1], A.IdleSeconds[2]), y = if instant then 0 else A.HoverHeight, down = (i - 1) * 0.6 }
 			moveTo(w.mv, CFrame.new(pos + Vector3.new(0, w.y, 0)) * CFrame.Angles(0, w.yaw, 0))
 			m.Parent = folder
 			table.insert(walkers, w)
@@ -381,7 +428,7 @@ local function alien(id: string): Scene
 	end
 
 	-- Phases: arriving -> landed (beam on, aliens float down and wander) -> leaving (aliens float up, beam off, ship flies away).
-	local since, left = elapsed(id)
+	local since, left = elapsed()
 	local phase = "arriving"
 	local phaseAt = os.clock()
 	if left and left <= A.LeaveSeconds + UP then -- joined in the last seconds: the ship has already gone
@@ -418,7 +465,7 @@ local function alien(id: string): Scene
 		local t = now - phaseAt
 		spin += math.rad(A.SpinDegrees) * dt
 		local bob = math.sin(now * math.pi * 2 / A.BobSeconds) * A.BobHeight
-		local _, remaining = elapsed(id)
+		local _, remaining = elapsed()
 		if phase ~= "leaving" and remaining and remaining <= A.LeaveSeconds + UP then
 			beginLeave()
 			t = 0
