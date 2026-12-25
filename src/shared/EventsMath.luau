@@ -186,11 +186,11 @@ function EventsMath.activeEvent(t: number): any?
 	return nil
 end
 
--- The event that is running or the next one to start.
+-- The next event to start (never the one running now, so the World tab's "Next" is a different event).
 function EventsMath.upcoming(t: number): any
 	local slot = EventsMath.slotOf(t)
 	local ev = EventsMath.eventOf(slot)
-	if t < ev.endsAt then
+	if t < ev.startsAt then
 		return ev
 	end
 	return EventsMath.eventOf(slot + 1)

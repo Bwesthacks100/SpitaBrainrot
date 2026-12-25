@@ -3383,5 +3383,87 @@ test('camp station signs and prompts are untouched (COLLECT ALL, OFFLINE CHEST)'
   assert.ok(/gui\.AlwaysOnTop = false\n\t\tgui\.MaxDistance = 45/.test(world), 'station billboards keep their own range');
 });
 
+console.log('World-event scenes (ASK-55)');
+const WORLD_EVENT_IDS = { '4709665913': 'alien', '93095867317942': 'Alien Ship' };
+test('world-event models: cleaned copies with provenance, allowlisted classes, inert parts and no scripts', () => {
+  const dir = path.join(root, 'assets/world-events');
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.rbxmx')).sort();
+  assert.deepStrictEqual(files, Object.keys(WORLD_EVENT_IDS).map((i) => i + '.rbxmx').sort());
+  for (const f of files) {
+    const id = f.replace('.rbxmx', ''), x = read('assets/world-events/' + f);
+    assert.ok(x.startsWith(`<roblox version="4"><!-- Source: Roblox Creator Store asset ${id} "${WORLD_EVENT_IDS[id]}" `), f + ': provenance comment');
+    assert.ok(/rights and access unverified/.test(x.slice(0, 700)) && !x.slice(0, 700).includes('--rig'), f + ': rights note, cleaned without --rig');
+    assert.ok(!/<ProtectedString|class="(Script|LocalScript|ModuleScript|Weld|Motor6D|Humanoid|Animator|ParticleEmitter|PointLight|Sound|ClickDetector|ProximityPrompt)"/.test(x), f + ': no scripts, joints or effects');
+    assert.ok(!/name="(Tags|AttributesSerialize|UniqueId|HistoryId)"/.test(x), f + ': no tags, attributes or ids');
+    const items = [...x.matchAll(/<Item class="([^"]+)" referent="[^"]+"><Properties>([\s\S]*?)<\/Properties>/g)];
+    assert.strictEqual(items[0][1], 'Model', f + ': one root Model');
+    for (const [, cls, props] of items) {
+      assert.ok(ZONE_ALLOWED.includes(cls), `${f}: ${cls} is not allowlisted`);
+      if (PART_CLASSES.includes(cls)) for (const flag of ['<bool name="Anchored">true', '<bool name="CanCollide">false', '<bool name="CanTouch">false', '<bool name="CanQuery">false'])
+        assert.ok(props.includes(flag), `${f}: ${cls} ${flag}`);
+    }
+  }
+});
+
+test('world-event models are embedded (Rojo + place build) and listed in the manifest; nothing loads by id at runtime', () => {
+  assert.strictEqual(project.tree.ReplicatedStorage.Assets.WorldEvents.$path, 'assets/world-events');
+  assert.ok(/folder\('WorldEvents',model_items\('world-events'\)\)/.test(read('tools/build_place.py')));
+  const manifest = JSON.parse(read('assets/manifest.json'));
+  assert.deepStrictEqual(manifest.externalAssets, []);
+  assert.deepStrictEqual(manifest.worldEventModels.map((m) => [m.id, m.name, m.role, m.file, m.scripts]), [
+    ['4709665913', 'alien', 'alien', 'assets/world-events/4709665913.rbxmx', 0],
+    ['93095867317942', 'Alien Ship', 'ship', 'assets/world-events/93095867317942.rbxmx', 0],
+  ], 'run `npm run manifest` after changing assets/world-events');
+  for (const m of manifest.worldEventModels) {
+    const parts = (read(m.file).match(/<Item class="(Part|MeshPart|UnionOperation|WedgePart|CornerWedgePart)"/g) || []).length;
+    assert.strictEqual(m.parts, parts, m.id + ' part count');
+  }
+  const scenes = read('src/client/WorldEventScenes.luau');
+  assert.ok(!/InsertService|LoadAsset|GetObjects/.test(scenes), 'models come from Assets.WorldEvents, never loaded by id');
+  assert.ok(scenes.includes('local SHIP_ID, ALIEN_ID = "93095867317942", "4709665913"'));
+});
+
+test('Config.WorldEventScenes: per-level rates and counts, a part budget that fits the ship, aliens and beam', () => {
+  const cfg = read('src/shared/Config.luau');
+  const block = cfg.slice(cfg.indexOf('Config.WorldEventScenes = {'), cfg.indexOf('-- Store (11).'));
+  assert.ok(block.length > 0 && cfg.indexOf('Config.WorldEventScenes') > cfg.indexOf('Config.WorldEventLooks'), 'block right after WorldEventLooks');
+  for (const line of block.split('\n').slice(1, -2)) if (line.trim() && !line.trim().startsWith('--') && !/^\s*(Volcano|Alien) = \{$|^\s*\},?$/.test(line))
+    assert.ok(/^\t+[A-Za-z]+ = .+,( --.*)?$/.test(line), 'one Key = value per line: ' + line);
+  const list = (k) => block.match(new RegExp('\\b' + k + ' = \\{ ([0-9., ]+) \\}'))[1].split(',').map(Number);
+  for (const k of ['LavaRates', 'SmokeRates', 'EmberRates', 'PulseBurst', 'AlienCounts']) {
+    const v = list(k);
+    assert.strictEqual(v.length, 3, k + ' has one value per graphics level');
+    assert.ok(v[0] <= v[1] && v[1] <= v[2] && v[0] >= 0, k + ' grows with the graphics level');
+  }
+  const key = (k) => Number(block.match(new RegExp('\\b' + k + ' = ([0-9.]+)'))[1]);
+  const shipParts = JSON.parse(read('assets/manifest.json')).worldEventModels.find((m) => m.role === 'ship').parts;
+  const alienParts = JSON.parse(read('assets/manifest.json')).worldEventModels.find((m) => m.role === 'alien').parts;
+  assert.ok(shipParts + 1 + alienParts * Math.max(...list('AlienCounts')) <= key('MaxParts'), 'ship + beam + aliens fit MaxParts');
+  assert.ok(list('ConeRadii').length + 2 <= key('MaxParts'), 'cone + rim + vent fit MaxParts');
+  assert.ok(key('ShakeStrength') <= 0.5, 'the shake stays light');
+  assert.ok(key('WanderRadius') + Math.hypot(...block.match(/Spot = Vector3\.new\(([-0-9.]+), 0, ([-0-9.]+)\)/).slice(1).map(Number)) < 46, 'aliens stay inside the station ring');
+  for (const id of block.match(/"rbxasset:\/\/[^"]+"/g)) assert.ok(/^"rbxasset:\/\/(sounds|textures)\//.test(id), 'built-in content only: ' + id);
+});
+
+test('WorldEventScenes: driven by the WorldEvent attribute, inert parts, shake optional, everything cleaned up', () => {
+  const src = read('src/client/WorldEventScenes.luau');
+  assert.ok(!/Raycast|\.Touched|GetPartsIn|GetPartBounds|Spherecast|Blockcast|Shapecast|FindPartOnRay|RemoteEvent|FireServer/.test(src), 'no world queries, no remotes');
+  assert.ok(src.includes('p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false'), 'one inert() for every part');
+  assert.ok((src.match(/inert\(/g) || []).length >= 3, 'inert() used for built parts and model parts');
+  assert.ok(src.includes('workspace:GetAttributeChangedSignal("WorldEvent"):Connect(WorldEventScenes.sync)'));
+  assert.ok(src.includes('return not (ClientState.reducedMotion or not ClientState.shake or ClientState.runCamera)'), 'shake honours reduced motion, the shake setting and the chase camera');
+  assert.ok(/if not shakeAllowed\(\) then\n\t\t\treturn/.test(src), 'no pulse shake starts while a setting forbids it');
+  assert.ok(/if t >= V\.ShakeSeconds or not shakeAllowed\(\) then/.test(src), 'a setting switched off mid-pulse stops the shake on the next frame');
+  assert.ok(src.includes('hum.CameraOffset = Vector3.zero') || src.includes('shookHum.CameraOffset = Vector3.zero'), 'the camera offset is reset');
+  assert.ok(src.includes('restore()') && src.includes('saved[p] = p.Color'), 'the fountain colours come back');
+  assert.ok((src.match(/folder:Destroy\(\)/g) || []).length >= 3, 'each scene destroys its folder');
+  assert.ok((src.match(/:Disconnect\(\)/g) || []).length >= 4, 'per-frame connections are disconnected');
+  assert.ok(src.includes('s.SoundGroup = SettingsApply.effectsGroup()'), 'scene sounds obey the Effects volume');
+  assert.ok(src.includes('Config.Events.WorldDuration - left'), 'elapsed time from the real event duration');
+  const ev = read('src/client/EventsClient.luau');
+  assert.ok(ev.includes('local WorldEventScenes = require(script.Parent:WaitForChild("WorldEventScenes"))') && ev.includes('WorldEventScenes.start()'));
+  assert.ok(fs.existsSync(path.join(root, 'tests/studio/WorldEventScenes.spec.luau')));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

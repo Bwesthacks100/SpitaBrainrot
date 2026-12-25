@@ -19,6 +19,7 @@ local PanelKit = require(script.Parent:WaitForChild("PanelKit"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local SettingsApply = require(script.Parent:WaitForChild("SettingsApply"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
+local WorldEventScenes = require(script.Parent:WaitForChild("WorldEventScenes"))
 
 local EventsClient = {}
 
@@ -247,6 +248,7 @@ function EventsClient.start()
 		end
 	end)
 	applyEffects()
+	WorldEventScenes.start() -- the volcano and alien scenes at the plaza
 	task.spawn(function()
 		while true do
 			task.wait(1)

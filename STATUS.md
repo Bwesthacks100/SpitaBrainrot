@@ -1,45 +1,50 @@
-# ASK-53 — Clean up overlapping creature/brainrot overhead labels
+# ASK-55 — PR #20 (first planned as #21): show the Volcano and Alien world events
 
-Task (agent_reco, ad hoc): creature BillboardGuis stack over each other and hide the camp signs ("COLLECT ALL",
-"OFFLINE CHEST"). Abbreviate creature cash (K/M/B/T) with a shared helper plus specs; compact Scale-sized billboard
-(MaxDistance ~30, AlwaysOnTop false), rarity-coloured bold $/s, full details (name, rarity, stored $) within ~12
-studs or on hover; dark rounded pill (UICorner + UIStroke, BackgroundTransparency ~0.35); camp signs stay clear.
-Checkpoint: formatter + mockup go to Pam (tell_pam) and wait for approval before rolling out to every creature.
-Stay out of Nia's (treadmill tiers, PR #17) and Rex's (alley widen, PR #18) code. PR title "PR #19: ...".
-Branched from origin/main 7025ada.
+Task (agent_reco, ad hoc): world events volcano and alien only tint the screen and shower particles; nothing is
+modelled. Part a (client-side, driven by the existing WorldEvent attributes): a volcano eruption at the plaza fountain
+(lava/smoke, glow, light shake, sound) and an alien ship (asset 93095867317942) that flies in, lands with a beam, aliens
+(asset 4709665913) idle near it, then it leaves. Mobile budget, full cleanup, assets in assets/world-events + manifest.
+Part b (aliens carrying catchable monsters): proposal only, to Pam via tell_pam; wait for approval, do not build.
+Eve works on her PR in parallel (now titled PR #21) (leaderboard, station prompts, spit styles, speed, camera): stay out of those.
+PR title was "PR #21: ...", retitled "PR #20: ..." to match GitHub. Branched from origin/main cb7b239.
 
 ## Done
-- Formatter: `EconomyText.abbrev` (src/shared/EconomyText.luau), node mirror `abbrevN` + example table
-  (tests/node/run.js "Creature labels (ASK-53)"), same table in tests/studio/Economy.spec.luau. npm test 365/0;
-  the spec table run through the real Luau CLI: 0 failures.
+- Told Pam the file list (Config block after WorldEventLooks, EventsClient start call, build/project/manifest, new files).
+- d21abbd: asset audit (raw InsertService load: 0 scripts in both), cleaned copies in assets/world-events,
+  default.project.json + tools/build_place.py (Assets.WorldEvents), manifest `worldEventModels`.
+- 844d3e3: Config.WorldEventScenes + src/client/WorldEventScenes.luau, started from EventsClient.start.
+- f4cb992: stepped basalt cone, base-centred BulkMoveTo mover with alien yaw, elapsed from Config.Events.WorldDuration,
+  client Studio spec tests/studio/WorldEventScenes.spec.luau, 4 node tests.
+- a241f74: landing spot between the Trade and Mutation pads, hover 22, ship x1.6; screenshots docs/screenshots/ask-55.
+- Docs: ZONE-ASSET-AUDIT (ASK-55 section), ASSET-INVENTORY, state/DECISIONS, TESTS T-074, CURRENT.
+- Verified: npm test 375/0; client spec 39 checks; 9 server specs 0 failures; no runtime errors; phone profile.
+- Part b proposal sent to Pam (per-player claims, zone-based creature, storage respected, 2 per event, deterministic
+  shared AlienPath + server-owned prompts, quota persisted, rate limited). Waiting for approval; nothing built.
 
-- 447e9e8: checkpoint draft + mockup screenshots, sent to Pam. Approved by agent_reco with Pam's picks:
-  Q1 = nearest pad within 12 studs + hovered pad expands; Q2 = grey "Locked" pill.
-- 219e137: rollout. Pad data as attributes (EconomyService), client `CreatureLabels` (nearest/hover loop) using shared
-  `CreatureLabelView`, ChaseService carry tag in the same pill (no AlwaysOnTop), `abbrev` in ShopClient (pad lines,
-  sell price, "Sold for"), SocialClient trade lines, ChaseHud catch income. Node checks.
-- Final commit: `CreatureLabels.padAt` (hover hit test, testable), client spec tests/studio/CreatureLabels.spec.luau
-  (65 checks pass), after screenshots, state/TESTS T-072, DECISIONS, CURRENT.
-- Verification on build/SpitABrainrot.rbxlx (SHA-256 5b5e2b24...): npm test 371/0; client spec 65 checks; Economy,
-  Chase, Launch, Interface, Progression, Social, Events, Store, Training specs 0 failures; no runtime errors.
+- 5c2146d: the ship leaves from where it is when the event ends mid-arrival (was a jump to the landing spot); spec case.
+- Final build build/Ask55final.rbxlx (SHA-256 0aca474246c1...): client spec 39 checks, 9 server specs 0 failures.
 
-- Review (Xan): two-client multiplayer run recorded in state/TESTS.md T-072: each client sees both bases' labels with
-  the same text, rate change / removal / placement / leave reach both, expansion is per client. No errors.
+- c9408fe (review, Xan): shake rechecks reduced motion and the shake setting every frame of a pulse; spec toggles both
+  mid-pulse. Client spec 43 checks; two-client multiplayer run (mid-event join, server-driven start/end) recorded in T-074.
 
-- Xan's re-check passed. Opened [PR #19](https://github.com/Bwesthacks100/SpitaBrainrot/pull/19) against main, titled "PR #19: compact creature labels (short cash,
-  stud-sized pills, camp signs clear) (ASK-53)".
+- Office review (Xan) passed for ebabcf6. Opened [the PR](https://github.com/Bwesthacks100/SpitaBrainrot/pull/20) against main, titled "PR #21: ..."; GitHub numbered it #20 (Eve's PR was not open yet), so agent_reco chose to retitle
+  it "PR #20: visible Volcano and Alien Visit world events (+ Events countdown fix) (ASK-55)". Eve's becomes "PR #21: ...".
 
 ## In progress
 - Nothing.
 
 ## Next step
-- agent_reco reviews and merges [PR #19](https://github.com/Bwesthacks100/SpitaBrainrot/pull/19). No publishing.
+- agent_reco reviews and merges PR #20. Then part b as the next PR from main; post the plan first.
 
 ## Open decisions
-- None. Not checked: real-mouse hover (Studio mouse outside the viewport), the carry tag in a live chase, phones.
+- None. Part b approved by agent_reco (all five recommendations: per-player claims, best zone + 1 rarity, no catch
+  with full storage, 2 per event, separate PR #22 after #21 merges). Build it from main after #21 merges; post the plan first.
 
 ## How to test
 - `npm test`
-- Studio: `python3 tools/build_place.py`, launch a managed copy (lesson 20/57). Before Play, add
-  tests/studio/CreatureLabels.spec.luau as ReplicatedStorage.CreatureLabelsSpec (lesson 60). In Play, the client
-  `require` it inside task.spawn -> check count; on the server, `require(game.ServerScriptService.EconomySpec)()` -> failures.
+- Studio: `python3 tools/build_place.py build/Check.rbxlx`, launch a managed copy, check
+  `require(Config).WorldEventScenes` exists (stale autosave trap). With Play stopped, add the spec file as
+  ReplicatedStorage.WorldEventScenesSpec (execute_luau, Source = file text). Start Play; in the client
+  `task.spawn(function() _G.R = require(game.ReplicatedStorage.WorldEventScenesSpec) end)` and poll `_G.R` (~30 s).
+- Live look: on the server `workspace:SetAttribute("WorldEventEnds", os.time() + 300)` then
+  `workspace:SetAttribute("WorldEvent", "volcano")` (or "alien"); set WorldEvent to nil to end it.

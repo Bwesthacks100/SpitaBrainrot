@@ -197,3 +197,25 @@ agent_reco asked for the creature overhead labels to stop stacking over each oth
 - Expanded (name, rarity line with mutation, $/s, "Stored $"): only the one creature pad nearest the character within 12 studs, plus the one under the mouse (Q1 = B). Expanding every pad within 12 opened up to about 9 cards and brought the clutter back. Touch players get the nearest one only.
 - Locked pads in an open row show a grey compact "Locked" pill (Q2 = A).
 - Camp station billboards and prompts are unchanged. At 30 studs the pet labels are hidden from the camp entrance; up close the station signs, being nearer the camera, draw in front.
+
+## 2026-12-25 — ASK-55 visible Volcano and Alien Visit world events (PR #21)
+
+agent_reco asked for the volcano and alien world events to be visible. They were only a tint, a particle shower and a banner. Part a is client-only and driven by the existing workspace attributes (WorldEvent, WorldEventEnds). Part b (catchable monsters) is a proposal sent to Pam and not built.
+
+- The "volcano with a timer in the middle" is the green spit fountain in the Plaza (SpitBlob + Column + SpitPool, title sign above), with the event banner's timer. Confirmed in Studio (docs/screenshots/ask-55/01).
+- `src/client/WorldEventScenes.luau`, started from `EventsClient.start`. Each scene is one workspace folder `SpitWorldEventScene` (attribute Event). When the event ends or changes, the scene stops and the folder is destroyed. The server and its plaza are untouched; the fountain recolour is local and restored.
+- Volcano:
+  - The fountain turns to lava and its green spray stops.
+  - A stepped basalt cone (4 cylinders + a Neon rim) rises out of the floor over 3 s and sinks when the event ends.
+  - The vent on the blob top has lava, embers and smoke emitters, with rates per graphics level, plus a PointLight and a looped rumble.
+  - Every 9 s a burst: lava Emit, a boom, a glow flash, and a light shake via Humanoid.CameraOffset, at most 0.35 studs, fading with distance to 0 at 140 studs. The shake is off with reduced motion, with the shake setting off, or while the chase owns the camera.
+- Alien:
+  - The ship flies in over 6 s and lands, hovering 22 studs up at radius 30 / 105° from the plaza centre, between the Trade and Mutation pads. It spins slowly and bobs.
+  - A see-through Neon beam turns on, and 1/2/3 aliens (by graphics level) float down it and wander within 10 studs, waddling and facing the way they walk.
+  - 6.5 s before the end (or when the attribute clears), the aliens float up, the beam turns off and the ship flies away; then the folder is destroyed.
+  - A player who joins mid-event sees the ship landed. A player who joins in the last seconds sees nothing.
+- Elapsed time uses `Config.Events.WorldDuration` (EventsMath.eventOf), not `Config.WorldEvents[].Seconds`, which only feeds the reward.
+- Sounds: built-in `rbxasset://sounds` only (Rocket whoosh, impact_explosion_03, HalloweenGhost), 3D, through the Effects sound group. No new asset ids to license.
+- The manifest gets a `worldEventModels` section. `externalAssets` stays [] because nothing is loaded by id at runtime.
+- Events countdown fix (assigned by Pam). The Events > World countdown froze at 0:00 because the panel was only synced on request, and "Next" showed the running event. Now `EventsMath.upcoming` returns the next event that has not started (the tick only asks while none runs, so its "starting soon" warning is unchanged), and `startEvent` / `endEvent` call `syncAll()` so every open panel gets the new active / next at once.
+- Part b (aliens carrying catchable monsters): agent_reco approved all five recommendations. Every player can catch each alien's monster once. The catch is a creature from your best zone, one rarity higher. No catch with full storage. 2 per player per event. A separate PR #22 after #21 merges. Not built in #21.

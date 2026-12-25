@@ -1408,6 +1408,30 @@
    "icon": "viewport:final_form_fridge"
   }
  ],
+ "worldEventModels": [
+  {
+   "id": "4709665913",
+   "name": "alien",
+   "creator": "vegetanija2",
+   "event": "alien",
+   "role": "alien",
+   "file": "assets/world-events/4709665913.rbxmx",
+   "folder": "ReplicatedStorage.Assets.WorldEvents",
+   "parts": 3,
+   "scripts": 0
+  },
+  {
+   "id": "93095867317942",
+   "name": "Alien Ship",
+   "creator": "Tristanwitchboy",
+   "event": "alien",
+   "role": "ship",
+   "file": "assets/world-events/93095867317942.rbxmx",
+   "folder": "ReplicatedStorage.Assets.WorldEvents",
+   "parts": 164,
+   "scripts": 0
+  }
+ ],
  "exclusive": [
   {
    "id": "rebirth_rooster",
