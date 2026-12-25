@@ -6,4 +6,4 @@ ASK-54 brings the upgrades batch onto `93d85f1`. Training tiers are sold at lobb
 
 The final build passed 387 Node tests, 13 embedded Studio specs, four client specs and a two-client check with a full Rankings board. See `state/TESTS.md` T-073 and T-074. Screenshots are under `docs/screenshots/ask-54`. Live DataStores and physical devices remain unchecked.
 
-Next action is review of the upgrades batch against main.
+Next action is review of [PR #21](https://github.com/Bwesthacks100/SpitaBrainrot/pull/21) against main.

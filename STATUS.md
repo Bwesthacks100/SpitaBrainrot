@@ -1,5 +1,7 @@
 # ASK-54 — PR #21 — Spit a Brainrot upgrades batch
 
+[PR #21](https://github.com/Bwesthacks100/SpitaBrainrot/pull/21) is open against main.
+
 Rebased on `origin/main` at `93d85f1`, including [PR #20](https://github.com/Bwesthacks100/SpitaBrainrot/pull/20).
 The duplicate countdown commit and its local revert were dropped. The Events station opens the existing
 panel and `WorldEventScenes.start()` still runs. PR #20 owns the countdown and both event scenes.
