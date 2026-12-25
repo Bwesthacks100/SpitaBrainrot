@@ -2267,6 +2267,77 @@ Config.WorldEventLooks = {
 	doubleincome = { Tint = Color3.fromRGB(255, 240, 160), Particle = Color3.fromRGB(255, 230, 80), Rate = 24, Fall = 30 },
 }
 
+-- World-event scenes at the plaza (client/WorldEventScenes, ASK-55), drawn on each client from the WorldEvent attribute.
+-- Volcano: the spit fountain turns to lava and erupts. Alien: ship 93095867317942 lands beside it with a beam and
+-- aliens 4709665913 wander under it (cleaned copies in ReplicatedStorage.Assets.WorldEvents). Rates and counts are
+-- per graphics level { 1, 2, 3 }; reduced motion turns the shake off. Nothing collides, touches or is queryable.
+Config.WorldEventScenes = {
+	MaxParts = 200, -- budget: every BasePart a scene adds (the ship is 164)
+	Volcano = {
+		Vent = Vector3.new(0, 42, 0), -- from the plaza centre: the top of the fountain blob
+		LavaColor = Color3.fromRGB(255, 96, 20),
+		CrustColor = Color3.fromRGB(70, 30, 22),
+		FountainLava = Color3.fromRGB(255, 120, 40), -- SpitBlob, Column and SpitPool while it erupts (restored after)
+		LavaTexture = "rbxasset://textures/particles/fire_main.dds",
+		SmokeTexture = "rbxasset://textures/particles/smoke_main.dds",
+		LavaRates = { 8, 16, 26 },
+		SmokeRates = { 2, 4, 6 },
+		EmberRates = { 6, 12, 20 },
+		LavaSpeed = { 22, 34 },
+		LavaLife = { 1.6, 2.4 },
+		LavaSize = 2.4,
+		LavaSpread = 30,
+		Gravity = -40,
+		SmokeSpeed = { 6, 10 },
+		SmokeLife = { 4, 6 },
+		SmokeSize = 9,
+		GlowBrightness = 4,
+		GlowRange = 45,
+		PulseSeconds = 9, -- an eruption burst this often
+		PulseBurst = { 10, 20, 35 },
+		PulseGlow = 9,
+		ShakeStrength = 0.35, -- studs of camera offset at the vent, fading to 0 at ShakeRadius
+		ShakeSeconds = 1,
+		ShakeRadius = 140,
+		FadeSeconds = 3, -- emitters stop, the glow fades, then the scene is destroyed
+		RumbleId = "rbxasset://sounds/Rocket whoosh 01.wav",
+		RumbleVolume = 0.5,
+		RumblePitch = 0.35,
+		BoomId = "rbxasset://sounds/impact_explosion_03.mp3",
+		BoomVolume = 0.7,
+		BoomPitch = 0.6,
+		SoundRange = 220,
+	},
+	Alien = {
+		Spot = Vector3.new(30, 0, 14), -- landing spot from the plaza centre, between the fountain and the station ring
+		HoverHeight = 16, -- ship base above the plaza floor while landed
+		ShipScale = 1.4,
+		FlyFrom = Vector3.new(-260, 220, -160), -- arrives from here (relative to the spot) and leaves the opposite way
+		ArriveSeconds = 6,
+		LeaveSeconds = 5,
+		SpinDegrees = 25, -- per second, the saucer turns slowly
+		BobHeight = 0.8,
+		BobSeconds = 3,
+		BeamColor = Color3.fromRGB(120, 255, 140),
+		BeamTransparency = 0.7,
+		BeamWidth = 14,
+		BeamLight = 3,
+		BeamRange = 30,
+		AlienCounts = { 1, 2, 3 },
+		AlienScale = 1.2,
+		WanderRadius = 10, -- stays inside the station ring (46) and clear of the basin (15)
+		WalkSpeed = 4, -- studs per second
+		IdleSeconds = { 1.5, 4 },
+		HumId = "rbxasset://sounds/Rocket whoosh 01.wav",
+		HumVolume = 0.35,
+		HumPitch = 1.8,
+		BeamId = "rbxasset://sounds/HalloweenGhost.wav",
+		BeamVolume = 0.4,
+		BeamPitch = 1.4,
+		SoundRange = 200,
+	},
+}
+
 -- Store (11). EVERY product ships disabled with Id = nil: no invented IDs, no live spend. A product becomes
 -- purchasable only when ALL of these hold: RulesVerified = 1 (the owner checked it against the current
 -- platform rules, including indirect paid randomness and eligibility), Enabled = true and Id is a real
