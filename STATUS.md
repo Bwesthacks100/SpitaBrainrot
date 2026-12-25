@@ -96,7 +96,7 @@ RESEARCH (sent to Pam, waiting for approval before building): 6 leaderboard · 8
 - On review pass: open "PR #20: ..." against main listing every item and its status (#10 b/c are Bo's PR #21).
 
 ## Open decisions
-- #5: walk 21.6 > level-0 chase runner 20 (WalkMin); option WalkMin 27 raised with Pam.
+- #5: decided by agent_reco: WalkMin stays 20 (no chase speed change); walking 21.6 outside the chase.
 - #8 bonuses are off until the owner sets Config.SpitStyleBonus.SpitBonusEnabled = 1.
 
 ## How to test
