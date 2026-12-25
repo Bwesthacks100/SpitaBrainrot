@@ -746,6 +746,9 @@ Config.Reveal = { PopSeconds = 0.55, HoldSeconds = 3, CardWidth = 220, CardHeigh
 -- The offset is capped at ReleaseOffsetMaxShare of the clip's loaded TimeLength; an unknown length plays from the start.
 Config.SpitAudio = {
 	ReleaseVolume = 0.7,
+	-- ASK-54: the release is 20% quieter for a shooter whose spit level (the Power stat on the HUD) is above 400.
+	QuietAbovePower = 400,
+	QuietVolumeScale = 0.8,
 	ReleaseOffsetSeconds = 0.5,
 	ReleaseOffsetMaxShare = 0.4,
 }

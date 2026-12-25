@@ -199,6 +199,7 @@ local function handle(player: Player, action: any, a: any)
 			Remotes.get("TrainingShot"):FireAllClients({
 				origin = root.Position + Vector3.new(0, Config.TrainingShot.ShotRiseY, 0), impact = target.Position,
 				powerLevel = math.clamp((profile.spitPlatformTier or 1) * Config.TrainingShot.ShotPowerPerTier, 0, Config.TrainingShot.ShotPowerMax),
+				power = profile.power, -- the release volume (ASK-54)
 				duration = Config.TrainingShot.ShotSeconds,
 			})
 		end

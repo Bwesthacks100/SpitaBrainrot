@@ -92,7 +92,7 @@ function FlightController.play(result: Types.ShotResult)
 	if not result.ok or not result.origin or not result.impact or not result.distance or not result.flightTime then
 		return
 	end
-	SpitAudio.play(result.powerLevel, result.origin)
+	SpitAudio.play(result.powerLevel, result.origin, result.power)
 	local mine = result.userId == Players.LocalPlayer.UserId
 	local reduced = mine and ClientState.reducedMotion
 	local tier = Config.Tiers[result.tier :: Types.TierName]

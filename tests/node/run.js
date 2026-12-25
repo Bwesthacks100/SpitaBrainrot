@@ -3296,6 +3296,15 @@ test('ASK-50 training shot is broadcast only after successful server grading', (
   assert.ok(client.includes('TrainingImpact'));
 });
 
+test('ASK-54: spit release is 20% quieter above spit level (Power) 400, for launches and trainer hits', () => {
+  const cfg = read('src/shared/Config.luau'), audio = read('src/client/SpitAudio.luau');
+  assert.ok(/QuietAbovePower = 400,/.test(cfg) && /QuietVolumeScale = 0\.8,/.test(cfg));
+  assert.ok(/power > AUDIO\.QuietAbovePower/.test(audio) && /sound\.Volume = SpitAudio\.volumeFor\(power\)/.test(audio));
+  assert.ok(read('src/server/ShotService.luau').includes('power = profile.power,') && read('src/server/TrainingService.luau').includes('power = profile.power,'), 'both broadcasts carry the power');
+  assert.ok(read('src/client/FlightController.luau').includes('SpitAudio.play(result.powerLevel, result.origin, result.power)') && read('src/client/TrainingFx.luau').includes('SpitAudio.play(shot.powerLevel, shot.origin, shot.power)'));
+  const vol = (power) => 0.7 * (typeof power === 'number' && power === power && power > 400 ? 0.8 : 1);
+  assert.strictEqual(vol(400), 0.7); assert.ok(Math.abs(vol(401) - 0.56) < 1e-9); assert.strictEqual(vol(undefined), 0.7);
+});
 test('ASK-50 signage and training shot tuning lives in Config', () => {
   const config = read('src/shared/Config.luau');
   for (const key of ['CampModelId', 'GateModelId', 'SignCampY', 'SignCampHeight', 'SignCampTextSize', 'SignCampDrop', 'SignCampOutset', 'SignCampLegShare', 'SignCampPillarSize', 'SignGateLegShare', 'SignGatePillarSize', 'SignPillarColor', 'SignGateSize', 'SignGateRaise', 'SignGateHeight', 'SignGateDrop', 'SignFrontOffset',

@@ -135,6 +135,7 @@ export type ShotResult = {
 	rarity: RarityName?,
 	style: string?, -- the shooter's equipped spit style id (cosmetic only)
 	powerLevel: number?, -- 10 x the shooter's spit platform tier at release (SpitAudio's 0-200 scale), for sound selection
+	power: number?, -- the shooter's spit level (Power) at release, for the release volume (ASK-54)
 }
 
 export type RunPhase = "Idle" | "Charging" | "Flight" | "Reveal" | "Countdown" | "Escape" | "Resolved"

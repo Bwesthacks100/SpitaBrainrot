@@ -39,7 +39,7 @@ function TrainingFx.shot(shot: any)
 	ball.Anchored, ball.CanCollide, ball.CanTouch, ball.CanQuery = true, false, false, false
 	ball.Position = shot.origin
 	ball.Parent = workspace
-	SpitAudio.play(shot.powerLevel, shot.origin)
+	SpitAudio.play(shot.powerLevel, shot.origin, shot.power)
 	local started = os.clock()
 	local duration = math.clamp(tonumber(shot.duration) or SHOT.ShotSeconds, 0.1, 1)
 	local connection: RBXScriptConnection
