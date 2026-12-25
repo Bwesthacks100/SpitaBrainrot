@@ -96,6 +96,7 @@ function DataService.defaultProfile(): Types.Profile
 		upgrades = {},
 		offline = { accounted = 0, pending = 0, away = 0, claimedAt = 0 },
 		spit = "basic",
+		spitSeen = {},
 	}
 end
 
@@ -232,7 +233,7 @@ function DataService.migrate(raw: any): Types.Profile?
 	if type(raw.inventory) ~= "table" then
 		raw.inventory = {}
 	end
-	for _, k in { "placements", "padCash", "upgrades" } do
+	for _, k in { "placements", "padCash", "upgrades", "spitSeen" } do
 		if type(raw[k]) ~= "table" then
 			raw[k] = {}
 		end

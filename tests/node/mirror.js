@@ -334,7 +334,7 @@ const earned = (p, amount) => { if (p.records && amount > 0) p.records.lifetimeM
 // ---- EconomyLogic mirror (src/server/EconomyLogic.luau) ----
 const defaultProgression = () => ({ rebirths: 0, totalRebirths: 0, bestRebirths: 0, prestige: 0, shards: 0, perks: {}, title: C.titles[0].name, claimed: {}, txn: '', fuseTxn: '' });
 const newProfile = () => ({ version: C.dataVersion, money: 0, power: C.B.StartPower, speedLevel: 0, treadmillTier: 1, spitPlatformTier: 1, bestDistance: 0, settings: require('./uimirror').settingsDefaults(), tutorial: require('./uimirror').tutorialDefault(), progression: defaultProgression(), discovered: {},
-  lastLogout: 0, inventory: [], placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic', ...socialDefaults(), events: require('./eventsmirror').defaults(), cosmetics: {}, store: { owned: {}, timed: {}, receipts: {} } });
+  lastLogout: 0, inventory: [], placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic', spitSeen: {}, ...socialDefaults(), events: require('./eventsmirror').defaults(), cosmetics: {}, store: { owned: {}, timed: {}, receipts: {} } });
 const eFail = (reason) => ({ ok: false, reason });
 const eSlots = (p) => Math.min(C.econ.slots[C.econ.slots.length - 1], slotCount(p.baseLevel) + storeHook.slots(p));
 const eFind = (p, id) => { if (typeof id !== 'string') return [null, null]; const i = p.inventory.findIndex((x) => x.id === id); return i < 0 ? [null, null] : [p.inventory[i], i]; };

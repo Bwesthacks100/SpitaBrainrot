@@ -750,6 +750,21 @@ Config.MutationShimmer = { LifeMin = 0.6, LifeMax = 1.2, SpeedMin = 1, SpeedMax 
 Config.Reveal = { PopSeconds = 0.55, HoldSeconds = 3, CardWidth = 220, CardHeight = 240, SpinSteps = 12, SpinStep = 0.1 }
 -- Spit release sound (client/SpitAudio): gain and playback start in seconds. The 0.5 s offset is provisional until heard.
 -- The offset is capped at ReleaseOffsetMaxShare of the clip's loaded TimeLength; an unknown length plays from the start.
+-- Spit style bonuses (ASK-54): small perks for some EARNED styles, applied by the server to the equipped style only
+-- (EconomyLogic.styleBonus). OFF until the owner sets SpitBonusEnabled = 1. Styles without a row (Galaxy, the pass
+-- style, among them) stay cosmetic. Distance multiplies the shot, WallSlow slows the chase wall, Mutation and Luck add
+-- that chance to the catch roll. A new style is announced once (Config.Ui.NoticeSeconds) and the reminder repeats at
+-- the launch pad or spit platform at most once per session until a non-basic style is equipped.
+Config.SpitStyleBonus = {
+	SpitBonusEnabled = 0,
+	Styles = {
+		fire = { Distance = 0.05, WallSlow = 0, Mutation = 0, Luck = 0, Text = "+5% spit distance" },
+		ice = { Distance = 0, WallSlow = 0.05, Mutation = 0, Luck = 0, Text = "the wall runs 5% slower" },
+		toxic = { Distance = 0, WallSlow = 0, Mutation = 0.05, Luck = 0, Text = "+5% mutation chance" },
+		rainbow = { Distance = 0, WallSlow = 0, Mutation = 0, Luck = 0.03, Text = "+3% luck" },
+	},
+}
+
 Config.SpitAudio = {
 	ReleaseVolume = 0.7,
 	-- ASK-54: the release is 20% quieter for a shooter whose spit level (the Power stat on the HUD) is above 400.

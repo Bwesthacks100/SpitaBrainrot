@@ -417,6 +417,52 @@ function EconomyLogic.equipSpit(profile: Types.Profile, id: any): Result
 	return fail("bad_value")
 end
 
+-- The equipped style's gameplay bonus (ASK-54, Config.SpitStyleBonus): all zero while the switch is off, for a style
+-- without a row (cosmetic ones like Galaxy) and for a style the profile no longer has unlocked.
+export type StyleBonus = { distance: number, wallSlow: number, mutation: number, luck: number }
+function EconomyLogic.styleBonus(profile: Types.Profile): StyleBonus
+	local none = { distance = 0, wallSlow = 0, mutation = 0, luck = 0 }
+	local B = Config.SpitStyleBonus
+	local row = (B.Styles :: any)[profile.spit]
+	if B.SpitBonusEnabled ~= 1 or not row then
+		return none
+	end
+	for i, style in WorldData.spitStyles do
+		if style.id == profile.spit then
+			if not EconomyLogic.spitUnlocked(profile, i) then
+				return none
+			end
+			return { distance = row.Distance, wallSlow = row.WallSlow, mutation = row.Mutation, luck = row.Luck }
+		end
+	end
+	return none
+end
+
+-- The player has seen the "new spit style" notice naming `id` (an unlocked style), which covers every unlocked style
+-- up to it, so a returning player with several new ones gets one notice. Stored so it is shown once.
+function EconomyLogic.markSpitSeen(profile: Types.Profile, id: any): Result
+	if type(id) ~= "string" then
+		return fail("bad_value")
+	end
+	for i, style in WorldData.spitStyles do
+		if style.id == id then
+			if not EconomyLogic.spitUnlocked(profile, i) then
+				return fail("locked")
+			end
+			local marked = 0
+			for j = 1, i do
+				local s = WorldData.spitStyles[j]
+				if not profile.spitSeen[s.id] and EconomyLogic.spitUnlocked(profile, j) then
+					profile.spitSeen[s.id] = true
+					marked += 1
+				end
+			end
+			return if marked > 0 then { ok = true, marked = marked } else fail("nothing")
+		end
+	end
+	return fail("bad_value")
+end
+
 -- Display snapshot: plain data only, sent to the owning client.
 function EconomyLogic.snapshot(profile: Types.Profile): { [string]: any }
 	local pads = {}
@@ -442,7 +488,12 @@ function EconomyLogic.snapshot(profile: Types.Profile): { [string]: any }
 	local rate = EconomyLogic.totalRate(profile)
 	local styles = {}
 	for i, style in WorldData.spitStyles do
-		table.insert(styles, { id = style.id, name = style.name, unlocked = EconomyLogic.spitUnlocked(profile, i), zone = WorldData.zones[i - 1] and WorldData.zones[i - 1].theme or "" })
+		local row = (Config.SpitStyleBonus.Styles :: any)[style.id]
+		table.insert(styles, {
+			id = style.id, name = style.name, unlocked = EconomyLogic.spitUnlocked(profile, i), zone = WorldData.zones[i - 1] and WorldData.zones[i - 1].theme or "",
+			seen = i <= 1 or profile.spitSeen[style.id] == true,
+			bonus = if row and Config.SpitStyleBonus.SpitBonusEnabled == 1 then row.Text else nil,
+		})
 	end
 	local items = {}
 	for _, item in profile.inventory do

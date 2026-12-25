@@ -29,7 +29,7 @@ local onProfileChanged: ((Player) -> ())? = nil
 
 local ACTIONS = {
 	place = true, swap = true, unplace = true, collect = true, collectAll = true, sell = true,
-	sellSpare = true, favorite = true, upgrade = true, claimOffline = true, equipSpit = true, equipBest = true,
+	sellSpare = true, favorite = true, upgrade = true, claimOffline = true, equipSpit = true, equipBest = true, seenSpit = true,
 }
 
 local function rootOf(player: Player): BasePart?
@@ -261,6 +261,8 @@ local function handle(player: Player, action: any, a: any, b: any)
 		r = EconomyLogic.favorite(profile, a, b)
 	elseif action == "equipSpit" then
 		r = EconomyLogic.equipSpit(profile, a)
+	elseif action == "seenSpit" then
+		r = EconomyLogic.markSpitSeen(profile, a) -- the "new spit style" notice was shown (ASK-54)
 	elseif action == "upgrade" then
 		if not EconomyMath.isKind(a) then
 			return reply(player, action, false, "bad_kind") -- Power and Speed come from training (TrainingService)

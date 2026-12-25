@@ -112,7 +112,12 @@ function ShotService.start(onPlaced: ((Player) -> ())?)
 			ChaseService.onCancel(player)
 			return rejectTo(player, r.reason or "no_character")
 		end
-		local distance = r.distance :: number
+		-- An equipped Fire-type style may add distance (ASK-54; zero while Config.SpitStyleBonus is off).
+		local bonus = EconomyLogic.styleBonus(profile).distance
+		local distance = math.min(Config.Shot.MaxDistance, (r.distance :: number) * (1 + bonus))
+		if bonus > 0 then
+			r.flightTime = LaunchMath.flightTime(distance)
+		end
 		local launchOrigin = LaunchMath.launchOrigin(origin, WorldBuilder.padSpec())
 		local logicalImpact = launchOrigin + WorldBuilder.Forward * distance
 		local newBest = distance > profile.bestDistance

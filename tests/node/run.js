@@ -781,7 +781,7 @@ test('migration never overwrites an existing inventory or a current profile', ()
   assert.deepStrictEqual(out.inventory, inv, 'existing inventory kept');
   const v2 = { version: 2, money: 9, inventory: [item('x'), item('y')] };
   assert.deepStrictEqual(M.migrateProfile(JSON.parse(JSON.stringify(v2))), { ...v2, version: M.C.dataVersion, power: 10, speedLevel: 0, treadmillTier: 1, spitPlatformTier: 1, bestDistance: 0, settings: UI.settingsDefaults(), tutorial: UI.veteran(), lastLogout: 0,
-    placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic',
+    placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic', spitSeen: {},
     progression: M.defaultProgression(), discovered: { toasty_toado: { first: 0, mutations: { Normal: true } } }, ...M.socialDefaults(), events: require('./eventsmirror').defaults(), cosmetics: {}, store: { owned: {}, timed: {}, receipts: {} }, records: { ...M.socialDefaults().records, longestSpit: item('x').distance } });
 });
 test('future versions and non-tables are refused rather than mangled', () => {
@@ -967,6 +967,44 @@ test('ASK-54 equip best: server action, mirror matches the Luau, and the button 
   assert.ok(/elseif full then "No space available"/.test(hud) && /showEquipBest\(full\)/.test(hud));
   assert.ok(/FireServer\("equipBest"\)/.test(cc) && /ChaseHud\.placed\(itemId, ok, reason\)/.test(cc));
   assert.ok(/FireClient\(player, itemId, ok, r\.reason\)/.test(read('src/server/ChaseService.luau')), 'the after-run placement says why it failed');
+});
+test('ASK-54 #8: spit style notice (once per style, reminder once per session until equipped) and bonuses OFF by default', () => {
+  const cfg = read('src/shared/Config.luau');
+  const block = cfg.slice(cfg.indexOf('Config.SpitStyleBonus = {'), cfg.indexOf('Config.SpitAudio = {'));
+  assert.ok(/SpitBonusEnabled = 0,/.test(block), 'bonuses ship switched off');
+  const row = (id) => { const m = new RegExp(`\\t${id} = \\{ Distance = ([0-9.]+), WallSlow = ([0-9.]+), Mutation = ([0-9.]+), Luck = ([0-9.]+),`).exec(block); return m && m.slice(1).map(Number); };
+  assert.deepStrictEqual(row('fire'), [0.05, 0, 0, 0]); assert.deepStrictEqual(row('ice'), [0, 0.05, 0, 0]);
+  assert.deepStrictEqual(row('toxic'), [0, 0, 0.05, 0]); assert.deepStrictEqual(row('rainbow'), [0, 0, 0, 0.03]);
+  assert.strictEqual(row('galaxy'), null, 'the Galaxy pass style stays cosmetic');
+  const el = read('src/server/EconomyLogic.luau');
+  assert.ok(/B\.SpitBonusEnabled ~= 1 or not row then\s*return none/.test(el) && /if not EconomyLogic\.spitUnlocked\(profile, i\) then\s*return none/.test(el), 'equipped and unlocked only, nothing while off');
+  assert.ok(/for j = 1, i do/.test(el) && /seen = i <= 1 or profile\.spitSeen\[style\.id\] == true/.test(el));
+  assert.ok(/seenSpit = true,/.test(read('src/server/EconomyService.luau')) && /EconomyLogic\.markSpitSeen\(profile, a\)/.test(read('src/server/EconomyService.luau')));
+  // Where each bonus lands: distance on the shot, wall speed on the chase, luck and mutation on the catch roll.
+  assert.ok(/\(r\.distance :: number\) \* \(1 \+ bonus\)/.test(read('src/server/ShotService.luau')));
+  const ch = read('src/server/ChaseService.luau');
+  assert.ok(/rec\.wallSpeed = plan\.wallSpeed \* \(1 - style\.wallSlow\)/.test(ch) && /rec\.luckLevel \+= style\.luck \/ Config\.Upgrades\.Luck\.Step/.test(ch) && /rec\.mutationLevel \+= style\.mutation \/ Config\.Upgrades\.Mutation\.Step/.test(ch));
+  assert.ok(/spitSeen = \{\},/.test(read('src/server/DataService.luau')) && /"spitSeen" \}/.test(read('src/server/DataService.luau')));
+  // Notice rule mirror (SpitStyleNotice.decide).
+  const decide = (styles, equipped, atSpot, reminded) => {
+    let newest = null, unseen = false;
+    for (const st of styles) if (st.unlocked && st.id !== 'basic') { newest = st; unseen = unseen || !st.seen; }
+    if (newest && unseen) return [newest.name, newest.id];
+    if (newest && equipped === 'basic' && atSpot && !reminded) return [newest.name, null];
+    return [null, null];
+  };
+  const st = (id, unlocked, seen) => ({ id, name: id, unlocked, seen });
+  assert.deepStrictEqual(decide([st('basic', true, true), st('slime', false, false)], 'basic', true, false), [null, null], 'nothing unlocked yet');
+  assert.deepStrictEqual(decide([st('basic', true, true), st('slime', true, false), st('fire', true, false)], 'basic', false, false), ['fire', 'fire'], 'one notice names the newest');
+  assert.deepStrictEqual(decide([st('basic', true, true), st('fire', true, true)], 'basic', false, false), [null, null], 'seen: no notice away from the spots');
+  assert.deepStrictEqual(decide([st('basic', true, true), st('fire', true, true)], 'basic', true, false), ['fire', null], 'reminder at the pad or platform');
+  assert.deepStrictEqual(decide([st('basic', true, true), st('fire', true, true)], 'basic', true, true), [null, null], 'once per session');
+  assert.deepStrictEqual(decide([st('basic', true, true), st('fire', true, true)], 'fire', true, false), [null, null], 'stops once a style is equipped');
+  const sn = read('src/client/SpitStyleNotice.luau');
+  assert.ok(/New spit style unlocked: %s - open the Spit shop to equip/.test(sn) && /Hud\.notice\(text\)/.test(sn) && /NoticeSeconds = 4,/.test(cfg), 'shown for 4 s');
+  const sc = read('src/client/ShopClient.luau');
+  assert.ok(/local function refreshStyles\(\)/.test(sc) && /openKind == "SpitPlatform" and sp ~= nil/.test(sc) && /request\("equipSpit", s\.id\)/.test(sc), 'the Spit shop lists the styles with Equip buttons');
+  assert.ok(/SpitStyleNotice\.start\(\)/.test(read('src/client/Bootstrap.client.luau')));
 });
 test('display slots are 8/12/16/24/32/48/64 and base level is clamped', () => {
   assert.deepStrictEqual(M.C.econ.slots, [8, 12, 16, 24, 32, 48, 64]);
