@@ -1,8 +1,7 @@
 --!strict
 -- Economy screens inside the interface framework (UiKit canvas, Menus focus/close, Hud for cash and
--- notices): the training tier panel (ASK-47: the lobby Spit Power shop and your spit platform sell platform tiers,
--- the Running Speed shop and your treadmill sell treadmill tiers; one "next tier" button with its price and
--- requirement) and a base management panel opened at the Storage station:
+-- notices): the training tier panel (ASK-47; ASK-54: only the lobby shops sell tiers, the Spit Power shop platform
+-- tiers and the Running Speed shop treadmill tiers; one "next tier" button with its price and requirement) and a base management panel opened at the Storage station:
 -- stored creatures (place, favourite, sell), pads (take off, swap), every upgrade, spit styles.
 -- Display only: every action is a request the server validates.
 
@@ -52,8 +51,8 @@ local REASONS: { [string]: string } = {
 	already_placed = "Already placed", not_your_base = "That is not your base", storage_full = "Storage full",
 	needs_training = "Train more first", bad_track = "Could not do that",
 }
--- Lobby shops and station prompts open the panel for one training track.
-local TRACK_OF: { [string]: string } = { Power = "SpitPlatform", SpitPlatform = "SpitPlatform", Speed = "Treadmill", Treadmill = "Treadmill" }
+-- The lobby shops open the panel for one training track (the stations themselves have no prompt, ASK-54).
+local TRACK_OF: { [string]: string } = { Power = "SpitPlatform", Speed = "Treadmill" }
 local TRACK_TITLE: { [string]: string } = { SpitPlatform = "Spit Platform", Treadmill = "Treadmill" }
 local UPGRADE_NAMES: { [string]: string } = {
 	Luck = "Luck", Offline = "Offline Rate", Storage = "Storage", Base = "Base Capacity", Mutation = "Mutation Chance",

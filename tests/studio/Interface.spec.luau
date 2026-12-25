@@ -44,8 +44,12 @@ return function(): number
 	check("every rail button is a 44px touch target", targetsOk)
 	check("classify", UiLayout.classify(844, 390, true, false) == "phone" and UiLayout.classify(1920, 1080, false, true) == "console")
 
-	local f = { onPad = false, shot = false, won = false, placed = false, collected = false, upgraded = false }
-	check("tutorial starts at 1 and does not skip", TutorialLogic.stageFor(f) == 1 and TutorialLogic.stageFor({ onPad = false, shot = false, won = false, placed = true, collected = false, upgraded = false }) == 1)
+	local f = { onPad = false, shot = false, won = false, placed = false, collected = false, treadmill = false, trainer = false, speedShop = false, spitShop = false }
+	local late = table.clone(f)
+	late.placed, late.speedShop = true, true
+	check("tutorial starts at 1 and does not skip", TutorialLogic.stageFor(f) == 1 and TutorialLogic.stageFor(late) == 1)
+	local upToCollect = { onPad = true, shot = true, won = true, placed = true, collected = true, treadmill = false, trainer = true, speedShop = true, spitShop = true }
+	check("tutorial: the treadmill follows collect (ASK-54)", TutorialLogic.stageFor(upToCollect) == 6 and #TutorialLogic.steps == 9 and TutorialLogic.steps[7].target == "Trainer" and TutorialLogic.steps[8].target == "SpeedShop" and TutorialLogic.steps[9].target == "SpitShop")
 	local t = TutorialLogic.default()
 	local ok1 = TutorialLogic.advance(t, 3)
 	local ok2 = TutorialLogic.advance(t, 2)

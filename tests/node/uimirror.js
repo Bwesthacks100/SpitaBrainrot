@@ -63,7 +63,7 @@ function rects(w, h, touch, consoleMode, leftCount, rightCount) {
 }
 
 // ---- TutorialLogic ----
-const STEPS = ['pad', 'charge', 'run', 'place', 'collect', 'upgrade'];
+const STEPS = ['pad', 'charge', 'run', 'place', 'collect', 'treadmill', 'trainer', 'speedshop', 'spitshop'];
 const tutorialDefault = () => ({ stage: 1, done: false, skipped: false });
 function tutorialClean(raw) {
   const s = tutorialDefault();
@@ -74,7 +74,7 @@ function tutorialClean(raw) {
   return s;
 }
 function stageFor(f) {
-  const met = [f.onPad || f.shot, f.shot, f.won, f.placed, f.collected, f.upgraded];
+  const met = [f.onPad || f.shot, f.shot, f.won, f.placed, f.collected, f.treadmill, f.trainer, f.speedShop, f.spitShop];
   const i = met.findIndex((ok) => !ok);
   return i < 0 ? STEPS.length + 1 : i + 1;
 }

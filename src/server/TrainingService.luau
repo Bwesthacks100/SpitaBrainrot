@@ -6,7 +6,8 @@
 --  * standing on the treadmill adds one tick of speed every TrainTickSeconds;
 --  * on the platform, "hitBegin" and "hitRelease" are only signals: the hold is timed on the server clock and graded
 --    like a shot (TrainingLogic.hit), with a cooldown, a rate limit and the standing check at both ends;
---  * "buy" takes a track name only and is priced by the server, near your station or the matching lobby shop.
+--  * "buy" takes a track name only and is priced by the server, near the matching lobby shop only (ASK-54: the
+--    stations have no upgrade prompt; the Speed shop sells treadmill tiers and the Spit shop sells platform tiers).
 -- Nothing trains during a chase. Leaving, dying or respawning drops the charge and the station state.
 
 local Players = game:GetService("Players")
@@ -207,8 +208,7 @@ local function handle(player: Player, action: any, a: any)
 		if not TrainingMath.isTrack(a) then
 			return reply(player, action, false, "bad_track")
 		end
-		local station = hitboxOf(player, a)
-		if not (near(player, station, T.TrainRange) or near(player, shopCounter(SHOP_OF[a]), T.TrainRange)) then
+		if not near(player, shopCounter(SHOP_OF[a]), T.TrainRange) then
 			return reply(player, action, false, "too_far")
 		end
 		local r = TrainingLogic.buyTier(profile, a)
@@ -245,19 +245,6 @@ function TrainingService.start(h: Hooks)
 		end
 		handle(player, action, a)
 	end)
-	-- The station prompt opens the tier panel; the purchase itself goes through "buy" above.
-	local bases = workspace:FindFirstChild("Bases")
-	if bases then
-		for _, d in bases:GetDescendants() do
-			if d:IsA("ProximityPrompt") and d:GetAttribute("Kind") == "Train" then
-				d.Triggered:Connect(function(p)
-					if slotOf[p] == d:GetAttribute("Slot") and limiter:allow(p, os.clock()) then
-						Remotes.get("ShopOpen"):FireClient(p, d:GetAttribute("Track"))
-					end
-				end)
-			end
-		end
-	end
 	local function track(p: Player)
 		p.CharacterRemoving:Connect(function()
 			local s = states[p]

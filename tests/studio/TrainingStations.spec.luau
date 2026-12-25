@@ -81,8 +81,7 @@ for slot = 1, Config.World.SpawnSlots do
 		check(st:GetAttribute("Tier") ~= nil and st:GetAttribute("Look") ~= nil and st:GetAttribute("Grade") ~= nil, label .. ": tier, look and grade")
 		local hb = st:FindFirstChild("Hitbox") :: Part
 		check(hb ~= nil and hb.Transparency == 1 and not hb.CanCollide and not hb.CanQuery and not hb.CanTouch, label .. ": hitbox invisible and inert")
-		local pr = hb:FindFirstChildOfClass("ProximityPrompt")
-		check(pr ~= nil and pr:GetAttribute("Kind") == "Train" and pr:GetAttribute("Track") == track and pr:GetAttribute("Slot") == slot, label .. ": upgrade prompt")
+		check(st:FindFirstChildWhichIsA("ProximityPrompt", true) == nil, label .. ": no upgrade prompt (ASK-54: tiers are sold at the lobby shops)")
 		local visual = st:FindFirstChild("Visual") :: Model
 		check(visual ~= nil, label .. ": visual")
 		local walk = 0

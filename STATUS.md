@@ -48,3 +48,34 @@ PR title was "PR #21: ...", retitled "PR #20: ..." to match GitHub. Branched fro
   `task.spawn(function() _G.R = require(game.ReplicatedStorage.WorldEventScenesSpec) end)` and poll `_G.R` (~30 s).
 - Live look: on the server `workspace:SetAttribute("WorldEventEnds", os.time() + 300)` then
   `workspace:SetAttribute("WorldEvent", "volcano")` (or "alien"); set WorldEvent to nil to end it.
+
+# ASK-54 — PR #20: Spit a Brainrot upgrades batch
+
+Task (agent_reco, ad hoc): one batch PR titled "PR #20: ...", branched from a freshly fetched origin/main (cb7b239).
+Parallel workers: Nia (PR #17 treadmill visual tiers), Rex (PR #18 alley 24->32 + zone effects), Pia (PR #19 labels,
+merged). Coordinate overlaps through Pam (tell_pam); don't redo their work.
+
+BUILD: 1 no upgrade prompt on spit trainer/treadmill (shops only) · 2 face bubbles match skin colour · 3 tutorial order
+spit -> collect -> treadmill -> spit trainer (HOLD hint on arrival) -> Speed shop -> Spit shop · 4 "Equip best" next to
+"no space" · 5 base walk speed +35% (check soft cap / PR #15 treadmill multipliers) · 7 camera always straight down the
+hallway · 9 spit platform -> large rectangle from Config.World.AlleyWidth · 11 spit sound -20% above spit level 400 ·
+12 plain prompt fixes for the plaza stations.
+RESEARCH (sent to Pam, waiting for approval before building): 6 leaderboard · 8 spit style notice + bonuses ·
+10 volcano / events · 12 explanation.
+
+## Done
+- Research report sent to Pam (6, 8, 10, 12).
+- #1 + #3: see the commit after this STATUS (station prompts removed, buy only at the shop counter; 9-step guide).
+
+## In progress
+- The remaining BUILD items, one commit each.
+
+## Next step
+- #2 face bubbles (src/client/SpitAnimator.luau).
+
+## Open decisions
+- #6 / #8: waiting for Pam / agent_reco approval. #10: proposed as a follow-up.
+
+## How to test
+- `npm test`
+- Studio: `python3 tools/build_place.py build/<name>.rbxlx`, launch a managed copy (lessons 20/57), run the specs.

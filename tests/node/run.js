@@ -1558,13 +1558,22 @@ test('rail layout adds columns instead of overflowing, and hidden menus cost no 
 });
 
 test('tutorial: steps follow the facts in order and the server accepts one step at a time', () => {
-  const f = { onPad: false, shot: false, won: false, placed: false, collected: false, upgraded: false };
+  const f = { onPad: false, shot: false, won: false, placed: false, collected: false, treadmill: false, trainer: false, speedShop: false, spitShop: false };
   assert.strictEqual(UI.stageFor(f), 1);
   assert.strictEqual(UI.stageFor({ ...f, onPad: true }), 2);
   assert.strictEqual(UI.stageFor({ ...f, shot: true }), 3);
   assert.strictEqual(UI.stageFor({ ...f, shot: true, won: true }), 4);
   assert.strictEqual(UI.stageFor({ ...f, placed: true }), 1, 'a later fact never skips an earlier step');
-  assert.strictEqual(UI.stageFor({ onPad: true, shot: true, won: true, placed: true, collected: true, upgraded: true }), UI.STEPS.length + 1);
+  assert.strictEqual(UI.stageFor({ onPad: true, shot: true, won: true, placed: true, collected: true, treadmill: true, trainer: true, speedShop: true, spitShop: true }), UI.STEPS.length + 1);
+  // ASK-54 order: spit -> collect -> treadmill -> spit trainer -> Speed shop -> Spit shop.
+  assert.deepStrictEqual(UI.STEPS, ['pad', 'charge', 'run', 'place', 'collect', 'treadmill', 'trainer', 'speedshop', 'spitshop']);
+  const collected = { ...f, onPad: true, shot: true, won: true, placed: true, collected: true };
+  assert.strictEqual(UI.stageFor(collected), 6, 'the treadmill comes right after collecting');
+  assert.strictEqual(UI.stageFor({ ...collected, trainer: true, speedShop: true }), 6, 'a platform hit or shop visit never skips the treadmill');
+  assert.strictEqual(UI.stageFor({ ...collected, treadmill: true }), 7);
+  assert.strictEqual(UI.stageFor({ ...collected, treadmill: true, trainer: true }), 8);
+  assert.strictEqual(UI.stageFor({ ...collected, treadmill: true, trainer: true, spitShop: true }), 8, 'the Speed shop comes before the Spit shop');
+  assert.strictEqual(UI.stageFor({ ...collected, treadmill: true, trainer: true, speedShop: true }), 9);
   const s = UI.tutorialDefault();
   assert.deepStrictEqual(UI.advance(s, 3), { ok: false, reason: 'out_of_order' });
   assert.deepStrictEqual(UI.advance(s, 'x'), { ok: false, reason: 'bad_stage' });
@@ -1581,9 +1590,11 @@ test('tutorial text covers every action and explains why a short shot is safer',
   const src = read('src/shared/TutorialLogic.luau');
   for (const id of UI.STEPS) assert.ok(src.includes(`id = "${id}"`), id);
   assert.ok(/short spit is the safer one/i.test(src) && /wall is slow/i.test(src), 'short shot safer explanation');
-  for (const t of ['Pad', 'Charge', 'Line', 'BasePad', 'Collect', 'Train']) assert.ok(src.includes(`target = "${t}"`), t);
+  for (const t of ['Pad', 'Charge', 'Line', 'BasePad', 'Collect', 'Treadmill', 'Trainer', 'SpeedShop', 'SpitShop']) assert.ok(src.includes(`target = "${t}"`), t);
   const c = read('src/client/TutorialClient.luau');
-  for (const fn of ['targetPosition("Pad")', 'kind == "Line"', 'kind == "BasePad"', 'kind == "Collect"', 'kind == "Train"']) assert.ok(c.includes(fn.replace('targetPosition("Pad")', 'kind == "Pad"')), fn);
+  for (const fn of ['kind == "Pad"', 'kind == "Line"', 'kind == "BasePad"', 'kind == "Collect"', 'kind == "Treadmill"', 'kind == "Trainer"', 'kind == "SpeedShop"', 'kind == "SpitShop"']) assert.ok(c.includes(fn), fn);
+  // The trainer step shows the launch pad's HOLD hint once you stand on your spit platform.
+  assert.ok(/target == "Trainer" and player:GetAttribute\("Training"\) == "SpitPlatform"/.test(c) && /GetAttributeChangedSignal\("Training"\):Connect\(refresh\)/.test(c), 'trainer HOLD hint');
   assert.ok(/Skip guide/.test(c) && /function TutorialClient\.replay/.test(c), 'skip and replay exist');
 });
 test('an existing player with progress never sees the guide; a new one does', () => {
@@ -2030,15 +2041,16 @@ test('guide drains every satisfied stage one acknowledgement at a time, also on 
     }
     return { s, sent };
   };
-  const all = { onPad: true, shot: true, won: true, placed: true, collected: true, upgraded: true };
+  const all = { onPad: true, shot: true, won: true, placed: true, collected: true, treadmill: true, trainer: true, speedShop: true, spitShop: true };
   assert.ok(sim(all, false).s.done, 'replay with everything already satisfied finishes');
   assert.strictEqual(sim(all, false).sent, UI.STEPS.length, 'one request per stage');
   assert.ok(sim(all, true).s.done, 'a dropped / throttled first request is repeated');
-  const partial = { onPad: true, shot: true, won: true, placed: true, collected: true, upgraded: false };
+  const partial = { ...all, treadmill: false };
   const r = sim(partial, false); assert.ok(!r.s.done && r.s.stage === 6, 'stops at the first unsatisfied stage');
   assert.strictEqual(UI.nextRequest(UI.tutorialDefault(), { ...all }, 2, 10, 10.5, 2), null, 'waits for the answer');
   assert.strictEqual(UI.nextRequest(UI.tutorialDefault(), { ...all }, 2, 10, 13, 2), 2, 'then asks again');
-  assert.ok(/sendAdvance\(\) -- drain/.test(read('src/client/TutorialClient.luau')) && /TrainingGain"\)\.OnClientEvent:Connect\(function\(\)\s*setFact\("upgraded"\)/.test(read('src/client/TutorialClient.luau')));
+  assert.ok(/sendAdvance\(\) -- drain/.test(read('src/client/TutorialClient.luau')) && /setFact\(if track == "Treadmill" then "treadmill" else "trainer"\)/.test(read('src/client/TutorialClient.luau'))
+    && /kind == "Speed" then\s*setFact\("speedShop"\)/.test(read('src/client/TutorialClient.luau')) && /kind == "Power" then\s*setFact\("spitShop"\)/.test(read('src/client/TutorialClient.luau')));
 });
 test('rebirth goals are evaluated live from cash and owned creatures (earn / catch / sell flip them without a sync)', () => {
   const g0 = M.goalState(0, 0, M.zoneCaught([mkItem('a')]));
@@ -3112,7 +3124,7 @@ test('training is server-authoritative: position polled on the server, hits time
   assert.ok(/s\.chargeAt = clock/.test(sv) && /TrainingLogic\.hit\(profile, clock - began/.test(sv), 'the hold is timed by the server');
   assert.ok(/standingOn\(player\) ~= "SpitPlatform"/.test(sv) && (sv.match(/standingOn\(player\) ~= "SpitPlatform"/g) || []).length === 2, 'standing checked at both ends');
   assert.ok(/clock < s\.readyAt/.test(sv) && /HitCooldownSeconds/.test(sv), 'cooldown');
-  assert.ok(/TrainingMath\.isTrack\(a\)/.test(sv) && /T\.TrainRange/.test(sv) && /TrainingLogic\.buyTier\(profile, a\)/.test(sv), 'buy by track, near a station or shop');
+  assert.ok(/TrainingMath\.isTrack\(a\)/.test(sv) && /T\.TrainRange/.test(sv) && /TrainingLogic\.buyTier\(profile, a\)/.test(sv), 'buy by track, near the shop');
   assert.ok(/hooks\.busy\(player\)/.test(sv), 'no training during a chase');
   assert.ok(/Players\.PlayerRemoving:Connect\(detach\)/.test(sv) && /limiter:forget\(player\)/.test(sv) && /CharacterRemoving/.test(sv) && /s\.chargeAt = nil/.test(sv), 'leave and respawn cleanup');
   assert.ok(!/DataStoreService|GetDataStore|HttpService|loadstring|require\(\d|getfenv|setfenv|MarketplaceService/.test(sv + read('src/server/TrainingLogic.luau') + read('src/shared/TrainingMath.luau') + read('src/client/TrainingFx.luau')), 'nothing unsafe and no second save');
@@ -3147,7 +3159,12 @@ test('stations: one treadmill and one platform per base behind the back fence, i
   assert.ok(/scenery\(cpart\(station, "Hitbox"/.test(tr) && /hitbox\.Transparency = 1/.test(tr), 'hitbox is invisible and inert');
   assert.ok(/item\.Anchored, item\.CanCollide, item\.CanTouch, item\.CanQuery = true, false, false, false/.test(tr) && /belt\.CanCollide = true/.test(tr), 'visual inert, only the belt is walkable');
   assert.ok(/TRAIN_CLASSES\[item\.ClassName\]/.test(tr) && /"Treadmill" \.\. look/.test(tr), 'allowlist and look by tier');
-  assert.ok(/prompt\(hitbox, "Upgrade"/.test(tr) && /Kind = "Train"/.test(tr));
+  // ASK-54: upgrades are sold only at the Speed and Spit shops; the stations have no prompt and the server
+  // accepts a tier purchase only near the matching shop counter.
+  assert.ok(!/prompt\(hitbox/.test(tr) && !/Kind = "Train"/.test(tr), 'no upgrade prompt on the stations');
+  const tsv = read('src/server/TrainingService.luau');
+  assert.ok(/if not near\(player, shopCounter\(SHOP_OF\[a\]\), T\.TrainRange\) then/.test(tsv) && !/"Train"/.test(tsv), 'buy only at the lobby shop');
+  assert.ok(/local TRACK_OF: \{ \[string\]: string \} = \{ Power = "SpitPlatform", Speed = "Treadmill" \}/.test(read('src/client/ShopClient.luau')), 'only the shops open the tier panel');
   // The slab starts at the last row's floor edge, so the stations never overlap pads, chests (front) or the spawn (front).
   const T = M.C.training, rows = 8, sp = M.C.world.PadSpacing, z1 = ((rows - 1) / 2) * sp + 6, back = z1 + 1;
   assert.ok(back + num('BackGap') > z1 + 1 && num('BackGap') + num('PlatformLength') < num('SlabDepth'), 'stations fit on the slab behind the fence');

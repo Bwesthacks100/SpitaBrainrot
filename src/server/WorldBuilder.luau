@@ -602,7 +602,7 @@ end
 
 -- Training stations (ASK-47): one treadmill and one spit platform per base on a slab behind the back fence. Each is
 -- a Model "Treadmill" / "SpitPlatform" under the base's "Training" folder holding an invisible, non-colliding,
--- non-queryable Hitbox (the server's standing check, the label and the upgrade prompt), the Visual (the cleaned
+-- non-queryable Hitbox (the server's standing check and the label; no prompt, tiers are sold at the lobby shops), the Visual (the cleaned
 -- source for the tier's Look; everything inert) and, for walking on, the treadmill's belt or the platform's Deck.
 -- Attributes Track, Slot, Tier, Look and Grade tell the client which effects to draw.
 local TRAIN = Config.Training
@@ -825,7 +825,6 @@ local function buildTraining(model: Model, slot: number, at: (number, number, nu
 			deck.Transparency = 1
 			deck.CanQuery, deck.CanTouch, deck.CastShadow = false, false, false
 		end
-		prompt(hitbox, "Upgrade", TRAIN_NAMES[track], { Kind = "Train", Track = track, Slot = slot })
 		dressTraining(station, track, 1)
 	end
 end
