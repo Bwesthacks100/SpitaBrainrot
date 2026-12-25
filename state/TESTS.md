@@ -827,3 +827,18 @@ Final build `build/ASK52-b.rbxlx` (7,605,256 bytes, SHA-256 `55fa4d29d84608789a2
     file). Client 1: Roblox CoreGui PlayerList/TopBar "Invalid value for enum CreatorType" errors from Studio's local test
     player, not game code. Client 2: asset-content warnings only.
 - Not checked: a real phone or tablet; save/rejoin (no data change).
+## T-072 ASK-53 compact creature labels
+Build `build/SpitABrainrot.rbxlx` (SHA-256 `5b5e2b24294d382771f20b9879fe524a5c5138d4cce66f081e7b51d26f4ce930`), from the working tree that became the ASK-53 test commit. Managed Studio, solo Play, 1 client.
+- npm test 371/0. New: the `EconomyText.abbrev` table (mirror `abbrevN`; the Studio spec holds the same cases), short creature cash in pad lines, inventory, sale, trades and the catch panel, label tuning, the view's Scale size / AlwaysOnTop / pill, pad attributes instead of a server billboard, nearest-or-hovered expansion, carry tag, camp stations untouched.
+- The abbrev table also ran through the real Luau CLI: 0 failures.
+- Client spec `tests/studio/CreatureLabels.spec.luau` (loaded into ReplicatedStorage per lesson 60): 65 checks pass. It dresses the empty Base 8 locally: Scale size, MaxDistance 30, AlwaysOnTop false, pill 0.35 with UICorner and UIStroke, "$429.7K/s" and "$1M/s", rarity colours, Secret lifted, grey "Locked", the nearest pad expands (not the second one within 12), expansion follows the nearest, "Golden Secret", the `padAt` hover hit test (label, creature, corner and off-screen), the label follows Rate, COLLECT ALL / OFFLINE CHEST billboards and prompts, every pet label is past MaxDistance from the camp entrance, and a pet label that overlaps a station sign on screen is behind it.
+- Server specs on the same build: Economy, Chase, Launch, Interface, Progression, Social, Events, Store and Training all 0 failures.
+- Live, with 12 creatures placed through the profile on Base 1: pads carry the Creature/Rarity/Mutation/Rate/Stored attributes and no Info billboard; 12 labels, with only Pad_8 expanded when standing between pads 7 and 8. No script errors in the runtime log.
+- Screenshots in docs/screenshots/ask-53: before-camp (the old labels over the camp signs), mockup-* (the Pam checkpoint), after-camp / after-compact / after-expanded.
+- Review round (Xan): multiplayer, `multiplayer_playtest` with 2 players on the same build (SHA-256 5b5e2b24...). Server placed creatures through the profiles: Player1 / Base1 Legendary, Secret, Cosmic; Player2 / Base2 Mythic, Epic.
+  - Both clients drew all five labels on both bases with the same text, each equal to "$" .. abbrev(Rate) .. "/s": Base1 $688/s, $85.9K/s, $2.1M/s; Base2 $3.4K/s, $138/s.
+  - Proximity is per client: Player1 at Base1 Pad_1 and Player2 at Base2 Pad_2. Client-1 expanded only Base1 Pad_1 ("Stored $1.4K"); client-2 expanded only Base2 Pad_2. Each saw the other player's pads compact.
+  - Server-side changes reached both clients: Player2 pad 1 made Golden ($3.4K/s -> $6.9K/s, model rebuilt); Player1 pad 3 emptied (label gone on both); Player2 pad 3 placed (Rare, $28/s, label and model on both). Stored kept climbing on the expanded cards ($1.4K -> $11.2K -> $19K) and dropped to $138 after Player2 walked over their pad (walk-over collect).
+  - Player2 left: Base2 attributes cleared and client-1 showed no Base2 labels.
+  - No errors on the server, client-1 or the edit peer.
+- Not checked: a real hover with a physical mouse (Studio's mouse sat at -1, -1 outside the viewport, so the spec feeds `padAt` a projected point); the carry tag during a live chase run; a phone or tablet.

@@ -365,6 +365,27 @@ Config.RarityStyle = {
 	Transcendent = { Wall = "Dimensional Collapse", Color = Color3.fromRGB(255, 255, 255) },
 }
 
+-- Overhead creature labels (client CreatureLabels, ASK-53). Sizes are in studs (BillboardGui Scale),
+-- so a label shrinks with distance instead of covering the camp signs. Pads stand 7 studs apart.
+Config.CreatureLabel = {
+	MaxDistance = 30, -- studs from the camera; farther labels are hidden
+	ExpandDistance = 12, -- studs from the player's character; the nearest such pad (and the hovered one) shows the full card
+	CompactHeight = 0.8, -- studs
+	CompactCharWidth = 0.34, -- studs of pill per character of "$429.7K/s"
+	CompactPad = 0.7, -- studs of pill around the text
+	CompactMaxWidth = 4.2, -- studs; stays inside the 7-stud pad spacing
+	CarryMaxWidth = 6, -- studs; the carried creature's name tag during a chase run
+	ExpandedWidth = 4.4, -- studs
+	ExpandedHeight = 2.1, -- studs
+	Gap = 0.7, -- studs between the creature's top and the label
+	BackgroundColor = Color3.fromRGB(16, 16, 26),
+	BackgroundTransparency = 0.35,
+	StrokeTransparency = 0.45,
+	MinLuminance = 0.45, -- darker rarity colours (Secret) are lifted toward white for the text
+	MaxTextSize = 34, -- pixels; caps the text when the camera is right next to a pad
+	HoverInterval = 0.1, -- seconds between proximity and hover checks
+}
+
 -- Zone segments: logical distance bounds live in Config.Rarity; each zone also owns a local
 -- stretch of the physical alley (Local studs; the sum equals World.AlleyLength). The first three
 -- are 1:1 with logical distance; later zones are compressed (WorldData.localDistance).

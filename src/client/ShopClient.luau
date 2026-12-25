@@ -222,7 +222,7 @@ local function buildManage()
 		end
 		local name = label(r, UDim2.new(0.38, -44, 1, 0), UDim2.new(0, 48, 0, 0), 13)
 		name.TextXAlignment = Enum.TextXAlignment.Left
-		name.Text = ("%s\n%s%s  sells $%s"):format(it.creature, if it.mutation ~= "Normal" then it.mutation .. " " else "", it.rarity, fmt(it.price))
+		name.Text = ("%s\n%s%s  sells $%s"):format(it.creature, if it.mutation ~= "Normal" then it.mutation .. " " else "", it.rarity, EconomyText.abbrev(it.price))
 		if it.placed then
 			local t = label(r, UDim2.new(0.2, 0, 1, 0), UDim2.new(0.42, 0, 0, 0), 14)
 			t.Text = "On a pad"
@@ -497,7 +497,7 @@ function ShopClient.start()
 			if action == "upgrade" then
 				text = ("Bought +%d for $%s"):format(data.count or 0, fmt(data.cost or 0))
 			elseif action == "sell" or action == "sellSpare" then
-				text = ("Sold for $%s"):format(fmt(data.price or 0))
+				text = ("Sold for $%s"):format(EconomyText.abbrev(data.price or 0))
 			else
 				text = "Done"
 			end

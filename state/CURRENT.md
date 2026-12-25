@@ -1,15 +1,13 @@
 # Current handoff
 
-ASK-52 Widen the spit alley from 24 to 32 studs, branch `agent-office-ask-52-widen-spit-lane-from-24-to-32-studs` (from main 7371e7e, after PR #17 merged).
+ASK-53 Clean up overlapping creature labels, branch `agent-office-ask-53-clean-up-overlapping-brainrot` (from main 7025ada).
 
-`Config.World.AlleyWidth` is 32. Every width across the alley (effects, decor, fire boxes, floor tiles, the zone 1 gate sign, the chase wall) is now derived from it through `local HALF` in Config. A later widen is one setting. At 24 the derived values equal the old literals. The Celestial circles stay 20 across, because the zone's length limits them.
+Creature cash is shortened by `EconomyText.abbrev` ($429.7K/s, $257.8M). Pad labels are now drawn by each client (`src/client/CreatureLabels.luau`, look in `src/shared/CreatureLabelView.luau`) from pad attributes written by `EconomyService.refreshBase`. They are sized in studs, MaxDistance 30, not AlwaysOnTop, compact rarity-coloured "$/s" pills, with the full card only for the nearest pad within 12 studs and the hovered one. Locked pads show a grey "Locked" pill. The chase carry tag uses the same pill. Camp signs are unchanged and stay clear.
 
-Test build: build/ASK52-b.rbxlx (SHA-256 55fa4d29...). npm test 363/0. All 15 server/world specs (ZoneAssetParts 3,932) and the 4 client zone specs pass. A live chase showed the wall at 32 wide catching a runner at the edge. Details: state/TESTS.md T-071, decisions in state/DECISIONS.md, screenshots in docs/screenshots/ask-52 (24 vs 32 per zone).
+Tests: npm test 371/0; client spec tests/studio/CreatureLabels.spec.luau 65 checks; server gameplay specs 0 failures; a two-client multiplayer run (both see each other's labels and updates, proximity expansion per client) (state/TESTS.md T-072). Decisions in state/DECISIONS.md. Screenshots in docs/screenshots/ask-53.
 
-Review (Mo): a two-client session on the same build showed both clients the 32-wide world and each other's 32-wide chase walls during simultaneous runs, with no game-script errors (T-071).
+Open: real-mouse hover and the live carry tag are unchecked in Studio.
 
-Open: real-device frame rate unmeasured.
+PR #19 open (office review by Xan passed): https://github.com/Bwesthacks100/SpitaBrainrot/pull/19
 
-PR #18 open: https://github.com/Bwesthacks100/SpitaBrainrot/pull/18 (office review by Mo and Ada passed on the implementation).
-
-Next action: agent_reco reviews PR #18, then merges.
+Next action: agent_reco reviews PR #19, then merges.

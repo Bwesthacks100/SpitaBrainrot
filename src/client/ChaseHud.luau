@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local SettingsApply = require(script.Parent:WaitForChild("SettingsApply"))
 local ChaseMath = require(Shared:WaitForChild("ChaseMath"))
+local EconomyText = require(Shared:WaitForChild("EconomyText"))
 local Types = require(Shared:WaitForChild("Types"))
 local CreatureAudio = require(script.Parent:WaitForChild("CreatureAudio"))
 
@@ -279,7 +280,7 @@ function ChaseHud.success(state: Types.RunState, reduced: boolean)
 	local style = (Config.RarityStyle :: any)[state.rarity or "Common"]
 	openPanel("SAFE! " .. (state.creature or ""), Color3.fromRGB(120, 255, 140))
 	panelRarity.Text, panelRarity.TextColor3 = (if state.mutation then state.mutation .. " " else "") .. (state.rarity or ""), style.Color
-	panelIncome.Text = ("Income: $%s / sec"):format(formatNumber(state.income or 0))
+	panelIncome.Text = ("Income: $%s / sec"):format(EconomyText.abbrev(state.income or 0))
 	panelTip.Visible = false
 	itemId = state.itemId
 	placeButton.Active = state.itemId ~= nil

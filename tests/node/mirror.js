@@ -482,11 +482,23 @@ function eSnapshotLite(p) {
     offline: { estimate: { perDay: offlineAmount(rate, 86400, eOfflineRate(p), offlineCapSeconds()), explain: `You earn ${Math.floor(eOfflineRate(p) * 100 + 0.5)}% of your rate while away, for at most ${C.econ.OfflineCapHours} hours per trip.` } } };
 }
 const fmtN = (n) => (n >= 1e12 ? n.toExponential(2) : String(Math.floor(n + 0.5)).replace(/\B(?=(\d{3})+(?!\d))/g, ','));
+// EconomyText.abbrev: K, M, B, T with one decimal (".0" dropped); whole numbers under 1000.
+function abbrevN(n) {
+  if (Number.isNaN(n)) return '0';
+  if (n < 0) return '-' + abbrevN(-n);
+  const whole = Math.floor(n + 0.5);
+  if (whole < 1000) return String(whole);
+  for (const [scale, unit] of [[1e3, 'K'], [1e6, 'M'], [1e9, 'B'], [1e12, 'T']]) {
+    const v = Math.floor((n / scale) * 10 + 0.5) / 10;
+    if (v < 1000) return (Number.isInteger(v) ? String(v) : v.toFixed(1)) + unit;
+  }
+  return n.toExponential(2); // "1.50e+15", the same as Luau's %.2e for these exponents
+}
 const textOf = {
   header: (s) => `Cash $${fmtN(s.money || 0)}  |  Base $${fmtN(s.rate || 0)}/s`,
   storage: (s) => `Stored creatures  (${s.storage.used} / ${s.storage.capacity})`,
   estimate: (s) => `Away for a day you would earn about $${fmtN(s.offline.estimate.perDay)}.\n${s.offline.estimate.explain}`,
-  padLine: (i, pad) => (pad ? `${i}. ${pad.creature}  $${fmtN(pad.income)}/s` : `${i}. (empty)`),
+  padLine: (i, pad) => (pad ? `${i}. ${pad.creature}  $${abbrevN(pad.income)}/s` : `${i}. (empty)`),
 };
 
 // ---- DataService migration mirror ----
@@ -872,7 +884,7 @@ module.exports = {
   suggestion, pickCreature, proximity, bankCap, applyPhaseEntry, acceptStep, stepEscapeMirror, newEscape, placeItem, canMove, isLive, newRun, beginRun, cancelRun, launchRun, advance, resolve,
   settle, finishRun, clearCooldown, migrateProfile, C, bonusHook, storeHook, eOfflineRate, socialDefaults, socialClean, noteRun, earned, titlesOf, achievementTitles,
   luckChance, mutationChance, assistBonus, hasRoom, MUTATIONS, pickMutation, nextRarity, rollOutcome, IDLES, CARRY_KEYS, SOUND_KEYS,
-  eSnapshotLite, textOf, KINDS, speedFor, spitUnlocked, eEquipSpit, SPIT_IDS, mutationFactor, itemIncome, sellPrice, baseTotal, slotCount, incomeMultiplier, offlineRateFor, storageCapacity, powerFor, upgradeCost, planUpgrade,
+  eSnapshotLite, textOf, abbrevN, KINDS, speedFor, spitUnlocked, eEquipSpit, SPIT_IDS, mutationFactor, itemIncome, sellPrice, baseTotal, slotCount, incomeMultiplier, offlineRateFor, storageCapacity, powerFor, upgradeCost, planUpgrade,
   offlineCapSeconds, offlineAmount, effectiveRate, timeToFirstUpgrades, dailyEstimate, newProfile, ePlace, eSwap, eUnplace, eCollect, eCollectAll,
   eFavorite, eSell, eBuyUpgrade, eAccrue, eAccountOffline, eClaimOffline, totalRate, padRate, slug, recipeFor, signature, roster, zones, zoneFor,
   localDistance, padLocal, baseRows, compressRun, ORDER, meterValue, tierForMeter, distance, wallSpeed, runnerSpeed, lead, spareSeconds,

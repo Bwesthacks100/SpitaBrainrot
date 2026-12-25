@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local SocialMath = require(Shared:WaitForChild("SocialMath"))
+local EconomyText = require(Shared:WaitForChild("EconomyText"))
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 local Menus = require(script.Parent:WaitForChild("Menus"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
@@ -69,7 +70,7 @@ local function itemText(v: any): string
 end
 
 local function itemSub(v: any): string
-	return ("$%s/s  -  sells for $%s"):format(fmt(v.income), fmt(v.sale))
+	return ("$%s/s  -  sells for $%s"):format(EconomyText.abbrev(v.income), EconomyText.abbrev(v.sale))
 end
 
 local function offerIds(t: any, mine: boolean): { string }
