@@ -175,10 +175,10 @@ test('pad geometry: inside, slack edge, outside, NaN', () => {
   assert.ok(M.isOnPad(M.padHalfX(), M.padHalfZ(), 0, 0, 0), 'the corners count: it is a rectangle, not a circle');
   assert.ok(!M.isOnPad(NaN, 0, 0, 0, 3));
 });
-test('ASK-54: the launch pad is a large rectangle sized from Config.World.AlleyWidth, 1 stud short of each wall', () => {
+test('ASK-54: the launch pad is a large rectangle sized from Config.World.AlleyWidth, 2 studs short of each wall', () => {
   const cfg = read('src/shared/Config.luau');
   const width = Number(/AlleyWidth = (\d+),/.exec(cfg)[1]);
-  assert.strictEqual(M.padHalfX() * 2, width - 2, 'almost reaches both walls');
+  assert.strictEqual(M.padHalfX() * 2, width - 4, 'almost reaches both walls (28 of 32)');
   assert.ok(M.padHalfX() * 2 > 2 * 6 * 2, 'much larger than the old 12-stud circle');
   assert.ok(M.padHalfZ() * 2 === 12 && M.C.shot.PadDepth === 12);
   assert.ok(num('SafeLineZ') > M.padHalfZ() + M.C.shot.PadSlack, 'the pad stays on the alley side of the safe line');
@@ -191,6 +191,11 @@ test('ASK-54: the launch pad is a large rectangle sized from Config.World.AlleyW
   assert.strictEqual(M.launchOriginX(-40, 0), -M.padHalfX());
   assert.strictEqual(M.launchOriginX(4, 0), 4);
   assert.ok(M.padHalfX() < width / 2, 'inside the wall face');
+  // Clear of the merged ASK-52 Grassland dressing (rebased onto PR #17/#18): vines stand ~1.3 proud of the wall face,
+  // the idols (about 2.8 deep) and the first torch must stand past the pad's far edge (gate at SafeLineZ, pad to z -6).
+  assert.ok(width / 2 - M.padHalfX() >= 1.5, 'the pad edge stays off the vine panels');
+  const farEdge = num('SafeLineZ') - (0 - M.padHalfZ()); // studs past the gate to the pad's alley-side edge
+  assert.ok(num('TikiAt') - 1.4 > farEdge && num('TorchFrom') - 0.3 > farEdge, `idols (${num('TikiAt')}) and torches (${num('TorchFrom')}) start past the pad (${farEdge})`);
   assert.ok(/LaunchMath\.launchOrigin\(origin, WorldBuilder\.padSpec\(\)\)/.test(read('src/server/ShotService.luau')));
   assert.ok(/LaunchMath\.isOnPad\(r\.Position, LaunchMath\.padSpec\(\), 0\)/.test(read('src/client/TutorialClient.luau')), 'the guide uses the same rectangle');
 });

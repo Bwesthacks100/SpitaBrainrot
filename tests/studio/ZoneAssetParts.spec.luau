@@ -802,7 +802,9 @@ for _, side in {-1, 1} do
  local lo, hi = cornerExtent(partsOf(idol))
  assert(math.abs(hi.Y - lo.Y - green.TikiHeight) < 0.01 and math.abs(lo.Y - 1.08) < 0.01, idol.Name .. " stands on the floor")
  assert(math.sign(lo.X + hi.X) == side and math.min(math.abs(lo.X), math.abs(hi.X)) >= lane and math.max(math.abs(lo.X), math.abs(hi.X)) <= HW, idol.Name .. " against its wall, lane clear")
- assert(hi.Z <= gStart and lo.Z >= gStart - 12, idol.Name .. " is at the front")
+ -- ASK-54: "the front" is just past the launch pad, which now covers the first 18 studs past the gate.
+ local padFar = gCfg.World.PadPosition.Z - gCfg.Shot.PadDepth / 2
+ assert(hi.Z < padFar and lo.Z >= gStart - green.TikiAt - 3, idol.Name .. " is at the front, past the launch pad")
  idolZ = math.min(idolZ, lo.Z)
 end
 -- Tiki torches: nine per side behind the idols to the zone's end, against the walls, out of the lane, with their

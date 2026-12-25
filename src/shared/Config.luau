@@ -75,7 +75,8 @@ Config.Shot = {
 	MaxDistance = 100000, -- clamps launch distance (logical studs; WorldData.localDistance maps it onto the alley)
 	-- The launch pad is a rectangle across the hallway (ASK-54, was a 6-stud-radius circle): it stops PadWallGap studs
 	-- short of each wall, so its width follows Config.World.AlleyWidth (LaunchMath.padSpec), and is PadDepth long.
-	PadWallGap = 1,
+	-- 2 studs keeps it clear of the Grassland vine panels, which stand about 1.3 studs proud of each wall face (ASK-52).
+	PadWallGap = 2,
 	PadDepth = 12,
 	PadSlack = 3, -- extra studs of lag tolerance for the server check
 	RateLimitCount = 12,
@@ -839,18 +840,19 @@ Config.ZoneDressing = {
 		GrassFloorPart = "Baseplate",
 		GrassFloorTile = Config.World.AlleyWidth,
 		-- Two Tiki Idols at the front, one against each wall, facing the walkway: TikiHeight tall, the face's
-		-- front TikiInner studs from the centre, centred TikiAt studs past the gate.
+		-- front TikiInner studs from the centre, centred TikiAt studs past the gate. ASK-54: the launch pad now
+		-- spans the first 18 studs past the gate (to z -6), so the idols stand just beyond its far edge, not on it.
 		TikiModel = "134817609305868",
 		TikiHeight = 6,
 		TikiInner = HALF - 3.8,
-		TikiAt = 6,
+		TikiAt = 20,
 		-- Tiki Torches lining both walls behind the idols: TorchCount per side from TorchFrom to TorchTo studs
 		-- past the gate, TorchHeight tall, inner edge TorchInner studs from the centre. Their flames are
 		-- Config.ZoneTorchFire (client); the source's emitters, light and sound are dropped by the cleaner.
 		TorchModel = "660798597",
 		TorchHeight = 7,
 		TorchInner = HALF - 3.4,
-		TorchFrom = 13,
+		TorchFrom = 27, -- ASK-54: the same 7 studs behind the idols as before, so none stands on the launch pad
 		TorchTo = 95,
 		TorchCount = 9,
 		-- Palms outside the walls and in front of the gate. Height in studs; Inner the studs from the centre to
