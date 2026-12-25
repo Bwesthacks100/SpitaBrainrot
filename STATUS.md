@@ -32,6 +32,7 @@ PR title "PR #21: ...". Branched from origin/main cb7b239.
   Node tests pass; live check with a shortened schedule in a Studio copy.
 
 ## Next step
+- PR title and body for review: docs/ASK-55-PR-DRAFT.md (post the body from there with `gh pr create --base main`).
 - Commit the countdown fix, READY_FOR_REVIEW; after the office review passes open "PR #21: ..." against main.
 - Then PR #22 (part b) from main once #21 is merged.
 
