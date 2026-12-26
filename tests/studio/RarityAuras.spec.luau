@@ -245,6 +245,14 @@ local ok, err = pcall(function()
 		end
 	end
 	check(shownFar <= hiddenNear, "every aura is nearer than every creature without one")
+	-- The check itself allocates at most the one camera CFrame it reads (64 bytes), never per creature.
+	local calls = 1000
+	local kb = gcinfo()
+	for _ = 1, calls do
+		RarityAuras.update()
+	end
+	local perCall = (gcinfo() - kb) * 1024 / calls
+	check(perCall < 128, ("the check allocates %.0f bytes per call with %d creatures (limit 128)"):format(perCall, #folder:GetChildren()))
 	for _, m in row do
 		m:Destroy()
 	end
