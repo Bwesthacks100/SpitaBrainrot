@@ -33,8 +33,10 @@ local function preview(list: ScrollingFrame)
 	local model = Visual.create()
 	if not model then return end
 	model.Parent = frame
+	local box, size = model:GetBoundingBox()
+	local center = box.Position
 	local camera = Instance.new("Camera")
-	camera.CFrame = CFrame.lookAt(Vector3.new(5, 3.2, 5), Vector3.zero())
+	camera.CFrame = CFrame.lookAt(center + Vector3.new(0.6, 0.45, 0.8).Unit * size.Magnitude * 0.75, center)
 	camera.Parent = frame
 	frame.CurrentCamera = camera
 	local elapsed = 0
@@ -42,7 +44,7 @@ local function preview(list: ScrollingFrame)
 	connection = RunService.RenderStepped:Connect(function(dt)
 		if not frame:IsDescendantOf(game) then connection:Disconnect(); return end
 		elapsed += dt * 0.45
-		model:PivotTo(CFrame.Angles(0, elapsed, 0))
+		model:PivotTo(CFrame.new(center) * CFrame.Angles(0, elapsed, 0) * CFrame.new(-center))
 	end)
 end
 function Offers.render(list: ScrollingFrame)

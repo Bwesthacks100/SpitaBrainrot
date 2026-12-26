@@ -21,10 +21,11 @@ module.exports = test => {
      p.treadmillTier=1; S.deliverTiers(p); assert.equal(p.treadmillTier,7); assert.equal(p.store.pendingTiers,0);
    } finally { Object.keys(x).forEach(k=>delete x[k]); Object.assign(x,old); S.K.RulesVerified=verified; }
  });
- test('Quantum static asset contains only audited inert geometry', () => {
-   const s=fs.readFileSync('assets/training/Quantum.rbxmx','utf8');
-   assert.deepEqual([...s.matchAll(/class="(.*?)"/g)].map(m=>m[1]),['Model','MeshPart']);
-   assert(s.includes('85641064724594')); assert(!s.includes('Script')); assert(s.includes('name="CanCollide">false'));
+ test('Quantum look recolours the existing treadmill and loads no external asset', () => {
+   const s=fs.readFileSync('src/shared/QuantumVisual.luau','utf8');
+   assert(s.includes('Treadmill1')); assert(s.includes('function QuantumVisual.restore')); assert(s.includes('belt.Size.X'));
+   assert(!/InsertService|LoadAsset|rbxassetid/.test(s));
+   assert(!fs.existsSync('assets/training/Quantum.rbxmx'));
  });
  test('both shops share actual-price offers, reset disclosure and rotating preview', () => {
    const s=fs.readFileSync('src/client/QuantumOffers.luau','utf8');

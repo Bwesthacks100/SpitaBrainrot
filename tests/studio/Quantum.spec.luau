@@ -9,6 +9,7 @@ local S = require(SSS.Server.StoreLogic)
 local Service = require(SSS.Server.StoreService)
 local T = require(SSS.Server.TrainingLogic)
 local P = require(SSS.Server.ProgressionLogic)
+local WB = require(SSS.Server.WorldBuilder)
 return function()
 	local failures = 0
 	local function check(name, condition)
@@ -28,6 +29,19 @@ return function()
 		p.inventory = {{id="zone12",creature="Turbo Turtello",rarity="Transcendent",distance=60000,acquired=1}}
 	end
 	local ok, err = pcall(function()
+		local st = WB.trainingStation(1, "Treadmill")
+		if st then
+			local belt = (st:FindFirstChild("Visual") :: Instance):FindFirstChild("Conveyor") :: BasePart
+			local plain, plainMaterial = belt.Color, belt.Material
+			WB.setTrainingTier(1, "Treadmill", 1, true)
+			local rails = {}
+			for _, r in (st:FindFirstChild("QuantumVisual") :: Instance):GetChildren() do table.insert(rails, r) end
+			check("quantum rails match the belt", #rails == 2 and math.abs((rails[1] :: BasePart).Size.X - belt.Size.X) < 1e-3
+				and math.abs(((rails[1] :: BasePart).Position - belt.Position):Dot(belt.CFrame.RightVector)) < 1e-3 and belt.Color ~= plain and st:GetAttribute("Quantum") == true)
+			WB.setTrainingTier(1, "Treadmill", 1, false)
+			check("quantum look restores", st:FindFirstChild("QuantumVisual") == nil and st:GetAttribute("Quantum") == false
+				and belt.Color == plain and belt.Material == plainMaterial)
+		end
 		local p = D.defaultProfile()
 		p.progression.rebirths = 3
 		local plain = T.tick(p)

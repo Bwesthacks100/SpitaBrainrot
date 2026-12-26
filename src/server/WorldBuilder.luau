@@ -897,42 +897,27 @@ function WorldBuilder.trainingStation(slot: number, track: string): Model?
 	return if st and st:IsA("Model") then st else nil
 end
 
--- Quantum replaces only the decoration; the original walkable belt and Hitbox remain intact.
+-- Quantum recolours the treadmill's own Visual and adds rails on the belt; the walkable belt and Hitbox stay as they were.
 local QuantumVisual = require(Shared:WaitForChild("QuantumVisual"))
 local function quantumLook(st: Model, enabled: boolean)
 	local old = st:FindFirstChild("QuantumVisual")
 	if old then old:Destroy() end
 	local visual = st:FindFirstChild("Visual")
 	if visual then
-		for _, d in visual:GetDescendants() do
-			if d:IsA("BasePart") then
-				if d:GetAttribute("OriginalTransparency") == nil then d:SetAttribute("OriginalTransparency", d.Transparency) end
-				d.Transparency = if enabled then 1 else d:GetAttribute("OriginalTransparency")
-			end
-		end
+		if enabled then QuantumVisual.paint(visual) else QuantumVisual.restore(visual) end
 	end
 	st:SetAttribute("Quantum", enabled)
 	local hit = st:FindFirstChild("Hitbox") :: BasePart
 	local tag = hit:FindFirstChild("QuantumNameplate")
 	if tag then tag:Destroy() end
 	if not enabled then return end
-	local model = QuantumVisual.create()
-	if not model then return end
-	model.Name = "QuantumVisual"
-	model:ScaleTo(10 / model:GetExtentsSize().X)
-	local ground = st:GetAttribute("Ground") :: CFrame
-	placeOnGround(model, ground * CFrame.Angles(0, -math.pi / 2, 0))
-	for side = -1, 1, 2 do
-		local rail = Instance.new("Part")
-		rail.Name = "QuantumNeon"
-		rail.Size = Vector3.new(10, 0.16, 0.16)
-		rail.CFrame = hit.CFrame * CFrame.new(0, -hit.Size.Y / 2 + 0.15, side * 2.4)
-		rail.Color = Color3.fromRGB(70, 180, 220)
-		rail.Material = Enum.Material.Neon
-		rail.Anchored, rail.CanCollide, rail.CanTouch, rail.CanQuery = true, false, false, false
-		rail.Parent = model
+	local belt = visual and visual:FindFirstChild("Conveyor")
+	if belt and belt:IsA("BasePart") then
+		local rails = Instance.new("Model")
+		rails.Name = "QuantumVisual"
+		QuantumVisual.rails(rails, belt)
+		rails.Parent = st
 	end
-	model.Parent = st
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "QuantumNameplate"
 	gui.Size = UDim2.fromOffset(260, 50)
