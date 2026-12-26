@@ -1,3 +1,14 @@
+# ASK-57 — Store go-live prep, task 2 of 2: real-money test plan
+
+Doc only: docs/ROBUX-TEST-PLAN.md (builds on docs/STORE-GO-LIVE.md, left unchanged). No code, tests, purchase or publish.
+Done: prerequisites/budget (21 purchases), 16-entry cases (P/T/H/C), failure cases (F), DataStore checks (D),
+switch-on steps with RulesVerified=1 last, 37-row pass/fail table, sign-off, Not checked.
+Next: office review, then ONE mission PR against main (titled "Store go-live prep") describing task 1 (rules and store review)
+and task 2 (this plan). Do not push or open the PR before the office says review passed.
+Not checked: markdown not rendered in a browser (no renderer installed), nothing run against Roblox.
+
+--- Previous status ---
+
 # ASK-57 — Store go-live review (task 1 of 2)
 
 Base: ask-56 branch (8e9a599; PR #22 not merged). Doc only: docs/STORE-GO-LIVE.md. No code, push or PR.
