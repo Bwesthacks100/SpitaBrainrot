@@ -29,9 +29,14 @@ module.exports = test => {
  });
  test('both shops share actual-price offers, reset disclosure and rotating preview', () => {
    const s=fs.readFileSync('src/client/QuantumOffers.luau','utf8');
-   assert(s.includes('GetProductInfoAsync')); assert(s.includes('RenderStepped')); assert(s.includes('Confirm'));
+   assert(s.includes('GetProductInfoAsync') && s.includes('function Offers.fetchPrice')); assert(s.includes('RenderStepped')); assert(s.includes('Confirm'));
    for(const file of ['ShopClient','StoreClient']) assert(fs.readFileSync(`src/client/${file}.luau`,'utf8').includes('Offers.render'));
    for(const k of ['tier_1','tier_3','tier_4']) assert(S.product(k).Desc.includes('RESET on rebirth'));
+ });
+ test('preview camera fits the bounding sphere of the turning model', () => {
+   const s=fs.readFileSync('src/client/QuantumOffers.luau','utf8');
+   assert(s.includes('camera.FieldOfView = PREVIEW_FOV') && s.includes('size.Magnitude / 2 / math.sin(math.rad(PREVIEW_FOV / 2))'));
+   assert(fs.existsSync('tests/studio/QuantumShops.spec.luau'));
  });
  test('Quantum text follows the offer Value: no hard-coded multiplier in the Desc, the snapshot or the nameplate', () => {
    const q = S.product('quantum');
