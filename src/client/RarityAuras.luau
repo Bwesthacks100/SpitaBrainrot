@@ -151,8 +151,8 @@ local function detach(e: Entry)
 	a.highlight.Adornee = nil
 	a.weld.Part0, a.weld.Part1 = nil, nil
 	a.particles.Enabled = false
-	-- A destroyed model took the aura with it (its Parent is locked); only a living one hands it back to the pool.
-	local ok = pcall(function()
+	-- A destroyed model took the aura with it (unparented and locked); only a living one hands it back to the pool.
+	local ok = a.part.Parent ~= nil and pcall(function()
 		a.part.Parent = nil
 	end)
 	if ok and #pool < T.AuraMaxCount then
@@ -180,7 +180,13 @@ local function track(inst: Instance)
 	tracked[model] = e
 	table.insert(e.conns, model.AncestryChanged:Connect(function()
 		if not model:IsDescendantOf(workspace) then
-			untrack(e)
+			-- Deferred: inside Destroy() the model's parts are not locked yet, and an aura pulled out then would still be
+			-- destroyed with them after it went back to the pool.
+			task.defer(function()
+				if tracked[model] == e and not model:IsDescendantOf(workspace) then
+					untrack(e)
+				end
+			end)
 		end
 	end))
 	table.insert(e.conns, model:GetAttributeChangedSignal("Rarity"):Connect(function()
@@ -202,7 +208,7 @@ function RarityAuras.update()
 		for model, e in tracked do
 			e.want = false
 			local row = ROWS[model:GetAttribute("Rarity")]
-			if row and row.Enabled then
+			if row and row.Enabled and model:IsDescendantOf(workspace) then
 				local d = if char and model:IsDescendantOf(char) then 0 else (model:GetPivot().Position - eye).Magnitude
 				if d <= T.AuraMaxDistance + (if e.aura then T.AuraKeepMargin else 0) then
 					e.dist = d
