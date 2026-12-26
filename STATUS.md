@@ -1,3 +1,17 @@
+# ASK-61 — Spit path shop plan (docs only)
+
+Base: main 55f26ea. Branch agent-office-ask-61-spit-path-shop-design-mission-spit-path. Do not merge; no code, no product IDs, no publish, no Robux; every offer stays disabled.
+
+## Done
+- docs/SPIT-SHOP-PLAN.md: first purchase (Rookie Kit 49), Starter Pack 349, Value Bundle 999 / upgrade 749, cosmetic trails (99/99/149, set 249), Second Wind revive (29 / 69, 3 a day), boosts, gifting, daily double and streak saver (not recommended), season pass outline, ranked build order, Creator Dashboard table (9 passes, 12 products), alley "parts touched" line for every item (none of the alley).
+- npm test: 422 passed, alley guard hashes untouched.
+
+## Next
+Review, then push and open one PR against main titled "Spit path shop plan". Not merged by me.
+Not checked: Roblox rules re-read in a signed-in Hub; revive gap and prices are not simulated or market-tested.
+
+--- Previous status ---
+
 # ASK-60 (PR #25) — Make every reward claim work (Events panel)
 
 Base: origin/main a85a188 (PR #23 and #24 merged). Branch agent-office-ask-60-fixing-spitabrainrot-reward-claiming-pr. Do not merge; no publish, no Robux, offers stay disabled.
