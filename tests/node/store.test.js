@@ -8,7 +8,7 @@ module.exports = function register({ test, assert, read }) {
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const prof = () => M.newProfile();
   const withPads = (p, n = 2, rarity = 'Rare') => { for (let i = 1; i <= n; i++) { p.inventory.push({ id: 'p' + i, creature: 'Toasty Toado', rarity, distance: 1, acquired: 1, placed: true }); p.placements[String(i)] = 'p' + i; } return p; };
-  const ids = { vip: 101, double_money: 102, double_power: 103, double_speed: 104, auto_collect: 105, storage: 106, base_slots: 107, galaxy_spit: 108, offline_boost: 109, income_hour: 201, speed_hour: 202, cash_pack: 203 };
+  const ids = { vip: 101, double_money: 102, double_power: 103, double_speed: 104, auto_collect: 105, storage: 106, base_slots: 107, galaxy_spit: 108, offline_boost: 109, income_hour: 201, speed_hour: 202, cash_pack: 203, neon_sunset: 110, pixel_pulse: 111, cherry_blossom: 112, trail_set: 113, rookie_kit: 114 };
   // Runs `fn` with every product verified, enabled and numbered, then puts the real catalog back.
   function verified(fn) {
     const saved = S.PRODUCTS.map((p) => ({ Enabled: p.Enabled, Id: p.Id })), rules = S.K.RulesVerified;
@@ -20,14 +20,14 @@ module.exports = function register({ test, assert, read }) {
 
   console.log('Store (11): catalog');
   test('every product ships disabled with no id, and the rules are unverified: nothing can be bought', () => {
-    assert.strictEqual(S.PRODUCTS.length, 16); assert.strictEqual(S.K.RulesVerified, 0);
+    assert.strictEqual(S.PRODUCTS.length, 21); assert.strictEqual(S.K.RulesVerified, 0);
     for (const p of S.PRODUCTS) { assert.strictEqual(p.Enabled, false, p.Key); assert.strictEqual(p.Id, undefined, p.Key + ' has no id'); assert.deepStrictEqual(S.availability(p), [false, 'disabled'], p.Key); }
     const cfg = read('src/shared/Config.luau'); const products = cfg.slice(cfg.indexOf('Config.Products = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.Products = {')));
-    assert.strictEqual((products.match(/Enabled = false/g) || []).length, 16); assert.strictEqual((products.match(/Id = nil/g) || []).length, 16);
+    assert.strictEqual((products.match(/Enabled = false/g) || []).length, 21); assert.strictEqual((products.match(/Id = nil/g) || []).length, 21);
     assert.ok(!/\bId = \d/.test(products) && !/ProductId|GamePassId|rbxassetid/i.test(products), 'no invented ids');
     assert.ok(S.snapshot(prof(), 5).every((x) => x.available === false && x.reason === 'disabled' && x.owned === false));
-    const keys = S.PRODUCTS.map((p) => p.Key); assert.strictEqual(new Set(keys).size, 16);
-    for (const need of ['vip', 'double_money', 'double_power', 'double_speed', 'auto_collect', 'storage', 'base_slots', 'galaxy_spit', 'offline_boost']) assert.ok(keys.includes(need), need);
+    const keys = S.PRODUCTS.map((p) => p.Key); assert.strictEqual(new Set(keys).size, 21);
+    for (const need of ['vip', 'double_money', 'double_power', 'double_speed', 'auto_collect', 'storage', 'base_slots', 'galaxy_spit', 'offline_boost', 'neon_sunset', 'pixel_pulse', 'cherry_blossom', 'trail_set', 'rookie_kit']) assert.ok(keys.includes(need), need);
   });
   test('a product is available only when verified AND enabled AND numbered, in that order of reasons', () => {
     const p = { Key: 'x', Enabled: true, Id: 5 };
@@ -37,7 +37,7 @@ module.exports = function register({ test, assert, read }) {
   test('no entitlement means no change: a default profile has neutral multipliers and the economy is unchanged', () => {
     const p = withPads(prof()); const base = M.totalRate(p);
     assert.deepStrictEqual([S.income(p), S.power(p), S.speed(p), S.storageBonus(p), S.slotBonus(p), S.offlineBonus(p), S.autoCollect(p), S.isVip(p)], [1, 1, 1, 0, 0, 0, false, false]);
-    assert.strictEqual(M.totalRate(p), base); assert.deepStrictEqual(p.store, { owned: {}, timed: {}, receipts: {} });
+    assert.strictEqual(M.totalRate(p), base); assert.deepStrictEqual(p.store, { owned: {}, timed: {}, receipts: {}, granted: {} });
   });
 
   console.log('Store (11): receipts (fixtures)');
@@ -126,8 +126,66 @@ module.exports = function register({ test, assert, read }) {
   }));
   test('profile v7: the store block is added without touching anything else and a damaged block is repaired', () => {
     const v6 = { version: 6, money: 4, inventory: [], extra: 1, ...M.socialDefaults(), events: require('./eventsmirror').defaults(), cosmetics: {} }; const out = M.migrateProfile(clone(v6));
-    assert.strictEqual(out.version, M.C.dataVersion); assert.deepStrictEqual(out.store, { owned: {}, timed: {}, receipts: {} }); assert.strictEqual(out.extra, 1);
-    const bad = M.migrateProfile({ ...clone(out), store: { owned: 3, timed: 'x' } }); assert.deepStrictEqual(bad.store, { owned: {}, timed: {}, receipts: {} });
+    assert.strictEqual(out.version, M.C.dataVersion); assert.deepStrictEqual(out.store, { owned: {}, timed: {}, receipts: {}, granted: {} }); assert.strictEqual(out.extra, 1);
+    const bad = M.migrateProfile({ ...clone(out), store: { owned: 3, timed: 'x' } }); assert.deepStrictEqual(bad.store, { owned: {}, timed: {}, receipts: {}, granted: {} });
+  });
+
+
+  console.log('Store: trail styles and Rookie Kit (step 1 of the Spit shop plan)');
+  const PAID = ['neon_sunset', 'pixel_pulse', 'cherry_blossom', 'candy_pop'];
+  test('paid styles: appended after cosmic, flagged paid, locked at infinite distance, never a SpitStyleBonus row', () => {
+    assert.deepStrictEqual(M.SPIT_IDS.slice(0, 12).concat(PAID), M.SPIT_IDS); assert.deepStrictEqual(M.PAID_SPIT_IDS, PAID);
+    assert.strictEqual(M.SPIT_IDS[11], 'cosmic'); assert.strictEqual(M.SPIT_IDS.indexOf('galaxy'), 9, 'earlier indices unchanged');
+    const p = prof(); p.bestDistance = Infinity;
+    for (const id of PAID) { const i = M.SPIT_IDS.indexOf(id) + 1; assert.strictEqual(!!M.spitUnlocked(p, i), false, id); assert.strictEqual(M.eEquipSpit(p, id).reason, 'locked', id); p.cosmetics[id] = true; assert.strictEqual(!!M.spitUnlocked(p, i), true, id + ' unlocks by entitlement'); }
+    const cfg = read('src/shared/Config.luau'); const block = cfg.slice(cfg.indexOf('Config.SpitStyleBonus = {'), cfg.indexOf('Config.SpitAudio = {'));
+    for (const id of PAID) assert.ok(!new RegExp('\\t' + id + ' = \\{').test(block), id + ' has no gameplay bonus');
+    const wd = read('src/shared/WorldData.luau'), el = read('src/server/EconomyLogic.luau');
+    assert.ok(/if style and style\.paid then\s+return false/.test(el) && /store = style\.paid == true/.test(el) && /if style\.paid then "" else/.test(el), 'no distance path and no zone name for a paid row');
+    assert.strictEqual((wd.match(/, paid = true \}/g) || []).length, 4);
+  });
+  test('catalog: five new offers, disabled, no id, target prices, bundles list styles, no "% off" text', () => {
+    const want = { rookie_kit: 49, neon_sunset: 99, pixel_pulse: 99, cherry_blossom: 149, trail_set: 249 };
+    for (const [k, price] of Object.entries(want)) { const x = S.product(k); assert.ok(x, k); assert.strictEqual(x.TargetPrice, price, k); assert.strictEqual(x.Enabled, false); assert.strictEqual(x.Id, undefined); assert.strictEqual(x.Kind, 'pass'); }
+    assert.deepStrictEqual(S.product('trail_set').Styles, ['neon_sunset', 'pixel_pulse', 'cherry_blossom']); assert.strictEqual(S.product('trail_set').Effect, 'bundle');
+    assert.deepStrictEqual(S.product('rookie_kit').Styles, ['candy_pop']); assert.deepStrictEqual(S.product('rookie_kit').Grants, [{ Effect: 'timedIncome', Key: 'income_hour', Seconds: 3600 }]);
+    assert.strictEqual(S.K.RulesVerified, 0);
+    for (const x of S.PRODUCTS) assert.ok(!/%\s*off|\boff\b|discount|\bsale\b/i.test(x.Name + ' ' + x.Desc), x.Key + ' prints no discount');
+    assert.ok(!/nothing here is random or timed against the player or discounted/.test(read('src/shared/Config.luau')));
+  });
+  test('a bundle grants every style it lists; a cosmetic pass grants its own', () => verified(() => {
+    const p = prof(); S.syncPass(p, 'trail_set', true);
+    for (const id of ['neon_sunset', 'pixel_pulse', 'cherry_blossom']) assert.strictEqual(p.cosmetics[id], true, id);
+    assert.strictEqual(p.cosmetics.candy_pop, undefined); assert.deepStrictEqual(S.cosmetics(p), ['neon_sunset', 'pixel_pulse', 'cherry_blossom']);
+    const q = prof(); S.syncPass(q, 'neon_sunset', true); assert.deepStrictEqual(Object.keys(q.cosmetics), ['neon_sunset']);
+  }));
+  test('Rookie Kit: Candy Pop plus one Income Hour, granted once however often it is re-synced', () => verified(() => {
+    const p = withPads(prof()); const base = M.totalRate(p); S.clock.now = () => 1000;
+    try {
+      S.syncPass(p, 'rookie_kit', true); assert.strictEqual(p.cosmetics.candy_pop, true); assert.strictEqual(p.store.timed.income_hour, 4600); assert.strictEqual(p.store.granted['rookie_kit/income_hour'], true);
+      assert.ok(Math.abs(M.totalRate(p) - 2 * base) < 1e-9);
+      S.clock.now = () => 2000; S.syncPass(p, 'rookie_kit', true); S.syncPass(p, 'rookie_kit', true); assert.strictEqual(p.store.timed.income_hour, 4600, 'a re-sync adds no time');
+      S.syncPass(p, 'rookie_kit', false); S.clock.now = () => 3000; S.syncPass(p, 'rookie_kit', true); assert.strictEqual(p.store.timed.income_hour, 4600, 'refund and rebuy is not a second grant');
+    } finally { S.clock.now = () => 1000; }
+  }));
+  test('refund: a pass that is no longer owned takes its style back, unless another owned pass or a free reward covers it', () => verified(() => {
+    const p = prof(); S.syncPass(p, 'trail_set', true); S.syncPass(p, 'neon_sunset', true);
+    S.syncPass(p, 'trail_set', false); assert.strictEqual(p.cosmetics.neon_sunset, true, 'the single pass still covers it');
+    assert.strictEqual(p.cosmetics.pixel_pulse, undefined); assert.strictEqual(p.cosmetics.cherry_blossom, undefined);
+    S.syncPass(p, 'neon_sunset', false); assert.deepStrictEqual(p.cosmetics, {});
+    const q = prof(); S.syncPass(q, 'rookie_kit', true); q.spit = 'candy_pop'; S.syncPass(q, 'rookie_kit', false); assert.strictEqual(q.cosmetics.candy_pop, undefined); assert.strictEqual(q.spit, 'basic', 'an equipped revoked style falls back');
+    const g = prof(); S.syncPass(g, 'galaxy_spit', true); g.bestDistance = 0; S.syncPass(g, 'galaxy_spit', false); assert.strictEqual(g.cosmetics.galaxy, undefined);
+    const e = prof(); e.cosmetics.bubblegum = true; assert.ok(M.CALENDAR_COSMETICS.includes('bubblegum'), 'the calendar gives Bubblegum free'); S.syncPass(e, 'galaxy_spit', true); S.syncPass(e, 'galaxy_spit', false); assert.strictEqual(e.cosmetics.bubblegum, true, 'an unrelated earned style is untouched');
+  }));
+  test('a bundle Includes lets its parts count as owned (pass lookup follows Includes)', () => verified(() => {
+    const x = S.product('trail_set'); const saved = x.Includes; x.Includes = ['double_money', 'galaxy_spit'];
+    try { const p = withPads(prof()); const base = M.totalRate(p); S.syncPass(p, 'trail_set', true); assert.ok(Math.abs(M.totalRate(p) - 2 * base) < 1e-9); assert.strictEqual(p.cosmetics.galaxy, true); S.syncPass(p, 'trail_set', false); assert.ok(Math.abs(M.totalRate(p) - base) < 1e-9); assert.strictEqual(p.cosmetics.galaxy, undefined); }
+    finally { if (saved === undefined) delete x.Includes; else x.Includes = saved; }
+  }));
+  test('Luau source: StoreLogic bundle, grant-once and revoke wiring; ShopClient Store label', () => {
+    const lg = read('src/server/StoreLogic.luau'), sc = read('src/client/ShopClient.luau');
+    assert.ok(/granted = \{\}/.test(lg) && /if not profile\.store\.granted\[flag\] then/.test(lg) && /profile\.store\.granted\[flag\] = true/.test(lg) && /profile\.cosmetics\[id\] = nil/.test(lg) && /b\.Includes and owns\(profile, b\.Key\)/.test(lg));
+    assert.strictEqual((sc.match(/\(Store\)/g) || []).length, 2); assert.ok(!/unlock by spitting into new zones\)/.test(sc));
   });
 
   console.log('Store (11): Luau source contracts (no live spend, no client grants)');

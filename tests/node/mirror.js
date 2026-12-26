@@ -326,15 +326,15 @@ function noteRun(p, outcome, item) {
   else if (outcome === 'captured') { r.captures++; r.winStreak = 0; }
 }
 function storeClean(raw) {
-  if (!isObj(raw.store)) raw.store = { owned: {}, timed: {}, receipts: {} };
-  for (const k of ['owned', 'timed', 'receipts']) if (!isObj(raw.store[k])) raw.store[k] = {};
+  if (!isObj(raw.store)) raw.store = { owned: {}, timed: {}, receipts: {}, granted: {} };
+  for (const k of ['owned', 'timed', 'receipts', 'granted']) if (!isObj(raw.store[k])) raw.store[k] = {};
 }
 const earned = (p, amount) => { if (p.records && amount > 0) p.records.lifetimeMoney += amount; };
 
 // ---- EconomyLogic mirror (src/server/EconomyLogic.luau) ----
 const defaultProgression = () => ({ rebirths: 0, totalRebirths: 0, bestRebirths: 0, prestige: 0, shards: 0, perks: {}, title: C.titles[0].name, claimed: {}, txn: '', fuseTxn: '' });
 const newProfile = () => ({ version: C.dataVersion, money: 0, power: C.B.StartPower, speedLevel: 0, treadmillTier: 1, spitPlatformTier: 1, bestDistance: 0, settings: require('./uimirror').settingsDefaults(), tutorial: require('./uimirror').tutorialDefault(), progression: defaultProgression(), discovered: {},
-  lastLogout: 0, inventory: [], placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic', spitSeen: {}, ...socialDefaults(), events: require('./eventsmirror').defaults(), cosmetics: {}, store: { owned: {}, timed: {}, receipts: {} } });
+  lastLogout: 0, inventory: [], placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic', spitSeen: {}, ...socialDefaults(), events: require('./eventsmirror').defaults(), cosmetics: {}, store: { owned: {}, timed: {}, receipts: {}, granted: {} } });
 const eFail = (reason) => ({ ok: false, reason });
 const eSlots = (p) => Math.min(C.econ.slots[C.econ.slots.length - 1], slotCount(p.baseLevel) + storeHook.slots(p));
 const eFind = (p, id) => { if (typeof id !== 'string') return [null, null]; const i = p.inventory.findIndex((x) => x.id === id); return i < 0 ? [null, null] : [p.inventory[i], i]; };
@@ -486,7 +486,7 @@ function rollOutcome(zone, luckLevel, mutLevel, r1, r2, r3) {
   if (up && r1 < luckChance(luckLevel)) { rarity = up; jackpot = true; }
   return { rarity, mutation: r2 < mutationChance(mutLevel) ? pickMutation(r3) : null, jackpot };
 }
-const spitUnlocked = (p, i) => i <= 1 || (p.cosmetics && p.cosmetics[SPIT_IDS[i - 1]]) || p.bestDistance > zonesRaw()[i - 2].upper;
+const spitUnlocked = (p, i) => i <= 1 || (p.cosmetics && p.cosmetics[SPIT_IDS[i - 1]]) || (!PAID_SPIT_IDS.includes(SPIT_IDS[i - 1]) && zonesRaw()[i - 2] !== undefined && p.bestDistance > zonesRaw()[i - 2].upper);
 const zonesRaw = () => zones;
 function eEquipSpit(p, id) {
   if (typeof id !== 'string') return eFail('bad_value');
@@ -495,6 +495,8 @@ function eEquipSpit(p, id) {
   if (!spitUnlocked(p, i + 1)) return eFail('locked');
   p.spit = id; return { ok: true, spit: id };
 }
+const PAID_SPIT_IDS = [...fs.readFileSync(path.join(root, 'src/shared/WorldData.luau'), 'utf8').matchAll(/\{ id = "(\w+)", name = "[^"]+", color[^\n]*paid = true/g)].map((x) => x[1]);
+const CALENDAR_COSMETICS = [...fs.readFileSync(path.join(root, 'src/shared/Config.luau'), 'utf8').matchAll(/Day = \d+, Cosmetic = "(\w+)"/g)].map((x) => x[1]);
 const SPIT_IDS = [...fs.readFileSync(path.join(root, 'src/shared/WorldData.luau'), 'utf8').matchAll(/\{ id = "(\w+)", name = "[^"]+", color/g)].map((m) => m[1]);
 
 // Mirror of the fields of EconomyLogic.snapshot that the base manager shows, and of EconomyText.
@@ -908,7 +910,7 @@ module.exports = {
   suggestion, pickCreature, proximity, bankCap, applyPhaseEntry, acceptStep, stepEscapeMirror, newEscape, placeItem, canMove, isLive, newRun, beginRun, cancelRun, launchRun, advance, resolve,
   settle, finishRun, clearCooldown, migrateProfile, C, bonusHook, storeHook, eOfflineRate, socialDefaults, socialClean, noteRun, earned, titlesOf, achievementTitles,
   luckChance, mutationChance, assistBonus, hasRoom, MUTATIONS, pickMutation, nextRarity, rollOutcome, IDLES, CARRY_KEYS, SOUND_KEYS,
-  eSnapshotLite, textOf, abbrevN, KINDS, speedFor, spitUnlocked, eEquipSpit, SPIT_IDS, mutationFactor, itemIncome, sellPrice, baseTotal, slotCount, incomeMultiplier, offlineRateFor, storageCapacity, powerFor, upgradeCost, planUpgrade,
+  eSnapshotLite, textOf, abbrevN, KINDS, speedFor, spitUnlocked, eEquipSpit, SPIT_IDS, PAID_SPIT_IDS, CALENDAR_COSMETICS, mutationFactor, itemIncome, sellPrice, baseTotal, slotCount, incomeMultiplier, offlineRateFor, storageCapacity, powerFor, upgradeCost, planUpgrade,
   offlineCapSeconds, offlineAmount, effectiveRate, timeToFirstUpgrades, dailyEstimate, newProfile, ePlace, eSwap, eUnplace, eCollect, eCollectAll,
   eFavorite, eSell, eBuyUpgrade, eEquipBest, eAccrue, eAccountOffline, eClaimOffline, totalRate, padRate, slug, recipeFor, signature, roster, zones, zoneFor,
   localDistance, padLocal, baseRows, compressRun, ORDER, meterValue, tierForMeter, distance, wallSpeed, runnerSpeed, lead, spareSeconds,

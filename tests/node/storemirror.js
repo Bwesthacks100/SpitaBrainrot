@@ -10,7 +10,10 @@ const block = (h) => { const i = cfg.indexOf(h); return cfg.slice(i, cfg.indexOf
 const K = Object.fromEntries([...block('Config.Store = {').matchAll(/^\t(\w+) = (-?[0-9.]+),/gm)].map((m) => [m[1], Number(m[2])]));
 const PRODUCTS = [...block('Config.Products = {').matchAll(/^\t\{ (.+) \},?$/gm)].map((m) => {
   const o = {};
-  for (const x of m[1].matchAll(/(\w+) = ("[^"]*"|-?[0-9.]+|nil|true|false)/g)) {
+  let row = m[1]; // nested tables first, so their Effect/Key fields do not leak into the product
+  row = row.replace(/Styles = \{ ([^}]*) \}/, (_, l) => { o.Styles = [...l.matchAll(/"([^"]*)"/g)].map((q) => q[1]); return ''; });
+  row = row.replace(/Grants = \{ (.*) \}, TargetPrice/, (_, l) => { o.Grants = [...l.matchAll(/\{ ([^}]*) \}/g)].map((q) => Object.fromEntries([...q[1].matchAll(/(\w+) = ("[^"]*"|-?[0-9.]+)/g)].map((x) => [x[1], x[2][0] === '"' ? x[2].slice(1, -1) : Number(x[2])]))); return 'TargetPrice'; });
+  for (const x of row.matchAll(/(\w+) = ("[^"]*"|-?[0-9.]+|nil|true|false)/g)) {
     const v = x[2]; if (v === 'nil') continue; // a nil field is simply absent, as in Luau
     o[x[1]] = v === 'true' ? true : v === 'false' ? false : v[0] === '"' ? v.slice(1, -1) : Number(v);
   }
@@ -18,13 +21,27 @@ const PRODUCTS = [...block('Config.Products = {').matchAll(/^\t\{ (.+) \},?$/gm)
 });
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const clock = { now: () => 1000 };
-const defaults = () => ({ owned: {}, timed: {}, receipts: {}, pendingTiers: 0 });
+const defaults = () => ({ owned: {}, timed: {}, receipts: {}, granted: {}, pendingTiers: 0 });
 const product = (key) => PRODUCTS.find((p) => p.Key === key) || null;
 const productById = (id) => (typeof id !== 'number' || !Number.isFinite(id) ? null : PRODUCTS.find((p) => p.Id !== undefined && p.Id === id) || null);
 function availability(p) { if (!p.Enabled) return [false, 'disabled']; if (p.Id === undefined) return [false, 'no_id']; if (K.RulesVerified !== 1) return [false, 'unverified']; return [true, null]; }
 const owns = (p, key) => !!p.store && p.store.owned[key] === true;
 const timedLeft = (p, key, now) => { const t = p.store ? p.store.timed[key] : undefined; return t && t > now ? t - now : 0; };
-const pass = (p, effect) => PRODUCTS.find((x) => x.Effect === effect && x.Kind === 'pass' && owns(p, x.Key)) || null;
+const has = (p, key) => owns(p, key) || PRODUCTS.some((b) => b.Includes && owns(p, b.Key) && b.Includes.includes(key));
+const pass = (p, effect) => PRODUCTS.find((x) => x.Effect === effect && x.Kind === 'pass' && has(p, x.Key)) || null;
+const stylesOf = (x) => [...(x.Effect === 'cosmetic' ? [x.Value] : x.Styles || []), ...(x.Includes || []).map(product).filter((i) => i && i.Effect === 'cosmetic').map((i) => i.Value)];
+function cosmetics(p) { const out = []; for (const x of PRODUCTS) if (x.Kind === 'pass' && has(p, x.Key)) for (const id of stylesOf(x)) if (!out.includes(id)) out.push(id); return out; }
+const earnedFree = (id) => M.CALENDAR_COSMETICS.includes(id);
+const lockedWithoutFlag = (p, id) => { const i = M.SPIT_IDS.indexOf(id) + 1; if (i === 0) return false; if (M.PAID_SPIT_IDS.includes(id)) return true; return i > 1 && p.bestDistance <= M.zones[i - 2].upper; };
+function applyGrants(p, x) {
+  for (const g of x.Grants || []) {
+    const flag = x.Key + '/' + g.Key;
+    if (!p.store.granted[flag]) {
+      const now = clock.now(); const start = Math.max(now, p.store.timed[g.Key] || 0); p.store.timed[g.Key] = Math.min(start + g.Seconds, now + K.TimedBoostMaxSeconds);
+      p.store.granted[flag] = true;
+    }
+  }
+}
 function income(p) {
   const now = clock.now(); let m = 1;
   const money = pass(p, 'money'); if (money) m *= money.Value;
@@ -42,8 +59,10 @@ const isVip = (p) => pass(p, 'vip') !== null;
 function syncPass(p, key, byPlatform) {
   const x = product(key); if (!x || x.Kind !== 'pass') return { ok: false, decision: 'none', reason: 'unknown_product' };
   const [ok, why] = availability(x); if (!ok) return { ok: false, decision: 'none', reason: why };
+  if (!p.store.granted) p.store.granted = {};
   if (byPlatform) p.store.owned[x.Key] = true; else delete p.store.owned[x.Key];
-  if (byPlatform && x.Effect === 'cosmetic') p.cosmetics[x.Value] = true;
+  if (byPlatform) { for (const id of cosmetics(p)) p.cosmetics[id] = true; applyGrants(p, x); }
+  else { const still = cosmetics(p); for (const id of stylesOf(x)) if (!still.includes(id) && !earnedFree(id)) { delete p.cosmetics[id]; if (p.spit === id && lockedWithoutFlag(p, id)) p.spit = 'basic'; } }
   return { ok: true, decision: 'none' };
 }
 const notProcessed = (reason) => ({ ok: false, decision: 'not_processed', reason });
@@ -69,11 +88,11 @@ function processReceipt(p, info, ctx) {
 }
 const promptFinished = (_p, _key, purchased) => ({ ok: purchased, decision: 'none', reason: purchased ? null : 'cancelled' });
 const describe = (x) => x.Desc.split('{value}').join(String(x.Value));
-function snapshot(p, now) { return PRODUCTS.map((x) => { const [ok, why] = availability(x); return { key: x.Key, name: x.Name, desc: describe(x), kind: x.Kind, available: ok, reason: why, owned: owns(p, x.Key), timedLeft: timedLeft(p, x.Key, now) }; }); }
+function snapshot(p, now) { return PRODUCTS.map((x) => { const [ok, why] = availability(x); return { key: x.Key, name: x.Name, desc: describe(x), kind: x.Kind, available: ok, reason: why, styles: x.Styles, owned: owns(p, x.Key), timedLeft: timedLeft(p, x.Key, now) }; }); }
 
 M.storeHook.income = income; M.storeHook.slots = slotBonus; M.storeHook.storage = storageBonus; M.storeHook.offline = offlineBonus;
 
-module.exports = { describe, K, PRODUCTS, clock, defaults, product, productById, availability, income, power, speed, storageBonus, slotBonus, offlineBonus, autoCollect, isVip, syncPass, processReceipt, promptFinished, snapshot };
+module.exports = { cosmetics, has, describe, K, PRODUCTS, clock, defaults, product, productById, availability, income, power, speed, storageBonus, slotBonus, offlineBonus, autoCollect, isVip, syncPass, processReceipt, promptFinished, snapshot };
 
 function deliverTiers(p) { const n = Math.min(p.store.pendingTiers || 0, 20 - p.treadmillTier); p.treadmillTier += n; p.store.pendingTiers -= n; }
 module.exports.deliverTiers = deliverTiers;

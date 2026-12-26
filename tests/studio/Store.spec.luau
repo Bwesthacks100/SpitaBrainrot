@@ -8,6 +8,7 @@ local RS = game:GetService("ReplicatedStorage")
 local SSS = game:GetService("ServerScriptService")
 local HttpService = game:GetService("HttpService")
 local Config = require(RS.Shared.Config)
+local WorldData = require(RS.Shared.WorldData)
 local DataService = require(SSS.Server.DataService)
 local EconomyLogic = require(SSS.Server.EconomyLogic)
 local StoreLogic = require(SSS.Server.StoreLogic)
@@ -56,7 +57,7 @@ return function(): number
 		allOff = allOff and p.Enabled == false and select(1, StoreLogic.availability(p)) == false
 		noIds = noIds and p.Id == nil
 	end
-	check("every shipped product is disabled with no id; the rules are unverified", allOff and noIds and Config.Store.RulesVerified == 0 and #Config.Products == 16)
+	check("every shipped product is disabled with no id; the rules are unverified", allOff and noIds and Config.Store.RulesVerified == 0 and #Config.Products == 21)
 	local base = withPads(prof(), 2)
 	local rate = EconomyLogic.totalRate(base)
 	check("a default profile has neutral entitlements", StoreLogic.income(base) == 1 and StoreLogic.power(base) == 1 and StoreLogic.speed(base) == 1 and EconomyLogic.totalRate(base) == rate and not StoreLogic.autoCollect(base))
@@ -66,7 +67,7 @@ return function(): number
 	check("with the shipped catalog a receipt grants nothing", liveRes.decision == "not_processed" and same(live, liveBefore))
 
 	-- fixtures on a temporary, numbered copy
-	local ids: { [string]: number } = { vip = 101, double_money = 102, double_power = 103, double_speed = 104, auto_collect = 105, storage = 106, base_slots = 107, galaxy_spit = 108, offline_boost = 109, income_hour = 201, speed_hour = 202, cash_pack = 203 }
+	local ids: { [string]: number } = { vip = 101, double_money = 102, double_power = 103, double_speed = 104, auto_collect = 105, storage = 106, base_slots = 107, galaxy_spit = 108, offline_boost = 109, income_hour = 201, speed_hour = 202, cash_pack = 203, neon_sunset = 110, pixel_pulse = 111, cherry_blossom = 112, trail_set = 113, rookie_kit = 114 }
 	local saved = {}
 	for i, p in Config.Products do
 		saved[i] = { Enabled = p.Enabled, Id = p.Id }
@@ -159,6 +160,50 @@ return function(): number
 		return 4600
 	end
 	check("and ends exactly on time", EconomyLogic.totalRate(tb) == rate)
+	StoreLogic.clock = function()
+		return os.time()
+	end
+
+	-- trail styles and the Rookie Kit (step 1 of the Spit shop plan)
+	local paidIds = { "neon_sunset", "pixel_pulse", "cherry_blossom", "candy_pop" }
+	local lockedForever, noBonus = true, true
+	local inf = prof()
+	inf.bestDistance = math.huge
+	for _, id in paidIds do
+		for i, s in WorldData.spitStyles do
+			if s.id == id then
+				lockedForever = lockedForever and s.paid == true and not EconomyLogic.spitUnlocked(inf, i) and EconomyLogic.equipSpit(inf, id).reason == "locked"
+			end
+		end
+		noBonus = noBonus and (Config.SpitStyleBonus.Styles :: any)[id] == nil
+	end
+	check("every paid style is locked at bestDistance = math.huge", lockedForever)
+	check("no paid style has a SpitStyleBonus row", noBonus)
+	local zoneless = true
+	for _, s in EconomyLogic.snapshot(inf).spit.styles do
+		if table.find(paidIds, s.id) then
+			zoneless = zoneless and s.zone == "" and s.store == true and not s.unlocked
+		end
+	end
+	check("the snapshot gives paid styles the Store label and no zone", zoneless)
+	local ts = prof()
+	StoreLogic.syncPass(ts, "trail_set", true)
+	check("the Trail Set grants its three styles and equipping works", ts.cosmetics.neon_sunset and ts.cosmetics.pixel_pulse and ts.cosmetics.cherry_blossom and not ts.cosmetics.candy_pop and EconomyLogic.equipSpit(ts, "pixel_pulse").ok)
+	local rk = withPads(prof(), 2)
+	StoreLogic.clock = function()
+		return 1000
+	end
+	StoreLogic.syncPass(rk, "rookie_kit", true)
+	StoreLogic.clock = function()
+		return 2000
+	end
+	StoreLogic.syncPass(rk, "rookie_kit", true)
+	StoreLogic.syncPass(rk, "rookie_kit", false)
+	StoreLogic.syncPass(rk, "rookie_kit", true)
+	check("Rookie Kit: Candy Pop and one Income Hour, granted once", rk.cosmetics.candy_pop == true and rk.store.timed.income_hour == 4600 and rk.store.granted["rookie_kit/income_hour"] == true)
+	rk.spit = "candy_pop"
+	StoreLogic.syncPass(rk, "rookie_kit", false)
+	check("a refunded pass revokes its style and an equipped one falls back", rk.cosmetics.candy_pop == nil and rk.spit == "basic" and not EconomyLogic.spitUnlocked(rk, #WorldData.spitStyles))
 	StoreLogic.clock = function()
 		return os.time()
 	end

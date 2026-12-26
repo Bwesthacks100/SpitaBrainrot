@@ -149,6 +149,31 @@ blank here on purpose** (the code has no target for them).
 | galaxy_spit | Galaxy Spit | The Galaxy spit style. Cosmetic only, no bonus. | owner | Galaxy spit trail |
 | offline_boost | Offline Boost | Earn 25% more while you are away. Permanent. | owner | Moon/clock |
 
+### 5.1b Trail styles and the Rookie Kit (ASK-64, step 1 of `docs/SPIT-SHOP-PLAN.md`)
+
+Five more game passes. All ship `Enabled = false`, `Id = nil`; `Config.Store.RulesVerified` stays `0`. Prices are the
+owner's decisions (agent_reco) and live only in `TargetPrice` (documentation, never read at runtime).
+
+| Key | Name | Description | Default price | Icon notes |
+|-----|------|-------------|---------------|-----------|
+| neon_sunset | Neon Sunset | The Neon Sunset spit style. Cosmetic only, no bonus. | 99 | Orange-pink comet trail |
+| pixel_pulse | Pixel Pulse | The Pixel Pulse spit style. Cosmetic only, no bonus. | 99 | Square pixel blocks |
+| cherry_blossom | Cherry Blossom | The Cherry Blossom spit style. Cosmetic only, no bonus. | 149 | Drifting pink petals |
+| trail_set | Trail Set | Three spit styles: Neon Sunset, Pixel Pulse and Cherry Blossom. | 249 | The three trails together |
+| rookie_kit | Rookie Kit | The Candy Pop spit style, sold only here, and one Income Hour: double income for one hour, once. | 49 | Candy bubbles with a clock |
+
+Notes:
+- A bundle (`Effect = "bundle"`) is its own game pass. The server turns `Styles` into `profile.cosmetics`, applies
+  `Grants` once (flag `store.granted["<pass>/<grant>"]`, so a re-sync, rejoin or refund-then-rebuy never repeats
+  them) and, for `Includes`, counts the listed passes as owned.
+- **Bundles may cost less than their parts**, but the discount must be true against the live single prices (they are
+  regional) and **no text prints a "% off" number** (name, description, Hub text). `tests/node/store.test.js` checks the
+  catalog text for this. Singles and bundles stay separate passes; a refunded pass takes its styles back on the next join
+  unless another owned pass or a free reward still gives them.
+- Paid styles are entitlement-only: no spit distance unlocks them (`WorldData.spitStyles[].paid`), and none has a
+  `SpitStyleBonus` row, so they never change distance, wall, luck or mutation.
+- Candy Pop is not sold on its own: do not create a pass for it.
+
 ### 5.2 Developer products (6)
 
 | Key | Name | Description | Default price | Icon notes |
@@ -182,6 +207,11 @@ Notes for the owner when creating them:
 | base_slots | pass | Extra Pads | | | |
 | galaxy_spit | pass | Galaxy Spit | | | |
 | offline_boost | pass | Offline Boost | | | |
+| neon_sunset | pass | Neon Sunset | | | |
+| pixel_pulse | pass | Pixel Pulse | | | |
+| cherry_blossom | pass | Cherry Blossom | | | |
+| trail_set | pass | Trail Set | | | |
+| rookie_kit | pass | Rookie Kit | | | |
 | tier_1 | product | +1 treadmill tier | | | |
 | tier_3 | product | +3 treadmill tiers | | | |
 | tier_4 | product | +4 treadmill tiers | | | |

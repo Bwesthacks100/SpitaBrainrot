@@ -787,7 +787,7 @@ test('migration never overwrites an existing inventory or a current profile', ()
   const v2 = { version: 2, money: 9, inventory: [item('x'), item('y')] };
   assert.deepStrictEqual(M.migrateProfile(JSON.parse(JSON.stringify(v2))), { ...v2, version: M.C.dataVersion, power: 10, speedLevel: 0, treadmillTier: 1, spitPlatformTier: 1, bestDistance: 0, settings: UI.settingsDefaults(), tutorial: UI.veteran(), lastLogout: 0,
     placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic', spitSeen: {},
-    progression: M.defaultProgression(), discovered: { toasty_toado: { first: 0, mutations: { Normal: true } } }, ...M.socialDefaults(), events: require('./eventsmirror').defaults(), cosmetics: {}, store: { owned: {}, timed: {}, receipts: {} }, records: { ...M.socialDefaults().records, longestSpit: item('x').distance } });
+    progression: M.defaultProgression(), discovered: { toasty_toado: { first: 0, mutations: { Normal: true } } }, ...M.socialDefaults(), events: require('./eventsmirror').defaults(), cosmetics: {}, store: { owned: {}, timed: {}, receipts: {}, granted: {} }, records: { ...M.socialDefaults().records, longestSpit: item('x').distance } });
 });
 test('future versions and non-tables are refused rather than mangled', () => {
   assert.strictEqual(M.migrateProfile({ version: 99 }), null);
@@ -1316,10 +1316,10 @@ test('Config.Creatures is the single source: WorldData builds the roster from it
   assert.ok(/ChaseMath\.pickCreature/.test(read('src/server/ChaseService.luau')));
   for (const r of M.C.rarity) for (const n of M.C.creatures[r.name]) assert.ok(M.roster.find((e) => e.name === n && e.rarity === r.name));
 });
-test('12 spit cosmetic styles are listed', () => {
+test('16 spit cosmetic styles are listed (12 earned, then 4 store styles appended)', () => {
   const wd = read('src/shared/WorldData.luau');
   const ids = [...wd.matchAll(/\{ id = "(\w+)", name = "[^"]+", color/g)].map((m) => m[1]);
-  assert.deepStrictEqual(ids, ['basic', 'slime', 'bubblegum', 'fire', 'ice', 'electric', 'toxic', 'golden', 'rainbow', 'galaxy', 'blackhole', 'cosmic']);
+  assert.deepStrictEqual(ids, ['basic', 'slime', 'bubblegum', 'fire', 'ice', 'electric', 'toxic', 'golden', 'rainbow', 'galaxy', 'blackhole', 'cosmic', 'neon_sunset', 'pixel_pulse', 'cherry_blossom', 'candy_pop']);
 });
 test('12 zones: bounds contiguous and inclusive, themes and walls from balance.md, local stretches contiguous', () => {
   assert.strictEqual(M.zones.length, 12);
@@ -1481,16 +1481,17 @@ test('displayed and carried creatures rest on their pivot: lowest geometry is ex
 });
 test('spit styles are renderable and equipable: unlock by zone reached, validated, consumed by the flight', () => {
   const p = M.newProfile();
-  assert.deepStrictEqual(M.SPIT_IDS.map((id, i) => M.spitUnlocked(p, i + 1)), [true, ...Array(11).fill(false)]);
+  assert.deepStrictEqual(M.SPIT_IDS.map((id, i) => M.spitUnlocked(p, i + 1)), [true, ...Array(15).fill(false)]);
   assert.strictEqual(M.eEquipSpit(p, 'fire').reason, 'locked');
   p.bestDistance = 300; assert.ok(M.eEquipSpit(p, 'slime').ok && p.spit === 'slime');
   assert.ok(M.eEquipSpit(p, 'bubblegum').ok);
   for (const bad of [5, null, 'nope', {}]) assert.strictEqual(M.eEquipSpit(p, bad).reason, 'bad_value');
   p.bestDistance = 1e9; assert.ok(M.eEquipSpit(p, 'cosmic').ok);
+  p.bestDistance = Infinity; for (const id of M.PAID_SPIT_IDS) assert.strictEqual(M.eEquipSpit(p, id).reason, 'locked', id + ' is entitlement-only');
   const fc = read('src/client/FlightController.luau'), ss = read('src/client/SpitStyle.luau'), sh = read('src/server/ShotService.luau');
   assert.ok(/SpitStyle\.decorate\(ball, result\.style, reduced\)/.test(fc) && /SpitStyle\.impact\(impact, result\.style, reduced\)/.test(fc));
   assert.ok(/style = profile\.spit/.test(sh));
-  for (const trail of ['plain', 'drip', 'bubbles', 'flame', 'frost', 'sparks', 'fumes', 'glitter', 'ribbon', 'stars', 'swirl', 'aurora'])
+  for (const trail of ['plain', 'drip', 'bubbles', 'flame', 'frost', 'sparks', 'fumes', 'glitter', 'ribbon', 'stars', 'swirl', 'aurora', 'comet', 'pixel', 'petals', 'candy'])
     assert.ok(new RegExp('\\b' + trail + ' = \\{ material').test(ss), trail);
   assert.ok(read('src/server/EconomyLogic.luau').includes('equipSpit') && read('src/server/EconomyService.luau').includes('equipSpit = true'));
 });

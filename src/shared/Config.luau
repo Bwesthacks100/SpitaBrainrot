@@ -2397,10 +2397,11 @@ Config.WorldEventScenes = {
 -- Store (11). EVERY product ships disabled with Id = nil: no invented IDs, no live spend. A product becomes
 -- purchasable only when ALL of these hold: RulesVerified = 1 (the owner checked it against the current
 -- platform rules, including indirect paid randomness and eligibility), Enabled = true and Id is a real
--- Roblox id. Core progression stays free; nothing here is random, timed against the player or discounted.
+-- Roblox id. Core progression stays free; nothing here is random or timed against the player. A bundle may cost less than its parts, but no text prints a "% off" number.
 -- Kind "pass" = game pass (ownership is re-read from Roblox on the server); "product" = developer product (ProcessReceipt).
 -- Effects: vip (income + title), money / power / speed (multiplier Value), autocollect, storage (+Value slots), slots (+Value pads),
--- offline (+Value of the offline rate), cosmetic (Value = spit style id), timedIncome / timedSpeed (Value x for Seconds), cash (Money).
+-- offline (+Value of the offline rate), cosmetic (Value = spit style id), bundle (Styles = spit style ids, Includes = pass keys, Grants = one-time grants),
+-- timedIncome / timedSpeed (Value x for Seconds), cash (Money).
 Config.Store = {
 	StoreRateCount = 6,
 	StoreRateWindow = 5,
@@ -2424,6 +2425,11 @@ Config.Products = {
 	{ Key = "storage", Name = "Extra Storage", Kind = "pass", Enabled = false, Id = nil, Effect = "storage", Value = 25, Desc = "Room for 25 more creatures." },
 	{ Key = "base_slots", Name = "Extra Pads", Kind = "pass", Enabled = false, Id = nil, Effect = "slots", Value = 4, Desc = "Four more display pads in your base." },
 	{ Key = "galaxy_spit", Name = "Galaxy Spit", Kind = "pass", Enabled = false, Id = nil, Effect = "cosmetic", Value = "galaxy", Desc = "The Galaxy spit style." },
+	{ Key = "neon_sunset", Name = "Neon Sunset", Kind = "pass", Enabled = false, Id = nil, Effect = "cosmetic", Value = "neon_sunset", TargetPrice = 99, Desc = "The Neon Sunset spit style." },
+	{ Key = "pixel_pulse", Name = "Pixel Pulse", Kind = "pass", Enabled = false, Id = nil, Effect = "cosmetic", Value = "pixel_pulse", TargetPrice = 99, Desc = "The Pixel Pulse spit style." },
+	{ Key = "cherry_blossom", Name = "Cherry Blossom", Kind = "pass", Enabled = false, Id = nil, Effect = "cosmetic", Value = "cherry_blossom", TargetPrice = 149, Desc = "The Cherry Blossom spit style." },
+	{ Key = "trail_set", Name = "Trail Set", Kind = "pass", Enabled = false, Id = nil, Effect = "bundle", Styles = { "neon_sunset", "pixel_pulse", "cherry_blossom" }, TargetPrice = 249, Desc = "Three spit styles: Neon Sunset, Pixel Pulse and Cherry Blossom." },
+	{ Key = "rookie_kit", Name = "Rookie Kit", Kind = "pass", Enabled = false, Id = nil, Effect = "bundle", Styles = { "candy_pop" }, Grants = { { Effect = "timedIncome", Key = "income_hour", Seconds = 3600 } }, TargetPrice = 49, Desc = "The Candy Pop spit style, sold only here, and one Income Hour: double income for one hour, once." },
 	{ Key = "offline_boost", Name = "Offline Boost", Kind = "pass", Enabled = false, Id = nil, Effect = "offline", Value = 0.25, Desc = "Earn 25% more while you are away." },
 	{ Key = "income_hour", Name = "Income Hour", Kind = "product", Enabled = false, Id = nil, Effect = "timedIncome", Value = 2, Seconds = 3600, Desc = "Double income for one hour." },
 	{ Key = "speed_hour", Name = "Speed Hour", Kind = "product", Enabled = false, Id = nil, Effect = "timedSpeed", Value = 2, Seconds = 3600, Desc = "Double speed level for one hour." },

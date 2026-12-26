@@ -142,7 +142,7 @@ local function refreshStyles()
 		end
 	end
 	local title = label(styleList, UDim2.new(1, -8, 0, 26), UDim2.new(), 18)
-	title.Text = "Spit styles (unlock by spitting into new zones)"
+	title.Text = "Spit styles (unlock by spitting into new zones, or in the Store)"
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.TextColor3 = Color3.fromRGB(255, 220, 90)
 	title.LayoutOrder = 0
@@ -158,7 +158,7 @@ local function refreshStyles()
 		t.TextXAlignment = Enum.TextXAlignment.Left
 		t.TextWrapped = true
 		local perk = if s.bonus then "\n" .. s.bonus else ""
-		t.Text = (if s.unlocked then s.name else ("%s  (reach %s)"):format(s.name, s.zone)) .. perk
+		t.Text = (if s.unlocked then s.name else if s.store then s.name .. "  (Store)" else ("%s  (reach %s)"):format(s.name, s.zone)) .. perk
 		local equipped = sp.equipped == s.id
 		local b = button(r, if equipped then "Equipped" else if s.unlocked then "Equip" else "Locked", UDim2.new(0.3, 0, 1, -8), if equipped then Color3.fromRGB(230, 170, 40) else if s.unlocked then GOOD else BAD, function()
 			request("equipSpit", s.id)
@@ -366,14 +366,14 @@ local function buildManage()
 		upgradeRows[kind] = { price = price, buy = buy, stats = stats }
 	end
 
-	header("Spit styles (unlock by spitting into new zones)")
+	header("Spit styles (unlock by spitting into new zones, or in the Store)")
 	if snapshot.spit then
 		for _, s in snapshot.spit.styles do
 			focusKey = "style" .. s.id
 			local r = row(34)
 			local t = label(r, UDim2.new(0.6, 0, 1, 0), UDim2.new(0, 6, 0, 0), 14)
 			t.TextXAlignment = Enum.TextXAlignment.Left
-			t.Text = if s.unlocked then s.name else ("%s  (reach %s)"):format(s.name, s.zone)
+			t.Text = if s.unlocked then s.name else if s.store then s.name .. "  (Store)" else ("%s  (reach %s)"):format(s.name, s.zone)
 			local equipped = snapshot.spit.equipped == s.id
 			local b = button(r, if equipped then "Equipped" else if s.unlocked then "Equip" else "Locked", UDim2.new(0.3, 0, 1, -8), if equipped then Color3.fromRGB(230, 170, 40) else if s.unlocked then GOOD else BAD, function()
 				request("equipSpit", s.id)

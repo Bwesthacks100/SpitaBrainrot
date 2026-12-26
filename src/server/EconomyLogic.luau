@@ -388,7 +388,7 @@ function EconomyLogic.claimOffline(profile: Types.Profile, now: number): Result
 	return { ok = true, amount = amount, away = away, cappedSeconds = math.min(away, EconomyMath.offlineCapSeconds()) }
 end
 
--- Spit style i unlocks when the best shot has reached zone i (style 1 is always owned).
+-- Spit style i unlocks when the best shot has reached zone i (style 1 is always owned). A paid style never does.
 function EconomyLogic.spitUnlocked(profile: Types.Profile, index: number): boolean
 	if index <= 1 then
 		return true
@@ -396,6 +396,9 @@ function EconomyLogic.spitUnlocked(profile: Types.Profile, index: number): boole
 	local style = WorldData.spitStyles[index]
 	if style and profile.cosmetics and profile.cosmetics[style.id] then
 		return true -- an event or store cosmetic grants the style outright
+	end
+	if style and style.paid then
+		return false -- a store style is an entitlement only: no distance ever unlocks it
 	end
 	local zone = WorldData.zones[index - 1]
 	return zone ~= nil and profile.bestDistance > zone.upper
@@ -490,7 +493,7 @@ function EconomyLogic.snapshot(profile: Types.Profile): { [string]: any }
 	for i, style in WorldData.spitStyles do
 		local row = (Config.SpitStyleBonus.Styles :: any)[style.id]
 		table.insert(styles, {
-			id = style.id, name = style.name, unlocked = EconomyLogic.spitUnlocked(profile, i), zone = WorldData.zones[i - 1] and WorldData.zones[i - 1].theme or "",
+			id = style.id, name = style.name, unlocked = EconomyLogic.spitUnlocked(profile, i), zone = if style.paid then "" else (WorldData.zones[i - 1] and WorldData.zones[i - 1].theme or ""), store = style.paid == true,
 			seen = i <= 1 or profile.spitSeen[style.id] == true,
 			bonus = if row and Config.SpitStyleBonus.SpitBonusEnabled == 1 then row.Text else nil,
 		})

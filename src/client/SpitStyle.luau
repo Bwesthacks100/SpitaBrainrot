@@ -25,6 +25,10 @@ local LOOKS: { [string]: Look } = {
 	stars = { material = Enum.Material.Neon, rate = 26, size = 0.7, speed = 5, life = 1.0, gravity = 0 },
 	swirl = { material = Enum.Material.ForceField, rate = 30, size = 1.2, speed = 8, life = 0.7, gravity = 0 },
 	aurora = { material = Enum.Material.Neon, rate = 36, size = 1.2, speed = 5, life = 1.0, gravity = 3, rainbow = true },
+	comet = { material = Enum.Material.Neon, rate = 34, size = 1.0, speed = 2, life = 1.4, gravity = 0 },
+	pixel = { material = Enum.Material.SmoothPlastic, rate = 22, size = 0.55, speed = 4, life = 0.7, gravity = -3 },
+	petals = { material = Enum.Material.SmoothPlastic, rate = 16, size = 0.9, speed = 2, life = 1.6, gravity = -5 },
+	candy = { material = Enum.Material.SmoothPlastic, rate = 18, size = 1.0, speed = 3, life = 1.0, gravity = 5 },
 }
 
 local RAINBOW = ColorSequence.new({

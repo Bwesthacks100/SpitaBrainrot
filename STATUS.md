@@ -1,3 +1,23 @@
+# ASK-64 — Trail styles and Rookie Kit (mission "Spit shop build, part one", task 1 of 3)
+
+Branch agent-office-ask-64-trail-styles-and-rookie-kit-mission, based on main. No push, no PR, no publish, no Robux.
+Alley / WorldBuilder / ZoneAssetParts / DataService save-timeout untouched; alley guard hashes unedited.
+
+## Done
+- WorldData: `paid` flag, 4 rows appended after cosmic (neon_sunset, pixel_pulse, cherry_blossom, candy_pop).
+- EconomyLogic: paid styles are entitlement-only (locked at bestDistance = math.huge), snapshot sends `store = true` and no zone.
+- SpitStyle.LOOKS: comet, pixel, petals, candy (existing Low / reduced-motion scaling). ShopClient: "(Store)" label.
+- Config.Products: rookie_kit 49, neon_sunset 99, pixel_pulse 99, cherry_blossom 149, trail_set 249 (all Enabled=false, Id=nil; RulesVerified 0). Config.Store wording relaxed (bundle discounts allowed, no "% off" text).
+- StoreLogic: `store.granted` (flag "<pass>/<grant>"), bundles (Styles / Includes / Grants), once-only grants, refund revoke (kept if another owned pass or the calendar covers it; equipped revoked style falls back to basic). Types.store.granted added; `clean` backfills it, so no data version bump.
+- docs/STORE-GO-LIVE.md: section 5.1b and ID table rows.
+- Tests: Node 429 pass (store.test.js, run.js, mirrors). Studio StoreSpec and EconomySpec: 0 failures in a separate managed Studio copy (empty Baseplate, modules imported; not agent_reco's place).
+
+## Next
+Task 2 (Starter Pack, Value Bundle) builds on `Includes`, which StoreLogic already supports and tests (no product row uses it yet).
+Not checked: no Studio screenshot of the Spit shop list or the trails (no client UI run); simulate_mouse_input unusable in Play.
+
+--- Previous status ---
+
 # ASK-61 — Spit path shop plan (docs only)
 
 Base: main 55f26ea. Branch agent-office-ask-61-spit-path-shop-design-mission-spit-path. Do not merge; no code, no product IDs, no publish, no Robux; every offer stays disabled.

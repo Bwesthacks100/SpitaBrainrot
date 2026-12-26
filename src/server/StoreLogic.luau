@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Util = require(Shared:WaitForChild("Util"))
+local WorldData = require(Shared:WaitForChild("WorldData"))
 
 local TrainingMath = require(Shared:WaitForChild("TrainingMath"))
 local K = Config.Store
@@ -23,7 +24,7 @@ StoreLogic.clock = function(): number
 end
 
 function StoreLogic.defaults(): { [string]: any }
-	return { owned = {}, timed = {}, receipts = {}, pendingTiers = 0 }
+	return { owned = {}, timed = {}, receipts = {}, granted = {}, pendingTiers = 0 }
 end
 
 function StoreLogic.clean(raw: any)
@@ -77,6 +78,19 @@ local function owns(profile: any, key: string): boolean
 	return profile.store ~= nil and profile.store.owned[key] == true
 end
 
+-- Owned directly, or listed in the Includes of an owned bundle.
+local function has(profile: any, key: string): boolean
+	if owns(profile, key) then
+		return true
+	end
+	for _, b in Config.Products do
+		if b.Includes and owns(profile, b.Key) and table.find(b.Includes, key) then
+			return true
+		end
+	end
+	return false
+end
+
 local function timedLeft(profile: any, key: string, now: number): number
 	local t = if profile.store then profile.store.timed[key] else nil
 	return if t and t > now then t - now else 0
@@ -86,7 +100,7 @@ end
 
 local function pass(profile: any, effect: string): any?
 	for _, p in Config.Products do
-		if p.Effect == effect and p.Kind == "pass" and owns(profile, p.Key) then
+		if p.Effect == effect and p.Kind == "pass" and has(profile, p.Key) then
 			return p
 		end
 	end
@@ -179,15 +193,73 @@ function StoreLogic.isVip(profile: any): boolean
 	return pass(profile, "vip") ~= nil
 end
 
--- Spit styles owned through a pass (applied to profile.cosmetics by syncPass).
-function StoreLogic.cosmetics(profile: any): { string }
-	local out = {}
-	for _, p in Config.Products do
-		if p.Effect == "cosmetic" and owns(profile, p.Key) then
-			table.insert(out, p.Value)
+-- Spit style ids a product sells: its own Value (a cosmetic pass) or its Styles (a bundle).
+local function stylesOf(p: any): { string }
+	local out = if p.Effect == "cosmetic" then { p.Value } else table.clone(p.Styles or {})
+	for _, key in p.Includes or {} do
+		local inc = StoreLogic.product(key)
+		if inc and inc.Effect == "cosmetic" then
+			table.insert(out, inc.Value)
 		end
 	end
 	return out
+end
+
+-- Spit styles owned through a pass or a bundle (applied to profile.cosmetics by syncPass).
+function StoreLogic.cosmetics(profile: any): { string }
+	local out = {}
+	for _, p in Config.Products do
+		if p.Kind == "pass" and has(profile, p.Key) then
+			for _, id in stylesOf(p) do
+				if not table.find(out, id) then
+					table.insert(out, id)
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- A style the calendar gives away is earned for free, so a refund never takes it back.
+local function earnedFree(id: string): boolean
+	for _, r in Config.CalendarRewards do
+		if r.Cosmetic == id then
+			return true
+		end
+	end
+	return false
+end
+
+-- A style outside the player's reach once its cosmetic flag is gone: a paid one always, an earned one by distance.
+local function lockedWithoutFlag(profile: any, id: string): boolean
+	for i, s in WorldData.spitStyles do
+		if s.id == id then
+			if s.paid then
+				return true
+			end
+			local zone = WorldData.zones[i - 1]
+			return i > 1 and (zone == nil or profile.bestDistance <= zone.upper)
+		end
+	end
+	return false
+end
+
+-- Hands over the one-time grants of a bundle. `store.granted` makes a re-sync, a rejoin or an
+-- unrefund-then-rebuy a no-op, so a grant is paid once per account.
+local function applyGrants(profile: any, p: any)
+	for _, g in p.Grants or {} do
+		local flag = p.Key .. "/" .. g.Key
+		if not profile.store.granted[flag] then
+			if g.Effect == "timedIncome" or g.Effect == "timedSpeed" then
+				local now = StoreLogic.clock()
+				local start = math.max(now, profile.store.timed[g.Key] or 0)
+				profile.store.timed[g.Key] = math.min(start + g.Seconds, now + K.TimedBoostMaxSeconds)
+			else
+				error("not a grantable effect: " .. tostring(g.Effect))
+			end
+			profile.store.granted[flag] = true
+		end
+	end
 end
 
 -- ---- passes: the server re-reads ownership from Roblox and records it here ----
@@ -203,8 +275,22 @@ function StoreLogic.syncPass(profile: any, key: any, ownedByPlatform: boolean): 
 		return { ok = false, decision = "none", reason = why }
 	end
 	profile.store.owned[p.Key] = if ownedByPlatform then true else nil
-	if ownedByPlatform and p.Effect == "cosmetic" then
-		profile.cosmetics[p.Value] = true
+	if ownedByPlatform then
+		for _, id in StoreLogic.cosmetics(profile) do
+			profile.cosmetics[id] = true
+		end
+		applyGrants(profile, p)
+	else
+		-- A refunded pass takes its styles back unless another owned pass or a free reward still covers them.
+		local still = StoreLogic.cosmetics(profile)
+		for _, id in stylesOf(p) do
+			if not table.find(still, id) and not earnedFree(id) then
+				profile.cosmetics[id] = nil
+				if profile.spit == id and lockedWithoutFlag(profile, id) then
+					profile.spit = "basic"
+				end
+			end
+		end
 	end
 	return { ok = true, decision = "none" }
 end
@@ -285,7 +371,7 @@ function StoreLogic.snapshot(profile: any, now: number): { any }
 		local ok, why = StoreLogic.availability(p)
 		table.insert(out, {
 			key = p.Key, name = p.Name, desc = StoreLogic.describe(p), kind = p.Kind, available = ok, reason = why,
-			effect = p.Effect, value = p.Value, id = p.Id, hidden = not StoreLogic.canPrompt(profile, p), pendingTiers = profile.store.pendingTiers,
+			effect = p.Effect, value = p.Value, styles = p.Styles, id = p.Id, hidden = not StoreLogic.canPrompt(profile, p), pendingTiers = profile.store.pendingTiers,
 			owned = owns(profile, p.Key), timedLeft = timedLeft(profile, p.Key, now),
 		})
 	end
