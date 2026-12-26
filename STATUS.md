@@ -23,9 +23,10 @@ PR #21 is merged. No stack. Do not merge; stop at READY_FOR_REVIEW, then wait fo
 - Quantum now recolours the existing treadmill Visual (dark body, cyan neon) with rails taken from the Conveyor's
   size and CFrame (11 studs, on the belt edges); restore() returns the original colours and materials.
 - Fixed `Vector3.zero()` call in the shop preview; the preview now frames the model from its bounding box.
-- Verified in play: rails length/offset match the belt, restore is exact, preview renders. Studio scripts were patched
-  in place; the built place was not regenerated, and QuantumSpec's new rail checks have not run (Node tests pass).
-Still to run: both shop panels with real offers (disabled, so no price rows), Interface/Economy specs.
+- Verified in isolated Studio solo play (scripts patched in place from this branch): QuantumSpec incl. new rail and restore
+  checks, StoreSpec, TrainingSpec, ProgressionSpec, EconomySpec, InterfaceSpec all 0 failures; TrainingStationsSpec,
+  ShopModelsSpec, StationChestsSpec pass (no FAIL lines). Preview renders.
+- Not run: both shop panels with offers (all offers disabled, so no price rows), the final 0.75 preview camera distance.
 
 ## Open decisions / blockers
 Real pass/product IDs and experience-owner verification unavailable; all offers disabled.
