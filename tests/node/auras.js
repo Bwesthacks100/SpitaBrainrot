@@ -150,6 +150,7 @@ module.exports = (test) => {
     assert.ok(update.includes('table.clear(candidates)'), 'reuses the candidate list');
     assert.ok(!/Instance\.new|\{\s*\}|\.new\(|function\s*\(/.test(update.replace(/attach\(e\)|detach\(e\)/g, '')), 'no instances, tables or closures in the check');
     assert.ok(update.includes('table.sort(candidates, byDistance)'), 'one shared comparator');
+    assert.ok(!update.includes('GetPivot') && update.includes('root.Position'), 'distance from the cached root part (GetPivot returns a new CFrame each call)');
     const hb = c.slice(c.indexOf('RunService.Heartbeat'), c.indexOf('return RarityAuras'));
     assert.ok(!/Instance\.new|\{\s*\}|\.new\(/.test(hb));
     assert.ok(/AncestryChanged[\s\S]*IsDescendantOf\(workspace\)[\s\S]*untrack\(e\)/.test(c), 'a removed creature is forgotten');

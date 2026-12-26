@@ -236,7 +236,7 @@ local ok, err = pcall(function()
 		local mm = m :: Model
 		local r = ROWS[mm:GetAttribute("Rarity")]
 		if r and r.Enabled then
-			local d = (mm:GetPivot().Position - eye).Magnitude
+			local d = ((mm:FindFirstChild("Body") :: BasePart).Position - eye).Magnitude -- Body: the largest part, as RarityAuras measures
 			if auraOf(mm) then
 				shownFar = math.max(shownFar, d)
 			else

@@ -23,7 +23,7 @@ local T = Config.RarityAuraTuning
 RarityAuras.PartName = "RarityAura"
 
 type Aura = { part: Part, light: PointLight, particles: ParticleEmitter, highlight: Highlight, weld: WeldConstraint }
-type Entry = { model: Model, aura: Aura?, dist: number, side: number, want: boolean, conns: { RBXScriptConnection } }
+type Entry = { model: Model, root: BasePart?, aura: Aura?, dist: number, side: number, want: boolean, conns: { RBXScriptConnection } }
 
 local tracked: { [Model]: Entry } = {}
 local pool: { Aura } = {}
@@ -120,7 +120,7 @@ local function rootOf(model: Model): BasePart?
 end
 
 local function attach(e: Entry)
-	local root = rootOf(e.model)
+	local root = e.root
 	if not root then
 		return
 	end
@@ -176,8 +176,22 @@ local function track(inst: Instance)
 		return
 	end
 	local model = inst :: Model
-	local e: Entry = { model = model, aura = nil, dist = 0, side = 0, want = false, conns = {} }
+	local e: Entry = { model = model, root = rootOf(model), aura = nil, dist = 0, side = 0, want = false, conns = {} }
 	tracked[model] = e
+	-- The root is cached for the distance check (a part's Position allocates nothing; Model:GetPivot makes a CFrame).
+	-- Parts streamed in or swapped later pick a new one.
+	table.insert(e.conns, model.DescendantAdded:Connect(function(d)
+		if d:IsA("BasePart") and d.Name ~= RarityAuras.PartName and not (e.root and e.root:IsDescendantOf(model)) then
+			e.root = rootOf(model)
+		end
+	end))
+	table.insert(e.conns, model.DescendantRemoving:Connect(function(d)
+		if d == e.root then
+			task.defer(function()
+				e.root = rootOf(model)
+			end)
+		end
+	end))
 	table.insert(e.conns, model.AncestryChanged:Connect(function()
 		if not model:IsDescendantOf(workspace) then
 			-- Deferred: inside Destroy() the model's parts are not locked yet, and an aura pulled out then would still be
@@ -208,8 +222,9 @@ function RarityAuras.update()
 		for model, e in tracked do
 			e.want = false
 			local row = ROWS[model:GetAttribute("Rarity")]
-			if row and row.Enabled and model:IsDescendantOf(workspace) then
-				local d = if char and model:IsDescendantOf(char) then 0 else (model:GetPivot().Position - eye).Magnitude
+			local root = e.root
+			if row and row.Enabled and root and model:IsDescendantOf(workspace) then
+				local d = if char and model:IsDescendantOf(char) then 0 else (root.Position - eye).Magnitude
 				if d <= T.AuraMaxDistance + (if e.aura then T.AuraKeepMargin else 0) then
 					e.dist = d
 					table.insert(candidates, e)
