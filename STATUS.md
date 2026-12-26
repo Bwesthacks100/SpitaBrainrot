@@ -1,3 +1,12 @@
+# ASK-57 — Store go-live review (task 1 of 2)
+
+Base: ask-56 branch (8e9a599; PR #22 not merged). Doc only: docs/STORE-GO-LIVE.md. No code, push or PR.
+Done: review of 16 products, creature-feature analysis, must-change list (M1 Cash Pack -> Mutation Machine is paid
+random; needs PolicyService gate or leave off), owner checklist, ID table. Next: task #2 real-money test plan.
+Not checked: live Creator Hub, signed-in Roblox rules text, any purchase.
+
+--- Previous status ---
+
 # ASK-56 — Quantum Treadmill and Robux tier skips
 
 Base: origin/main 92a4b482032d47ecc9f21041c04ea03610a1e401, fetched successfully 2026-12-26 UTC.
