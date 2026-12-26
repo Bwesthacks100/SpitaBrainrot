@@ -1,3 +1,24 @@
+# ASK-62 — Rarity aura system for creatures
+
+Base: origin/main 55f26ea (PR #25 merged). Branch agent-office-ask-62-rarity-aura-system-for-creature-models. Do not merge; no publish, no Robux, offers stay disabled.
+Out of scope, untouched: spit alley/hallway (AlleyMaterialsSpec 17,288 unchanged), store, Quantum, products, DataService. No server file changed.
+
+## Done
+- 86a7817 Config.RarityAura + Config.RarityAuraTuning, src/client/RarityAuras.luau, Bootstrap wiring.
+- a0d4265 tests/node/auras.js (7 tests), tests/studio/RarityAuras.spec.luau.
+- b2a86cc fix: a destroyed creature's aura was pooled and then destroyed (deferred untrack).
+- 0706444 strength tuned in a playtest (local light, clear outline, slower sparkles).
+- a1c9d72 distance from a cached root part (no CFrame per creature per check); 53b7f01 spec allocation check.
+- Records: state/TESTS.md T-078, DECISIONS, TASKS, CURRENT; screenshots docs/screenshots/ask-62.
+
+## Next
+Office review of the final commit, then open the PR against main (do not merge). Open decision for agent_reco: Secret stays off (dark purple glow) and Common..Mythic off; each is one Enabled flag.
+
+How to test: `npm test` (429); `python3 tools/build_place.py`; open build/SpitABrainrot.rbxlx in a separate managed Studio, solo Play, run the 16 embedded server specs. Client spec: build a copy with tests/studio/RarityAuras.spec.luau as a ModuleScript (or wrap it in eval_client_runtime) and run it on the client (209 checks). To see auras: put a Godly/Divine creature on a pad (EconomyLogic.place + EconomyService.refresh on the server).
+Not checked: the real 3D monster models (not imported yet); phone/tablet/console; an 8-player server; framerate profile.
+
+--- Previous status ---
+
 # ASK-60 (PR #25) — Make every reward claim work (Events panel)
 
 Base: origin/main a85a188 (PR #23 and #24 merged). Branch agent-office-ask-60-fixing-spitabrainrot-reward-claiming-pr. Do not merge; no publish, no Robux, offers stay disabled.
