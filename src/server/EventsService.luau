@@ -165,17 +165,18 @@ end
 
 -- Exactly what the EventsRequest remote runs: shape check, rate limit, then handle. A refused request still
 -- gets a reply, so a click is never silently dropped.
+-- Every request counts against the limit, junk included, so replies can never be spammed out of the server.
 function EventsService.request(player: Player, action: any, a: any): (boolean, string?, any?)
-	if type(action) ~= "string" or not ACTIONS[action] then
-		local name = if type(action) == "string" then string.sub(action, 1, 32) else "?"
-		reply(player, name, false, "bad_request", nil)
-		return false, "bad_request", nil
-	end
+	local name = if type(action) == "string" then string.sub(action, 1, 32) else "?"
 	if not limiter:allow(player, os.clock()) then
-		if action ~= "sync" then
-			reply(player, action, false, "rate", nil)
+		if name ~= "sync" then
+			reply(player, name, false, "rate", nil)
 		end
 		return false, "rate", nil
+	end
+	if type(action) ~= "string" or not ACTIONS[action] then
+		reply(player, name, false, "bad_request", nil)
+		return false, "bad_request", nil
 	end
 	return EventsService.handle(player, action, a)
 end

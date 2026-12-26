@@ -275,8 +275,9 @@ function makeService() {
     return reply(action, r.ok, r.reason, r);
   }
   function request(entry, action, a, stats, c, clockSeconds) {
-    if (typeof action !== 'string' || !ACTIONS.has(action)) return reply(typeof action === 'string' ? action.slice(0, 32) : '?', false, 'bad_request');
-    if (!allow(entry, clockSeconds)) { if (action !== 'sync') return reply(action, false, 'rate'); return { action, ok: false, reason: 'rate' }; }
+    const name = typeof action === 'string' ? action.slice(0, 32) : '?';
+    if (!allow(entry, clockSeconds)) { if (name !== 'sync') return reply(name, false, 'rate'); return { action: name, ok: false, reason: 'rate' }; }
+    if (typeof action !== 'string' || !ACTIONS.has(action)) return reply(name, false, 'bad_request');
     return handle(entry, action, a, stats, c);
   }
   return { handle, request, replies, syncs };
