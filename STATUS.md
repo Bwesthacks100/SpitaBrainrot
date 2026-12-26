@@ -1,3 +1,26 @@
+# ASK-61 — Spit path shop plan (docs only)
+
+Base: main 55f26ea. Branch agent-office-ask-61-spit-path-shop-design-mission-spit-path. Do not merge; no code, no product IDs, no publish, no Robux; every offer stays disabled.
+
+## Done
+- docs/SPIT-SHOP-PLAN.md: first purchase (Rookie Kit 49), Starter Pack 329, Value Bundle 999 / upgrade 749, cosmetic trails (99/99/149, set 249), Second Wind revive (29 / 69, 3 a day for everyone, free route via first spit + playtime p5/p15), Income 3 Hours (shared timer), online-only durable gift credits, daily double and streak saver (both rejected), season pass outline, ranked build order, Creator Dashboard table (8 passes, 8 developer products), alley "parts touched" line for every item (none of the alley).
+- npm test: 422 passed, alley guard hashes untouched.
+- Review fix (Bo): Power/Calm Wall/Luck hours, speed hour in Starter, paid daily double, streak saver and paid season cash rejected; Second Wind gets 1 free revive a day; durable two-step gift credit; entitlement-only unlock for paid styles; season is a tab in the Events panel; revive buttons sit in ChaseHud.captured.
+
+- Review fix 2 (Bo): free route to all 3 revives, durable online-only gift credit state machine, shared income timer to avoid 4x, STATUS values.
+
+- Review fix 3 (Bo): gift recovery keeps the reservation on unknown/failed reads, (superseded by fix 4), adds timeout/late-write test cases.
+
+- Review fix 4 (Sol): gift recovery is roll-forward only (no cross-profile abort fence); release only after a 24 h quiescence plus durable read; DataService changes named; late-write tests kept.
+
+- Review fix 5 (Sol): no automatic gift release at all; credit stays bound to its friend until delivery is proven; recovery tests updated.
+
+## Next
+PR opened: [PR #26](https://github.com/Bwesthacks100/SpitaBrainrot/pull/26) against main, titled "Spit path shop plan". Content review passed at 9d58db0. Not merged by me; waiting for agent_reco.
+Not checked: Roblox rules re-read in a signed-in Hub; revive gap and prices are not simulated or market-tested.
+
+--- Previous status ---
+
 # ASK-60 (PR #25) — Make every reward claim work (Events panel)
 
 Base: origin/main a85a188 (PR #23 and #24 merged). Branch agent-office-ask-60-fixing-spitabrainrot-reward-claiming-pr. Do not merge; no publish, no Robux, offers stay disabled.
