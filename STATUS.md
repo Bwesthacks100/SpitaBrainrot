@@ -16,7 +16,7 @@ Base: main 55f26ea. Branch agent-office-ask-61-spit-path-shop-design-mission-spi
 - Review fix 5 (Sol): no automatic gift release at all; credit stays bound to its friend until delivery is proven; recovery tests updated.
 
 ## Next
-Re-check by the reviewer, then push and open one PR against main titled "Spit path shop plan". Not merged by me.
+PR opened: [PR #26](https://github.com/Bwesthacks100/SpitaBrainrot/pull/26) against main, titled "Spit path shop plan". Content review passed at 9d58db0. Not merged by me; waiting for agent_reco.
 Not checked: Roblox rules re-read in a signed-in Hub; revive gap and prices are not simulated or market-tested.
 
 --- Previous status ---
