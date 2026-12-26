@@ -8,7 +8,7 @@ Branch agent-office-ask-67-lighting-technology-set-explicitly-to, based on origi
 
 ## Finding (needs agent_reco)
 Voxel alone is NOT look-neutral. With no Technology in the file, Studio's migration adds Lighting children ColorGrading (Retro tonemapper) and Bloom (Intensity 0). With Technology = 1 it does not, so: AlleyMaterialsSpec fails (6630 lines vs 6632, exactly those two children) and the look changes (outdoors darker; Uncommon, Rare, Epic much brighter).
-Option B (also write ColorGrading Retro and Bloom 0 into the place Lighting): AlleyMaterialsSpec passes unedited (17,288), plaza, SB walls and Uncommon match main, but Rare and Epic stay brighter and the cause is unknown (a Technology = 2 control behaves the same).
+Option B (also write ColorGrading Retro and Bloom 0 into the place Lighting): AlleyMaterialsSpec passes unedited (17,288), plaza, SB walls and Uncommon match main, but Rare and Epic stay brighter. Investigated (T-081): the migration attributes, Technology = 5 and forcing the original-technology marker do not reproduce main's Rare/Epic look; only a file with no Technology does, so no in-scope file change can keep the look and still set Voxel. Recommendation: A (drop), or B with the Rare/Epic change accepted.
 
 ## Next
 agent_reco picks: A drop it, B ship option B (needs sign-off for the two Lighting children and the Rare/Epic change), C investigate Rare/Epic first. Then rerun npm test, rebuild, all Studio specs and a solo playtest, and open the PR against main after review.
