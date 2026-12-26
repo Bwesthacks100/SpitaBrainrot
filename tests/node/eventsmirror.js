@@ -262,8 +262,9 @@ function snapshot(entry, stats, now) {
   return { now, mode: entry.mode, canClaim, chestWait: wait, login, playtime: play, missions, calendar: cal, returning: p.events.returning.ready, claimable: canClaim ? claimable : 0 };
 }
 function makeService() {
-  const buckets = new Map(), replies = [], syncs = [];
-  const allow = (key, t) => { const b = buckets.get(key); if (!b || t - b.start >= E.EventsRateWindow) { buckets.set(key, { start: t, n: 1 }); return true; } if (b.n >= E.EventsRateCount) return false; b.n++; return true; };
+  const replies = [], syncs = [];
+  const limiter = (count) => { const buckets = new Map(); return (key, t) => { const b = buckets.get(key); if (!b || t - b.start >= E.EventsRateWindow) { buckets.set(key, { start: t, n: 1 }); return true; } if (b.n >= count) return false; b.n++; return true; }; };
+  const allow = limiter(E.EventsRateCount), notice = limiter(1); // one "rate" reply per player per window
   const reply = (action, ok, reason, data) => { const r = { action, ok, reason: reason || null, data: data || null }; replies.push(r); return r; };
   function handle(entry, action, a, stats, c) {
     if (action === 'sync') { syncs.push(snapshot(entry, stats, c.now)); return { action, ok: true, reason: null }; }
@@ -276,7 +277,7 @@ function makeService() {
   }
   function request(entry, action, a, stats, c, clockSeconds) {
     const name = typeof action === 'string' ? action.slice(0, 32) : '?';
-    if (!allow(entry, clockSeconds)) { if (name !== 'sync') return reply(name, false, 'rate'); return { action: name, ok: false, reason: 'rate' }; }
+    if (!allow(entry, clockSeconds)) { if (name !== 'sync' && notice(entry, clockSeconds)) return reply(name, false, 'rate'); return { action: name, ok: false, reason: 'rate', silent: true }; }
     if (typeof action !== 'string' || !ACTIONS.has(action)) return reply(name, false, 'bad_request');
     return handle(entry, action, a, stats, c);
   }

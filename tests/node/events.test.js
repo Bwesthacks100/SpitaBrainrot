@@ -359,7 +359,16 @@ module.exports = function register({ test, assert, read }) {
     assert.ok(svc.request(e, 'login', null, zero(), ctx(now), X.E.EventsRateWindow + 0.01).ok, 'next window works');
     assert.strictEqual(svc.request(e, 'hack', null, zero(), ctx(now), 9).reason, 'bad_request'); assert.strictEqual(svc.request(e, 5, null, zero(), ctx(now), 9).reason, 'bad_request');
     const junk = X.makeService(); let rated = 0; for (let i = 0; i < 50; i++) if (junk.request(e, 'hack' + i, null, zero(), ctx(now), 20 + 0.001 * i).reason === 'rate') rated++;
-    assert.strictEqual(rated, 50 - X.E.EventsRateCount, 'junk is rate limited too: at most EventsRateCount bad_request replies per window');
+    assert.strictEqual(rated, 50 - X.E.EventsRateCount, 'junk is rate limited too');
+    // review (Nia): a flood pulls at most EventsRateCount + 1 replies per window out of the server, claims and junk alike
+    for (const act of ['login', 'hack', 'calendar']) {
+      const fl = X.makeService(); const victim = live(prof()); const windows = 4, perWindow = 1000;
+      for (let w = 0; w < windows; w++) for (let i = 0; i < perWindow; i++) fl.request(victim, act, 2, zero(), ctx(now), 100 + w * X.E.EventsRateWindow + i * (X.E.EventsRateWindow * 0.9 / perWindow));
+      assert.ok(fl.replies.length <= windows * (X.E.EventsRateCount + 1), `${act}: ${fl.replies.length} replies for ${windows * perWindow} requests`);
+      assert.strictEqual(fl.replies.filter((r) => r.reason === 'rate').length, windows, act + ': one rate notice per window');
+    }
+    const lone = X.makeService(); for (let i = 0; i <= X.E.EventsRateCount; i++) lone.request(e, 'sync', null, zero(), ctx(now), 200 + 0.01 * i);
+    assert.strictEqual(lone.request(e, 'login', null, zero(), ctx(now), 200.5).reason, 'rate'); assert.strictEqual(lone.replies.filter((r) => r.reason === 'rate').length, 1, 'an ordinary click over the limit still hears "rate" once');
   });
   test('DataService modes: Studio uses an in-memory store only when the DataStore is unreachable; a live game stays read-only', () => {
     const studioErr = 'You must publish this place to the web to access DataStore.';
@@ -383,7 +392,7 @@ module.exports = function register({ test, assert, read }) {
   test('Luau EventsService and EventsClient: the reply carries the reason, the panel resyncs, buttons come from the server flags', () => {
     const sv = read('src/server/EventsService.luau'), cl = read('src/client/EventsClient.luau');
     assert.ok(/local canClaim = mode == "saved" or mode == "studio_memory"/.test(sv) && /if not canClaim then\s+claimable = 0/.test(sv) && /mode = mode, canClaim = canClaim/.test(sv));
-    assert.ok(/if mode == "readonly" then "readonly" else "no_profile"/.test(sv) && /EventsService\.sync\(player\) -- also after a refusal/.test(sv) && /reply\(player, name, false, "rate", nil\)/.test(sv));
+    assert.ok(/if mode == "readonly" then "readonly" else "no_profile"/.test(sv) && /EventsService\.sync\(player\) -- also after a refusal/.test(sv) && /name ~= "sync" and rateNotice:allow\(player, now\) then\s+reply\(player, name, false, "rate", nil\)/.test(sv) && /rateNotice:forget\(p\)/.test(sv));
     assert.ok(/reply\(player, "world", true, nil, res\)/.test(sv), 'the world reward reaches the Events panel');
     assert.ok(/EventsClient\.buttonState\(ready, done == true, snap\.canClaim == true, pending\[key\] ~= nil, label\)/.test(cl) && /PENDING_SECONDS/.test(cl) && /task\.delay\(PENDING_SECONDS/.test(cl));
     assert.ok(/p\.status\.TextColor3/.test(cl) && /status\("✔ " \.\. text, C\.good\)/.test(cl), 'feedback lands in the panel status line, not only under it');
@@ -398,7 +407,7 @@ module.exports = function register({ test, assert, read }) {
     assert.ok(/local clock: \(\) -> number = os\.time/.test(sv) && /now = clock\(\)/.test(sv) && !/GetServerTimeNow|\bos\.time\(\)/.test(sv), 'the service stamps server time through one clock (specs may set it)');
     for (const k of ['ChestSeconds', 'CalendarDays', 'CalendarRecoveryDays', 'ReturnDays', 'MissionDailyCount', 'PlaytimeCreditMax', 'WorldMinSeconds', 'ExclusiveRepeatShards']) assert.ok(new RegExp('E\\.' + k).test(lg + mt), k);
     for (const k of ['EventsRateCount', 'WorldWarnSeconds', 'WorldDuration']) assert.ok(new RegExp('E\\.' + k).test(sv + mt), k);
-    assert.ok(/function EventsService\.request[\s\S]*not limiter:allow\(player, os\.clock\(\)\)[\s\S]*type\(action\) ~= "string" or not ACTIONS\[action\][\s\S]*return EventsService\.handle\(player, action, a\)/.test(sv), 'the limit comes first, so junk requests are limited too');
+    assert.ok(/function EventsService\.request[\s\S]*local now = os\.clock\(\)\s+if not limiter:allow\(player, now\)[\s\S]*type\(action\) ~= "string" or not ACTIONS\[action\][\s\S]*return EventsService\.handle\(player, action, a\)/.test(sv), 'the limit comes first, so junk requests are limited too');
     assert.ok(/OnServerEvent:Connect\(function\(player, action: any, a: any\)\s+EventsService\.request\(player, action, a\)\s+end\)/.test(sv), 'the remote runs exactly EventsService.request');
     for (const a of ['sync', 'chest', 'login', 'playtime', 'mission', 'calendar', 'returning']) assert.ok(new RegExp('\\b' + a + ' = true').test(sv), a);
     for (const r of ['EventsRequest', 'EventsReply', 'EventsSync']) assert.ok(read('src/shared/Remotes.luau').includes('"' + r + '"'));

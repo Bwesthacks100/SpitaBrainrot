@@ -26,6 +26,7 @@ local EventsService = {}
 
 local E = Config.Events
 local limiter = Util.newRateLimiter(E.EventsRateCount, E.EventsRateWindow)
+local rateNotice = Util.newRateLimiter(1, E.EventsRateWindow) -- at most one "rate" reply per player per window
 local hooks: { changed: (Player) -> (), announce: (string, string, any?) -> () } = { changed = function() end, announce = function() end }
 local clock: () -> number = os.time -- server time; specs may set another clock (setClock)
 local currentSlot: number? = nil
@@ -165,11 +166,13 @@ end
 
 -- Exactly what the EventsRequest remote runs: shape check, rate limit, then handle. A refused request still
 -- gets a reply, so a click is never silently dropped.
--- Every request counts against the limit, junk included, so replies can never be spammed out of the server.
+-- Every request counts against the limit, junk included. Over the limit the player hears "rate" once per window
+-- and nothing more, so a flood can never pull more than EventsRateCount + 1 replies a window out of the server.
 function EventsService.request(player: Player, action: any, a: any): (boolean, string?, any?)
 	local name = if type(action) == "string" then string.sub(action, 1, 32) else "?"
-	if not limiter:allow(player, os.clock()) then
-		if name ~= "sync" then
+	local now = os.clock()
+	if not limiter:allow(player, now) then
+		if name ~= "sync" and rateNotice:allow(player, now) then
 			reply(player, name, false, "rate", nil)
 		end
 		return false, "rate", nil
@@ -321,6 +324,7 @@ function EventsService.start(h: { changed: (Player) -> (), announce: (string, st
 	end)
 	Players.PlayerRemoving:Connect(function(p)
 		limiter:forget(p)
+		rateNotice:forget(p)
 	end)
 	tick()
 	task.spawn(function()
