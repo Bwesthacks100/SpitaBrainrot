@@ -254,9 +254,25 @@ Payment and delivery are **two separate steps**, so a failed save or a missing f
    - **deliver**: the friend's profile gets `cosmetics[id] = true` and `store.giftsIn[creditId] = true` (idempotent: a
      repeat is a no-op) and is saved.
    - **consume**: only after the friend's save is confirmed, the buyer's credit is deleted and saved.
-   - **recovery**: on a buyer's join or any failed save, a reserved credit is checked: if the friend's `giftsIn` marker
-     exists it is consumed, otherwise it returns to `held` (retry later). A friend who leaves mid-way leaves the credit
-     `held` or `reserved` for recovery, never lost and never duplicated.
+   - **recovery (a reservation is released only when delivery is provably impossible):**
+     - The decision is made from a **durable read of the friend's stored profile** (`giftsIn[creditId]`), never from
+       memory. If the marker is stored, the credit is consumed.
+     - If the read fails, times out or the friend's profile is not loadable, the answer is **unknown**: the
+       reservation is **kept** and recovery retries later. Unknown never releases and never consumes.
+     - **Pending writes cannot commit later.** Delivery is one save attempt per `txn` that holds the friend's session
+       lock. Before a credit may return to `held`, recovery must either see that attempt acknowledged (then consume) or
+       **abort it with a fence**: the reservation records `txn` and an `abortedTxns` entry is saved on the buyer, and
+       the delivery write applies only if its `txn` is not in that list (checked inside the same profile update that
+       sets `giftsIn`, so a late-landing write after an abort changes nothing). Only after the abort is saved does the
+       credit go back to `held`.
+     - An in-memory marker that is not yet saved counts as pending, not delivered; the credit is consumed only after
+       the save is acknowledged.
+   - A reserved credit older than a long timeout (for example 24 h) with a still-unknown result stays reserved and is
+     shown as "sending" to the buyer; support can resolve it by hand. It is never auto-released on a read failure.
+   Required recovery tests (Node mirror plus a Studio spec): friend save times out then lands late after abort (no
+   second delivery); friend save times out then fails (credit released only after the fence); friend marker read fails
+   (reservation kept); buyer save fails after reserve; buyer leaves during delivery; friend leaves mid-write; repeat
+   delivery with the same `txn` (no-op); two sends of one credit (second refused).
    Offline delivery is **not** designed (it would need a mailbox entry kind, a recipient-side claim and an offline
    profile write); it is out of scope, and a credit simply waits until the friend is online with the buyer.
 

@@ -9,6 +9,8 @@ Base: main 55f26ea. Branch agent-office-ask-61-spit-path-shop-design-mission-spi
 
 - Review fix 2 (Bo): free route to all 3 revives, durable online-only gift credit state machine, shared income timer to avoid 4x, STATUS values.
 
+- Review fix 3 (Bo): gift recovery keeps the reservation on unknown/failed reads, fences late writes with an abortedTxns list, adds timeout/late-write test cases.
+
 ## Next
 Re-check by the reviewer, then push and open one PR against main titled "Spit path shop plan". Not merged by me.
 Not checked: Roblox rules re-read in a signed-in Hub; revive gap and prices are not simulated or market-tested.
