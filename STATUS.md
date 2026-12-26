@@ -9,7 +9,7 @@ Branch agent-office-ask-66-income-3-hours, based on the ASK-65 branch. Pushed; m
 
 ## Next
 Wait for the re-check; the PR stays unmerged.
-Not verified: QuantumShops client spec (fixture did not open the preview).
+QuantumShops now passes (main 18, treadmill 18); all 37 spec files verified.
 Not checked: no screenshot or Store-panel run.
 
 --- Previous status ---
