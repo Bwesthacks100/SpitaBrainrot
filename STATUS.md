@@ -1,3 +1,57 @@
+# ASK-66 - Income 3 Hours (mission "Spit shop build, part one", task 3 of 3)
+
+Branch agent-office-ask-66-income-3-hours, based on the ASK-65 branch. Pushed; mission PR opened (https://github.com/Bwesthacks100/SpitaBrainrot/pull/28), not merged. No publish, no Robux, no IDs. Alley and guard hashes unedited; RulesVerified 0.
+
+## Done
+- Config: income_3h 199 (Timer income, 10800 s, disabled, no Id); income_hour has Timer income.
+- StoreLogic: timerOf, one shared timer and cap, income/speed multiply once per timer, snapshot by timer, clean folds old timed.income_hour.
+- Tests: Node 440 pass; Studio specs 0 failures on the rebuilt file (T-080). Docs: SPIT-SHOP-PLAN 9.1, STORE-GO-LIVE rows.
+
+## Next
+Wait for the re-check; the PR stays unmerged.
+QuantumShops now passes (main 18, treadmill 18); all 37 spec files verified.
+Not checked: no screenshot or Store-panel run.
+
+--- Previous status ---
+
+# ASK-65 - Starter Pack and Value Bundle (mission "Spit shop build, part one", task 2 of 3)
+
+Branch agent-office-ask-65-starter-pack-and-value-bundle-mission, based on the ASK-64 branch. No push, no PR, no publish, no Robux.
+Alley / DataService / every ID untouched; alley guard hashes unedited; RulesVerified 0.
+
+## Done
+- Config.Products: starter_pack 329, value_bundle 999, value_upgrade 749 (Enabled=false, Id=nil); TargetPrice on the 12 singles; optional `Needs` / `Unless` fields.
+- StoreLogic.canPrompt hides a bundle whose Includes are all owned, applies Needs / Unless; snapshot `parts` {key, name, owned}. StoreService returns `not_needed`. StoreClient shows "includes: ... (owned)" and hides rows that do not fit.
+- Review fix: StoreRow.luau (pure row text and visibility), direct pack owners no longer see the pack, part labels kept with owned and disabled status, rendered-row test.
+- Tests: Node 438 pass; Studio StoreSpec and EconomySpec 0 failures (managed copy). docs/STORE-GO-LIVE.md 5.1c; state/TESTS.md T-079.
+
+## Next
+Task 3 (Income 3 Hours) builds on this branch.
+Not checked: no Store-panel screenshot (client UI not run); Income Hour is once per pack (two hours with Rookie Kit plus Starter Pack).
+
+--- Previous status ---
+
+# ASK-64 — Trail styles and Rookie Kit (mission "Spit shop build, part one", task 1 of 3)
+
+Branch agent-office-ask-64-trail-styles-and-rookie-kit-mission, based on main. No push, no PR, no publish, no Robux.
+Alley / WorldBuilder / ZoneAssetParts / DataService save-timeout untouched; alley guard hashes unedited.
+
+## Done
+- WorldData: `paid` flag, 4 rows appended after cosmic (neon_sunset, pixel_pulse, cherry_blossom, candy_pop).
+- EconomyLogic: paid styles are entitlement-only (locked at bestDistance = math.huge), snapshot sends `store = true` and no zone.
+- SpitStyle.LOOKS: comet, pixel, petals, candy (existing Low / reduced-motion scaling). ShopClient: "(Store)" label.
+- Config.Products: rookie_kit 49, neon_sunset 99, pixel_pulse 99, cherry_blossom 149, trail_set 249 (all Enabled=false, Id=nil; RulesVerified 0). Config.Store wording relaxed (bundle discounts allowed, no "% off" text).
+- StoreLogic: `store.granted` (flag "<pass>/<grant>"), bundles (Styles / Includes / Grants), once-only grants, refund revoke (kept if another owned pass or the calendar covers it; equipped revoked style falls back to basic). Types.store.granted added; `clean` backfills it, so no data version bump.
+- docs/STORE-GO-LIVE.md: section 5.1b and ID table rows.
+- Review fix: shaped sprites for pixel / petals / candy (no art ids), long comet Trail, verified in the managed Studio copy; state/TESTS.md T-078, TASKS.md row and CURRENT.md updated.
+- Tests: Node 430 pass (store.test.js, run.js, mirrors). Studio StoreSpec and EconomySpec: 0 failures in a separate managed Studio copy (empty Baseplate, modules imported; not agent_reco's place).
+
+## Next
+Task 2 (Starter Pack, Value Bundle) builds on `Includes`, which StoreLogic already supports and tests (no product row uses it yet).
+Not checked: no Studio screenshot of the Spit shop list or the trails (no client UI run); simulate_mouse_input unusable in Play.
+
+--- Previous status ---
+
 # ASK-62 — Rarity aura system for creatures
 
 Base: origin/main 55f26ea (PR #25 merged). Branch agent-office-ask-62-rarity-aura-system-for-creature-models. Do not merge; no publish, no Robux, offers stay disabled.

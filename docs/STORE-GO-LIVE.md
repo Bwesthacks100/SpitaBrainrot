@@ -149,6 +149,47 @@ blank here on purpose** (the code has no target for them).
 | galaxy_spit | Galaxy Spit | The Galaxy spit style. Cosmetic only, no bonus. | owner | Galaxy spit trail |
 | offline_boost | Offline Boost | Earn 25% more while you are away. Permanent. | owner | Moon/clock |
 
+### 5.1b Trail styles and the Rookie Kit (ASK-64, step 1 of `docs/SPIT-SHOP-PLAN.md`)
+
+Five more game passes. All ship `Enabled = false`, `Id = nil`; `Config.Store.RulesVerified` stays `0`. Prices are the
+owner's decisions (agent_reco) and live only in `TargetPrice` (documentation, never read at runtime).
+
+| Key | Name | Description | Default price | Icon notes |
+|-----|------|-------------|---------------|-----------|
+| neon_sunset | Neon Sunset | The Neon Sunset spit style. Cosmetic only, no bonus. | 99 | Orange-pink comet trail |
+| pixel_pulse | Pixel Pulse | The Pixel Pulse spit style. Cosmetic only, no bonus. | 99 | Square pixel blocks |
+| cherry_blossom | Cherry Blossom | The Cherry Blossom spit style. Cosmetic only, no bonus. | 149 | Drifting pink petals |
+| trail_set | Trail Set | Three spit styles: Neon Sunset, Pixel Pulse and Cherry Blossom. | 249 | The three trails together |
+| rookie_kit | Rookie Kit | The Candy Pop spit style, sold only here, and one Income Hour: double income for one hour, once. | 49 | Candy bubbles with a clock |
+
+Notes:
+- A bundle (`Effect = "bundle"`) is its own game pass. The server turns `Styles` into `profile.cosmetics`, applies
+  `Grants` once (flag `store.granted["<pass>/<grant>"]`, so a re-sync, rejoin or refund-then-rebuy never repeats
+  them) and, for `Includes`, counts the listed passes as owned.
+- **Bundles may cost less than their parts**, but the discount must be true against the live single prices (they are
+  regional) and **no text prints a "% off" number** (name, description, Hub text). `tests/node/store.test.js` checks the
+  catalog text for this. Singles and bundles stay separate passes; a refunded pass takes its styles back on the next join
+  unless another owned pass or a free reward still gives them.
+- Paid styles are entitlement-only: no spit distance unlocks them (`WorldData.spitStyles[].paid`), and none has a
+  `SpitStyleBonus` row, so they never change distance, wall, luck or mutation.
+- Candy Pop is not sold on its own: do not create a pass for it.
+
+### 5.1c Starter Pack and Value Bundle (ASK-65, step 2 of `docs/SPIT-SHOP-PLAN.md`)
+
+Three more game passes, all `Enabled = false`, `Id = nil`, `RulesVerified = 0`. Prices are agent_reco's reference prices in `TargetPrice`.
+
+| Key | Name | Contents | Default price |
+|-----|------|----------|---------------|
+| starter_pack | Starter Pack | Auto Collect, Extra Storage, one Income Hour (once) | 329 |
+| value_bundle | Value Bundle | Double Money, VIP, Auto Collect, Offline Boost, Extra Storage, Extra Pads, Galaxy spit | 999 |
+| value_upgrade | Value Upgrade | The Value Bundle minus Auto Collect and Extra Storage; for Starter Pack owners | 749 |
+
+Notes:
+- Never in a bundle: Cash Pack, Double Power, Double Speed, Speed Hour.
+- `Needs` / `Unless` (optional Config fields): Value Upgrade needs Auto Collect and Extra Storage (through the pack or the singles); Value Bundle is hidden from players who have both, so nobody pays 999 after the pack. Anything whose `Includes` are all owned is hidden too (Starter Pack after both passes). The server answers a hidden prompt with `not_needed`.
+- Ownership by inclusion: the pass lookup follows `Includes`, so owning a bundle and a part never stacks an effect. The pack's Income Hour is granted once per pack (Rookie Kit plus Starter Pack gives two hours).
+- Reference single prices (`TargetPrice`): double_money 399, vip 249, auto_collect 199, offline_boost 199, storage 149, base_slots 149, galaxy_spit 149, income_hour 79, speed_hour 79, double_power 299, double_speed 299, cash_pack 99. No text prints a "% off" number.
+
 ### 5.2 Developer products (6)
 
 | Key | Name | Description | Default price | Icon notes |
@@ -157,6 +198,7 @@ blank here on purpose** (the code has no target for them).
 | tier_3 | +3 treadmill tiers | Same as +1, for three tiers. Applied tiers RESET on rebirth. | 359 | Treadmill with +3 |
 | tier_4 | +4 treadmill tiers | Same as +1, for four tiers. Applied tiers RESET on rebirth. | 449 | Treadmill with +4 |
 | income_hour | Income Hour | Double income for one hour. Counts down while you are offline. Buying again adds an hour, up to 24 hours in total. | owner | Cash with clock |
+| income_3h | Income 3 Hours | Double income for three hours. Counts down while you are offline. Shares one timer with Income Hour: buying either adds its time to the same clock (income is doubled once, never four times), up to 24 hours in total. | owner (199 target) | Cash with a 3 clock |
 | speed_hour | Speed Hour | Double speed level for one hour. Counts down while you are offline. Buying again adds an hour, up to 24 hours in total. | owner | Runner with clock |
 | cash_pack | Cash Pack | A fixed $25,000 of in-game cash. Always the same amount. (Do not create until M1 is decided.) | owner | Cash pile |
 
@@ -182,10 +224,19 @@ Notes for the owner when creating them:
 | base_slots | pass | Extra Pads | | | |
 | galaxy_spit | pass | Galaxy Spit | | | |
 | offline_boost | pass | Offline Boost | | | |
+| neon_sunset | pass | Neon Sunset | | | |
+| pixel_pulse | pass | Pixel Pulse | | | |
+| cherry_blossom | pass | Cherry Blossom | | | |
+| trail_set | pass | Trail Set | | | |
+| rookie_kit | pass | Rookie Kit | | | |
+| starter_pack | pass | Starter Pack | | | |
+| value_bundle | pass | Value Bundle | | | |
+| value_upgrade | pass | Value Upgrade | | | |
 | tier_1 | product | +1 treadmill tier | | | |
 | tier_3 | product | +3 treadmill tiers | | | |
 | tier_4 | product | +4 treadmill tiers | | | |
 | income_hour | product | Income Hour | | | |
+| income_3h | product | Income 3 Hours | | | |
 | speed_hour | product | Speed Hour | | | |
 | cash_pack | product | Cash Pack | | | |
 

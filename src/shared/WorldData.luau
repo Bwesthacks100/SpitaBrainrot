@@ -45,6 +45,7 @@ export type SpitStyle = {
 	accent: Color3,
 	trail: string, -- aura/trail kind (client SpitStyle.LOOKS)
 	impact: string, -- impact effect name
+	paid: boolean?, -- store style: unlocked only by profile.cosmetics (an entitlement), never by distance
 }
 
 export type Zone = {
@@ -247,6 +248,11 @@ WorldData.spitStyles = ({
 	{ id = "galaxy", name = "Galaxy", color = Color3.fromRGB(120, 90, 220), accent = Color3.fromRGB(255, 160, 255), trail = "stars", impact = "nova" },
 	{ id = "blackhole", name = "Black Hole", color = Color3.fromRGB(25, 15, 45), accent = Color3.fromRGB(190, 120, 255), trail = "swirl", impact = "implode" },
 	{ id = "cosmic", name = "Cosmic", color = Color3.fromRGB(255, 255, 255), accent = Color3.fromRGB(255, 120, 255), trail = "aurora", impact = "supernova" },
+	-- Store styles (paid = true), appended after the earned ones so indices never move.
+	{ id = "neon_sunset", name = "Neon Sunset", color = Color3.fromRGB(255, 140, 70), accent = Color3.fromRGB(255, 90, 170), trail = "comet", impact = "burst", paid = true },
+	{ id = "pixel_pulse", name = "Pixel Pulse", color = Color3.fromRGB(90, 255, 160), accent = Color3.fromRGB(60, 140, 255), trail = "pixel", impact = "zap", paid = true },
+	{ id = "cherry_blossom", name = "Cherry Blossom", color = Color3.fromRGB(255, 170, 200), accent = Color3.fromRGB(255, 235, 240), trail = "petals", impact = "pop", paid = true },
+	{ id = "candy_pop", name = "Candy Pop", color = Color3.fromRGB(255, 190, 225), accent = Color3.fromRGB(170, 235, 255), trail = "candy", impact = "pop", paid = true },
 } :: { SpitStyle })
 
 -- Base layout: pad position in a base's local frame (x across, z toward the entrance). Rows are

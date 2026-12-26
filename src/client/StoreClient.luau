@@ -14,6 +14,7 @@ local Hud = require(script.Parent:WaitForChild("Hud"))
 local PanelKit = require(script.Parent:WaitForChild("PanelKit"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 
+local StoreRow = require(Shared:WaitForChild("StoreRow"))
 local Offers = require(script.Parent:WaitForChild("QuantumOffers"))
 local StoreClient = {}
 
@@ -22,22 +23,16 @@ local items: { any } = {}
 local panel: PanelKit.Panel? = nil
 
 local WHY: { [string]: string } = {
-	disabled = "Not available yet", no_id = "Not available yet", unverified = "Not available yet", unknown_product = "Not available", purchase_pending = "Saving your purchase; please wait or rejoin", tier_cap = "This would exceed tier 20", prompt_failed = "Roblox purchase prompt unavailable", cooldown = "Wait a moment",
+	disabled = "Not available yet", no_id = "Not available yet", unverified = "Not available yet", unknown_product = "Not available", purchase_pending = "Saving your purchase; please wait or rejoin", not_needed = "You already have this or its parts", tier_cap = "This would exceed tier 20", prompt_failed = "Roblox purchase prompt unavailable", cooldown = "Wait a moment",
 }
 
 local function render(_tab: string, list: ScrollingFrame)
 	Offers.render(list)
 	for _, p in items do
 		if p.effect == "quantum" or p.effect == "treadmillTier" then continue end
+		if not StoreRow.visible(p) then continue end
 		local buttons: { PanelKit.ButtonSpec } = {}
-		local sub = p.desc
-		if p.owned then
-			sub = p.desc .. "  -  owned"
-		elseif p.timedLeft > 0 then
-			sub = ("%s  -  %d min left"):format(p.desc, math.ceil(p.timedLeft / 60))
-		elseif not p.available then
-			sub = p.desc .. "  -  " .. (WHY[p.reason or ""] or "Not available yet")
-		end
+		local sub = StoreRow.sub(p, WHY[p.reason or ""] or "Not available yet")
 		if p.available and not p.owned then
 			table.insert(buttons, { label = "Buy", color = C.good, fn = function()
 				Remotes.get("StoreRequest"):FireServer("prompt", p.key)

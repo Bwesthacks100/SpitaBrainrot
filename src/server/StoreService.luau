@@ -101,7 +101,9 @@ local function prompt(player: Player, key: any)
 		return "unknown_product"
 	end
 	local profile = usable(player)
-	if not StoreLogic.canPrompt(profile, p) then return "tier_cap" end
+	if not StoreLogic.canPrompt(profile, p) then
+		return if p.Kind == "pass" then "not_needed" else "tier_cap"
+	end
 	if DataService.receiptPending(player) then return "purchase_pending" end
 	local ok, why = StoreLogic.availability(p)
 	if not ok then

@@ -353,6 +353,16 @@ All steps ship disabled. Each step ends with `npm test` green **with the alley g
 
 Not planned: Power Hour, Calm Wall Hour, Luck Hour, speed packs, paid daily double, streak saver, separate impact effects.
 
+## 9.1 What was built (mission "Spit shop build, part one", ASK-64, ASK-65, ASK-66)
+
+Every row ships `Enabled=false`, `Id=nil`, `RulesVerified=0`. No ID, no publish, no Robux, alley untouched, guard hashes unedited.
+
+- **Step 1 (ASK-64): trails and Rookie Kit.** Four paid spit styles (`neon_sunset`, `pixel_pulse`, `cherry_blossom`, `candy_pop`) that unlock by entitlement only, Trail Set 249, Rookie Kit 49. Bundles carry `Styles`, `Includes` and one-time `Grants` (`store.granted`); a refund revokes what no other owned pass covers.
+- **Step 2 (ASK-65): Starter Pack 329, Value Bundle 999, Value Upgrade 749.** `Needs` / `Unless` gating, a bundle whose parts are all owned is hidden, the snapshot lists `parts`, row text and visibility live in `StoreRow.luau`. `TargetPrice` on the twelve singles.
+- **Step 4 (ASK-66): Income 3 Hours** (`income_3h`, 199, `timedIncome`, 10800 s). Both income rows carry `Timer="income"`. `applyProduct` and the one-time grants add seconds to one shared `store.timed.income` under the single `TimedBoostMaxSeconds` cap; `StoreLogic.income` (and `speed`) multiplies once per distinct timer; the snapshot reads `timedLeft` by timer; `StoreLogic.clean` folds an old `timed.income_hour` entry into `timed.income` (later end wins), no data version bump. A speed hour keeps its own timer. Node mirror tests cover stacking (1 h + 3 h = 4 h), the 24 h cap across both, x2 never x4, the fold-in, pack grants on the shared timer, and the speed hour; the same checks are in `Store.spec.luau`. `StoreClient` needed no change (it already shows the snapshot's `timedLeft`).
+
+Decisions kept: the existing boosts (`double_power`, `double_speed`, `speed_hour`) stay as they are and are not bundled; Second Wind stays in the plan but is built last (step 5); no cash is sold for Robux (cash packs and daily double stay out until M1).
+
 ## 10. Creator Dashboard items agent_reco would need to create
 
 **Nothing was created.** Prices are proposals; descriptions follow `STORE-GO-LIVE.md` section 5 (no price, no

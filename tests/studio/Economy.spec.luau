@@ -180,7 +180,7 @@ return function(): number
 	EconomyLogic.accountOffline(sold, 900000 + 3600)
 	check("unclaimed offline earnings survive an empty base", earned > 0 and sold.offline.pending == earned)
 	local late = profile()
-	check("snapshot lists spit styles and only the cash upgrades", #EconomyLogic.snapshot(late).spit.styles == 12 and EconomyLogic.snapshot(late).upgrades.Power == nil and EconomyLogic.snapshot(late).upgrades.Luck ~= nil)
+	check("snapshot lists spit styles and only the cash upgrades", #EconomyLogic.snapshot(late).spit.styles == 16 and EconomyLogic.snapshot(late).upgrades.Power == nil and EconomyLogic.snapshot(late).upgrades.Luck ~= nil)
 
 	check("luck bumps a rarity one tier", EconomyMath.rollOutcome("Rare", 10, 0, 0, 0.99, 0).rarity == "Epic" and EconomyMath.rollOutcome("Rare", 0, 0, 0, 0.99, 0).rarity == "Rare")
 	check("top tier cannot be bumped", EconomyMath.rollOutcome("Transcendent", 25, 0, 0, 0.99, 0).rarity == "Transcendent")
@@ -317,7 +317,7 @@ return function(): number
 	check("1:1 early", WorldData.localDistance(300) == 300)
 	local zone, offset = WorldData.segmentFor(30000)
 	check("late-game segment", zone.rarity == "Cosmic" and offset >= 0 and WorldData.localDistance(1e9) < Config.World.AlleyLength)
-	check("12 spit styles", #WorldData.spitStyles == 12)
+	check("16 spit styles (12 earned, 4 store styles appended)", #WorldData.spitStyles == 16 and WorldData.spitStyles[12].id == "cosmic" and WorldData.spitStyles[16].id == "candy_pop")
 	-- Title: a plaza left by an older build keeps its parts but gets the current title on both faces.
 	local WorldBuilder = require(SSS.Server.WorldBuilder)
 	local lobby = Instance.new("Folder")
