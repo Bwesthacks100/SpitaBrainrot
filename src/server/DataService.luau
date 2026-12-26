@@ -354,7 +354,7 @@ end
 -- Writes the profile and renews our lease. Only the server that currently owns the lock may
 -- write; if another server took over, we stop saving for good (lost) instead of overwriting it.
 -- Returns true only when the write was actually committed. Pending changes stay dirty otherwise.
-function DataService.save(player: Player, release: boolean?): boolean
+local function saveUnlocked(player: Player, release: boolean?): boolean
 	local e = entries[player]
 	if not e or e.loadFailed or not e.locked or e.lost then
 		return false -- never overwrite after a failed load or lost ownership
@@ -373,7 +373,7 @@ function DataService.save(player: Player, release: boolean?): boolean
 		if release then
 			e.profile.lastLogout = os.time()
 		end
-		return { profile = e.profile, lock = if release then nil else { jobId = jobId, session = e.session, at = os.time() }, stamp = stamp }
+		return { profile = Util.deepCopy(e.profile), lock = if release then nil else { jobId = jobId, session = e.session, at = os.time() }, stamp = stamp }
 	end)
 	if committed(ok, result, stamp) then
 		e.dirty = false
@@ -389,9 +389,29 @@ function DataService.save(player: Player, release: boolean?): boolean
 	return false
 end
 
+-- Serialize autosave, receipt saves and release; stale in-flight writes cannot overwrite receipts.
+local saving: { [Player]: boolean } = {}
+local receiptDirty: { [Player]: number } = {}
+function DataService.receiptPending(player: Player): boolean
+	return receiptDirty[player] ~= nil
+end
+function DataService.markReceipt(player: Player)
+	receiptDirty[player] = (receiptDirty[player] or 0) + 1
+end
+function DataService.save(player: Player, release: boolean?): boolean
+	while saving[player] do task.wait() end
+	saving[player] = true
+	local receiptGeneration = receiptDirty[player]
+	local ok, result = pcall(saveUnlocked, player, release)
+	saving[player] = nil
+	if ok and result and receiptDirty[player] == receiptGeneration then receiptDirty[player] = nil end
+	return ok and result == true
+end
+
 function DataService.release(player: Player)
 	DataService.save(player, true)
 	entries[player] = nil
+	receiptDirty[player] = nil
 end
 
 -- Renews every owned lease (dirty or not) and flushes dirty data.

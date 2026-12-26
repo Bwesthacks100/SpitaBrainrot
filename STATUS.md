@@ -1,3 +1,61 @@
+# ASK-57 — Store go-live prep, task 2 of 2: real-money test plan
+
+Doc only: docs/ROBUX-TEST-PLAN.md (builds on docs/STORE-GO-LIVE.md, left unchanged). No code, tests, purchase or publish.
+Done: prerequisites/budget (21 purchases), 16-entry cases (P/T/H/C), failure cases (F), DataStore checks (D),
+switch-on steps with RulesVerified=1 last, 37-row pass/fail table, sign-off, Not checked.
+Next: re-review fixes (F-02, rebirth access 4.2a, F-07 optional) then ONE mission PR against main (titled "Store go-live prep") describing task 1 and task 2.
+PR opened: [the PR](https://github.com/Bwesthacks100/SpitaBrainrot/pull/22) "Store go-live prep" against main. Review passed for cd4a7fc.
+Not checked: markdown not rendered in a browser (no renderer installed), nothing run against Roblox.
+
+--- Previous status ---
+
+# ASK-57 — Store go-live review (task 1 of 2)
+
+Base: ask-56 branch (8e9a599; PR #22 not merged). Doc only: docs/STORE-GO-LIVE.md. No code, push or PR.
+Done: review of 16 products, creature-feature analysis, must-change list (M1 Cash Pack -> Mutation Machine is paid
+random; needs PolicyService gate or leave off), owner checklist, ID table. Next: task #2 real-money test plan.
+Not checked: live Creator Hub, signed-in Roblox rules text, any purchase.
+
+--- Previous status ---
+
+# ASK-56 — Quantum Treadmill and Robux tier skips
+
+Base: origin/main 92a4b482032d47ecc9f21041c04ea03610a1e401, fetched successfully 2026-12-26 UTC.
+PR #21 is merged. No stack. Do not merge; stop at READY_FOR_REVIEW, then wait for office approval before final push/PR.
+
+## Done
+- Approved router skill installation; loaded economy/DataStore skills.
+- Implemented disabled catalog, level-only multiplier, paid tier grants and pending overflow,
+  serialized saves and rebirth persistence guard, both shop offers, actual-price lookup and confirmation.
+- Imported audited static Quantum geometry, preserved collision footprint, added neon/nameplate/rotating preview.
+- Catalog list attempted: missing Open Cloud key (game-pass:read, developer-product:read).
+- Model metadata and isolated InsertService import succeeded; 1 mesh / 0 scripts.
+- Setup and evidence: docs/ask-56/SETUP.md.
+
+## Verification so far
+- `npm test`: 391 passed, 0 failed (stale product/station count asserts updated for the 4 new products).
+- Build `build/Ask56.rbxlx` (8,222,493 bytes, sha256 0d250563d47093bf651c0cdc67bb4806c9f35800ea3cab1167018e7c65ec4c9a)
+  in isolated managed Studio solo play: QuantumSpec, StoreSpec, TrainingSpec, ProgressionSpec all 0 failures.
+- Fixed neon rails (they ran across the belt); rebuilt and re-ran specs on that build.
+
+## In progress
+Visual alignment is NOT confirmed: a screenshot showed the rails looking longer than the visible mesh body
+although numeric bounds match (rails 10 studs, mesh 10 x 5.9 x 7.4). Studio dropped before a top-down check.
+Still to run: top-down screenshot of the Quantum look, both shop panels, rotating preview, Interface/Economy/other specs.
+
+## Exact next step
+Relaunch the build, take a top-down and a side screenshot, confirm rails sit inside the visible belt (derive rail
+length from the mesh bounding box if not), screenshot both shop offers, then mark READY_FOR_REVIEW.
+
+## Open decisions / blockers
+Real pass/product IDs and experience-owner verification unavailable; all offers disabled.
+No real spend. No live DataStore or Marketplace test authorized.
+
+## How to test
+npm test; python3 tools/build_place.py build/Ask56.rbxlx; isolated Studio QuantumSpec + existing specs.
+
+--- Previous status ---
+
 # ASK-54 — PR #21 — Spit a Brainrot upgrades batch
 
 [PR #21](https://github.com/Bwesthacks100/SpitaBrainrot/pull/21) is open against main.

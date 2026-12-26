@@ -130,6 +130,7 @@ EventsService.start({
 
 StoreService.start({
 	changed = function(player)
+		TrainingService.refresh(player)
 		EconomyService.refresh(player)
 		sync(player)
 	end,

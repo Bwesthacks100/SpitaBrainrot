@@ -14,6 +14,7 @@ local Hud = require(script.Parent:WaitForChild("Hud"))
 local PanelKit = require(script.Parent:WaitForChild("PanelKit"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 
+local Offers = require(script.Parent:WaitForChild("QuantumOffers"))
 local StoreClient = {}
 
 local C = UiKit.colors
@@ -21,12 +22,13 @@ local items: { any } = {}
 local panel: PanelKit.Panel? = nil
 
 local WHY: { [string]: string } = {
-	disabled = "Not available yet", no_id = "Not available yet", unverified = "Not available yet", unknown_product = "Not available", cooldown = "Wait a moment",
+	disabled = "Not available yet", no_id = "Not available yet", unverified = "Not available yet", unknown_product = "Not available", purchase_pending = "Saving your purchase; please wait or rejoin", tier_cap = "This would exceed tier 20", prompt_failed = "Roblox purchase prompt unavailable", cooldown = "Wait a moment",
 }
 
 local function render(_tab: string, list: ScrollingFrame)
-	PanelKit.row(list, "note", { text = "Everything in the game can be earned for free", sub = "Nothing here is random. Prices are shown by Roblox when you buy." })
+	Offers.render(list)
 	for _, p in items do
+		if p.effect == "quantum" or p.effect == "treadmillTier" then continue end
 		local buttons: { PanelKit.ButtonSpec } = {}
 		local sub = p.desc
 		if p.owned then
@@ -46,6 +48,7 @@ local function render(_tab: string, list: ScrollingFrame)
 end
 
 function StoreClient.start()
+	Offers.onChanged(function() if panel and Menus.current() == "store" then panel:refresh() end end)
 	panel = PanelKit.create("store", "Store", { { id = "all", label = "All" } }, render, function()
 		Remotes.get("StoreRequest"):FireServer("sync")
 	end)

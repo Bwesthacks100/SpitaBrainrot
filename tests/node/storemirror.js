@@ -18,7 +18,7 @@ const PRODUCTS = [...block('Config.Products = {').matchAll(/^\t\{ (.+) \},?$/gm)
 });
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const clock = { now: () => 1000 };
-const defaults = () => ({ owned: {}, timed: {}, receipts: {} });
+const defaults = () => ({ owned: {}, timed: {}, receipts: {}, pendingTiers: 0 });
 const product = (key) => PRODUCTS.find((p) => p.Key === key) || null;
 const productById = (id) => (typeof id !== 'number' || !Number.isFinite(id) ? null : PRODUCTS.find((p) => p.Id !== undefined && p.Id === id) || null);
 function availability(p) { if (!p.Enabled) return [false, 'disabled']; if (p.Id === undefined) return [false, 'no_id']; if (K.RulesVerified !== 1) return [false, 'unverified']; return [true, null]; }
@@ -48,7 +48,8 @@ function syncPass(p, key, byPlatform) {
 }
 const notProcessed = (reason) => ({ ok: false, decision: 'not_processed', reason });
 function applyProduct(p, x, now) {
-  if (x.Effect === 'cash') p.money += x.Money;
+  if (x.Effect === 'treadmillTier') { p.store.pendingTiers = (p.store.pendingTiers || 0) + x.Value; deliverTiers(p); }
+  else if (x.Effect === 'cash') p.money += x.Money;
   else if (x.Effect === 'timedIncome' || x.Effect === 'timedSpeed') { const start = Math.max(now, p.store.timed[x.Key] || 0); p.store.timed[x.Key] = Math.min(start + x.Seconds, now + K.TimedBoostMaxSeconds); }
   else throw new Error('not a developer-product effect');
 }
@@ -72,3 +73,8 @@ function snapshot(p, now) { return PRODUCTS.map((x) => { const [ok, why] = avail
 M.storeHook.income = income; M.storeHook.slots = slotBonus; M.storeHook.storage = storageBonus; M.storeHook.offline = offlineBonus;
 
 module.exports = { K, PRODUCTS, clock, defaults, product, productById, availability, income, power, speed, storageBonus, slotBonus, offlineBonus, autoCollect, isVip, syncPass, processReceipt, promptFinished, snapshot };
+
+function deliverTiers(p) { const n = Math.min(p.store.pendingTiers || 0, 20 - p.treadmillTier); p.treadmillTier += n; p.store.pendingTiers -= n; }
+module.exports.deliverTiers = deliverTiers;
+module.exports.quantum = p => pass(p, 'quantum') ? 2 : 1;
+module.exports.canPrompt = (p, x) => !!p && (x.Effect !== 'treadmillTier' || (!(p.store.pendingTiers || 0) && p.treadmillTier + x.Value <= 20));

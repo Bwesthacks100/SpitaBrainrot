@@ -2410,7 +2410,12 @@ Config.Store = {
 	TimedBoostMaxSeconds = 86400, -- stacked timed boosts never run past this far ahead
 }
 
+Config.Quantum = { ModelId = 108160179510508 }
 Config.Products = {
+	{ Key = "quantum", Name = "Quantum Treadmill", Kind = "pass", Enabled = false, Id = nil, Effect = "quantum", Value = 2, TargetPrice = 1499, Desc = "Permanent. Auto-equipped. 2x treadmill speed LEVEL gain, stacking with rebirth. Does not double running speed or spit power." },
+	{ Key = "tier_1", Name = "+1 treadmill tier", Kind = "product", Enabled = false, Id = nil, Effect = "treadmillTier", Value = 1, TargetPrice = 149, Desc = "Bypasses cash and speed requirements. Applied tiers RESET on rebirth. Delayed overflow is saved for the next rebirth." },
+	{ Key = "tier_3", Name = "+3 treadmill tiers", Kind = "product", Enabled = false, Id = nil, Effect = "treadmillTier", Value = 3, TargetPrice = 359, Desc = "Bypasses cash and speed requirements. Applied tiers RESET on rebirth. Delayed overflow is saved for the next rebirth." },
+	{ Key = "tier_4", Name = "+4 treadmill tiers", Kind = "product", Enabled = false, Id = nil, Effect = "treadmillTier", Value = 4, TargetPrice = 449, Desc = "Bypasses cash and speed requirements. Applied tiers RESET on rebirth. Delayed overflow is saved for the next rebirth." },
 	{ Key = "vip", Name = "VIP", Kind = "pass", Enabled = false, Id = nil, Effect = "vip", Value = 0.1, Desc = "A VIP title and +10% income." },
 	{ Key = "double_money", Name = "Double Money", Kind = "pass", Enabled = false, Id = nil, Effect = "money", Value = 2, Desc = "Pads earn twice as much." },
 	{ Key = "double_power", Name = "Double Power", Kind = "pass", Enabled = false, Id = nil, Effect = "power", Value = 2, Desc = "Your spits travel with twice the power." },

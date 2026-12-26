@@ -23,6 +23,7 @@ local Util = require(Shared:WaitForChild("Util"))
 local SocialMath = require(Shared:WaitForChild("SocialMath"))
 
 local P = Config.Progression
+local StoreLogic = require(script.Parent:WaitForChild("StoreLogic"))
 local ProgressionLogic = {}
 
 local function slugOf(name: string): string
@@ -152,7 +153,7 @@ end
 local function transact(profile: Types.Profile, fn: () -> Result): Result
 	local backup = {
 		money = profile.money, power = profile.power, speedLevel = profile.speedLevel, pending = profile.offline.pending,
-		treadmillTier = profile.treadmillTier, spitPlatformTier = profile.spitPlatformTier,
+		treadmillTier = profile.treadmillTier, spitPlatformTier = profile.spitPlatformTier, pendingTiers = profile.store.pendingTiers,
 		padCash = Util.deepCopy(profile.padCash), upgrades = Util.deepCopy(profile.upgrades), progression = Util.deepCopy(profile.progression),
 		inventory = Util.deepCopy(profile.inventory), discovered = Util.deepCopy(profile.discovered), placements = Util.deepCopy(profile.placements),
 	}
@@ -162,6 +163,7 @@ local function transact(profile: Types.Profile, fn: () -> Result): Result
 	end
 	profile.money, profile.power, profile.speedLevel, profile.offline.pending = backup.money, backup.power, backup.speedLevel, backup.pending
 	profile.treadmillTier, profile.spitPlatformTier = backup.treadmillTier, backup.spitPlatformTier
+	profile.store.pendingTiers = backup.pendingTiers
 	restoreTable(profile.placements, backup.placements)
 	restoreTable(profile.padCash, backup.padCash)
 	restoreTable(profile.upgrades, backup.upgrades)
@@ -218,7 +220,7 @@ local function lossOf(profile: Types.Profile, lost: number): { [string]: number 
 	end
 	return {
 		money = profile.money, padCash = cash, offlinePending = profile.offline.pending,
-		power = profile.power, speed = profile.speedLevel, treadmillTier = profile.treadmillTier, spitPlatformTier = profile.spitPlatformTier,
+		power = profile.power, speed = profile.speedLevel, treadmillTier = profile.treadmillTier, spitPlatformTier = profile.spitPlatformTier, pendingTiers = profile.store.pendingTiers,
 		creatures = lost,
 	}
 end
@@ -258,6 +260,7 @@ local function applyReset(profile: Types.Profile)
 	profile.upgrades.Power, profile.upgrades.Speed = nil, nil
 	profile.power, profile.speedLevel = Config.Balance.StartPower, Config.Balance.StartSpeedLevel
 	profile.treadmillTier, profile.spitPlatformTier = 1, 1
+	StoreLogic.deliverTiers(profile)
 end
 
 -- The rebirth's creature reset (ASK-47): only the exclusives stay, on the pads they had; the Index keeps every discovery.

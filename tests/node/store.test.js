@@ -20,13 +20,13 @@ module.exports = function register({ test, assert, read }) {
 
   console.log('Store (11): catalog');
   test('every product ships disabled with no id, and the rules are unverified: nothing can be bought', () => {
-    assert.strictEqual(S.PRODUCTS.length, 12); assert.strictEqual(S.K.RulesVerified, 0);
+    assert.strictEqual(S.PRODUCTS.length, 16); assert.strictEqual(S.K.RulesVerified, 0);
     for (const p of S.PRODUCTS) { assert.strictEqual(p.Enabled, false, p.Key); assert.strictEqual(p.Id, undefined, p.Key + ' has no id'); assert.deepStrictEqual(S.availability(p), [false, 'disabled'], p.Key); }
     const cfg = read('src/shared/Config.luau'); const products = cfg.slice(cfg.indexOf('Config.Products = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.Products = {')));
-    assert.strictEqual((products.match(/Enabled = false/g) || []).length, 12); assert.strictEqual((products.match(/Id = nil/g) || []).length, 12);
+    assert.strictEqual((products.match(/Enabled = false/g) || []).length, 16); assert.strictEqual((products.match(/Id = nil/g) || []).length, 16);
     assert.ok(!/\bId = \d/.test(products) && !/ProductId|GamePassId|rbxassetid/i.test(products), 'no invented ids');
     assert.ok(S.snapshot(prof(), 5).every((x) => x.available === false && x.reason === 'disabled' && x.owned === false));
-    const keys = S.PRODUCTS.map((p) => p.Key); assert.strictEqual(new Set(keys).size, 12);
+    const keys = S.PRODUCTS.map((p) => p.Key); assert.strictEqual(new Set(keys).size, 16);
     for (const need of ['vip', 'double_money', 'double_power', 'double_speed', 'auto_collect', 'storage', 'base_slots', 'galaxy_spit', 'offline_boost']) assert.ok(keys.includes(need), need);
   });
   test('a product is available only when verified AND enabled AND numbered, in that order of reasons', () => {

@@ -897,11 +897,65 @@ function WorldBuilder.trainingStation(slot: number, track: string): Model?
 	return if st and st:IsA("Model") then st else nil
 end
 
+-- Quantum replaces only the decoration; the original walkable belt and Hitbox remain intact.
+local QuantumVisual = require(Shared:WaitForChild("QuantumVisual"))
+local function quantumLook(st: Model, enabled: boolean)
+	local old = st:FindFirstChild("QuantumVisual")
+	if old then old:Destroy() end
+	local visual = st:FindFirstChild("Visual")
+	if visual then
+		for _, d in visual:GetDescendants() do
+			if d:IsA("BasePart") then
+				if d:GetAttribute("OriginalTransparency") == nil then d:SetAttribute("OriginalTransparency", d.Transparency) end
+				d.Transparency = if enabled then 1 else d:GetAttribute("OriginalTransparency")
+			end
+		end
+	end
+	st:SetAttribute("Quantum", enabled)
+	local hit = st:FindFirstChild("Hitbox") :: BasePart
+	local tag = hit:FindFirstChild("QuantumNameplate")
+	if tag then tag:Destroy() end
+	if not enabled then return end
+	local model = QuantumVisual.create()
+	if not model then return end
+	model.Name = "QuantumVisual"
+	model:ScaleTo(10 / model:GetExtentsSize().X)
+	local ground = st:GetAttribute("Ground") :: CFrame
+	placeOnGround(model, ground * CFrame.Angles(0, -math.pi / 2, 0))
+	for side = -1, 1, 2 do
+		local rail = Instance.new("Part")
+		rail.Name = "QuantumNeon"
+		rail.Size = Vector3.new(10, 0.16, 0.16)
+		rail.CFrame = hit.CFrame * CFrame.new(0, -hit.Size.Y / 2 + 0.15, side * 2.4)
+		rail.Color = Color3.fromRGB(70, 180, 220)
+		rail.Material = Enum.Material.Neon
+		rail.Anchored, rail.CanCollide, rail.CanTouch, rail.CanQuery = true, false, false, false
+		rail.Parent = model
+	end
+	model.Parent = st
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "QuantumNameplate"
+	gui.Size = UDim2.fromOffset(260, 50)
+	gui.StudsOffset = Vector3.new(0, 6, 0)
+	gui.MaxDistance = 100
+	gui.Parent = hit
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 0.2
+	text.BackgroundColor3 = Color3.fromRGB(22, 18, 48)
+	text.TextColor3 = Color3.fromRGB(130, 235, 255)
+	text.Text = "QUANTUM TREADMILL\nPERMANENT · 2x LEVEL GAIN"
+	text.Font = Enum.Font.GothamBold
+	text.TextSize = 16
+	text.Parent = gui
+end
+
 -- Shows `tier`'s look and label on a base's station (the owner's tier; 1 for an empty base).
-function WorldBuilder.setTrainingTier(slot: number, track: string, tier: number)
+function WorldBuilder.setTrainingTier(slot: number, track: string, tier: number, quantum: boolean?)
 	local st = WorldBuilder.trainingStation(slot, track)
 	if st then
 		dressTraining(st, track, tier)
+		if track == "Treadmill" then quantumLook(st, quantum == true) end
 	end
 end
 
