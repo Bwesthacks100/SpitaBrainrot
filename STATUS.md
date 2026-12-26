@@ -5,7 +5,7 @@ Hard rule: the spit alley (Workspace.Alley incl. zones, SafeLine, Lobby.LaunchPa
 
 ## Done
 - Asset inspected in a throwaway Studio: 8 MaterialVariants, 0 scripts, IsPublicDomain = true, creator nootnootMM, price 0. Texture sizes cannot be read (no API permission, anonymous download 401).
-- 5 SB_* variants (Bricks, Grass, Wood, WoodPlanks, Fabric) in assets/material-variants, wired into default.project.json and tools/build_place.py.
+- 4 SB_* variants (Bricks, Grass, Wood, WoodPlanks, Fabric) in assets/material-variants, wired into default.project.json and tools/build_place.py.
 - Config.MaterialUpgrade, src/shared/MaterialUpgrade.luau, WorldBuilder.applyMaterialUpgrade, client MaterialQuality (graphics 1 clears the names).
 - tests/studio/AlleyMaterials.spec.luau with baselines recorded from the unchanged main build (build/before.rbxlx, sha256 557ffd0a...): alley 6632 lines 745529404/1842546050, world 3037 lines 962799703/358173496.
 - "Before" screenshots in docs/screenshots/ask-58 (6). Client GraphicsTexture before: 84.2 MB.

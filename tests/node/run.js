@@ -3695,6 +3695,7 @@ test('WorldEventScenes: driven by the WorldEvent attribute, inert parts, shake o
 });
 
 require('./quantum')(test);
+require('./materials')(test);
 require('./saveguard')(test);
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

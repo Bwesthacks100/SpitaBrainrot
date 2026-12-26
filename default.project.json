@@ -20,10 +20,7 @@
       "$className": "MaterialService",
       "Studs": { "$path": "assets/material-variants/Studs.rbxmx" },
       "SB_Bricks": { "$path": "assets/material-variants/SB_Bricks.rbxmx" },
-      "SB_Grass": { "$path": "assets/material-variants/SB_Grass.rbxmx" },
-      "SB_Wood": { "$path": "assets/material-variants/SB_Wood.rbxmx" },
-      "SB_WoodPlanks": { "$path": "assets/material-variants/SB_WoodPlanks.rbxmx" },
-      "SB_Fabric": { "$path": "assets/material-variants/SB_Fabric.rbxmx" }
+      "SB_Grass": { "$path": "assets/material-variants/SB_Grass.rbxmx" }
     },
     "ServerStorage": {
       "$className": "ServerStorage",

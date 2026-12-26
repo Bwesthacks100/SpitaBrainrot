@@ -140,15 +140,17 @@ for _, v in MaterialService:GetChildren() do
 		check(v.BaseMaterial ~= Enum.Material.Plastic or v.Name == "Studs", v.Name .. " overrides Plastic, which the alley uses")
 	end
 end
-check(variants >= 6, "Studs and the five SB_ variants are in MaterialService (" .. variants .. ")")
+check(variants == 3, "Studs and the two SB_ variants are in MaterialService (" .. variants .. ")")
 check(usedByAlley.Slate == true and usedByAlley.Grass == true and usedByAlley.Wood == true, "the alley really uses Slate, Grass and Wood (the leak this guards)")
 
 -- 4. Every upgraded part is outside the alley, still has the material its variant is for, and the table is complete.
 local upgraded = 0
+local usage: { [string]: number } = {}
 for _, d in CollectionService:GetTagged(U.Tag) do
 	check(d:IsA("BasePart"), d:GetFullName() .. " is tagged but not a part")
 	local part = d :: BasePart
 	upgraded += 1
+	usage[part.MaterialVariant] = (usage[part.MaterialVariant] or 0) + 1
 	check(not MaterialUpgrade.isFrozen(part), part:GetFullName() .. " is in the alley")
 	check(part:IsDescendantOf(workspace) and not part:IsDescendantOf(workspace:FindFirstChild("Alley") :: Instance), part:GetFullName() .. " is inside Workspace.Alley")
 	check(part.MaterialVariant == part:GetAttribute(U.Attribute), part:GetFullName() .. " variant and attribute differ")
@@ -160,7 +162,9 @@ for material, variant in U.Variants do
 	check(Enum.Material[material] ~= nil and MaterialService:FindFirstChild(variant) ~= nil, "Config.MaterialUpgrade.Variants " .. material .. " -> " .. variant .. " exists")
 end
 if U.Enabled == 1 then
-	check(upgraded > 500, "the upgrade reached the plaza, camps, shops and boundary (" .. upgraded .. " parts)")
+	for _, variant in U.Variants do
+		check((usage[variant] or 0) > 0, variant .. " is configured but no part wears it")
+	end
 else
 	check(upgraded == 0, "the upgrade is off but parts are tagged")
 end

@@ -2454,14 +2454,11 @@ Config.MaterialUpgrade = {
 	MinGraphics = 2, -- a client on graphics 1 clears the names locally, so it never requests the textures
 	Tag = "SBMaterialVariant", -- every upgraded part carries this tag and the attribute below (the variant name)
 	Attribute = "SBMaterialVariant",
-	Roots = { "WorldBoundary", "Bases", "Shops", "Lobby" }, -- workspace children whose parts are upgraded
+	Roots = { "WorldBoundary", "Bases", "Shops", "Lobby" }, -- workspace children whose parts are upgraded (only the boundary has Grass or Brick today)
 	Frozen = { "Alley", "SafeLine", "Lobby.LaunchPad" }, -- the spit alley and its entrance: never upgraded
 	Variants = { -- base material name -> MaterialService variant
 		Grass = "SB_Grass",
 		Brick = "SB_Bricks",
-		Wood = "SB_Wood",
-		WoodPlanks = "SB_WoodPlanks",
-		Fabric = "SB_Fabric",
 	},
 }
 
