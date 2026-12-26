@@ -6,4 +6,4 @@ Built: `Config.RarityAura` (one row per rarity: Enabled, Color from RarityStyle,
 
 Evidence: `state/TESTS.md` T-078 and T-078a (npm 429, RarityAuras spec 251, 16 server specs incl. AlleyMaterials 17,288, 2-client multiplayer), `docs/screenshots/ask-62`.
 
-Next: PR re-check, then agent_reco's review (do not merge). agent_reco decides whether the faint Secret aura stays on. When the real 3D models arrive, check they carry `CreatureId` and `Rarity` attributes. Offers stay Enabled = false.
+Opened as [PR #27](https://github.com/Bwesthacks100/SpitaBrainrot/pull/27) against main, not merged. Next: re-check, then agent_reco's review. agent_reco decides whether the faint Secret aura stays on. When the real 3D models arrive, check they carry `CreatureId` and `Rarity` attributes. Offers stay Enabled = false.

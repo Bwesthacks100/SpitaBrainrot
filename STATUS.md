@@ -14,7 +14,7 @@ Out of scope, untouched: spit alley/hallway (AlleyMaterialsSpec 17,288 unchanged
 - 11b9651 review (Hana): Secret on; late CreatureId picked up; aura rebuilt when the root changes; spec 251 checks; T-078a incl. a 2-client multiplayer check.
 
 ## Next
-PR against main opened (link below once created); re-check requested. Open decision for agent_reco: the Secret aura is on but faint (dark purple); Common..Mythic off; each is one Enabled flag.
+PR opened: [PR #27](https://github.com/Bwesthacks100/SpitaBrainrot/pull/27) against main, not merged; re-check requested. Open decision for agent_reco: the Secret aura is on but faint (dark purple); Common..Mythic off; each is one Enabled flag.
 
 How to test: `npm test` (429); `python3 tools/build_place.py`; open build/SpitABrainrot.rbxlx in a separate managed Studio, solo Play, run the 16 embedded server specs. Client spec: build a copy with tests/studio/RarityAuras.spec.luau as a ModuleScript (or wrap it in eval_client_runtime) and run it on the client (251 checks). To see auras: put a Godly/Divine creature on a pad (EconomyLogic.place + EconomyService.refresh on the server).
 Not checked: the real 3D monster models (not imported yet); phone/tablet/console; 3 to 8 players (2 clients checked); framerate profile.
