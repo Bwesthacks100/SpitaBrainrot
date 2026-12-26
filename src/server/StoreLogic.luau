@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Util = require(Shared:WaitForChild("Util"))
 
+local TrainingMath = require(Shared:WaitForChild("TrainingMath"))
 local K = Config.Store
 local StoreLogic = {}
 
@@ -22,7 +23,7 @@ StoreLogic.clock = function(): number
 end
 
 function StoreLogic.defaults(): { [string]: any }
-	return { owned = {}, timed = {}, receipts = {} }
+	return { owned = {}, timed = {}, receipts = {}, pendingTiers = 0 }
 end
 
 function StoreLogic.clean(raw: any)
@@ -30,7 +31,7 @@ function StoreLogic.clean(raw: any)
 		raw.store = StoreLogic.defaults()
 	end
 	for k, v in StoreLogic.defaults() do
-		if type(raw.store[k]) ~= "table" then
+		if type(raw.store[k]) ~= type(v) then
 			raw.store[k] = v
 		end
 	end
@@ -90,6 +91,25 @@ local function pass(profile: any, effect: string): any?
 		end
 	end
 	return nil
+end
+
+function StoreLogic.quantum(profile: any): number
+	local p = pass(profile, "quantum")
+	return if p then p.Value else 1
+end
+
+-- Never discard a paid tier if ordinary progress or another receipt fills the cap.
+function StoreLogic.deliverTiers(profile: any)
+	local tier = TrainingMath.cleanTier("Treadmill", profile.treadmillTier)
+	local pending = profile.store.pendingTiers or 0
+	local delivered = math.min(pending, TrainingMath.maxTier("Treadmill") - tier)
+	profile.treadmillTier = tier + delivered
+	profile.store.pendingTiers = pending - delivered
+end
+
+function StoreLogic.canPrompt(profile: any, p: any): boolean
+	return profile ~= nil and (p.Effect ~= "treadmillTier" or
+		((profile.store.pendingTiers or 0) == 0 and profile.treadmillTier + p.Value <= TrainingMath.maxTier("Treadmill")))
 end
 
 function StoreLogic.income(profile: any): number
@@ -191,7 +211,10 @@ local function notProcessed(reason: string): Result
 end
 
 local function applyProduct(profile: any, p: any, now: number)
-	if p.Effect == "cash" then
+	if p.Effect == "treadmillTier" then
+		profile.store.pendingTiers = (profile.store.pendingTiers or 0) + p.Value
+		StoreLogic.deliverTiers(profile)
+	elseif p.Effect == "cash" then
 		profile.money += p.Money
 	elseif p.Effect == "timedIncome" or p.Effect == "timedSpeed" then
 		local start = math.max(now, profile.store.timed[p.Key] or 0)
@@ -257,6 +280,7 @@ function StoreLogic.snapshot(profile: any, now: number): { any }
 		local ok, why = StoreLogic.availability(p)
 		table.insert(out, {
 			key = p.Key, name = p.Name, desc = p.Desc, kind = p.Kind, available = ok, reason = why,
+			effect = p.Effect, value = p.Value, id = p.Id, hidden = not StoreLogic.canPrompt(profile, p), pendingTiers = profile.store.pendingTiers,
 			owned = owns(profile, p.Key), timedLeft = timedLeft(profile, p.Key, now),
 		})
 	end

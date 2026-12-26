@@ -85,6 +85,7 @@ function StoreService.process(info: any): Enum.ProductPurchaseDecision
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 	DataService.markDirty(player)
+	DataService.markReceipt(player)
 	if not DataService.save(player) then
 		return Enum.ProductPurchaseDecision.NotProcessedYet -- nothing is acknowledged that is not safely stored
 	end
@@ -98,6 +99,9 @@ local function prompt(player: Player, key: any)
 	if not p then
 		return "unknown_product"
 	end
+	local profile = usable(player)
+	if not StoreLogic.canPrompt(profile, p) then return "tier_cap" end
+	if DataService.receiptPending(player) then return "purchase_pending" end
 	local ok, why = StoreLogic.availability(p)
 	if not ok then
 		return why or "unavailable"
@@ -106,12 +110,14 @@ local function prompt(player: Player, key: any)
 		return "cooldown"
 	end
 	lastPrompt[player.UserId] = os.clock()
-	if p.Kind == "pass" then
-		MarketplaceService:PromptGamePassPurchase(player, p.Id)
-	else
-		MarketplaceService:PromptProductPurchase(player, p.Id)
-	end
-	return nil
+	local prompted = pcall(function()
+		if p.Kind == "pass" then
+			MarketplaceService:PromptGamePassPurchase(player, p.Id)
+		else
+			MarketplaceService:PromptProductPurchase(player, p.Id)
+		end
+	end)
+	return if prompted then nil else "prompt_failed"
 end
 
 function StoreService.start(h: { changed: (Player) -> () })

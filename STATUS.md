@@ -1,3 +1,33 @@
+# ASK-56 — Quantum Treadmill and Robux tier skips
+
+Base: origin/main 92a4b482032d47ecc9f21041c04ea03610a1e401, fetched successfully 2026-12-26 UTC.
+PR #21 is merged. No stack. Do not merge; stop at READY_FOR_REVIEW, then wait for office approval before final push/PR.
+
+## Done
+- Approved router skill installation; loaded economy/DataStore skills.
+- Implemented disabled catalog, level-only multiplier, paid tier grants and pending overflow,
+  serialized saves and rebirth persistence guard, both shop offers, actual-price lookup and confirmation.
+- Imported audited static Quantum geometry, preserved collision footprint, added neon/nameplate/rotating preview.
+- Catalog list attempted: missing Open Cloud key (game-pass:read, developer-product:read).
+- Model metadata and isolated InsertService import succeeded; 1 mesh / 0 scripts.
+- Setup and evidence: docs/ask-56/SETUP.md.
+
+## In progress
+Regression tests, Studio/browser visual verification, self-review. Feature is NOT ready for review yet.
+
+## Exact next step
+Add QuantumSpec (real Luau receipt/save regression tests), run Node suite and Studio build, fix failures,
+verify both shops and footprint, share screenshots, update this file and commit READY_FOR_REVIEW.
+
+## Open decisions / blockers
+Real pass/product IDs and experience-owner verification unavailable; all offers disabled.
+No real spend. No live DataStore or Marketplace test authorized.
+
+## How to test
+npm test; python3 tools/build_place.py build/Ask56.rbxlx; isolated Studio QuantumSpec + existing specs.
+
+--- Previous status ---
+
 # ASK-54 — PR #21 — Spit a Brainrot upgrades batch
 
 [PR #21](https://github.com/Bwesthacks100/SpitaBrainrot/pull/21) is open against main.

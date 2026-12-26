@@ -25,6 +25,7 @@ local TrainingLogic = require(script.Parent:WaitForChild("TrainingLogic"))
 local WorldBuilder = require(script.Parent:WaitForChild("WorldBuilder"))
 
 local T = Config.Training
+local StoreLogic = require(script.Parent:WaitForChild("StoreLogic"))
 local TrainingService = {}
 
 type State = { on: string?, tickAt: number, chargeAt: number?, readyAt: number }
@@ -112,7 +113,7 @@ function TrainingService.refresh(player: Player)
 	local slot, profile = slotOf[player], DataService.get(player)
 	if slot and profile then
 		for _, track in TrainingMath.tracks do
-			WorldBuilder.setTrainingTier(slot, track, TrainingLogic.tier(profile, track))
+			WorldBuilder.setTrainingTier(slot, track, TrainingLogic.tier(profile, track), StoreLogic.quantum(profile) > 1)
 		end
 	end
 	TrainingService.sync(player)
@@ -206,6 +207,7 @@ local function handle(player: Player, action: any, a: any)
 		Remotes.get("TrainingGain"):FireClient(player, "SpitPlatform", r.added, r.total, r.tier)
 		return reply(player, action, true, nil, r)
 	elseif action == "buy" then
+		if DataService.receiptPending(player) then return reply(player, action, false, "purchase_pending") end
 		if not TrainingMath.isTrack(a) then
 			return reply(player, action, false, "bad_track")
 		end

@@ -22,6 +22,9 @@ local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local TrainingFx = require(script.Parent:WaitForChild("TrainingFx"))
 local TrainingMath = require(Shared:WaitForChild("TrainingMath"))
 
+local Offers = require(script.Parent:WaitForChild("QuantumOffers"))
+local PanelKit = require(script.Parent:WaitForChild("PanelKit"))
+local quantumList: ScrollingFrame
 local ShopClient = {}
 
 local shopFrame: Frame
@@ -35,7 +38,7 @@ local equipBestButton: TextButton -- beside "No space available" after a placeme
 local shopButtons: { [string]: TextButton } = {}
 local styleList: ScrollingFrame -- the Spit shop's spit styles with Equip buttons (ASK-54)
 local styleKey = ""
-local SHOP_HEIGHT, SPIT_SHOP_HEIGHT = 290, 520
+local SHOP_HEIGHT, SPIT_SHOP_HEIGHT = 640, 520
 local snapshot: { [string]: any } = {}
 local openKind: string? = nil
 local manageOpen = false
@@ -167,6 +170,10 @@ end
 -- The tier panel for `openKind` (a training track). Affordability uses the live cash from the economy snapshot.
 local function refreshShop()
 	refreshStyles()
+	if quantumList then
+		quantumList.Visible = openKind == "Treadmill"
+		if quantumList.Visible then PanelKit.rebuild(quantumList, function() Offers.render(quantumList) end) end
+	end
 	local trackName = openKind
 	local d = trackName and TrainingFx.snapshot[trackName]
 	if not (trackName and d) then
@@ -175,7 +182,7 @@ local function refreshShop()
 	local money = snapshot.money or 0
 	local stat = if trackName == "Treadmill" then "speed level" else "spit power"
 	local unit = if trackName == "Treadmill" then "speed per second" else "power per Great hit"
-	shopTitle.Text = TRACK_TITLE[trackName] .. " Tiers"
+	shopTitle.Text = if trackName == "Treadmill" then "Speed Treadmill Upgrade Shop" else TRACK_TITLE[trackName] .. " Tiers"
 	local check = TrainingMath.canBuy(trackName, d.tier, d.stat, money)
 	if d.tier < d.max then
 		shopStats.Text = ("Tier %d / %d   (%s %s / %s)\nNow: +%s %s  ->  Next: +%s\nNext tier needs %s %s and $%s"):format(
@@ -471,6 +478,9 @@ function ShopClient.build()
 	rowF.Position = UDim2.new(0, 10, 0, 134)
 	rowF.Parent = shopFrame
 	UiKit.tall(rowF, 70, 10)
+	quantumList = UiKit.scroller(shopFrame, 240, 40)
+	quantumList.Name = "QuantumOffers"
+	Offers.onChanged(refreshShop)
 	styleList = Instance.new("ScrollingFrame")
 	styleList.Name = "SpitStyles"
 	styleList.BackgroundTransparency = 1
@@ -487,6 +497,8 @@ function ShopClient.build()
 		local h = UiKit.headerHeight()
 		shopStats.Position = UDim2.new(0, 10, 0, h)
 		rowF.Position = UDim2.new(0, 10, 0, h + 82)
+		quantumList.Position = UDim2.new(0, 10, 0, h + 82 + UiKit.touch() + 30)
+		quantumList.Size = UDim2.new(1, -20, 1, -(h + 82 + UiKit.touch() + 30 + 40))
 		styleList.Position = UDim2.new(0, 10, 0, h + 82 + UiKit.touch() + 30)
 		styleList.Size = UDim2.new(1, -20, 1, -(h + 82 + UiKit.touch() + 30 + 40))
 	end, rowF)
@@ -562,6 +574,7 @@ function ShopClient.start()
 	Remotes.get("ShopOpen").OnClientEvent:Connect(function(kind: string)
 		if TRACK_OF[kind] then
 			openKind = TRACK_OF[kind]
+			Offers.refresh()
 			feedback.Text = ""
 			UiKit.refit(shopFrame) -- taller for the Spit shop's style list
 			refresh()

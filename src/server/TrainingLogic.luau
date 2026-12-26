@@ -11,6 +11,7 @@ local TrainingMath = require(Shared:WaitForChild("TrainingMath"))
 local Util = require(Shared:WaitForChild("Util"))
 local Types = require(Shared:WaitForChild("Types"))
 
+local StoreLogic = require(script.Parent:WaitForChild("StoreLogic"))
 local TrainingLogic = {}
 
 export type Result = { ok: boolean, reason: string?, [string]: any }
@@ -31,7 +32,7 @@ end
 
 -- One treadmill tick: adds the tier's speed gain (capped). Returns the levels actually added.
 function TrainingLogic.tick(profile: Types.Profile): number
-	local after, added = TrainingMath.add("Treadmill", stat(profile, "Treadmill"), TrainingMath.tickGain(TrainingLogic.tier(profile, "Treadmill"), rebirths(profile)))
+	local after, added = TrainingMath.add("Treadmill", stat(profile, "Treadmill"), TrainingMath.tickGain(TrainingLogic.tier(profile, "Treadmill"), rebirths(profile)) * StoreLogic.quantum(profile))
 	profile.speedLevel = after
 	return added
 end
@@ -76,10 +77,14 @@ end
 -- Display snapshot for the owning client.
 function TrainingLogic.snapshot(profile: Types.Profile): { [string]: any }
 	local n = rebirths(profile)
+	local treadmill = TrainingMath.describe("Treadmill", TrainingLogic.tier(profile, "Treadmill"), stat(profile, "Treadmill"), profile.money, n)
+	treadmill.gain *= StoreLogic.quantum(profile)
+	if treadmill.nextGain then treadmill.nextGain *= StoreLogic.quantum(profile) end
+	treadmill.quantum = StoreLogic.quantum(profile) > 1
 	return {
 		money = profile.money,
 		rebirths = n,
-		Treadmill = TrainingMath.describe("Treadmill", TrainingLogic.tier(profile, "Treadmill"), stat(profile, "Treadmill"), profile.money, n),
+		Treadmill = treadmill,
 		SpitPlatform = TrainingMath.describe("SpitPlatform", TrainingLogic.tier(profile, "SpitPlatform"), stat(profile, "SpitPlatform"), profile.money, n),
 	}
 end

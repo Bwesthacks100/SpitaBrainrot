@@ -126,6 +126,9 @@ local function handle(player: Player, action: string, a: any, b: any)
 		end
 		return reply(player, action, true, nil, nil)
 	end
+	if (action == "rebirthConfirm" or action == "prestigeConfirm") and DataService.receiptPending(player) then
+		return reply(player, action, false, "purchase_pending")
+	end
 	local mutating = action ~= "rebirthPreview" and action ~= "prestigePreview" and action ~= "fusePreview" and action ~= "perk" and action ~= "title"
 	if (mutating or action == "fusePreview") and hooks.busy(player) then
 		return reply(player, action, false, "run_active")
