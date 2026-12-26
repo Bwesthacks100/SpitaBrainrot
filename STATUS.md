@@ -1,21 +1,21 @@
 # ASK-59 (PR #24) — Material upgrade from Creator Store asset 8222649062
 
 Base: origin/main a742650 (PR #23 merged). Branch agent-office-ask-59-pr-24-spitabrainrot-roblox-material. Do not merge; no publish, no Robux, offers stay disabled.
-Hard rule: the spit alley (Workspace.Alley incl. zones, SafeLine, Lobby.LaunchPad) and Lighting are never changed.
+Hard rule kept: the spit alley (Workspace.Alley incl. zones, SafeLine, Lobby.LaunchPad) and Lighting are unchanged.
 
 ## Done
-- Asset inspected in a throwaway Studio: 8 MaterialVariants, 0 scripts, IsPublicDomain = true, creator nootnootMM, price 0. Texture sizes cannot be read (no API permission, anonymous download 401).
-- 4 SB_* variants (Bricks, Grass, Wood, WoodPlanks, Fabric) in assets/material-variants, wired into default.project.json and tools/build_place.py.
-- Config.MaterialUpgrade, src/shared/MaterialUpgrade.luau, WorldBuilder.applyMaterialUpgrade, client MaterialQuality (graphics 1 clears the names).
-- tests/studio/AlleyMaterials.spec.luau with baselines recorded from the unchanged main build (build/before.rbxlx, sha256 557ffd0a...): alley 6632 lines 745529404/1842546050, world 3037 lines 962799703/358173496.
-- "Before" screenshots in docs/screenshots/ask-58 (6). Client GraphicsTexture before: 84.2 MB.
+- Asset inspected in a throwaway Studio: 8 MaterialVariants, 0 scripts, IsPublicDomain = true, creator nootnootMM, price 0. Texture sizes unreadable (no permission, anonymous download 401).
+- Kept SB_Grass (boundary ground) and SB_Bricks (four boundary walls). SB_Wood/SB_WoodPlanks tried and dropped: too dark (docs/screenshots/ask-58/rejected-wood-*.png).
+- Config.MaterialUpgrade, src/shared/MaterialUpgrade.luau, WorldBuilder.applyMaterialUpgrade, src/client/MaterialQuality.luau (graphics 1 clears the names).
+- tests/studio/AlleyMaterials.spec.luau (embedded), tests/studio/MaterialQuality.spec.luau (client), tests/node/materials.js. npm test 409 passed.
+- Final build build/SpitABrainrot.rbxlx: 8,244,328 bytes, sha256 1041bc3980f77c076a8526fa6398a1ee34cc75a0c95893f6f074afb0cb9fa558 (all server specs rerun on it). Studio run in state/TESTS.md T-076.
+- Docs: docs/ASSET-INVENTORY.md and docs/ZONE-ASSET-AUDIT.md (ASK-58), state/DECISIONS.md, state/CURRENT.md.
 
 ## Next
-1. Node tests in tests/node/run.js (variants, no scripts, SB_ names, alley baseline present, config, build wiring).
-2. Rebuild, open build/SpitABrainrot.rbxlx in a managed Studio (check MaterialUpgrade exists), run AlleyMaterialsSpec + all embedded specs, solo Play, "after" screenshots, memory number.
-3. docs (ASSET-INVENTORY, ZONE-ASSET-AUDIT), state/TESTS.md, state/CURRENT.md, then READY_FOR_REVIEW.
+Wait for the office review ("review passed"), then push and open PR #24 against main (not merged by me). Final commit hash is in the READY_FOR_REVIEW line.
 
-Not checked yet: everything in Studio after the change.
+How to test: `npm test`; `python3 tools/build_place.py`; open build/SpitABrainrot.rbxlx in a separate Studio, solo Play, `require(game.ServerScriptService.AlleyMaterialsSpec)` (17,288 checks).
+Not checked: phone, tablet, console, a real 8-player server; framerate; texture dimensions; texture provenance beyond the public-domain flag; plaza/lobby floors (left plain).
 
 --- Previous status ---
 

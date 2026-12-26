@@ -18,7 +18,7 @@ local function check(ok: boolean, message: string)
 end
 
 local tagged = CollectionService:GetTagged(U.Tag)
-check(#tagged > 100, "the client sees the upgraded parts (" .. #tagged .. ")")
+check(#tagged >= 5, "the client sees the upgraded parts (" .. #tagged .. ")")
 local alley = workspace:WaitForChild("Alley")
 local function countWorn(): number
 	local n = 0

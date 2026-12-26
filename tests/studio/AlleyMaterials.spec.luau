@@ -12,13 +12,14 @@ local Config = require(Shared:WaitForChild("Config"))
 local MaterialUpgrade = require(Shared:WaitForChild("MaterialUpgrade"))
 local U = Config.MaterialUpgrade
 
--- Recorded from the world built by main before the upgrade (docs/screenshots/ask-58, state/TESTS.md T-077).
+-- Recorded from the world built by main before the upgrade (docs/screenshots/ask-58, state/TESTS.md T-076).
 local BASELINE = {
 	-- Alley, SafeLine, Lobby.LaunchPad and Lighting: every part's path, class, Material, MaterialVariant, colour, size,
 	-- CFrame, transparency, reflectance and collision flags.
 	Alley = { lines = 6632, h1 = 745529404, h2 = 1842546050 },
-	-- Everything else that is physical (Lobby, Bases, Shops, WorldBoundary): all of the above except MaterialVariant.
-	World = { lines = 3037, h1 = 962799703, h2 = 358173496 },
+	-- Everything else that is physical (Lobby, Bases, Shops, WorldBoundary; not the runtime-built Training and Display
+	-- folders): all of the above except MaterialVariant.
+	World = { lines = 2708, h1 = 585403012, h2 = 1747462248 },
 }
 
 local checks = 0
@@ -58,13 +59,27 @@ local function digest(lines: { string }): (number, number, number)
 	return #lines, h1, h2
 end
 
+-- Training stations (tier swaps, the Quantum preview other specs leave behind) and creature displays change at runtime.
+local function isDynamic(d: Instance): boolean
+	local at: Instance? = d
+	while at and at ~= workspace do
+		if at:IsA("Folder") and (at.Name == "Training" or at.Name == "Display") then
+			return true
+		end
+		at = at.Parent
+	end
+	return false
+end
+
 local function addTree(lines: { string }, root: Instance?, withVariant: boolean)
 	if not root then
 		return
 	end
 	table.insert(lines, describe(root, withVariant))
 	for _, d in root:GetDescendants() do
-		table.insert(lines, describe(d, withVariant))
+		if withVariant or not isDynamic(d) then
+			table.insert(lines, describe(d, withVariant))
+		end
 	end
 end
 

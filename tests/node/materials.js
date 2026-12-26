@@ -135,7 +135,7 @@ module.exports = (test) => {
   test('alley guard: the Studio spec has recorded baselines and checks digest, variants, leaks, tags and the physical world', () => {
     const s = read('tests/studio/AlleyMaterials.spec.luau');
     assert.ok(/Alley = \{ lines = 6632, h1 = 745529404, h2 = 1842546050 \}/.test(s), 'alley baseline from main');
-    assert.ok(/World = \{ lines = 3037, h1 = 962799703, h2 = 358173496 \}/.test(s), 'physical world baseline from main');
+    assert.ok(/World = \{ lines = 2708, h1 = 585403012, h2 = 1747462248 \}/.test(s), 'physical world baseline from main');
     for (const needle of ['the alley changed', 'uses MaterialVariant', 'is named like a built-in material', 'is not an SB_ variant', 'is in the alley', 'the physical world changed', 'is configured but no part wears it'])
       assert.ok(s.includes(needle), needle);
     for (const field of ['d.MaterialVariant', 'd.Material.Name', 'd.Color:ToHex()', 'd.Size.X', 'd.CFrame:GetComponents()', 'd.CanCollide', 'd.CanQuery', 'd.CanTouch', 'd.Anchored']) assert.ok(s.includes(field), field);
