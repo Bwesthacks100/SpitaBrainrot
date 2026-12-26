@@ -12,12 +12,20 @@ PR #21 is merged. No stack. Do not merge; stop at READY_FOR_REVIEW, then wait fo
 - Model metadata and isolated InsertService import succeeded; 1 mesh / 0 scripts.
 - Setup and evidence: docs/ask-56/SETUP.md.
 
+## Verification so far
+- `npm test`: 391 passed, 0 failed (stale product/station count asserts updated for the 4 new products).
+- Build `build/Ask56.rbxlx` (8,222,493 bytes, sha256 0d250563d47093bf651c0cdc67bb4806c9f35800ea3cab1167018e7c65ec4c9a)
+  in isolated managed Studio solo play: QuantumSpec, StoreSpec, TrainingSpec, ProgressionSpec all 0 failures.
+- Fixed neon rails (they ran across the belt); rebuilt and re-ran specs on that build.
+
 ## In progress
-Regression tests, Studio/browser visual verification, self-review. Feature is NOT ready for review yet.
+Visual alignment is NOT confirmed: a screenshot showed the rails looking longer than the visible mesh body
+although numeric bounds match (rails 10 studs, mesh 10 x 5.9 x 7.4). Studio dropped before a top-down check.
+Still to run: top-down screenshot of the Quantum look, both shop panels, rotating preview, Interface/Economy/other specs.
 
 ## Exact next step
-Add QuantumSpec (real Luau receipt/save regression tests), run Node suite and Studio build, fix failures,
-verify both shops and footprint, share screenshots, update this file and commit READY_FOR_REVIEW.
+Relaunch the build, take a top-down and a side screenshot, confirm rails sit inside the visible belt (derive rail
+length from the mesh bounding box if not), screenshot both shop offers, then mark READY_FOR_REVIEW.
 
 ## Open decisions / blockers
 Real pass/product IDs and experience-owner verification unavailable; all offers disabled.

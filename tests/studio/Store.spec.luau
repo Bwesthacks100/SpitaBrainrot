@@ -56,7 +56,7 @@ return function(): number
 		allOff = allOff and p.Enabled == false and select(1, StoreLogic.availability(p)) == false
 		noIds = noIds and p.Id == nil
 	end
-	check("every shipped product is disabled with no id; the rules are unverified", allOff and noIds and Config.Store.RulesVerified == 0 and #Config.Products == 12)
+	check("every shipped product is disabled with no id; the rules are unverified", allOff and noIds and Config.Store.RulesVerified == 0 and #Config.Products == 16)
 	local base = withPads(prof(), 2)
 	local rate = EconomyLogic.totalRate(base)
 	check("a default profile has neutral entitlements", StoreLogic.income(base) == 1 and StoreLogic.power(base) == 1 and StoreLogic.speed(base) == 1 and EconomyLogic.totalRate(base) == rate and not StoreLogic.autoCollect(base))

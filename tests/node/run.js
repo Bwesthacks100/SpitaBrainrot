@@ -3694,5 +3694,6 @@ test('WorldEventScenes: driven by the WorldEvent attribute, inert parts, shake o
   assert.ok(fs.existsSync(path.join(root, 'tests/studio/WorldEventScenes.spec.luau')));
 });
 
+require('./quantum')(test);
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -925,8 +925,8 @@ local function quantumLook(st: Model, enabled: boolean)
 	for side = -1, 1, 2 do
 		local rail = Instance.new("Part")
 		rail.Name = "QuantumNeon"
-		rail.Size = Vector3.new(0.16, 0.16, 10)
-		rail.CFrame = hit.CFrame * CFrame.new(side * 2.5, -hit.Size.Y / 2 + 0.15, 0)
+		rail.Size = Vector3.new(10, 0.16, 0.16)
+		rail.CFrame = hit.CFrame * CFrame.new(0, -hit.Size.Y / 2 + 0.15, side * 2.4)
 		rail.Color = Color3.fromRGB(70, 180, 220)
 		rail.Material = Enum.Material.Neon
 		rail.Anchored, rail.CanCollide, rail.CanTouch, rail.CanQuery = true, false, false, false
