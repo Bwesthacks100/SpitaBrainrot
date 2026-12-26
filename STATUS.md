@@ -1,6 +1,6 @@
 # ASK-66 - Income 3 Hours (mission "Spit shop build, part one", task 3 of 3)
 
-Branch agent-office-ask-66-income-3-hours, based on the ASK-65 branch. No push, no PR yet, no publish, no Robux, no IDs. Alley and guard hashes unedited; RulesVerified 0.
+Branch agent-office-ask-66-income-3-hours, based on the ASK-65 branch. Pushed; mission PR opened (link below), not merged. No publish, no Robux, no IDs. Alley and guard hashes unedited; RulesVerified 0.
 
 ## Done
 - Config: income_3h 199 (Timer income, 10800 s, disabled, no Id); income_hour has Timer income.
@@ -8,7 +8,8 @@ Branch agent-office-ask-66-income-3-hours, based on the ASK-65 branch. No push, 
 - Tests: Node 440 pass; Studio specs 0 failures on the rebuilt file (T-080). Docs: SPIT-SHOP-PLAN 9.1, STORE-GO-LIVE rows.
 
 ## Next
-After review, push and open the mission PR "Spit shop build, part one" against main, not merged.
+Wait for the re-check; the PR stays unmerged.
+Not verified: QuantumShops client spec (fixture did not open the preview).
 Not checked: no screenshot or Store-panel run.
 
 --- Previous status ---
