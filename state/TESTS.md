@@ -1,3 +1,10 @@
+
+
+### T-080 ASK-66 Income 3 Hours, shared income timer (branch agent-office-ask-66-income-3-hours, mission "Spit shop build, part one"), 2026-12-26
+- `npm test`: 440 passed, 0 failed (alley guard hashes unedited). New: income_3h row (199, 10800 s, Timer income), 1 h + 3 h = 4 h on one timer, 24 h cap across both, income x2 never x4, snapshot timedLeft by timer, fold-in of an old income_hour entry (later end wins), Rookie Kit + Starter Pack + income_3h share the timer, speed hour separate. Catalog count 25, all disabled with no id.
+- Rebuilt with `python3 tools/build_place.py`: build/SpitABrainrot.rbxlx 8,290,567 bytes, sha256 84b5cd83c841d227985fda35b3304e923e390786e60abc5de16fcb7cd1ee85ef (build/ is not tracked).
+- Studio: that rebuilt file launched in a separate managed Studio (not agent_reco's place), 25 products and income_3h Timer confirmed live. Solo Playtest started. Embedded specs: StoreSpec, EconomySpec, ChaseSpec, EventsSpec, InterfaceSpec, LaunchSpec, ProgressionSpec, QuantumSpec, SocialSpec, TrainingSpec 0 failures; RewardsSpec 0 failures when run first (it returned 1 when run late in the pass, as its order note says; ALL PASS in a fresh Play); AlleyMaterialsSpec 17,288 (alley guard spec, unedited), ShopModels 55,952, StationChests 1,157, TrainingStations 2,733, ZoneAssetParts 3,932.
+- Limits: no screenshot (server economy logic, no new visible UI); no client Store-panel run; nothing published or bought.
 # Evidence
 
 Append one entry per check with ID, date, task, build, environment, command or steps, expected, actual, result and remaining defects.

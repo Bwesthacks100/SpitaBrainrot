@@ -198,6 +198,7 @@ Notes:
 | tier_3 | +3 treadmill tiers | Same as +1, for three tiers. Applied tiers RESET on rebirth. | 359 | Treadmill with +3 |
 | tier_4 | +4 treadmill tiers | Same as +1, for four tiers. Applied tiers RESET on rebirth. | 449 | Treadmill with +4 |
 | income_hour | Income Hour | Double income for one hour. Counts down while you are offline. Buying again adds an hour, up to 24 hours in total. | owner | Cash with clock |
+| income_3h | Income 3 Hours | Double income for three hours. Counts down while you are offline. Shares one timer with Income Hour: buying either adds its time to the same clock (income is doubled once, never four times), up to 24 hours in total. | owner (199 target) | Cash with a 3 clock |
 | speed_hour | Speed Hour | Double speed level for one hour. Counts down while you are offline. Buying again adds an hour, up to 24 hours in total. | owner | Runner with clock |
 | cash_pack | Cash Pack | A fixed $25,000 of in-game cash. Always the same amount. (Do not create until M1 is decided.) | owner | Cash pile |
 
@@ -235,6 +236,7 @@ Notes for the owner when creating them:
 | tier_3 | product | +3 treadmill tiers | | | |
 | tier_4 | product | +4 treadmill tiers | | | |
 | income_hour | product | Income Hour | | | |
+| income_3h | product | Income 3 Hours | | | |
 | speed_hour | product | Speed Hour | | | |
 | cash_pack | product | Cash Pack | | | |
 

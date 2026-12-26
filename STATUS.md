@@ -1,3 +1,18 @@
+# ASK-66 - Income 3 Hours (mission "Spit shop build, part one", task 3 of 3)
+
+Branch agent-office-ask-66-income-3-hours, based on the ASK-65 branch. No push, no PR yet, no publish, no Robux, no IDs. Alley and guard hashes unedited; RulesVerified 0.
+
+## Done
+- Config: income_3h 199 (Timer income, 10800 s, disabled, no Id); income_hour has Timer income.
+- StoreLogic: timerOf, one shared timer and cap, income/speed multiply once per timer, snapshot by timer, clean folds old timed.income_hour.
+- Tests: Node 440 pass; Studio specs 0 failures on the rebuilt file (T-080). Docs: SPIT-SHOP-PLAN 9.1, STORE-GO-LIVE rows.
+
+## Next
+After review, push and open the mission PR "Spit shop build, part one" against main, not merged.
+Not checked: no screenshot or Store-panel run.
+
+--- Previous status ---
+
 # ASK-65 - Starter Pack and Value Bundle (mission "Spit shop build, part one", task 2 of 3)
 
 Branch agent-office-ask-65-starter-pack-and-value-bundle-mission, based on the ASK-64 branch. No push, no PR, no publish, no Robux.
