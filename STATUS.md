@@ -1,3 +1,21 @@
+# ASK-60 (PR #25) — Make every reward claim work (Events panel)
+
+Base: origin/main a85a188 (PR #23 and #24 merged). Branch agent-office-ask-60-fixing-spitabrainrot-reward-claiming-pr. Do not merge; no publish, no Robux, offers stay disabled.
+Out of scope: spit alley, store/Quantum/DataService save-timeout design, product IDs.
+
+## Root cause (reproduced in a managed Studio copy, build/Ask60Repro.rbxlx)
+- Unpublished/Studio place: DataStore throws "You must publish this place to the web to access DataStore", DataService.load marks the profile read-only.
+- EventsService.handle then refuses every claim with `no_profile`, but EventsService.snapshot is built from the temporary default profile, so login/chest/calendar look claimable and the buttons are green (sync: claimable 3, reply: login false no_profile).
+- The only feedback is Hud.notice ("Still loading") in the HUD banner, which sits under the open Events panel (ZIndex 1 vs 10): the click looks dead.
+
+## In progress
+- DataService: Studio-only in-memory backend + DataService.mode(player). EventsService: mode in snapshot, distinct replies (readonly/no_profile/rate), always resync. EventsClient: buttons from the same flags, pending state, feedback in the panel status line.
+
+## Next
+Implement, Node + Studio specs, rebuild, verify in managed Studio, record state/TESTS.md, PR #25.
+
+--- Previous status ---
+
 # ASK-59 (PR #24) — Material upgrade from Creator Store asset 8222649062
 
 Base: origin/main a742650 (PR #23 merged). Branch agent-office-ask-59-pr-24-spitabrainrot-roblox-material. Do not merge; no publish, no Robux, offers stay disabled.
