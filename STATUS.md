@@ -1,3 +1,28 @@
+# ASK-60 (PR #25) — Make every reward claim work (Events panel)
+
+Base: origin/main a85a188 (PR #23 and #24 merged). Branch agent-office-ask-60-fixing-spitabrainrot-reward-claiming-pr. Do not merge; no publish, no Robux, offers stay disabled.
+Out of scope, untouched: spit alley, store/Quantum code, DataService save/lease/receipt save-timeout code, product IDs.
+
+## Root cause (reproduced in a managed Studio copy)
+Studio/unpublished place: the DataStore load fails, so the profile is read-only. EventsService refused every claim with `no_profile`, but the snapshot came from the temporary default profile, so the buttons were green. The only feedback was the HUD banner under the open Events panel.
+
+## Done
+- 5c42b9d STATUS with the repro.
+- fec54df DataService Studio session store + mode(); EventsService replies/resync/snapshot mode; EventsLogic one chest rule; EventsClient buttonState, pending, status line, mode banner; SocialService.checkAchievements returns/exposed; Node mirrors + 13 specs.
+- 0e3f03e tests/studio/Rewards.spec.luau (embedded RewardsSpec), tests/studio/EventsPanel.spec.luau (client), Menus.badgesChanged, screenshots.
+- 4a9f9fa rate limit before validation (junk requests limited too).
+- Records: state/TESTS.md T-077, DECISIONS, TASKS, CURRENT.
+
+- ad1832a review fix (Nia): at most one "rate" reply per player per window; flood tests; T-077a (live flood 1000 requests -> 13 replies; all 16 specs pass on Ask60e).
+
+## Next
+PR opened: [PR #25](https://github.com/Bwesthacks100/SpitaBrainrot/pull/25) against main. Not merged by me; waiting for the re-check and agent_reco's review.
+
+How to test: `npm test` (422); `python3 tools/build_place.py build/X.rbxlx`; open it in a separate Studio, solo Play; client spec first (tests/studio/EventsPanel.spec.luau via eval_client_runtime), then `require(game.ServerScriptService.RewardsSpec)()` and the other specs (QuantumSpec leaves the player unloaded).
+Not checked: real mouse/touch/gamepad click on the buttons; a published place / real DataStore; real-clock rollover; multi-player server.
+
+--- Previous status ---
+
 # ASK-59 (PR #24) — Material upgrade from Creator Store asset 8222649062
 
 Base: origin/main a742650 (PR #23 merged). Branch agent-office-ask-59-pr-24-spitabrainrot-roblox-material. Do not merge; no publish, no Robux, offers stay disabled.

@@ -229,7 +229,7 @@ module.exports = function register({ test, assert, read }) {
     assert.strictEqual(X.refreshBonuses(mon), true, 'rollover while an event is running refreshes too'); assert.ok(X.svc.attrs.mutation <= withEvent.mutation);
     X.serviceWorld(null); X.clearBonus();
     const sv = read('src/server/EventsService.luau');
-    assert.ok(/function EventsService\.refreshBonuses\(t: number\): boolean[\s\S]*sig ~= lastBonus then\s+applyAttributes\(\)/.test(sv) && /local function tick\(\)[\s\S]*EventsService\.refreshBonuses\(t\)/.test(sv), 'every tick compares the bonus and rewrites the attributes');
+    assert.ok(/function EventsService\.refreshBonuses\(t: number\): boolean[\s\S]*sig ~= lastBonus then\s+applyAttributes\(\)/.test(sv) && /local function tick\(credit: number\?\)[\s\S]*EventsService\.refreshBonuses\(t\)/.test(sv), 'every tick compares the bonus and rewrites the attributes');
   });
   test('review: calendar rewards show illustrations and explicit quantities (a pack is opened up, creatures and cosmetics say x1)', () => {
     const text = (d) => X.rewardText(X.calendarReward(d)), parts = (d) => X.rewardParts(X.calendarReward(d));
@@ -243,14 +243,172 @@ module.exports = function register({ test, assert, read }) {
     const sv = read('src/server/EventsService.luau'); assert.ok(/task\.wait\(E\.TickSeconds\)/.test(sv) && /E\.SyncSeconds/.test(sv) && !/task\.wait\(1\)|n % 20/.test(sv));
   });
 
+  console.log('Events (10): every reward claims exactly once, with a reply (ASK-60)');
+  const SO = require('./socialmirror');
+  const D = require('./datamirror');
+  const zero = () => ({ runs: 0, escapes: 0, lifetimeMoney: 0, discoveries: 0, visitsMade: 0, tradeActions: 0, trades: 0, gifts: 0 });
+  const rejoin = (entry) => ({ profile: M.migrateProfile(clone(entry.profile)), mode: entry.mode }); // saved, left, loaded again
+  const live = (p, mode = 'saved') => ({ profile: p, mode });
+  test('root cause: a read-only profile (failed load) shows nothing claimable and every claim is answered "readonly", paying nothing', () => {
+    const now = at(2026, 12, 25); const e = live(withPads(prof(), 2), 'readonly'); e.profile.lastLogout = now - 8 * DAY; X.checkReturn(e.profile, now);
+    const snap = X.snapshot(e, zero(), now); assert.strictEqual(snap.canClaim, false); assert.strictEqual(snap.claimable, 0, 'no badge, no green button');
+    const svc = X.makeService(); const before = clone(e.profile);
+    for (const [act, arg] of [['chest'], ['login'], ['playtime', 'p5'], ['mission', 'd_runs'], ['calendar', 1], ['returning']]) {
+      const r = svc.request(e, act, arg, zero(), ctx(now), 0); assert.deepStrictEqual([r.ok, r.reason], [false, 'readonly'], act);
+    }
+    assert.deepStrictEqual(e.profile, before, 'nothing changed'); assert.strictEqual(svc.syncs.length, 6, 'each refusal is followed by a sync');
+    const loading = svc.handle({ profile: null, mode: 'loading' }, 'login', null, zero(), ctx(now)); assert.strictEqual(loading.reason, 'no_profile');
+  });
+  test('a green button is always accepted and a grey one always refused (snapshot flags == server checks, 400 random states)', () => {
+    let seed = 7; const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+    const t0 = at(2026, 12, 1);
+    for (let i = 0; i < 400; i++) {
+      const p = withPads(prof(), 1 + rnd(3)); const now = t0 + rnd(30) * DAY + rnd(DAY);
+      p.events.chestAt = [0, now - rnd(2 * X.E.ChestSeconds), now + rnd(3 * X.E.ChestSeconds)][rnd(3)];
+      p.events.login = { day: X.dayOf(now) - rnd(3), streak: rnd(9) };
+      p.events.calendar = rnd(4) === 0 ? { start: -1, claimed: {} } : { start: X.dayOf(now) - rnd(30), claimed: Object.fromEntries([...Array(rnd(8))].map(() => [String(1 + rnd(21)), 1])) };
+      X.addPlaytime(p, 1, now); p.events.playtime.seconds = rnd(4000);
+      const stats = zero(); X.missionList(p, stats, now); const later = { ...stats, runs: rnd(60), escapes: rnd(30), lifetimeMoney: rnd(300000), discoveries: rnd(7), visitsMade: rnd(2), tradeActions: rnd(4) };
+      if (rnd(2)) { p.lastLogout = now - rnd(10) * DAY; X.checkReturn(p, now); }
+      const snap = X.snapshot(live(p), later, now);
+      const probes = [['chest', null, snap.chestWait === 0], ['login', null, !snap.login.claimed], ['returning', null, snap.returning]];
+      for (const r of snap.playtime.rewards) probes.push(['playtime', r.id, r.ready && !r.claimed]);
+      for (const m of snap.missions) probes.push(['mission', m.id, m.ready && !m.claimed]);
+      for (const d of snap.calendar.days) probes.push(['calendar', d.day, d.status === 'today' || d.status === 'missed']);
+      for (const [act, arg, green] of probes) {
+        const copy = live(clone(p)); const r = X.makeService().handle(copy, act, arg, later, ctx(now));
+        assert.strictEqual(r.ok, green, `state ${i}: ${act} ${arg} green=${green} reason=${r.reason}`);
+      }
+    }
+  });
+  test('login streak: pays once a UTC day, double claim and rejoin pay nothing, a missed day restarts at day 1, day 7 pays shards', () => {
+    const e = live(prof(), 'studio_memory'); const svc = X.makeService();
+    const r1 = svc.handle(e, 'login', null, zero(), ctx(at(2026, 12, 14, 23, 59, 59))); assert.ok(r1.ok && r1.data.streak === 1);
+    const money = e.profile.money; assert.strictEqual(svc.handle(e, 'login', null, zero(), ctx(at(2026, 12, 14, 23, 59, 59))).reason, 'claimed');
+    const back = rejoin(e); assert.strictEqual(svc.handle(back, 'login', null, zero(), ctx(at(2026, 12, 14, 23, 59, 59))).reason, 'claimed'); assert.strictEqual(back.profile.money, money);
+    assert.strictEqual(svc.handle(back, 'login', null, zero(), ctx(at(2026, 12, 15, 0, 0, 1))).data.streak, 2, 'midnight UTC rolls the day');
+    for (let d = 16; d <= 20; d++) svc.handle(back, 'login', null, zero(), ctx(at(2026, 12, d)));
+    assert.strictEqual(back.profile.events.login.streak, 7); assert.ok(back.profile.progression.shards >= 2, 'day 7 shards');
+    assert.strictEqual(svc.handle(back, 'login', null, zero(), ctx(at(2026, 12, 22))).data.streak, 1, 'missed 21st: back to day 1');
+  });
+  test('21-day calendar: today once, a missed day is recovered inside the window, then expires; double claim and rejoin refused', () => {
+    const e = live(withPads(prof(), 1)); const svc = X.makeService(); const T0 = (k) => (X.daysFromCivil(2026, 12, 1) + k) * DAY + 3600;
+    assert.ok(svc.handle(e, 'calendar', 1, zero(), ctx(T0(0))).ok); assert.strictEqual(svc.handle(e, 'calendar', 1, zero(), ctx(T0(0))).reason, 'claimed');
+    assert.strictEqual(svc.handle(e, 'calendar', 2, zero(), ctx(T0(0))).reason, 'locked');
+    const snap = X.snapshot(e, zero(), T0(3)); assert.deepStrictEqual(snap.calendar.days.slice(0, 4).map((d) => d.status), ['claimed', 'missed', 'missed', 'today']);
+    const rec = svc.handle(e, 'calendar', 2, zero(), ctx(T0(3))); assert.ok(rec.ok && rec.data.recovered === true, 'missed day recovered');
+    const back = rejoin(e); assert.strictEqual(svc.handle(back, 'calendar', 2, zero(), ctx(T0(3))).reason, 'claimed', 'rejoin: still claimed');
+    const far = T0(2 + X.E.CalendarRecoveryDays + 1); assert.strictEqual(svc.handle(back, 'calendar', 3, zero(), ctx(far)).reason, 'expired');
+    assert.ok(svc.handle(back, 'calendar', 4, zero(), ctx(T0(3 + X.E.CalendarRecoveryDays))).ok, 'the last day of the window still recovers');
+    assert.strictEqual(svc.handle(back, 'calendar', 0, zero(), ctx(far)).reason, 'bad_day'); assert.strictEqual(svc.handle(back, 'calendar', 'x', zero(), ctx(far)).reason, 'bad_day');
+  });
+  test('playtime: not_yet until the minutes are played today, then once; double claim and rejoin refused; the next UTC day starts over', () => {
+    const e = live(prof()); const svc = X.makeService(); const now = at(2026, 12, 25, 10);
+    assert.strictEqual(svc.handle(e, 'playtime', 'p5', zero(), ctx(now)).reason, 'not_yet');
+    for (let i = 0; i < 10; i++) X.addPlaytime(e.profile, 30, now + i * 30); // the server tick credits at most 30 s at a time
+    assert.ok(X.snapshot(e, zero(), now + 300).playtime.rewards[0].ready); assert.ok(svc.handle(e, 'playtime', 'p5', zero(), ctx(now + 300)).ok);
+    assert.strictEqual(svc.handle(e, 'playtime', 'p5', zero(), ctx(now + 301)).reason, 'claimed'); assert.strictEqual(svc.handle(rejoin(e), 'playtime', 'p5', zero(), ctx(now + 302)).reason, 'claimed');
+    assert.strictEqual(svc.handle(e, 'playtime', 'p15', zero(), ctx(now + 303)).reason, 'not_yet'); assert.strictEqual(svc.handle(e, 'playtime', 'nope', zero(), ctx(now)).reason, 'unknown');
+    assert.strictEqual(svc.handle(e, 'playtime', 'p5', zero(), ctx(at(2026, 12, 26, 0, 0, 5))).reason, 'not_yet', 'a new day needs new minutes');
+  });
+  test('daily and weekly missions: progress counts from when they were dealt, each pays once; double claim and rejoin refused; rollover deals new ones', () => {
+    const e = live(withPads(prof(), 1)); const svc = X.makeService(); const now = at(2026, 12, 23); const st = zero();
+    const list = X.snapshot(e, st, now).missions; const daily = list.find((m) => m.kind === 'daily'), weekly = list.find((m) => m.kind === 'weekly');
+    assert.strictEqual(svc.handle(e, 'mission', daily.id, st, ctx(now)).reason, 'not_yet');
+    const done = { ...st, runs: 100, escapes: 100, lifetimeMoney: 1e6, discoveries: 10, visitsMade: 5, tradeActions: 5 };
+    for (const m of [daily, weekly]) {
+      const r = svc.handle(e, 'mission', m.id, done, ctx(now)); assert.ok(r.ok, m.id); assert.strictEqual(svc.handle(e, 'mission', m.id, done, ctx(now)).reason, 'claimed');
+      assert.strictEqual(svc.handle(rejoin(e), 'mission', m.id, done, ctx(now + 60)).reason, 'claimed', 'rejoin ' + m.id);
+    }
+    const nextWeek = at(2026, 12, 28); const fresh = X.snapshot(e, done, nextWeek).missions; assert.ok(fresh.every((m) => !m.claimed && m.progress === 0), 'Monday: new quests, counted from now');
+    assert.strictEqual(svc.handle(e, 'mission', 'w_nope', done, ctx(now)).reason, 'unknown');
+  });
+  test('free chest: every 4 hours, wait reported until then; double claim and rejoin refused; clock skew after a rejoin cannot pay twice', () => {
+    const e = live(withPads(prof(), 1)); const svc = X.makeService(); const now = at(2026, 12, 25);
+    assert.ok(svc.handle(e, 'chest', null, zero(), ctx(now)).ok); const r = svc.handle(e, 'chest', null, zero(), ctx(now + 1)); assert.deepStrictEqual([r.reason, r.data.wait], ['wait', X.E.ChestSeconds - 1]);
+    assert.strictEqual(svc.handle(rejoin(e), 'chest', null, zero(), ctx(now - 30)).reason, 'wait', 'a server clock 30 s behind still waits');
+    assert.strictEqual(X.snapshot(e, zero(), now - 30).chestWait, X.E.ChestSeconds + 30, 'and the panel says so (grey)');
+    assert.ok(svc.handle(e, 'chest', null, zero(), ctx(now + X.E.ChestSeconds)).ok);
+    const broken = live(prof()); broken.profile.events.chestAt = now + 10 * DAY; assert.strictEqual(X.snapshot(broken, zero(), now).chestWait, 0); assert.ok(svc.handle(broken, 'chest', null, zero(), ctx(now)).ok, 'a far-future stamp is damage');
+  });
+  test('welcome back: ready after 7 days away (from the stored logout), claimed once; double claim and rejoin refused', () => {
+    const e = live(withPads(prof(), 1)); const now = at(2026, 12, 25); e.profile.lastLogout = now - X.E.ReturnDays * DAY; const svc = X.makeService();
+    assert.strictEqual(X.checkReturn(e.profile, now), true); assert.strictEqual(X.snapshot(e, zero(), now).returning, true);
+    const r = svc.handle(e, 'returning', null, zero(), ctx(now)); assert.ok(r.ok && r.data.reward.shards === X.E.ReturnShards);
+    assert.strictEqual(svc.handle(e, 'returning', null, zero(), ctx(now)).reason, 'nothing');
+    const back = rejoin(e); X.checkReturn(back.profile, now + 60); assert.strictEqual(svc.handle(back, 'returning', null, zero(), ctx(now + 60)).reason, 'nothing', 'the same logout is not counted again');
+    const short = live(prof()); short.profile.lastLogout = now - DAY; assert.strictEqual(X.checkReturn(short.profile, now), false); assert.strictEqual(svc.handle(short, 'returning', null, zero(), ctx(now)).reason, 'nothing');
+  });
+  test('world-event end reward: paid once when the event ends to an attendee, never twice across a rejoin', () => {
+    const ev = X.eventOf(9000); const p = prof(); for (let i = 0; i < 3; i++) X.worldTick(p, ev.slot, 20);
+    assert.strictEqual(X.worldSettle(p, ctx(ev.endsAt - 1)).length, 0); const paid = X.worldSettle(p, ctx(ev.endsAt)); assert.strictEqual(paid.length, 1);
+    const back = M.migrateProfile(clone(p)); X.worldTick(back, ev.slot, 30); assert.strictEqual(X.worldSettle(back, ctx(ev.endsAt + 50)).length, 0);
+    const snap = X.snapshot(live(back), zero(), ev.endsAt + 60); assert.strictEqual(snap.claimable >= 0, true);
+  });
+  test('achievements: pay once when the record reaches the goal; a repeat check and a rejoin pay nothing', () => {
+    const p = prof(); p.records.escapes = 1; const st = SO.stats(p, 0);
+    const got = SO.checkAchievements(p, st, 1); assert.deepStrictEqual(got.map((a) => a.id), ['first_escape']); const money = p.money;
+    assert.strictEqual(SO.checkAchievements(p, st, 2).length, 0); const back = M.migrateProfile(clone(p)); assert.strictEqual(SO.checkAchievements(back, SO.stats(back, 0), 3).length, 0); assert.strictEqual(back.money, money);
+    const sv = read('src/server/SocialService.luau'); assert.ok(/local function checkAchievements\(player: Player\): \{ any \}[\s\S]*DataService\.isReadOnly\(player\) then\s+return \{\}/.test(sv) && /SocialService\.checkAchievements = checkAchievements/.test(sv));
+  });
+  test('every request is answered: rate limit replies "rate" (sync stays quiet), an unknown action replies "bad_request"', () => {
+    const e = live(prof()); const svc = X.makeService(); const now = at(2026, 12, 25);
+    for (let i = 0; i < X.E.EventsRateCount; i++) svc.request(e, 'calendar', 2, zero(), ctx(now), 0.01 * i);
+    const r = svc.request(e, 'login', null, zero(), ctx(now), 0.5); assert.deepStrictEqual([r.ok, r.reason], [false, 'rate']); assert.strictEqual(e.profile.events.login.day, -1, 'nothing paid');
+    const n = svc.replies.length; svc.request(e, 'sync', null, zero(), ctx(now), 0.6); assert.strictEqual(svc.replies.length, n, 'a limited sync sends no reply');
+    assert.ok(svc.request(e, 'login', null, zero(), ctx(now), X.E.EventsRateWindow + 0.01).ok, 'next window works');
+    assert.strictEqual(svc.request(e, 'hack', null, zero(), ctx(now), 9).reason, 'bad_request'); assert.strictEqual(svc.request(e, 5, null, zero(), ctx(now), 9).reason, 'bad_request');
+    const junk = X.makeService(); let rated = 0; for (let i = 0; i < 50; i++) if (junk.request(e, 'hack' + i, null, zero(), ctx(now), 20 + 0.001 * i).reason === 'rate') rated++;
+    assert.strictEqual(rated, 50 - X.E.EventsRateCount, 'junk is rate limited too');
+    // review (Nia): a flood pulls at most EventsRateCount + 1 replies per window out of the server, claims and junk alike
+    for (const act of ['login', 'hack', 'calendar']) {
+      const fl = X.makeService(); const victim = live(prof()); const windows = 4, perWindow = 1000;
+      for (let w = 0; w < windows; w++) for (let i = 0; i < perWindow; i++) fl.request(victim, act, 2, zero(), ctx(now), 100 + w * X.E.EventsRateWindow + i * (X.E.EventsRateWindow * 0.9 / perWindow));
+      assert.ok(fl.replies.length <= windows * (X.E.EventsRateCount + 1), `${act}: ${fl.replies.length} replies for ${windows * perWindow} requests`);
+      assert.strictEqual(fl.replies.filter((r) => r.reason === 'rate').length, windows, act + ': one rate notice per window');
+    }
+    const lone = X.makeService(); for (let i = 0; i <= X.E.EventsRateCount; i++) lone.request(e, 'sync', null, zero(), ctx(now), 200 + 0.01 * i);
+    assert.strictEqual(lone.request(e, 'login', null, zero(), ctx(now), 200.5).reason, 'rate'); assert.strictEqual(lone.replies.filter((r) => r.reason === 'rate').length, 1, 'an ordinary click over the limit still hears "rate" once');
+  });
+  test('DataService modes: Studio uses an in-memory store only when the DataStore is unreachable; a live game stays read-only', () => {
+    const studioErr = 'You must publish this place to the web to access DataStore.';
+    assert.strictEqual(D.pickBackend({ studio: true, getStoreError: studioErr }), 'studio_memory');
+    assert.strictEqual(D.pickBackend({ studio: false, getStoreError: studioErr }), 'failing', 'never fake saves in a published place');
+    assert.strictEqual(D.pickBackend({ studio: true, updateError: 'Studio access to APIs is not allowed.' }), 'studio_memory');
+    assert.strictEqual(D.pickBackend({ studio: true, updateError: '502: API Services rejected request' }), 'failing', 'a passing outage is not a reason to switch');
+    assert.strictEqual(D.pickBackend({ studio: false }), 'datastore'); assert.strictEqual(D.pickBackend({ studio: true }), 'datastore', 'Studio with API access uses the _Dev store');
+    assert.deepStrictEqual([D.modeOf(null), D.modeOf({ loadFailed: true }), D.modeOf({ lost: true, memory: true }), D.modeOf({ memory: true }), D.modeOf({})], ['loading', 'readonly', 'readonly', 'studio_memory', 'saved']);
+    // a rejoin in the same Studio session finds what the session store kept
+    const b = D.memoryBackend(); const clock = { now: 1000 }; const srv = new D.Server('studio', b, clock);
+    const e1 = srv.load('player_1'); e1.profile.money = 77; assert.ok(srv.save('player_1', true)); const e2 = srv.load('player_1'); assert.strictEqual(e2.profile.money, 77);
+    const ds = read('src/server/DataService.luau');
+    assert.ok(/local function useStudioMemory\(err: any\): boolean\s+if not RunService:IsStudio\(\) then\s+return false/.test(ds), 'the session store is gated on IsStudio');
+    assert.strictEqual((ds.match(/memoryBackend\(\)/g) || []).length, 4, 'the definition plus only realBackend reaches the session store (studioMemory flag, GetDataStore failure, access-denied UpdateAsync)');
+    assert.ok(/if studioMemory then\s+return memoryBackend\(\)/.test(ds) && /if useStudioMemory\(store\) then\s+return memoryBackend\(\)/.test(ds) && /accessDenied\(result\) and useStudioMemory\(result\)/.test(ds));
+    assert.ok(/memory = backend == nil and studioMemory/.test(ds) && /function DataService\.mode\(player: Player\): string/.test(ds));
+    assert.ok(/local function saveUnlocked[\s\S]*e\.loadFailed or not e\.locked or e\.lost then\s+return false -- never overwrite/.test(ds), 'the save guard is unchanged');
+    assert.ok(/function DataService\.saveWithin\(player: Player, seconds: number, release: boolean\?\): boolean/.test(ds), 'the receipt save-timeout design is unchanged');
+  });
+  test('Luau EventsService and EventsClient: the reply carries the reason, the panel resyncs, buttons come from the server flags', () => {
+    const sv = read('src/server/EventsService.luau'), cl = read('src/client/EventsClient.luau');
+    assert.ok(/local canClaim = mode == "saved" or mode == "studio_memory"/.test(sv) && /if not canClaim then\s+claimable = 0/.test(sv) && /mode = mode, canClaim = canClaim/.test(sv));
+    assert.ok(/if mode == "readonly" then "readonly" else "no_profile"/.test(sv) && /EventsService\.sync\(player\) -- also after a refusal/.test(sv) && /name ~= "sync" and rateNotice:allow\(player, now\) then\s+reply\(player, name, false, "rate", nil\)/.test(sv) && /rateNotice:forget\(p\)/.test(sv));
+    assert.ok(/reply\(player, "world", true, nil, res\)/.test(sv), 'the world reward reaches the Events panel');
+    assert.ok(/EventsClient\.buttonState\(ready, done == true, snap\.canClaim == true, pending\[key\] ~= nil, label\)/.test(cl) && /PENDING_SECONDS/.test(cl) && /task\.delay\(PENDING_SECONDS/.test(cl));
+    assert.ok(/p\.status\.TextColor3/.test(cl) && /status\("✔ " \.\. text, C\.good\)/.test(cl), 'feedback lands in the panel status line, not only under it');
+    for (const r of ['readonly', 'rate', 'no_profile', 'claimed', 'not_yet', 'wait', 'expired', 'locked', 'nothing', 'failed', 'bad_request']) assert.ok(new RegExp('\\b' + r + ' = "').test(cl), 'message for ' + r);
+    assert.ok(/snap\.mode == "readonly"/.test(cl) && /snap\.mode == "studio_memory"/.test(cl), 'the panel says when progress is not saved');
+  });
+
   console.log('Events (10): Luau source contracts');
   test('Luau Events: configurable (no magic numbers), server time only, one validated rate-limited request', () => {
     const lg = read('src/server/EventsLogic.luau'), sv = read('src/server/EventsService.luau'), mt = read('src/shared/EventsMath.luau');
     assert.ok(!/\bos\.time\(\)|\bos\.clock\(\)/.test(lg + mt), 'logic and math never read a clock: every function takes the server time');
-    assert.ok(/os\.time\(\)/.test(sv) && !/GetServerTimeNow|tick\(\)/.test(sv.replace(/local function tick\(\)|tick\(\)\n|tick\(\)$/gm, '')), 'the service stamps server time');
+    assert.ok(/local clock: \(\) -> number = os\.time/.test(sv) && /now = clock\(\)/.test(sv) && !/GetServerTimeNow|\bos\.time\(\)/.test(sv), 'the service stamps server time through one clock (specs may set it)');
     for (const k of ['ChestSeconds', 'CalendarDays', 'CalendarRecoveryDays', 'ReturnDays', 'MissionDailyCount', 'PlaytimeCreditMax', 'WorldMinSeconds', 'ExclusiveRepeatShards']) assert.ok(new RegExp('E\\.' + k).test(lg + mt), k);
     for (const k of ['EventsRateCount', 'WorldWarnSeconds', 'WorldDuration']) assert.ok(new RegExp('E\\.' + k).test(sv + mt), k);
-    assert.ok(/type\(action\) ~= "string" or not ACTIONS\[action\] or not limiter:allow/.test(sv));
+    assert.ok(/function EventsService\.request[\s\S]*local now = os\.clock\(\)\s+if not limiter:allow\(player, now\)[\s\S]*type\(action\) ~= "string" or not ACTIONS\[action\][\s\S]*return EventsService\.handle\(player, action, a\)/.test(sv), 'the limit comes first, so junk requests are limited too');
+    assert.ok(/OnServerEvent:Connect\(function\(player, action: any, a: any\)\s+EventsService\.request\(player, action, a\)\s+end\)/.test(sv), 'the remote runs exactly EventsService.request');
     for (const a of ['sync', 'chest', 'login', 'playtime', 'mission', 'calendar', 'returning']) assert.ok(new RegExp('\\b' + a + ' = true').test(sv), a);
     for (const r of ['EventsRequest', 'EventsReply', 'EventsSync']) assert.ok(read('src/shared/Remotes.luau').includes('"' + r + '"'));
     const b = read('src/server/Bootstrap.server.luau'); assert.ok(/EventsService\.start\(/.test(b) && /EventsService\.onJoin\(player\)/.test(b));

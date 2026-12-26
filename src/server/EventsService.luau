@@ -1,6 +1,8 @@
 --!strict
 -- Wires EventsLogic to the game and runs the world-event schedule from SERVER time. One validated,
 -- rate-limited `EventsRequest(action, a)`: sync, chest, login, playtime(id), mission(id), calendar(day), returning.
+-- Every claim gets exactly one EventsReply (ok, or why not: claimed, not_yet, wait, readonly, no_profile, rate, ...)
+-- followed by a fresh EventsSync, so the panel never keeps a stale green button (ASK-60).
 -- World events: the schedule is a pure function of the time (EventsMath), so every server agrees.
 -- A running event sets the BonusLogic effect, player attributes (EventLuck / EventMutation) and the
 -- workspace attributes the client draws from; when it ends every one of those is cleared and each
@@ -24,16 +26,23 @@ local EventsService = {}
 
 local E = Config.Events
 local limiter = Util.newRateLimiter(E.EventsRateCount, E.EventsRateWindow)
+local rateNotice = Util.newRateLimiter(1, E.EventsRateWindow) -- at most one "rate" reply per player per window
 local hooks: { changed: (Player) -> (), announce: (string, string, any?) -> () } = { changed = function() end, announce = function() end }
+local clock: () -> number = os.time -- server time; specs may set another clock (setClock)
 local currentSlot: number? = nil
 local warnedSlot: number? = nil
 local lastTick = os.clock()
 local ACTIONS = { sync = true, chest = true, login = true, playtime = true, mission = true, calendar = true, returning = true }
 
 local function ctx(): EventsLogic.Ctx
-	return { now = os.time(), newId = function()
+	return { now = clock(), newId = function()
 		return HttpService:GenerateGUID(false)
 	end }
+end
+
+-- Studio specs only: run the real service at a chosen time (nil puts os.time back).
+function EventsService.setClock(fn: (() -> number)?)
+	clock = fn or os.time
 end
 
 local function usable(player: Player): any
@@ -55,7 +64,10 @@ function EventsService.snapshot(player: Player): { [string]: any }?
 	if not profile then
 		return nil
 	end
-	local now = os.time()
+	-- A read-only profile (failed load) is shown, but nothing on it can be claimed: no button may look claimable.
+	local mode = DataService.mode(player)
+	local canClaim = mode == "saved" or mode == "studio_memory"
+	local now = clock()
 	local stats = EventsLogic.stats(profile)
 	local login = EventsLogic.loginState(profile, now)
 	local missions = EventsLogic.missionList(profile, stats, now)
@@ -78,15 +90,28 @@ function EventsService.snapshot(player: Player): { [string]: any }?
 			claimable += 1
 		end
 	end
+	if not canClaim then
+		claimable = 0
+	end
 	local active = EventsMath.activeEvent(now)
 	local nextEv = EventsMath.upcoming(now)
 	local bonus = EventsMath.bonus(now)
+	local lastSlot: number? = nil
+	for k in profile.events.world.claimed do
+		local slot = tonumber(k)
+		if slot and (lastSlot == nil or slot > lastSlot) then
+			lastSlot = slot
+		end
+	end
+	local lastEv = if lastSlot then EventsMath.eventOf(lastSlot) else nil
+	local attended = if active then profile.events.world.seconds[tostring(active.slot)] or 0 else 0
 	return {
-		now = now, chestWait = chestWait, login = login, loginRewards = Config.LoginRewards, playtime = play, missions = missions, calendar = cal,
+		now = now, mode = mode, canClaim = canClaim, chestWait = chestWait, login = login, loginRewards = Config.LoginRewards, playtime = play, missions = missions, calendar = cal,
 		returning = profile.events.returning.ready, claimable = claimable, season = bonus.names, seasonBonus = bonus,
 		world = {
-			active = if active then { id = active.id, name = active.def.Name, endsAt = active.endsAt, income = active.def.Income, luck = active.def.Luck, mutation = active.def.Mutation } else nil,
+			active = if active then { id = active.id, name = active.def.Name, endsAt = active.endsAt, income = active.def.Income, luck = active.def.Luck, mutation = active.def.Mutation, attended = attended } else nil,
 			next = { id = nextEv.id, name = nextEv.def.Name, startsAt = nextEv.startsAt },
+			lastPaid = if lastEv then { name = lastEv.def.Name, at = profile.events.world.claimed[tostring(lastSlot)] } else nil,
 		},
 	}
 end
@@ -100,13 +125,20 @@ end
 
 -- ---- requests ----
 
-local function handle(player: Player, action: string, a: any)
-	local profile = usable(player)
+-- One claim after validation and rate limiting. Returns what was replied (ok, reason, data).
+function EventsService.handle(player: Player, action: string, a: any): (boolean, string?, any?)
 	if action == "sync" then
-		return EventsService.sync(player)
+		EventsService.sync(player)
+		return true, nil, nil
 	end
+	local mode = DataService.mode(player)
+	local profile = usable(player)
 	if not profile then
-		return reply(player, action, false, "no_profile")
+		-- "readonly": the profile could not be loaded, so nothing earned now could be saved; never pay it.
+		local reason = if mode == "readonly" then "readonly" else "no_profile"
+		EventsService.sync(player)
+		reply(player, action, false, reason, nil)
+		return false, reason, nil
 	end
 	local c = ctx()
 	local r: EventsLogic.Result
@@ -126,9 +158,30 @@ local function handle(player: Player, action: string, a: any)
 	if r.ok then
 		DataService.markDirty(player)
 		hooks.changed(player)
-		EventsService.sync(player)
 	end
+	EventsService.sync(player) -- also after a refusal: the panel shows what the server really holds
 	reply(player, action, r.ok, r.reason, r)
+	return r.ok, r.reason, r
+end
+
+-- Exactly what the EventsRequest remote runs: shape check, rate limit, then handle. A refused request still
+-- gets a reply, so a click is never silently dropped.
+-- Every request counts against the limit, junk included. Over the limit the player hears "rate" once per window
+-- and nothing more, so a flood can never pull more than EventsRateCount + 1 replies a window out of the server.
+function EventsService.request(player: Player, action: any, a: any): (boolean, string?, any?)
+	local name = if type(action) == "string" then string.sub(action, 1, 32) else "?"
+	local now = os.clock()
+	if not limiter:allow(player, now) then
+		if name ~= "sync" and rateNotice:allow(player, now) then
+			reply(player, name, false, "rate", nil)
+		end
+		return false, "rate", nil
+	end
+	if type(action) ~= "string" or not ACTIONS[action] then
+		reply(player, name, false, "bad_request", nil)
+		return false, "bad_request", nil
+	end
+	return EventsService.handle(player, action, a)
 end
 
 -- ---- world events ----
@@ -188,27 +241,29 @@ local function endEvent(ev: any)
 	hooks.announce("event", ev.def.Name .. " has ended.", { id = ev.id })
 end
 
-local function settlePlayer(player: Player)
+local function settlePlayer(player: Player): { any }
 	local profile = usable(player)
 	if not profile then
-		return
+		return {}
 	end
 	local paid = EventsLogic.worldSettle(profile, ctx())
 	if #paid > 0 then
 		DataService.markDirty(player)
+		hooks.changed(player)
+		EventsService.sync(player)
 		for _, res in paid do
 			local got = res.reward
 			Remotes.get("SocialAnnounce"):FireClient(player, "event", ("%s reward: $%d%s"):format(res.name, got.money, if got.shards > 0 then (" and %d shards"):format(got.shards) else ""), nil)
+			reply(player, "world", true, nil, res) -- the Events panel shows it too
 		end
-		hooks.changed(player)
-		EventsService.sync(player)
 	end
+	return paid
 end
 
 function EventsService.onJoin(player: Player)
 	local profile = usable(player)
 	if profile then
-		if EventsLogic.checkReturn(profile, os.time()) then
+		if EventsLogic.checkReturn(profile, clock()) then
 			DataService.markDirty(player)
 		end
 		settlePlayer(player)
@@ -219,9 +274,9 @@ function EventsService.onJoin(player: Player)
 end
 
 
-local function tick()
-	local t = os.time()
-	local dt = os.clock() - lastTick
+local function tick(credit: number?)
+	local t = clock()
+	local dt = credit or (os.clock() - lastTick)
 	lastTick = os.clock()
 	EventsService.refreshBonuses(t)
 	local ev = EventsMath.activeEvent(t)
@@ -257,16 +312,19 @@ local function tick()
 	end
 end
 
+-- Studio specs only: one schedule tick at the current clock, crediting `credit` seconds of presence.
+function EventsService.step(credit: number)
+	tick(credit)
+end
+
 function EventsService.start(h: { changed: (Player) -> (), announce: (string, string, any?) -> () })
 	hooks = h
 	Remotes.get("EventsRequest").OnServerEvent:Connect(function(player, action: any, a: any)
-		if type(action) ~= "string" or not ACTIONS[action] or not limiter:allow(player, os.clock()) then
-			return
-		end
-		handle(player, action, a)
+		EventsService.request(player, action, a)
 	end)
 	Players.PlayerRemoving:Connect(function(p)
 		limiter:forget(p)
+		rateNotice:forget(p)
 	end)
 	tick()
 	task.spawn(function()

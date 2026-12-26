@@ -339,15 +339,17 @@ end
 
 -- ---- achievements and records ----
 
-local function checkAchievements(player: Player)
+-- Pays every achievement just reached, once each (the profile flags it). A read-only profile earns nothing: it would
+-- not be saved, and the next saved session pays it from the same records. Returns what was paid.
+local function checkAchievements(player: Player): { any }
 	local profile = DataService.get(player)
 	if not profile or DataService.isReadOnly(player) then
-		return
+		return {}
 	end
 	local stats = SocialMath.stats(profile, incomeOf(profile))
 	local got = SocialLogic.checkAchievements(profile, stats, os.time())
 	if #got == 0 then
-		return
+		return got
 	end
 	DataService.markDirty(player)
 	for _, a in got do
@@ -355,7 +357,9 @@ local function checkAchievements(player: Player)
 	end
 	SocialService.sync(player)
 	hooks.changed(player)
+	return got
 end
+SocialService.checkAchievements = checkAchievements
 
 checkAchievementsFor = function(players: { Player })
 	for _, p in players do

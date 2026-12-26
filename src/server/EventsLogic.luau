@@ -112,13 +112,20 @@ end
 
 -- ---- free chest ----
 
+-- Seconds until the chest opens; the panel and the claim both use this, so a green button is always accepted.
+-- A stamp more than a whole period in the future is damage (the clock went far back) and frees the chest; a few
+-- seconds of clock difference between servers after a rejoin does not.
 function EventsLogic.chestWait(profile: any, now: number): number
-	return math.max(0, profile.events.chestAt + E.ChestSeconds - now)
+	local at = profile.events.chestAt
+	if at > now + E.ChestSeconds then
+		return 0
+	end
+	return math.max(0, at + E.ChestSeconds - now)
 end
 
 function EventsLogic.chest(profile: any, ctx: Ctx): Result
 	local wait = EventsLogic.chestWait(profile, ctx.now)
-	if wait > 0 and profile.events.chestAt <= ctx.now then
+	if wait > 0 then
 		return fail("wait", { wait = wait })
 	end
 	return payout(profile, { Money = E.ChestMoney, Seconds = E.ChestIncomeSeconds }, ctx, {}, function()
@@ -140,7 +147,7 @@ end
 function EventsLogic.login(profile: any, ctx: Ctx): Result
 	local day = EventsMath.dayOf(ctx.now)
 	local l = profile.events.login
-	if l.day == day then
+	if EventsLogic.loginState(profile, ctx.now).claimed then
 		return fail("claimed")
 	end
 	local streak = if l.day == day - 1 then l.streak + 1 else 1 -- a missed day starts the streak again
