@@ -182,6 +182,13 @@ module.exports = function register({ test, assert, read }) {
     try { const p = withPads(prof()); const base = M.totalRate(p); S.syncPass(p, 'trail_set', true); assert.ok(Math.abs(M.totalRate(p) - 2 * base) < 1e-9); assert.strictEqual(p.cosmetics.galaxy, true); S.syncPass(p, 'trail_set', false); assert.ok(Math.abs(M.totalRate(p) - base) < 1e-9); assert.strictEqual(p.cosmetics.galaxy, undefined); }
     finally { if (saved === undefined) delete x.Includes; else x.Includes = saved; }
   }));
+  test('SpitStyle: pixel, petals and candy draw their own shapes (not the default dot); comet lengthens the trail; Low and reduced scale the rate', () => {
+    const ss = read('src/client/SpitStyle.luau');
+    for (const [k, shape] of [['pixel', 'block'], ['petals', 'petal'], ['candy', 'bubble']]) assert.ok(new RegExp('\\b' + k + ' = \\{[^\\n]*shape = "' + shape + '"').test(ss), k);
+    assert.ok(/comet = \{[^\n]*trailLife = 2\.5/.test(ss) && /d\.Lifetime = if reduced/.test(ss));
+    assert.ok(/local rate = \(if reduced then look\.rate \* 0\.4 else look\.rate\) \* \(if ClientState\.graphics <= 1 then 0\.25 else 1\)/.test(ss) && /spawnSprites\(ball, style, look, rate\)/.test(ss) && /e\.Rate = rate/.test(ss), 'one scaled rate feeds both paths');
+    assert.ok(/MAX_SPRITES/.test(ss) && /\bball\.Parent\b/.test(ss) && !/rbxassetid/.test(ss), 'capped, stops with the ball, no asset ids');
+  });
   test('Luau source: StoreLogic bundle, grant-once and revoke wiring; ShopClient Store label', () => {
     const lg = read('src/server/StoreLogic.luau'), sc = read('src/client/ShopClient.luau');
     assert.ok(/granted = \{\}/.test(lg) && /if not profile\.store\.granted\[flag\] then/.test(lg) && /profile\.store\.granted\[flag\] = true/.test(lg) && /profile\.cosmetics\[id\] = nil/.test(lg) && /b\.Includes and owns\(profile, b\.Key\)/.test(lg));

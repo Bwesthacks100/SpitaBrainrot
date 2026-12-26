@@ -10,7 +10,8 @@ Alley / WorldBuilder / ZoneAssetParts / DataService save-timeout untouched; alle
 - Config.Products: rookie_kit 49, neon_sunset 99, pixel_pulse 99, cherry_blossom 149, trail_set 249 (all Enabled=false, Id=nil; RulesVerified 0). Config.Store wording relaxed (bundle discounts allowed, no "% off" text).
 - StoreLogic: `store.granted` (flag "<pass>/<grant>"), bundles (Styles / Includes / Grants), once-only grants, refund revoke (kept if another owned pass or the calendar covers it; equipped revoked style falls back to basic). Types.store.granted added; `clean` backfills it, so no data version bump.
 - docs/STORE-GO-LIVE.md: section 5.1b and ID table rows.
-- Tests: Node 429 pass (store.test.js, run.js, mirrors). Studio StoreSpec and EconomySpec: 0 failures in a separate managed Studio copy (empty Baseplate, modules imported; not agent_reco's place).
+- Review fix: shaped sprites for pixel / petals / candy (no art ids), long comet Trail, verified in the managed Studio copy; state/TESTS.md T-078, TASKS.md row and CURRENT.md updated.
+- Tests: Node 430 pass (store.test.js, run.js, mirrors). Studio StoreSpec and EconomySpec: 0 failures in a separate managed Studio copy (empty Baseplate, modules imported; not agent_reco's place).
 
 ## Next
 Task 2 (Starter Pack, Value Bundle) builds on `Includes`, which StoreLogic already supports and tests (no product row uses it yet).

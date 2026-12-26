@@ -944,3 +944,11 @@ Result: PASSED for what it covers. Limits: no real mouse/touch/gamepad click on 
 - `python3 tools/build_place.py build/Ask60e.rbxlx`: 8,267,967 bytes, SHA-256 `b2427fae6de876eef44b5514db324c83db4e8d97f5d8db616f36dc44ca9e77b7`. Separate managed Studio, solo Play, mode studio_memory.
 - Live flood through the real remote from eval_client_runtime: 500 `login` + 500 junk actions in one burst -> 13 EventsReply in total (12 inside the limit, 1 "rate").
 - All 16 embedded server specs on that file: RewardsSpec, EventsSpec and the other gameplay specs 0 failures; ZoneAssetParts 3,932; ShopModels 55,952; StationChests 1,157; TrainingStations 2,745; AlleyMaterials 17,288. The client panel spec was not rerun on Ask60e (no client change since Ask60d, where it passed 20/20).
+
+
+### T-078 ASK-64 trail styles and Rookie Kit (branch agent-office-ask-64-trail-styles-and-rookie-kit-mission), 2026-12-26
+- `npm test`: 430 passed, 0 failed (alley guard hashes unedited). New: paid styles locked at bestDistance = math.huge, no SpitStyleBonus row, appended order, five disabled nil-id offers, no "% off" text, bundle styles, Rookie Kit grant once, refund revoke, Includes, SpitStyle shape wiring.
+- Studio (separate managed empty Baseplate copy, not agent_reco's place; modules imported, nothing published): StoreSpec 0 failures (incl. the new paid-style, Trail Set, Rookie Kit and refund checks), EconomySpec 0 failures (16 styles).
+- Trail looks run through the real `SpitStyle.decorate` in that copy: candy_pop 16 round pastel sprites (Low graphics 5, reduced motion 7), pixel_pulse square blocks, cherry_blossom flat petal ovals (23), neon_sunset Trail lifetime 0.5 -> 1.25 (reduced motion keeps 0.5) and aura rate 34 -> 3.4 at reduced + Low; no sprites left behind after the ball is destroyed.
+- Limits: no screenshot of the Spit shop list or the trails; no client Play run of the Spit shop buttons (simulated input can't click GuiButtons); nothing published or bought.
+
