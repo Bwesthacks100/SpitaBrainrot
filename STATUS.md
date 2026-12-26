@@ -1,3 +1,23 @@
+# ASK-57 — Store go-live prep, task 2 of 2: real-money test plan
+
+Doc only: docs/ROBUX-TEST-PLAN.md (builds on docs/STORE-GO-LIVE.md, left unchanged). No code, tests, purchase or publish.
+Done: prerequisites/budget (21 purchases), 16-entry cases (P/T/H/C), failure cases (F), DataStore checks (D),
+switch-on steps with RulesVerified=1 last, 37-row pass/fail table, sign-off, Not checked.
+Next: re-review fixes (F-02, rebirth access 4.2a, F-07 optional) then ONE mission PR against main (titled "Store go-live prep") describing task 1 and task 2.
+PR opened: [the PR](https://github.com/Bwesthacks100/SpitaBrainrot/pull/22) "Store go-live prep" against main. Review passed for cd4a7fc.
+Not checked: markdown not rendered in a browser (no renderer installed), nothing run against Roblox.
+
+--- Previous status ---
+
+# ASK-57 — Store go-live review (task 1 of 2)
+
+Base: ask-56 branch (8e9a599; PR #22 not merged). Doc only: docs/STORE-GO-LIVE.md. No code, push or PR.
+Done: review of 16 products, creature-feature analysis, must-change list (M1 Cash Pack -> Mutation Machine is paid
+random; needs PolicyService gate or leave off), owner checklist, ID table. Next: task #2 real-money test plan.
+Not checked: live Creator Hub, signed-in Roblox rules text, any purchase.
+
+--- Previous status ---
+
 # ASK-56 — Quantum Treadmill and Robux tier skips
 
 Base: origin/main 92a4b482032d47ecc9f21041c04ea03610a1e401, fetched successfully 2026-12-26 UTC.

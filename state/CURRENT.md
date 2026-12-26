@@ -1,9 +1,7 @@
 # Current handoff
 
-ASK-54 brings the upgrades batch onto `93d85f1`. Training tiers are sold at lobby shops. The guide, Equip best, movement, launch pad, camera, audio, rankings, styles and station prompts are detailed in `STATUS.md`. Chase WalkMin stays 20 and spit style bonuses ship off.
+Mission "Store go-live prep" (ASK-57) is open as [PR #22](https://github.com/Bwesthacks100/SpitaBrainrot/pull/22) against main. It adds two docs only: `docs/STORE-GO-LIVE.md` (rules and store review, must-change M1 for `cash_pack`) and `docs/ROBUX-TEST-PLAN.md` (real-Robux test plan, switch-on steps, pass/fail table).
 
-[PR #20](https://github.com/Bwesthacks100/SpitaBrainrot/pull/20) merged the Volcano and Alien Visit scenes and the Events countdown fix. ASK-54 preserves both. The approved catchable monsters follow separately after #21 merges.
+The branch also carries the unmerged ASK-56 work (Quantum offers and tier skips). Every product stays `Enabled = false`, `Id = nil`, `RulesVerified = 0`. Nothing was bought or published.
 
-The final build passed 387 Node tests, 13 embedded Studio specs, four client specs and a two-client check with a full Rankings board. See `state/TESTS.md` T-073 and T-074. Screenshots are under `docs/screenshots/ask-54`. Live DataStores and physical devices remain unchecked.
-
-Next action is review of [PR #21](https://github.com/Bwesthacks100/SpitaBrainrot/pull/21) against main.
+Next: the owner creates the passes and products in a private test experience, fills the ID table, and runs the plan. See `STATUS.md`.
