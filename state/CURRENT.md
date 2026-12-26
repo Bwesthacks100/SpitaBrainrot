@@ -1,6 +1,6 @@
 # Current handoff
 
-ASK-67 (Lighting.Technology = Voxel), branch agent-office-ask-67-lighting-technology-set-explicitly-to, based on origin/main c25aded. Pushed, PR #29 (https://github.com/Bwesthacks100/SpitaBrainrot/pull/29, base main, open, DO NOT MERGE; needs an owner decision).
+ASK-67 (Lighting.Technology = Voxel), branch agent-office-ask-67-lighting-technology-set-explicitly-to, based on origin/main c25aded. DECIDED: agent_reco chose A (drop it, keep the migration dialog). PR #29 closed unmerged; branch kept only for the T-081 evidence. Nothing to merge or continue.
 
 Done: `tools/build_place.py` writes Technology = 1 (Voxel) on Lighting; Node test builds the place and checks it (npm test 448 pass). Evidence: `state/TESTS.md` T-081.
 

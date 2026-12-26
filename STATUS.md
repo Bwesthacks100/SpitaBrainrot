@@ -1,6 +1,6 @@
 # ASK-67 - Lighting.Technology = Voxel
 
-Branch agent-office-ask-67-lighting-technology-set-explicitly-to, based on origin/main c25aded. Pushed; PR https://github.com/Bwesthacks100/SpitaBrainrot/pull/29 (base main, open, not merged, DO NOT MERGE); no publish. Store, products, IDs, DataService and the alley guard are untouched.
+Branch agent-office-ask-67-lighting-technology-set-explicitly-to, based on origin/main c25aded. DECIDED: agent_reco chose A (drop). PR https://github.com/Bwesthacks100/SpitaBrainrot/pull/29 closed unmerged; branch kept for evidence only; no publish. Store, products, IDs, DataService and the alley guard are untouched.
 
 ## Done
 - 3194737: tools/build_place.py writes Technology = 1 (Voxel) on Lighting (the only way: scripts cannot read or set it); tests/node/run.js regex updated and a new test builds the place and checks the Lighting item. npm test 448 pass.
