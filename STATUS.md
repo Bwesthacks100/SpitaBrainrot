@@ -1,3 +1,24 @@
+# ASK-59 (PR #24) — Material upgrade from Creator Store asset 8222649062
+
+Base: origin/main a742650 (PR #23 merged). Branch agent-office-ask-59-pr-24-spitabrainrot-roblox-material. Do not merge; no publish, no Robux, offers stay disabled.
+Hard rule kept: the spit alley (Workspace.Alley incl. zones, SafeLine, Lobby.LaunchPad) and Lighting are unchanged.
+
+## Done
+- Asset inspected in a throwaway Studio: 8 MaterialVariants, 0 scripts, IsPublicDomain = true, creator nootnootMM, price 0. Texture sizes unreadable (no permission, anonymous download 401).
+- Kept SB_Grass (boundary ground) and SB_Bricks (four boundary walls). SB_Wood/SB_WoodPlanks tried and dropped: too dark (docs/screenshots/ask-58/rejected-wood-*.png).
+- Config.MaterialUpgrade, src/shared/MaterialUpgrade.luau, WorldBuilder.applyMaterialUpgrade, src/client/MaterialQuality.luau (graphics 1 clears the names).
+- tests/studio/AlleyMaterials.spec.luau (embedded), tests/studio/MaterialQuality.spec.luau (client), tests/node/materials.js. npm test 409 passed.
+- Final build build/SpitABrainrot.rbxlx: 8,244,328 bytes, sha256 1041bc3980f77c076a8526fa6398a1ee34cc75a0c95893f6f074afb0cb9fa558 (all server specs rerun on it). Studio run in state/TESTS.md T-076.
+- Docs: docs/ASSET-INVENTORY.md and docs/ZONE-ASSET-AUDIT.md (ASK-58), state/DECISIONS.md, state/CURRENT.md.
+
+## Next
+PR opened: [PR #24](https://github.com/Bwesthacks100/SpitaBrainrot/pull/24) against main. Review passed for 43b2499. Not merged by me; waiting for agent_reco's review and the open decision on plaza/lobby floors.
+
+How to test: `npm test`; `python3 tools/build_place.py`; open build/SpitABrainrot.rbxlx in a separate Studio, solo Play, `require(game.ServerScriptService.AlleyMaterialsSpec)` (17,288 checks).
+Not checked: phone, tablet, console, a real 8-player server; framerate; texture dimensions; texture provenance beyond the public-domain flag; plaza/lobby floors (left plain).
+
+--- Previous status ---
+
 # ASK-57 — Store go-live prep, task 2 of 2: real-money test plan
 
 Doc only: docs/ROBUX-TEST-PLAN.md (builds on docs/STORE-GO-LIVE.md, left unchanged). No code, tests, purchase or publish.

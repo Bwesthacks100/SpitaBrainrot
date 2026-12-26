@@ -2443,6 +2443,25 @@ Config.Data = {
 	CloseWait = 25, -- BindToClose gives all saves this long in total
 }
 
+-- Material upgrade (ASK-58): realistic textures from Creator Store asset 8222649062 "Realist Material Textures
+-- (MaterialService)" by nootnootMM (flagged public domain, no scripts; docs/ASSET-INVENTORY.md). Only the MaterialVariant
+-- data is kept, in assets/material-variants/SB_*.rbxmx. A variant named like its base material would override that
+-- material for every part in the place, and the alley uses nearly all of them, so every variant is SB_-prefixed and
+-- WorldBuilder.applyMaterialUpgrade names it on single parts instead. Collision, size, position and base Material of a
+-- part never change; the alley (Frozen) is never touched.
+Config.MaterialUpgrade = {
+	Enabled = 1, -- 0 leaves every MaterialVariant name empty (the plain built-in materials)
+	MinGraphics = 2, -- a client on graphics 1 clears the names locally, so it never requests the textures
+	Tag = "SBMaterialVariant", -- every upgraded part carries this tag and the attribute below (the variant name)
+	Attribute = "SBMaterialVariant",
+	Roots = { "WorldBoundary", "Bases", "Shops", "Lobby" }, -- workspace children whose parts are upgraded (only the boundary has Grass or Brick today)
+	Frozen = { "Alley", "SafeLine", "Lobby.LaunchPad" }, -- the spit alley and its entrance: never upgraded
+	Variants = { -- base material name -> MaterialService variant
+		Grass = "SB_Grass",
+		Brick = "SB_Bricks",
+	},
+}
+
 Config.Input = {
 	ToggleReducedMotionKey = Enum.KeyCode.R,
 	CancelKey = Enum.KeyCode.X,

@@ -18,7 +18,9 @@
     },
     "MaterialService": {
       "$className": "MaterialService",
-      "Studs": { "$path": "assets/material-variants/Studs.rbxmx" }
+      "Studs": { "$path": "assets/material-variants/Studs.rbxmx" },
+      "SB_Bricks": { "$path": "assets/material-variants/SB_Bricks.rbxmx" },
+      "SB_Grass": { "$path": "assets/material-variants/SB_Grass.rbxmx" }
     },
     "ServerStorage": {
       "$className": "ServerStorage",

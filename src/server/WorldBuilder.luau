@@ -9,7 +9,9 @@ local Types = require(Shared:WaitForChild("Types"))
 local WorldData = require(Shared:WaitForChild("WorldData"))
 local TrainingMath = require(Shared:WaitForChild("TrainingMath"))
 local LaunchMath = require(Shared:WaitForChild("LaunchMath"))
+local MaterialUpgrade = require(Shared:WaitForChild("MaterialUpgrade"))
 
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local PhysicsService = game:GetService("PhysicsService")
 
@@ -135,6 +137,32 @@ function WorldBuilder.build()
 	WorldBuilder.buildShops(folder("Shops"))
 	WorldBuilder.buildSky()
 	WorldBuilder.buildBoundary()
+	WorldBuilder.applyMaterialUpgrade()
+end
+
+-- ASK-58: names a MaterialService variant (Config.MaterialUpgrade.Variants) on every part of the plaza, camps, shops,
+-- lobby and world boundary that uses its base material. Only MaterialVariant, a tag and an attribute are written, never
+-- Material, collision, size or position, and MaterialUpgrade.isFrozen keeps the alley and its entrance out. The tag and
+-- attribute let a client on low graphics clear the name locally. Returns how many parts were upgraded.
+function WorldBuilder.applyMaterialUpgrade(): number
+	local U = Config.MaterialUpgrade
+	if U.Enabled ~= 1 then
+		return 0
+	end
+	local count = 0
+	for _, rootName in U.Roots do
+		local root = workspace:FindFirstChild(rootName)
+		for _, d in if root then root:GetDescendants() else {} do
+			local variant = if d:IsA("BasePart") then MaterialUpgrade.variantFor(d) else nil
+			if variant and d:IsA("BasePart") then
+				d.MaterialVariant = variant
+				d:SetAttribute(U.Attribute, variant)
+				CollectionService:AddTag(d, U.Tag)
+				count += 1
+			end
+		end
+	end
+	return count
 end
 
 
