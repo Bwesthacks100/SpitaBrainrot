@@ -6,7 +6,8 @@ Alley / DataService / every ID untouched; alley guard hashes unedited; RulesVeri
 ## Done
 - Config.Products: starter_pack 329, value_bundle 999, value_upgrade 749 (Enabled=false, Id=nil); TargetPrice on the 12 singles; optional `Needs` / `Unless` fields.
 - StoreLogic.canPrompt hides a bundle whose Includes are all owned, applies Needs / Unless; snapshot `parts` {key, name, owned}. StoreService returns `not_needed`. StoreClient shows "includes: ... (owned)" and hides rows that do not fit.
-- Tests: Node 437 pass; Studio StoreSpec and EconomySpec 0 failures (managed copy). docs/STORE-GO-LIVE.md 5.1c; state/TESTS.md T-079.
+- Review fix: StoreRow.luau (pure row text and visibility), direct pack owners no longer see the pack, part labels kept with owned and disabled status, rendered-row test.
+- Tests: Node 438 pass; Studio StoreSpec and EconomySpec 0 failures (managed copy). docs/STORE-GO-LIVE.md 5.1c; state/TESTS.md T-079.
 
 ## Next
 Task 3 (Income 3 Hours) builds on this branch.

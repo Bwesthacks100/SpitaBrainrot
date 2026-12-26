@@ -107,3 +107,12 @@ function canPrompt(p, x) {
   return x.Effect !== 'treadmillTier' || (!(p.store.pendingTiers || 0) && p.treadmillTier + x.Value <= 20);
 }
 module.exports.canPrompt = canPrompt;
+
+// Mirror of src/shared/StoreRow.luau
+module.exports.rowVisible = (p) => !(p.hidden && p.parts);
+module.exports.rowSub = (p, why) => {
+  let sub = p.desc;
+  if (p.parts) sub += '  -  includes: ' + p.parts.map((x) => (x.owned ? x.name + ' (owned)' : x.name)).join(', ');
+  if (p.owned) sub += '  -  owned'; else if (p.timedLeft > 0) sub += `  -  ${Math.ceil(p.timedLeft / 60)} min left`; else if (!p.available) sub += '  -  ' + why;
+  return sub;
+};

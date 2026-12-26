@@ -14,6 +14,7 @@ local Hud = require(script.Parent:WaitForChild("Hud"))
 local PanelKit = require(script.Parent:WaitForChild("PanelKit"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 
+local StoreRow = require(Shared:WaitForChild("StoreRow"))
 local Offers = require(script.Parent:WaitForChild("QuantumOffers"))
 local StoreClient = {}
 
@@ -29,23 +30,9 @@ local function render(_tab: string, list: ScrollingFrame)
 	Offers.render(list)
 	for _, p in items do
 		if p.effect == "quantum" or p.effect == "treadmillTier" then continue end
-		if p.hidden and not p.owned and p.parts then continue end -- a bundle that no longer fits this player
+		if not StoreRow.visible(p) then continue end
 		local buttons: { PanelKit.ButtonSpec } = {}
-		local sub = p.desc
-		if p.parts then
-			local names = {}
-			for _, part in p.parts do
-				table.insert(names, if part.owned then part.name .. " (owned)" else part.name)
-			end
-			sub = sub .. "  -  includes: " .. table.concat(names, ", ")
-		end
-		if p.owned then
-			sub = p.desc .. "  -  owned"
-		elseif p.timedLeft > 0 then
-			sub = ("%s  -  %d min left"):format(p.desc, math.ceil(p.timedLeft / 60))
-		elseif not p.available then
-			sub = p.desc .. "  -  " .. (WHY[p.reason or ""] or "Not available yet")
-		end
+		local sub = StoreRow.sub(p, WHY[p.reason or ""] or "Not available yet")
 		if p.available and not p.owned then
 			table.insert(buttons, { label = "Buy", color = C.good, fn = function()
 				Remotes.get("StoreRequest"):FireServer("prompt", p.key)

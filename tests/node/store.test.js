@@ -279,8 +279,19 @@ module.exports = function register({ test, assert, read }) {
   test('Luau source: canPrompt follows Includes / Needs / Unless, the snapshot lists parts, the client shows them and the prompt answers not_needed', () => {
     const lg = read('src/server/StoreLogic.luau'), sv = read('src/server/StoreService.luau'), cl = read('src/client/StoreClient.luau');
     assert.ok(/p\.Includes and hasAll\(profile, p\.Includes\)/.test(lg) && /p\.Needs and not hasAll/.test(lg) && /p\.Unless and hasAll/.test(lg) && /owned = has\(profile, key\)/.test(lg));
-    assert.ok(/"not_needed"/.test(sv) && /not_needed = /.test(cl) && /p\.hidden and not p\.owned and p\.parts/.test(cl) && /includes: /.test(cl) && /\(owned\)/.test(cl));
+    assert.ok(/"not_needed"/.test(sv) && /not_needed = /.test(cl) && /StoreRow\.visible\(p\)/.test(cl) && /StoreRow\.sub\(p,/.test(cl) && /p\.hidden and p\.parts/.test(read('src/shared/StoreRow.luau')) && /includes: /.test(read('src/shared/StoreRow.luau')) && /\(owned\)/.test(read('src/shared/StoreRow.luau')));
   });
+  test('rendered rows: owned parts show while disabled or owned; a bundle with nothing left to add is not listed, even bought directly', () => verified(() => {
+    const row = (p, key) => S.snapshot(p, 5).find((x) => x.key === key);
+    const one = prof(); S.syncPass(one, 'auto_collect', true);
+    const sp = row(one, 'starter_pack');
+    assert.ok(S.rowVisible(sp)); assert.strictEqual(S.rowSub(sp, 'Not available yet'), sp.desc + '  -  includes: Auto Collect (owned), Extra Storage');
+    const bought = prof(); S.syncPass(bought, 'starter_pack', true);
+    assert.ok(!S.rowVisible(row(bought, 'starter_pack')), 'direct owner: hidden'); assert.ok(S.rowVisible(row(bought, 'value_upgrade')) && !S.rowVisible(row(bought, 'value_bundle')));
+    const rk = row(bought, 'rookie_kit'); assert.ok(S.rowVisible(rk));
+    assert.ok(/\(owned\)/.test(S.rowSub(row(bought, 'value_upgrade'), 'x')) === false);
+    const kit = prof(); S.syncPass(kit, 'rookie_kit', true); assert.ok(S.rowSub(row(kit, 'rookie_kit'), 'x').endsWith('  -  owned'));
+  }));
   test('Luau StoreService: a client can only sync or ask for a prompt; nothing a client sends grants anything', () => {
     const sv = read('src/server/StoreService.luau');
     assert.ok(/action == "sync"/.test(sv) && /action == "prompt"/.test(sv) && !/action == "(grant|claim|buy|own|unlock)"/.test(sv));

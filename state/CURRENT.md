@@ -1,7 +1,7 @@
 # Current handoff
 
-ASK-64 (mission "Spit shop build, part one", task 1 of 3), branch agent-office-ask-64-trail-styles-and-rookie-kit-mission, based on main 43b5044. No push, no PR.
+ASK-65 (mission "Spit shop build, part one", task 2 of 3), branch agent-office-ask-65-starter-pack-and-value-bundle-mission, based on the ASK-64 branch. No push, no PR.
 
-Done: paid spit styles neon_sunset, pixel_pulse, cherry_blossom, candy_pop (entitlement-only, `paid = true`, locked at infinite distance, no bonus rows); new trail looks (shaped sprites for pixel, petals, candy; long comet trail) scaled for Graphics Low and reduced motion; five disabled offers (rookie_kit 49, neon_sunset 99, pixel_pulse 99, cherry_blossom 149, trail_set 249); StoreLogic bundles (Styles, Includes, Grants), `store.granted` once-only grants, refund revoke; "(Store)" label in the Spit shop. Evidence: `state/TESTS.md` T-078.
+Done: starter_pack 329, value_bundle 999, value_upgrade 749 (Enabled = false, Id = nil, RulesVerified 0); TargetPrice on the 12 singles; optional Config fields `Needs` / `Unless`; StoreLogic.canPrompt hides a bundle whose Includes are all owned and applies Needs / Unless; snapshot `parts`; StoreService reply `not_needed`; src/shared/StoreRow.luau holds the row text and visibility (StoreClient uses it). Evidence: `state/TESTS.md` T-079.
 
-Next: task 2 (Starter Pack, Value Bundle) uses `Includes` (supported and tested, no row uses it yet); task 3 Income 3 Hours. Offers stay Enabled = false, Id = nil, RulesVerified 0; nothing published or bought. Not checked: screenshots of the Spit shop list and trails.
+Next: task 3 Income 3 Hours builds on this branch (Starter Pack and Rookie Kit each grant their own one-time Income Hour via `store.granted`). Not checked: Store-panel screenshot (client UI not run).
