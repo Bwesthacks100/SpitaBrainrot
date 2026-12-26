@@ -22,8 +22,8 @@ rate by playing**. Applied to this plan:
 - **Rejected on that rule:** Power Hour, Calm Wall Hour, a paid Speed Hour inside any bundle, Luck Hour, 3-hour
   Power/Speed packs, streak saver, paid doubled daily rewards, and any paid cash (season, daily). Section 6 and 7 give
   the reasons and the compliant alternatives.
-- **One kept exception, with parity:** Second Wind (section 5). Every player gets one free revive a day, so the paid
-  part only adds convenience beyond a free baseline. If agent_reco judges that still too close to pay-to-win, drop it:
+- **One kept exception, with parity:** Second Wind (section 5). A free player can reach the **same 3 uses a day** by
+  playing (1 on the first spit of the day, 1 at 5 minutes of playtime, 1 at 15), so a purchase only skips the wait. If agent_reco judges that still too close to pay-to-win, drop it:
   the rest of the plan stands without it.
 - The **existing** catalog already sells `double_power`, `double_speed` and `speed_hour`. They are outside this plan,
   which never bundles or discounts them; whether to keep them is flagged in section 11.
@@ -165,16 +165,20 @@ the runner stands up where they were caught and the wall is pushed back by a fix
 creature was already rolled at the reveal (`ChaseService.luau:364`), so a revive keeps that exact creature and rolls
 nothing new. One revive per run; caught again means lost.
 
-**Parity for free players (the pay-to-win answer):**
-- Every player gets **1 free Second Wind per day** (server day from `EventsMath.dayOf`), no purchase, no login streak.
-- A daily mission can grant one more (`Config.DailyMissions`, a fixed reward, once a day).
-- Purchases only add tokens up to a **total of 3 uses per day**. So a free player has 1 to 2 of the 3, the buyer 3. The
-  edge is one extra revive a day, never an unlimited one, and the free baseline covers the normal losses.
-- If agent_reco finds even that too much, drop Second Wind; nothing else depends on it.
+**Parity for free players (the pay-to-win answer):** the daily limit is **3 uses for everyone**, free or paid, with
+the same run effect (same creature kept, same gap).
+- **Free route to all 3, every day, no purchase:** use 1 is available from the first spit of the server day
+  (`EventsMath.dayOf`); use 2 is granted by the existing playtime reward `p5` (5 minutes, `Config.PlaytimeRewards`) and
+  use 3 by `p15` (15 minutes). These are fixed, not dealt or random, and need no login streak. They are a new `Revives = 1`
+  field on those two playtime rows, claimed with the existing playtime claim (`EventsLogic.claimPlaytime`).
+- **What payment buys:** the same uses sooner (tokens that are available in the first minutes of the day and across
+  sessions). It never raises the daily total above 3, so a paying and a free player who both play 15 minutes have
+  identical access.
+- If agent_reco still sees that as pay-to-win, drop Second Wind; nothing else depends on it.
 
-- **Price:** **29 Robux** for one (`revive_1`), **69 Robux** for three (`revive_3`). Developer products (consumable).
+- **Price (to skip the wait):** **29 Robux** for one (`revive_1`), **69 Robux** for three (`revive_3`). Developer products (consumable).
   Tokens live in `profile.store.revives` so nobody has to pay while frozen under a prompt.
-- **Caps:** 3 uses per day total, 6 unused tokens held, 1 per run. A purchase over the held cap is refused before the
+- **Caps:** 3 uses per day total for everyone (free uses count toward it), 6 unused tokens held, 1 per run. A purchase over the held cap is refused before the
   prompt (like `tier_cap`).
 - **UI placement (existing UI only):** the capture result is already drawn by `ChaseHud.captured`
   (`ChaseHud.luau:358`). Two buttons are added to that same panel: "Second Wind (2 left today)" and, when no token is
@@ -184,11 +188,11 @@ nothing new. One revive per run; caught again means lost.
 
 Existing: `Key`, `Name`, `Kind="product"`, `Enabled=false`, `Id=nil`, `Effect`, `Value`, `Desc`, `TargetPrice`.
 New: `Effect="revive"`, `Value=1` or `3`; `Config.Chase.ReviveWindowSeconds` (about 8), `Config.Chase.ReviveGapSeconds`
-(start at 2.0 s of wall travel); `Config.Store.ReviveDailyCap = 3`, `ReviveFreePerDay = 1`, `ReviveHeldCap = 6`.
+(start at 2.0 s of wall travel); `Config.Store.ReviveDailyCap = 3`, `ReviveHeldCap = 6`; `Revives = 1` on the `p5` and `p15` playtime rows.
 
 ### 5.3 Balance
 
-- Saves one creature per use. A creature's rarity follows the zone reached, so a revive in a high zone is worth more.
+- Saves one creature per use, at most 3 a day for any player. A creature's rarity follows the zone reached, so a revive in a high zone is worth more.
   The daily cap and the free baseline bound that; an optional higher price tier for zones above Mythic is a later
   option (one more Dashboard item), not part of the plan.
 - The gap must **not** guarantee an escape. The build includes a `ChaseMath` simulation in `tests/node` that prints the
@@ -217,11 +221,11 @@ window before `recoverFromCapture`), `RunLogic.luau` (a new legal edge `Resolved
 
 ## 6. Longer boosts
 
-The existing mechanism (`timedIncome`, stacked up to 24 h) is the only one that stays.
+The existing income timer (stacked up to 24 h) is the only boost that stays; it needs the shared-timer change below.
 
 | Candidate | Verdict | Reason |
 |---|---|---|
-| **Income 3 Hours** (`income_3h`) | **Offer, 199 Robux** | `Seconds=10800` on the existing `timedIncome` effect; 16% off 3 x 79. Income pace only. Developer product. Fields: `Kind="product"`, `Effect="timedIncome"`, `Value=2`, `Seconds=10800`, `Enabled=false`, `Id=nil`, `TargetPrice=199`. Balance: same as the existing hour, longer. Rule risk: low (say it counts down offline and stacks to 24 h). Appeal: medium. Parts touched: none of the alley; `Config.Products` only. |
+| **Income 3 Hours** (`income_3h`) | **Offer, 199 Robux** | Not a config-only row: `StoreLogic.income` multiplies every active `timedIncome` product (`StoreLogic.luau:131`) and `applyProduct` keeps one timer per product key, so two income products would run at 4x with separate 24 h caps. Required change: both rows carry `Timer="income"`; `applyProduct` adds seconds to the shared `store.timed.income`, one cap (`TimedBoostMaxSeconds`) applies, and `StoreLogic.income` applies the multiplier **once per distinct timer** (and the snapshot reads `timedLeft` by timer). No live data exists yet (nothing is sold), so no migration; if any `timed.income_hour` entry exists, fold it into `timed.income` taking the later end. Result: 3 hours of the same 2x, never 4x, adding to the same 24 h pool. Fields: `Kind="product"`, `Effect="timedIncome"`, `Timer="income"`, `Value=2`, `Seconds=10800`, `Enabled=false`, `Id=nil`, `TargetPrice=199`. Balance: same as the existing hour, longer; 16% off 3 x 79. Rule risk: low. Appeal: medium. Parts touched: none of the alley; `Config.Products`, `StoreLogic`, `StoreClient` countdown. |
 | **Power Hour** | **Rejected** | Doubling spit power reaches farther zones and rarer creatures for payers only. Free players cannot get the same at the same rate. |
 | **Calm Wall Hour** | **Rejected** | A slower wall means more escapes for payers only. |
 | **Speed Hour / 3-hour Speed or Power packs** | **Not added** | Same reason. (`speed_hour` and `double_speed` already exist in the catalog; see section 11.) |
@@ -241,12 +245,20 @@ Payment and delivery are **two separate steps**, so a failed save or a missing f
    **gift credit** `store.giftCredits[PurchaseId] = { key }`. It uses the existing receipt log, so it is granted once and
    the buyer is saved before the receipt is acknowledged. The receipt is tied to its intent by the product key plus the
    open intent id, not by anything in memory; if no intent is open the credit is still granted and can be sent later.
-2. **Send the credit** (a free action, no Robux). The player picks a friend (`IsFriendsWith`) in the Store panel's gift
-   row. The server moves the credit to the friend with the **existing durable two-profile transfer and mailbox protocol**
-   (`SocialLogic`, as creature gifts do: `txn`, `deliver = "mailbox"`), keyed by the credit id so the recipient side is
-   idempotent. The friend does not need to be online: the mailbox entry is delivered when they join, and claiming it sets
-   `cosmetics[id]`. If either save fails, the transfer's existing recovery (retry, credit stays with the buyer until the
-   recipient write is confirmed) applies.
+2. **Send the credit** (a free action, no Robux), **online only**: the friend must be a friend (`IsFriendsWith`) in the
+   same server with a loaded, writable profile. The existing creature gift cannot be reused as is
+   (`SocialService.luau:674` needs a live target; `SocialLogic.prepare/apply` reserve and remove *inventory items*, not
+   `store.giftCredits`). The build adds a **credit transfer** next to it with a durable state machine:
+   - `held` -> **reserve**: the buyer's credit becomes `reserved = { to = friendId, txn }` and the buyer is **saved**
+     first; a reserved credit cannot be reserved again, sent again or redeemed.
+   - **deliver**: the friend's profile gets `cosmetics[id] = true` and `store.giftsIn[creditId] = true` (idempotent: a
+     repeat is a no-op) and is saved.
+   - **consume**: only after the friend's save is confirmed, the buyer's credit is deleted and saved.
+   - **recovery**: on a buyer's join or any failed save, a reserved credit is checked: if the friend's `giftsIn` marker
+     exists it is consumed, otherwise it returns to `held` (retry later). A friend who leaves mid-way leaves the credit
+     `held` or `reserved` for recovery, never lost and never duplicated.
+   Offline delivery is **not** designed (it would need a mailbox entry kind, a recipient-side claim and an offline
+   profile write); it is out of scope, and a credit simply waits until the friend is online with the buyer.
 
 If the friend leaves, nothing is lost: the gift stays as an unsent credit in the buyer's Store panel, which the Hub
 description states ("a gift you have not sent yet stays with you"). A credit can also be redeemed by the buyer for
@@ -256,12 +268,12 @@ themselves. This replaces the earlier "grant the buyer silently" idea.
 |---|---|
 | **Price** | `gift_neon_sunset` 99, `gift_pixel_pulse` 99, `gift_cherry_blossom` 149, `gift_trail_set` 249 |
 | **Type** | Developer products (consumable for the buyer) |
-| **Fields** | `Kind="product"`, `Effect="giftCosmetic"`, `Value="neon_sunset"` (or a list), `Enabled=false`, `Id=nil`, `TargetPrice`; profile fields `store.giftIntent`, `store.giftCredits`; mailbox entry kind `cosmetic` (new, next to the creature kind). |
+| **Fields** | `Kind="product"`, `Effect="giftCosmetic"`, `Value="neon_sunset"` (or a list), `Enabled=false`, `Id=nil`, `TargetPrice`; profile fields `store.giftIntent`, `store.giftCredits` (with `held`/`reserved` state), `store.giftsIn`. |
 | **Balance** | None (cosmetic). |
 | **Roblox-rule risk** | **Medium.** Gifting is not native for products; the two-step design keeps the receipt idempotent and recoverable. Friends only, rate limited like `StoreService`. Re-read the developer-product policy before building. |
 | **Appeal** | **Medium-high.** |
-| **UI placement** | The existing Store panel: a "Gift" button beside each cosmetic row and a "Gift credits" row with "Send" and "Use myself". The mailbox that already shows creature gifts shows the cosmetic gift. No new screen. |
-| **Parts touched** | None of the alley. `StoreService`, `StoreLogic`, `SocialLogic` mailbox kind, `StoreClient`. |
+| **UI placement** | The existing Store panel: a "Gift" button beside each cosmetic row and a "Gift credits" row with "Send" and "Use myself". The friend sees a notice through the existing `SocialAnnounce` toast. No new screen and no mailbox use. |
+| **Parts touched** | None of the alley. `StoreService`, `StoreLogic`, `SocialService` (a credit-send action), `SocialLogic` (credit transfer state machine), `StoreClient`, and the client that shows `SocialAnnounce` (`SocialClient.luau`). |
 
 ### 7.2 Paid double rewards on the daily and login rewards
 
@@ -304,8 +316,8 @@ All steps ship disabled. Each step ends with `npm test` green **with the alley g
 |---|---|---|---|
 | 1 | **Trails and Rookie Kit** (section 4, 3.1): new styles with an entitlement-only unlock, passes, bundle and one-time grant support | **M** (about 3 to 5 days) | No pay-to-win, uses the path `galaxy_spit` already proves, and the 49 Robux kit is the best first purchase. Builds the `Includes`/`Grants`/`Styles` support step 2 reuses. |
 | 2 | **Starter Pack, Value Bundle, Value upgrade** (3.2, 3.3) | **S to M** (about 2 days after step 1) | Mostly config rows; sells the existing passes as sets. |
-| 3 | **Gift cosmetics** (7.1) | **M** (about 3 to 4 days) | Pure cosmetic, extends step 1, and reuses the existing durable transfer. Chosen before Second Wind because it has no fairness question. |
-| 4 | **Income 3 Hours** (section 6) | **S** (about half a day) | One config row on the existing mechanism. |
+| 3 | **Gift cosmetics** (7.1) | **M to L** (about 5 to 7 days, durable credit transfer with recovery tests) | Pure cosmetic and extends step 1; follows the pattern of the existing durable transfer but is new code. Chosen before Second Wind because it has no fairness question. |
+| 4 | **Income 3 Hours** (section 6) | **S** (about 1 day) | One config row plus the shared-timer change in `StoreLogic`; Node mirror tests for the stacking. |
 | 5 | **Second Wind** (section 5), only if agent_reco accepts the free-parity rule | **L** (about 1.5 to 2 weeks with the balance simulation) | Highest appeal, but touches the run state machine and carries the fairness risk. |
 | 6 | **Season pass** (section 8) | **XL** | Outline only; do after the shop has data. |
 
@@ -344,7 +356,7 @@ delete a product that has sold.
 
 1. The single prices in section 2 (all discount claims follow them).
 2. `Config.Store` says nothing is discounted; bundles are discounted by definition. May that be relaxed?
-3. Second Wind: accept the free-parity rule (1 free a day, 3 total), or drop it.
+3. Second Wind: accept the free-parity rule (3 uses a day for everyone; free route is first spit, 5 and 15 minutes of play), or drop it.
 4. The catalog already contains `double_power`, `double_speed` and `speed_hour`, which fail the rule in this plan. This
    plan does not bundle them; keep, rename as "boosts" or remove is a separate call.
 5. Cash paid with Robux (daily double, season cash) stays out until M1 is resolved.
@@ -356,7 +368,7 @@ delete a product that has sold.
   `WorldData.luau:190` and `Config.Rarity`, not run.
 - Roblox rules were taken from `docs/STORE-GO-LIVE.md`, not re-read from a signed-in Creator Hub. Gifting, discount
   wording, expiring-reward pressure toward minors and Subscriptions need a fresh read before building.
-- Whether the `SocialLogic` transfer protocol can carry a cosmetic entry unchanged was read, not tried.
+- The credit transfer is a new design modelled on the `SocialLogic` transfer; its recovery paths were not prototyped.
 - The revive success rate, the gap length and the prices are starting values, not simulated or market-tested.
 - The look of the new trail kinds (`comet`, `pixel`, `petals`, `candy`) was not prototyped.
 - The doc was not rendered in a browser; table column counts were checked by script.
