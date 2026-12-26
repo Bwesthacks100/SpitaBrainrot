@@ -38,14 +38,15 @@ PR #21 is merged. No stack. Do not merge; stop at READY_FOR_REVIEW, then wait fo
   in isolated managed Studio solo play: QuantumSpec, StoreSpec, TrainingSpec, ProgressionSpec all 0 failures.
 - Fixed neon rails (they ran across the belt); rebuilt and re-ran specs on that build.
 
-## In progress
-Visual alignment is NOT confirmed: a screenshot showed the rails looking longer than the visible mesh body
-although numeric bounds match (rails 10 studs, mesh 10 x 5.9 x 7.4). Studio dropped before a top-down check.
-Still to run: top-down screenshot of the Quantum look, both shop panels, rotating preview, Interface/Economy/other specs.
-
-## Exact next step
-Relaunch the build, take a top-down and a side screenshot, confirm rails sit inside the visible belt (derive rail
-length from the mesh bounding box if not), screenshot both shop offers, then mark READY_FOR_REVIEW.
+## Visual fix (verified in isolated Studio solo play, Ask56.rbxlx)
+- The imported marketplace mesh rendered only a seat and console, so it was removed (asset, Config.Quantum, build entry).
+- Quantum now recolours the existing treadmill Visual (dark body, cyan neon) with rails taken from the Conveyor's
+  size and CFrame (11 studs, on the belt edges); restore() returns the original colours and materials.
+- Fixed `Vector3.zero()` call in the shop preview; the preview now frames the model from its bounding box.
+- Verified in isolated Studio solo play (scripts patched in place from this branch): QuantumSpec incl. new rail and restore
+  checks, StoreSpec, TrainingSpec, ProgressionSpec, EconomySpec, InterfaceSpec all 0 failures; TrainingStationsSpec,
+  ShopModelsSpec, StationChestsSpec pass (no FAIL lines). Preview renders.
+- Not run: both shop panels with offers (all offers disabled, so no price rows), the final 0.75 preview camera distance.
 
 ## Open decisions / blockers
 Real pass/product IDs and experience-owner verification unavailable; all offers disabled.

@@ -144,8 +144,8 @@ module.exports = function register({ test, assert, read }) {
   test('Luau StoreService.process: eligibility from the profile, saved before PurchaseGranted, anything else NotProcessedYet', () => {
     const sv = read('src/server/StoreService.luau'); const f = sv.slice(sv.indexOf('function StoreService.process'), sv.indexOf('local function prompt'));
     assert.ok(/processReceipt\(profile, info, \{ now = os\.time\(\), eligible = profile ~= nil \}\)/.test(f));
-    const order = ['r.decision ~= "granted"', 'DataService.save(player)', 'PurchaseGranted'].map((k) => f.indexOf(k)); assert.ok(order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])), 'granted only after the save: ' + order);
-    assert.ok(/if not DataService\.save\(player\) then\s+return Enum\.ProductPurchaseDecision\.NotProcessedYet/.test(f));
+    const order = ['r.decision ~= "granted"', 'DataService.saveWithin(player, Config.Data.ReceiptSaveWait)', 'PurchaseGranted'].map((k) => f.indexOf(k)); assert.ok(order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])), 'granted only after the save: ' + order);
+    assert.ok(/if not DataService\.saveWithin\(player, Config\.Data\.ReceiptSaveWait\) then\s+(--[^\n]*\s+)*return Enum\.ProductPurchaseDecision\.NotProcessedYet/.test(f));
     assert.ok(/UserOwnsGamePassAsync/.test(sv) && /StoreLogic\.availability\(p\)/.test(sv.slice(sv.indexOf('function StoreService.refreshPasses'), sv.indexOf('function StoreService.process'))), 'pass ownership is re-read on the server, for available passes only');
   });
   test('Luau StoreLogic: idempotent receipt log, no randomness, and every entitlement consumer reads the server profile', () => {

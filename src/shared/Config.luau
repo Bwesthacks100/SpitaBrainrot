@@ -2410,9 +2410,9 @@ Config.Store = {
 	TimedBoostMaxSeconds = 86400, -- stacked timed boosts never run past this far ahead
 }
 
-Config.Quantum = { ModelId = 108160179510508 }
+-- Desc may hold {value}; StoreLogic.describe fills in the entry's Value, so the text follows the config.
 Config.Products = {
-	{ Key = "quantum", Name = "Quantum Treadmill", Kind = "pass", Enabled = false, Id = nil, Effect = "quantum", Value = 2, TargetPrice = 1499, Desc = "Permanent. Auto-equipped. 2x treadmill speed LEVEL gain, stacking with rebirth. Does not double running speed or spit power." },
+	{ Key = "quantum", Name = "Quantum Treadmill", Kind = "pass", Enabled = false, Id = nil, Effect = "quantum", Value = 2, TargetPrice = 1499, Desc = "Permanent. Auto-equipped. {value}x treadmill speed LEVEL gain, stacking with rebirth. Does not double running speed or spit power." },
 	{ Key = "tier_1", Name = "+1 treadmill tier", Kind = "product", Enabled = false, Id = nil, Effect = "treadmillTier", Value = 1, TargetPrice = 149, Desc = "Bypasses cash and speed requirements. Applied tiers RESET on rebirth. Delayed overflow is saved for the next rebirth." },
 	{ Key = "tier_3", Name = "+3 treadmill tiers", Kind = "product", Enabled = false, Id = nil, Effect = "treadmillTier", Value = 3, TargetPrice = 359, Desc = "Bypasses cash and speed requirements. Applied tiers RESET on rebirth. Delayed overflow is saved for the next rebirth." },
 	{ Key = "tier_4", Name = "+4 treadmill tiers", Kind = "product", Enabled = false, Id = nil, Effect = "treadmillTier", Value = 4, TargetPrice = 449, Desc = "Bypasses cash and speed requirements. Applied tiers RESET on rebirth. Delayed overflow is saved for the next rebirth." },
@@ -2439,6 +2439,8 @@ Config.Data = {
 	RetryDelay = 1,
 	AutosaveSeconds = 60,
 	LockSeconds = 120,
+	ReceiptSaveWait = 20, -- ProcessReceipt waits at most this long for a save; a hung write is never abandoned
+	CloseWait = 25, -- BindToClose gives all saves this long in total
 }
 
 Config.Input = {

@@ -398,6 +398,8 @@ end
 function DataService.markReceipt(player: Player)
 	receiptDirty[player] = (receiptDirty[player] or 0) + 1
 end
+-- Waits for any write already in flight, then writes. saving[player] stays held until the backend call
+-- truly returns: a hung UpdateAsync can still land later, so it is never abandoned or overlapped.
 function DataService.save(player: Player, release: boolean?): boolean
 	while saving[player] do task.wait() end
 	saving[player] = true
@@ -408,17 +410,31 @@ function DataService.save(player: Player, release: boolean?): boolean
 	return ok and result == true
 end
 
+-- Bounds only the caller's wait. The save runs in its own thread and keeps the lock until it finishes,
+-- so a timeout means "not known to be stored yet" and the caller must not acknowledge anything.
+function DataService.saveWithin(player: Player, seconds: number, release: boolean?): boolean
+	local done, result = false, false
+	task.spawn(function()
+		result = DataService.save(player, release)
+		done = true
+	end)
+	local deadline = os.clock() + seconds
+	while not done and os.clock() < deadline do task.wait(0.05) end
+	return done and result
+end
+
 function DataService.release(player: Player)
 	DataService.save(player, true)
 	entries[player] = nil
 	receiptDirty[player] = nil
 end
 
--- Renews every owned lease (dirty or not) and flushes dirty data.
+-- Renews every owned lease (dirty or not) and flushes dirty data. Each player saves in its own thread
+-- (a hung write must not stall the others) and a player whose write is still in flight is skipped.
 function DataService.renewAll()
 	for p, e in pairs(entries) do
-		if e.locked and not e.loadFailed and not e.lost then
-			DataService.save(p)
+		if e.locked and not e.loadFailed and not e.lost and not saving[p] then
+			task.spawn(DataService.save, p)
 		end
 	end
 end
@@ -428,9 +444,16 @@ function DataService.start()
 		DataService.release(p)
 	end)
 	game:BindToClose(function()
+		local pending = 0
 		for p in pairs(entries) do
-			DataService.save(p, true)
+			pending += 1
+			task.spawn(function()
+				DataService.save(p, true)
+				pending -= 1
+			end)
 		end
+		local deadline = os.clock() + Config.Data.CloseWait
+		while pending > 0 and os.clock() < deadline do task.wait(0.1) end
 	end)
 	task.spawn(function()
 		while true do

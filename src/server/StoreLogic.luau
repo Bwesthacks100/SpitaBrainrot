@@ -93,6 +93,11 @@ local function pass(profile: any, effect: string): any?
 	return nil
 end
 
+-- The shop text for a product: {value} becomes the entry's Value.
+function StoreLogic.describe(p: any): string
+	return (string.gsub(p.Desc, "{value}", tostring(p.Value)))
+end
+
 function StoreLogic.quantum(profile: any): number
 	local p = pass(profile, "quantum")
 	return if p then p.Value else 1
@@ -279,7 +284,7 @@ function StoreLogic.snapshot(profile: any, now: number): { any }
 	for _, p in Config.Products do
 		local ok, why = StoreLogic.availability(p)
 		table.insert(out, {
-			key = p.Key, name = p.Name, desc = p.Desc, kind = p.Kind, available = ok, reason = why,
+			key = p.Key, name = p.Name, desc = StoreLogic.describe(p), kind = p.Kind, available = ok, reason = why,
 			effect = p.Effect, value = p.Value, id = p.Id, hidden = not StoreLogic.canPrompt(profile, p), pendingTiers = profile.store.pendingTiers,
 			owned = owns(profile, p.Key), timedLeft = timedLeft(profile, p.Key, now),
 		})

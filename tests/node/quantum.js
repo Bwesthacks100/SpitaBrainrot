@@ -21,15 +21,29 @@ module.exports = test => {
      p.treadmillTier=1; S.deliverTiers(p); assert.equal(p.treadmillTier,7); assert.equal(p.store.pendingTiers,0);
    } finally { Object.keys(x).forEach(k=>delete x[k]); Object.assign(x,old); S.K.RulesVerified=verified; }
  });
- test('Quantum static asset contains only audited inert geometry', () => {
-   const s=fs.readFileSync('assets/training/Quantum.rbxmx','utf8');
-   assert.deepEqual([...s.matchAll(/class="(.*?)"/g)].map(m=>m[1]),['Model','MeshPart']);
-   assert(s.includes('85641064724594')); assert(!s.includes('Script')); assert(s.includes('name="CanCollide">false'));
+ test('Quantum look recolours the existing treadmill and loads no external asset', () => {
+   const s=fs.readFileSync('src/shared/QuantumVisual.luau','utf8');
+   assert(s.includes('Treadmill1')); assert(s.includes('function QuantumVisual.restore')); assert(s.includes('belt.Size.X'));
+   assert(!/InsertService|LoadAsset|rbxassetid/.test(s));
+   assert(!fs.existsSync('assets/training/Quantum.rbxmx'));
  });
  test('both shops share actual-price offers, reset disclosure and rotating preview', () => {
    const s=fs.readFileSync('src/client/QuantumOffers.luau','utf8');
-   assert(s.includes('GetProductInfoAsync')); assert(s.includes('RenderStepped')); assert(s.includes('Confirm'));
+   assert(s.includes('GetProductInfoAsync') && s.includes('function Offers.fetchPrice')); assert(s.includes('RenderStepped')); assert(s.includes('Confirm'));
    for(const file of ['ShopClient','StoreClient']) assert(fs.readFileSync(`src/client/${file}.luau`,'utf8').includes('Offers.render'));
    for(const k of ['tier_1','tier_3','tier_4']) assert(S.product(k).Desc.includes('RESET on rebirth'));
+ });
+ test('preview camera fits the bounding sphere of the turning model', () => {
+   const s=fs.readFileSync('src/client/QuantumOffers.luau','utf8');
+   assert(s.includes('camera.FieldOfView = PREVIEW_FOV') && s.includes('size.Magnitude / 2 / math.sin(math.rad(PREVIEW_FOV / 2))'));
+   assert(fs.existsSync('tests/studio/QuantumShops.spec.luau'));
+ });
+ test('Quantum text follows the offer Value: no hard-coded multiplier in the Desc, the snapshot or the nameplate', () => {
+   const q = S.product('quantum');
+   assert(q.Desc.includes('{value}') && !/\b2x\b/.test(q.Desc));
+   assert(S.describe(q).includes(`${q.Value}x treadmill`));
+   const old = q.Value; try { q.Value = 3; assert(S.describe(q).includes('3x treadmill') && !S.describe(q).includes('2x')); } finally { q.Value = old; }
+   const logic = fs.readFileSync('src/server/StoreLogic.luau', 'utf8'); assert(logic.includes('desc = StoreLogic.describe(p)'));
+   const wb = fs.readFileSync('src/server/WorldBuilder.luau', 'utf8'); assert(!/PERMANENT · 2x/.test(wb) && wb.includes('LEVEL GAIN"):format(gain)'));
  });
 };

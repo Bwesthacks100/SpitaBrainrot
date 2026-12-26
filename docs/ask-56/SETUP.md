@@ -30,13 +30,9 @@ verification and all four IDs remain blocked. No product creation, live changes 
 
 ## Asset evidence
 
-108160179510508: “futuristic treadmill 3d model”, creator ZIGZAG_Quest (11344587613).
-Creator Store metadata accessible; reports one MeshPart, zero scripts, 13,845 triangles.
-InsertService.LoadAsset succeeded in isolated managed Studio `instance:xoi-5pr`.
-Detached raw model contained zero scripts. Only the single MeshPart's geometry and transform
-were retained in assets/training/Quantum.rbxmx; child objects, scripts, tags and attributes
-are excluded. Mesh asset: 85641064724594. No runtime InsertService calls are added.
-This verifies import access, not legal ownership by the game's owner; owner must verify usage rights.
+Marketplace model 108160179510508 (“futuristic treadmill 3d model”) was evaluated and rejected: its single
+MeshPart renders only a small seat and console in Studio. Quantum instead recolours the game's existing treadmill
+model (dark body, cyan neon, rails along the belt edges), so no new asset or owner usage-rights check is needed.
 Original invisible collision belt and training Hitbox are preserved under the decoration.
 
 ## Receipt semantics

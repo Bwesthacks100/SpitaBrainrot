@@ -86,7 +86,8 @@ function StoreService.process(info: any): Enum.ProductPurchaseDecision
 	end
 	DataService.markDirty(player)
 	DataService.markReceipt(player)
-	if not DataService.save(player) then
+	if not DataService.saveWithin(player, Config.Data.ReceiptSaveWait) then
+		-- A timed-out write may still land; Roblox retries, the receipt is a logged duplicate and is saved again.
 		return Enum.ProductPurchaseDecision.NotProcessedYet -- nothing is acknowledged that is not safely stored
 	end
 	hooks.changed(player)

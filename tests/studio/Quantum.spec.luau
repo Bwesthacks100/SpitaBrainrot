@@ -9,6 +9,7 @@ local S = require(SSS.Server.StoreLogic)
 local Service = require(SSS.Server.StoreService)
 local T = require(SSS.Server.TrainingLogic)
 local P = require(SSS.Server.ProgressionLogic)
+local WB = require(SSS.Server.WorldBuilder)
 return function()
 	local failures = 0
 	local function check(name, condition)
@@ -28,11 +29,26 @@ return function()
 		p.inventory = {{id="zone12",creature="Turbo Turtello",rarity="Transcendent",distance=60000,acquired=1}}
 	end
 	local ok, err = pcall(function()
+		local st = WB.trainingStation(1, "Treadmill")
+		if st then
+			local belt = (st:FindFirstChild("Visual") :: Instance):FindFirstChild("Conveyor") :: BasePart
+			local plain, plainMaterial = belt.Color, belt.Material
+			WB.setTrainingTier(1, "Treadmill", 1, true)
+			local rails = {}
+			for _, r in (st:FindFirstChild("QuantumVisual") :: Instance):GetChildren() do table.insert(rails, r) end
+			check("quantum rails match the belt", #rails == 2 and math.abs((rails[1] :: BasePart).Size.X - belt.Size.X) < 1e-3
+				and math.abs(((rails[1] :: BasePart).Position - belt.Position):Dot(belt.CFrame.RightVector)) < 1e-3 and belt.Color ~= plain and st:GetAttribute("Quantum") == true)
+			WB.setTrainingTier(1, "Treadmill", 1, false)
+			check("quantum look restores", st:FindFirstChild("QuantumVisual") == nil and st:GetAttribute("Quantum") == false
+				and belt.Color == plain and belt.Material == plainMaterial)
+		end
 		local p = D.defaultProfile()
 		p.progression.rebirths = 3
 		local plain = T.tick(p)
 		S.syncPass(p, "quantum", true)
 		check("Quantum stacks with rebirth and only doubles treadmill gain", T.tick(p) == plain * 2 and S.speed(p) == 1 and S.power(p) == 1)
+		local qp = S.product("quantum")
+		check("Quantum text is built from Value", string.find(S.describe(qp), tostring(qp.Value) .. "x treadmill", 1, true) ~= nil and not string.find(S.describe(qp), "{value}", 1, true))
 		local q = D.defaultProfile()
 		q.progression.rebirths = 3
 		check("spit gain unchanged", T.hit(p, 1, 0).added == T.hit(q, 1, 0).added)
@@ -63,8 +79,11 @@ return function()
 		local stored = nil
 		local fail, uncertain, pause = false, false, false
 		local entered, resume = false, false
+		local hang, freed, calls = false, false, 0
 		D.setBackend({update=function(_, fn)
+			calls += 1
 			local value = fn(Util.deepCopy(stored))
+			if hang then while not freed do task.wait() end end -- a write that returns only when released
 			if pause then entered = true; while not resume do task.wait() end end
 			if fail then return false, "injected save failure" end
 			if value then stored = Util.deepCopy(value) end
@@ -98,6 +117,23 @@ return function()
 		S.syncPass(D.get(player),"quantum",true)
 		D.release(player); D.load(player)
 		check("rejoin retains pass and paid tiers", S.quantum(D.get(player)) == 2 and D.get(player).treadmillTier == 12)
+		-- A hung UpdateAsync: the wait is bounded, the write is never abandoned or overlapped, and it may land late.
+		local oldWait = Config.Data.ReceiptSaveWait
+		Config.Data.ReceiptSaveWait = 0.5
+		local baseTier = D.get(player).treadmillTier
+		hang, freed = true, false
+		local hungReceipt = receipt("tier_1", "hung", player)
+		local callsBefore = calls
+		check("hung write: receipt waits a bounded time and is not acknowledged", Service.process(hungReceipt) == Enum.ProductPurchaseDecision.NotProcessedYet and D.receiptPending(player))
+		local laterDone = false
+		task.spawn(function() D.save(player); laterDone = true end)
+		task.wait(0.3)
+		check("hung write: a later save does not overlap it", calls == callsBefore + 1 and not laterDone)
+		hang, freed = false, true
+		while not laterDone do task.wait() end
+		check("late-landing write stored the grant once", stored.profile.treadmillTier == baseTier + 1 and stored.profile.store.receipts ~= nil)
+		check("retried receipt is a duplicate: acknowledged, not granted twice", Service.process(hungReceipt) == Enum.ProductPurchaseDecision.PurchaseGranted and D.get(player).treadmillTier == baseTier + 1 and stored.profile.treadmillTier == baseTier + 1 and not D.receiptPending(player))
+		Config.Data.ReceiptSaveWait = oldWait
 		D.release(player)
 	end)
 	D.setBackend(nil)
