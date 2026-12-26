@@ -36,6 +36,16 @@ function StoreLogic.clean(raw: any)
 			raw.store[k] = v
 		end
 	end
+	-- A timer that used to be named after its product (income_hour) now lives on the shared timer: keep the later end.
+	for _, p in Config.Products do
+		local old = raw.store.timed[p.Key]
+		if p.Timer and p.Timer ~= p.Key and old ~= nil then
+			if type(old) == "number" and Util.isFiniteNumber(old) then
+				raw.store.timed[p.Timer] = math.max(raw.store.timed[p.Timer] or 0, old)
+			end
+			raw.store.timed[p.Key] = nil
+		end
+	end
 end
 
 function StoreLogic.product(key: any): any?
@@ -89,6 +99,17 @@ local function has(profile: any, key: string): boolean
 		end
 	end
 	return false
+end
+
+-- The timer a timed product or grant adds to: products that share a Timer share one end time and one cap.
+local function timerOf(p: any): string
+	return p.Timer or p.Key
+end
+
+-- Same, for a grant, which names its product by Key.
+local function grantTimer(g: any): string
+	local p = StoreLogic.product(g.Key)
+	return if p then timerOf(p) else g.Key
 end
 
 local function timedLeft(profile: any, key: string, now: number): number
@@ -164,8 +185,11 @@ function StoreLogic.income(profile: any): number
 	if vip then
 		m *= 1 + K.VipIncome
 	end
+	local seen: { [string]: boolean } = {}
 	for _, p in Config.Products do
-		if p.Effect == "timedIncome" and timedLeft(profile, p.Key, now) > 0 then
+		local timer = timerOf(p)
+		if p.Effect == "timedIncome" and not seen[timer] and timedLeft(profile, timer, now) > 0 then
+			seen[timer] = true -- one multiplier per timer, however many products feed it
 			m *= p.Value
 		end
 	end
@@ -184,8 +208,11 @@ function StoreLogic.speed(profile: any): number
 	if p then
 		m *= p.Value
 	end
+	local seen: { [string]: boolean } = {}
 	for _, t in Config.Products do
-		if t.Effect == "timedSpeed" and timedLeft(profile, t.Key, now) > 0 then
+		local timer = timerOf(t)
+		if t.Effect == "timedSpeed" and not seen[timer] and timedLeft(profile, timer, now) > 0 then
+			seen[timer] = true
 			m *= t.Value
 		end
 	end
@@ -274,8 +301,9 @@ local function applyGrants(profile: any, p: any)
 		if not profile.store.granted[flag] then
 			if g.Effect == "timedIncome" or g.Effect == "timedSpeed" then
 				local now = StoreLogic.clock()
-				local start = math.max(now, profile.store.timed[g.Key] or 0)
-				profile.store.timed[g.Key] = math.min(start + g.Seconds, now + K.TimedBoostMaxSeconds)
+				local timer = grantTimer(g)
+				local start = math.max(now, profile.store.timed[timer] or 0)
+				profile.store.timed[timer] = math.min(start + g.Seconds, now + K.TimedBoostMaxSeconds)
 			else
 				error("not a grantable effect: " .. tostring(g.Effect))
 			end
@@ -330,8 +358,9 @@ local function applyProduct(profile: any, p: any, now: number)
 	elseif p.Effect == "cash" then
 		profile.money += p.Money
 	elseif p.Effect == "timedIncome" or p.Effect == "timedSpeed" then
-		local start = math.max(now, profile.store.timed[p.Key] or 0)
-		profile.store.timed[p.Key] = math.min(start + p.Seconds, now + K.TimedBoostMaxSeconds)
+		local timer = timerOf(p)
+		local start = math.max(now, profile.store.timed[timer] or 0)
+		profile.store.timed[timer] = math.min(start + p.Seconds, now + K.TimedBoostMaxSeconds)
 	else
 		error("not a developer-product effect: " .. tostring(p.Effect))
 	end
@@ -403,7 +432,7 @@ function StoreLogic.snapshot(profile: any, now: number): { any }
 			parts = parts,
 			key = p.Key, name = p.Name, desc = StoreLogic.describe(p), kind = p.Kind, available = ok, reason = why,
 			effect = p.Effect, value = p.Value, styles = p.Styles, id = p.Id, hidden = not StoreLogic.canPrompt(profile, p), pendingTiers = profile.store.pendingTiers,
-			owned = owns(profile, p.Key), timedLeft = timedLeft(profile, p.Key, now),
+			owned = owns(profile, p.Key), timedLeft = timedLeft(profile, timerOf(p), now),
 		})
 	end
 	return out

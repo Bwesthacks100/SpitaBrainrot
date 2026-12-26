@@ -57,7 +57,7 @@ return function(): number
 		allOff = allOff and p.Enabled == false and select(1, StoreLogic.availability(p)) == false
 		noIds = noIds and p.Id == nil
 	end
-	check("every shipped product is disabled with no id; the rules are unverified", allOff and noIds and Config.Store.RulesVerified == 0 and #Config.Products == 24)
+	check("every shipped product is disabled with no id; the rules are unverified", allOff and noIds and Config.Store.RulesVerified == 0 and #Config.Products == 25)
 	local base = withPads(prof(), 2)
 	local rate = EconomyLogic.totalRate(base)
 	check("a default profile has neutral entitlements", StoreLogic.income(base) == 1 and StoreLogic.power(base) == 1 and StoreLogic.speed(base) == 1 and EconomyLogic.totalRate(base) == rate and not StoreLogic.autoCollect(base))
@@ -67,7 +67,7 @@ return function(): number
 	check("with the shipped catalog a receipt grants nothing", liveRes.decision == "not_processed" and same(live, liveBefore))
 
 	-- fixtures on a temporary, numbered copy
-	local ids: { [string]: number } = { vip = 101, double_money = 102, double_power = 103, double_speed = 104, auto_collect = 105, storage = 106, base_slots = 107, galaxy_spit = 108, offline_boost = 109, income_hour = 201, speed_hour = 202, cash_pack = 203, neon_sunset = 110, pixel_pulse = 111, cherry_blossom = 112, trail_set = 113, rookie_kit = 114, starter_pack = 115, value_bundle = 116, value_upgrade = 117 }
+	local ids: { [string]: number } = { vip = 101, double_money = 102, double_power = 103, double_speed = 104, auto_collect = 105, storage = 106, base_slots = 107, galaxy_spit = 108, offline_boost = 109, income_hour = 201, income_3h = 204, speed_hour = 202, cash_pack = 203, neon_sunset = 110, pixel_pulse = 111, cherry_blossom = 112, trail_set = 113, rookie_kit = 114, starter_pack = 115, value_bundle = 116, value_upgrade = 117 }
 	local saved = {}
 	for i, p in Config.Products do
 		saved[i] = { Enabled = p.Enabled, Id = p.Id }
@@ -155,7 +155,7 @@ return function(): number
 		return 1000
 	end
 	StoreLogic.processReceipt(tb, receipt("income_hour", "T1"), ctx())
-	check("timed income is doubled until it expires", math.abs(EconomyLogic.totalRate(tb) - 2 * rate) < 1e-6 and tb.store.timed.income_hour == 4600)
+	check("timed income is doubled until it expires", math.abs(EconomyLogic.totalRate(tb) - 2 * rate) < 1e-6 and tb.store.timed.income == 4600)
 	StoreLogic.clock = function()
 		return 4600
 	end
@@ -200,7 +200,7 @@ return function(): number
 	StoreLogic.syncPass(rk, "rookie_kit", true)
 	StoreLogic.syncPass(rk, "rookie_kit", false)
 	StoreLogic.syncPass(rk, "rookie_kit", true)
-	check("Rookie Kit: Candy Pop and one Income Hour, granted once", rk.cosmetics.candy_pop == true and rk.store.timed.income_hour == 4600 and rk.store.granted["rookie_kit/income_hour"] == true)
+	check("Rookie Kit: Candy Pop and one Income Hour, granted once", rk.cosmetics.candy_pop == true and rk.store.timed.income == 4600 and rk.store.granted["rookie_kit/income_hour"] == true)
 	rk.spit = "candy_pop"
 	StoreLogic.syncPass(rk, "rookie_kit", false)
 	check("a refunded pass revokes its style and an equipped one falls back", rk.cosmetics.candy_pop == nil and rk.spit == "basic" and not EconomyLogic.spitUnlocked(rk, #WorldData.spitStyles))
@@ -239,7 +239,7 @@ return function(): number
 	local a = withPads(prof(), 2)
 	check("a fresh player sees Starter Pack and Value Bundle", visible(a) == "starter_pack,value_bundle")
 	StoreLogic.syncPass(a, "starter_pack", true)
-	check("Starter Pack: its passes work, one hour doubles income, the full bundle is hidden, the upgrade shown", StoreLogic.autoCollect(a) and StoreLogic.storageBonus(a) == 25 and not StoreLogic.isVip(a) and StoreLogic.income(a) == 2 and a.store.timed.income_hour == 4600 and visible(a) == "value_upgrade")
+	check("Starter Pack: its passes work, one hour doubles income, the full bundle is hidden, the upgrade shown", StoreLogic.autoCollect(a) and StoreLogic.storageBonus(a) == 25 and not StoreLogic.isVip(a) and StoreLogic.income(a) == 2 and a.store.timed.income == 4600 and visible(a) == "value_upgrade")
 	local a2 = copy(a)
 	local snapSp = nil
 	for _, row in StoreLogic.snapshot(a2, 5) do
@@ -262,10 +262,47 @@ return function(): number
 		StoreLogic.syncPass(all, k, true)
 	end
 	StoreLogic.syncPass(all, "value_bundle", true)
-	check("no double grant: two pack hours at most, one Double Money, one VIP", all.store.timed.income_hour == 8200 and StoreLogic.income(all) == 2 * 2 * 1.1 and StoreLogic.storageBonus(all) == 25)
+	check("no double grant: two pack hours at most, one Double Money, one VIP", all.store.timed.income == 8200 and StoreLogic.income(all) == 2 * 2 * 1.1 and StoreLogic.storageBonus(all) == 25)
 	StoreLogic.syncPass(all, "starter_pack", false)
 	StoreLogic.syncPass(all, "starter_pack", true)
-	check("refund then rebuy: no second Starter Pack hour", all.store.timed.income_hour == 8200 and all.store.granted["starter_pack/income_hour"] == true)
+	check("refund then rebuy: no second Starter Pack hour", all.store.timed.income == 8200 and all.store.granted["starter_pack/income_hour"] == true)
+	-- Income 3 Hours (ASK-66): one shared income timer, one cap, one multiplier
+	StoreLogic.clock = function()
+		return 1000
+	end
+	local sh = prof()
+	StoreLogic.processReceipt(sh, receipt("income_hour", "H1"), ctx())
+	StoreLogic.processReceipt(sh, receipt("income_3h", "H3"), ctx())
+	check("Income 3 Hours: hour plus 3 hours is 4 h on one timer, income x2 never x4", sh.store.timed.income == 1000 + 4 * 3600 and sh.store.timed.income_hour == nil and StoreLogic.income(sh) == 2)
+	local snapRows = {}
+	for _, r in StoreLogic.snapshot(sh, 1000) do
+		snapRows[r.key] = r
+	end
+	check("Income 3 Hours: the snapshot reads the shared timer for both products", snapRows.income_hour.timedLeft == 4 * 3600 and snapRows.income_3h.timedLeft == 4 * 3600)
+	for i = 1, 12 do
+		StoreLogic.processReceipt(sh, receipt(if i % 2 == 0 then "income_3h" else "income_hour", "X" .. i), ctx())
+	end
+	check("Income 3 Hours: the 24 h cap holds across both products", sh.store.timed.income == 1000 + Config.Store.TimedBoostMaxSeconds and StoreLogic.income(sh) == 2)
+	local sp = prof()
+	StoreLogic.processReceipt(sp, receipt("speed_hour", "S1"), ctx())
+	StoreLogic.processReceipt(sp, receipt("income_3h", "S2"), ctx())
+	check("Income 3 Hours: a speed hour keeps its own timer", StoreLogic.speed(sp) == 2 and sp.store.timed.speed_hour == 4600 and StoreLogic.income(sp) == 2)
+	local both = prof()
+	StoreLogic.syncPass(both, "rookie_kit", true)
+	StoreLogic.syncPass(both, "starter_pack", true)
+	StoreLogic.processReceipt(both, receipt("income_3h", "K1"), ctx())
+	check("Income 3 Hours: pack grants and the product share the timer", both.store.timed.income == 1000 + 3600 + 3600 + 10800 and StoreLogic.income(both) == 2)
+	local old = prof()
+	old.store.timed.income_hour = 9000
+	old.store.timed.speed_hour = 3000
+	StoreLogic.clean(old)
+	check("Income 3 Hours: an old income_hour entry is folded into the shared timer", old.store.timed.income == 9000 and old.store.timed.income_hour == nil and old.store.timed.speed_hour == 3000)
+	local old2 = prof()
+	old2.store.timed.income_hour = 5000
+	old2.store.timed.income = 7000
+	StoreLogic.clean(old2)
+	check("Income 3 Hours: the fold keeps the later end", old2.store.timed.income == 7000 and old2.store.timed.income_hour == nil)
+
 	local rf = prof()
 	rf.bestDistance = 0
 	StoreLogic.syncPass(rf, "value_bundle", true)

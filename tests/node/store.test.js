@@ -8,7 +8,7 @@ module.exports = function register({ test, assert, read }) {
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const prof = () => M.newProfile();
   const withPads = (p, n = 2, rarity = 'Rare') => { for (let i = 1; i <= n; i++) { p.inventory.push({ id: 'p' + i, creature: 'Toasty Toado', rarity, distance: 1, acquired: 1, placed: true }); p.placements[String(i)] = 'p' + i; } return p; };
-  const ids = { vip: 101, double_money: 102, double_power: 103, double_speed: 104, auto_collect: 105, storage: 106, base_slots: 107, galaxy_spit: 108, offline_boost: 109, income_hour: 201, speed_hour: 202, cash_pack: 203, neon_sunset: 110, pixel_pulse: 111, cherry_blossom: 112, trail_set: 113, rookie_kit: 114, starter_pack: 115, value_bundle: 116, value_upgrade: 117 };
+  const ids = { vip: 101, double_money: 102, double_power: 103, double_speed: 104, auto_collect: 105, storage: 106, base_slots: 107, galaxy_spit: 108, offline_boost: 109, income_hour: 201, income_3h: 204, speed_hour: 202, cash_pack: 203, neon_sunset: 110, pixel_pulse: 111, cherry_blossom: 112, trail_set: 113, rookie_kit: 114, starter_pack: 115, value_bundle: 116, value_upgrade: 117 };
   // Runs `fn` with every product verified, enabled and numbered, then puts the real catalog back.
   function verified(fn) {
     const saved = S.PRODUCTS.map((p) => ({ Enabled: p.Enabled, Id: p.Id })), rules = S.K.RulesVerified;
@@ -20,13 +20,13 @@ module.exports = function register({ test, assert, read }) {
 
   console.log('Store (11): catalog');
   test('every product ships disabled with no id, and the rules are unverified: nothing can be bought', () => {
-    assert.strictEqual(S.PRODUCTS.length, 24); assert.strictEqual(S.K.RulesVerified, 0);
+    assert.strictEqual(S.PRODUCTS.length, 25); assert.strictEqual(S.K.RulesVerified, 0);
     for (const p of S.PRODUCTS) { assert.strictEqual(p.Enabled, false, p.Key); assert.strictEqual(p.Id, undefined, p.Key + ' has no id'); assert.deepStrictEqual(S.availability(p), [false, 'disabled'], p.Key); }
     const cfg = read('src/shared/Config.luau'); const products = cfg.slice(cfg.indexOf('Config.Products = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.Products = {')));
-    assert.strictEqual((products.match(/Enabled = false/g) || []).length, 24); assert.strictEqual((products.match(/Id = nil/g) || []).length, 24);
+    assert.strictEqual((products.match(/Enabled = false/g) || []).length, 25); assert.strictEqual((products.match(/Id = nil/g) || []).length, 25);
     assert.ok(!/\bId = \d/.test(products) && !/ProductId|GamePassId|rbxassetid/i.test(products), 'no invented ids');
     assert.ok(S.snapshot(prof(), 5).every((x) => x.available === false && x.reason === 'disabled' && x.owned === false));
-    const keys = S.PRODUCTS.map((p) => p.Key); assert.strictEqual(new Set(keys).size, 24);
+    const keys = S.PRODUCTS.map((p) => p.Key); assert.strictEqual(new Set(keys).size, 25);
     for (const need of ['vip', 'double_money', 'double_power', 'double_speed', 'auto_collect', 'storage', 'base_slots', 'galaxy_spit', 'offline_boost', 'neon_sunset', 'pixel_pulse', 'cherry_blossom', 'trail_set', 'rookie_kit']) assert.ok(keys.includes(need), need);
   });
   test('a product is available only when verified AND enabled AND numbered, in that order of reasons', () => {
@@ -117,11 +117,38 @@ module.exports = function register({ test, assert, read }) {
   test('timed boosts: active until they expire, extend instead of stacking, and never run past the cap', () => verified(() => {
     const p = withPads(prof()); const base = M.totalRate(p); S.clock.now = () => 1000;
     try {
-      S.processReceipt(p, receipt('income_hour', 'T1'), ctx()); assert.ok(Math.abs(M.totalRate(p) - 2 * base) < 1e-9); assert.strictEqual(p.store.timed.income_hour, 4600);
+      S.processReceipt(p, receipt('income_hour', 'T1'), ctx()); assert.ok(Math.abs(M.totalRate(p) - 2 * base) < 1e-9); assert.strictEqual(p.store.timed.income, 4600);
       S.clock.now = () => 4599; assert.ok(Math.abs(M.totalRate(p) - 2 * base) < 1e-9); S.clock.now = () => 4600; assert.strictEqual(M.totalRate(p), base, 'expired exactly on time');
-      S.clock.now = () => 1000; S.processReceipt(p, receipt('income_hour', 'T2'), ctx()); assert.strictEqual(p.store.timed.income_hour, 8200, 'a second hour extends the first');
+      S.clock.now = () => 1000; S.processReceipt(p, receipt('income_hour', 'T2'), ctx()); assert.strictEqual(p.store.timed.income, 8200, 'a second hour extends the first');
       for (let i = 0; i < 40; i++) S.processReceipt(p, receipt('income_hour', 'C' + i), ctx());
-      assert.ok(p.store.timed.income_hour <= 1000 + S.K.TimedBoostMaxSeconds, 'capped'); S.processReceipt(p, receipt('speed_hour', 'S1'), ctx()); assert.strictEqual(S.speed(p), 2);
+      assert.ok(p.store.timed.income <= 1000 + S.K.TimedBoostMaxSeconds, 'capped'); S.processReceipt(p, receipt('speed_hour', 'S1'), ctx()); assert.strictEqual(S.speed(p), 2);
+    } finally { S.clock.now = () => 1000; }
+  }));
+  test('Income 3 Hours (ASK-66): one shared income timer under one cap, income doubles once, never 4x', () => verified(() => {
+    const h = S.product('income_3h'); assert.strictEqual(h.Kind, 'product'); assert.strictEqual(h.Effect, 'timedIncome'); assert.strictEqual(h.Seconds, 10800); assert.strictEqual(h.TargetPrice, 199);
+    assert.strictEqual(S.product('income_hour').Timer, 'income'); assert.strictEqual(h.Timer, 'income'); assert.strictEqual(S.product('speed_hour').Timer, undefined);
+    const p = prof(); S.clock.now = () => 1000;
+    try {
+      S.processReceipt(p, receipt('income_hour', 'H1'), ctx()); S.processReceipt(p, receipt('income_3h', 'H3'), ctx());
+      assert.strictEqual(p.store.timed.income, 1000 + 4 * 3600, 'hour plus 3 hours is 4 h on one timer'); assert.deepStrictEqual(Object.keys(p.store.timed), ['income']);
+      assert.ok(Math.abs(S.income(p) - 2) < 1e-9, 'x2 once, not x4');
+      const snap = S.snapshot(p, 1000); for (const k of ['income_hour', 'income_3h']) assert.strictEqual(snap.find((r) => r.key === k).timedLeft, 4 * 3600, k + ' reads the shared timer');
+      for (let i = 0; i < 12; i++) S.processReceipt(p, receipt(i % 2 ? 'income_3h' : 'income_hour', 'X' + i), ctx());
+      assert.strictEqual(p.store.timed.income, 1000 + S.K.TimedBoostMaxSeconds, 'the 24 h cap holds across both products'); assert.ok(Math.abs(S.income(p) - 2) < 1e-9);
+      S.clock.now = () => 1000 + S.K.TimedBoostMaxSeconds; assert.strictEqual(S.income(p), 1, 'expired exactly on time');
+      const q = prof(); S.clock.now = () => 1000; S.processReceipt(q, receipt('speed_hour', 'S1'), ctx()); S.processReceipt(q, receipt('income_3h', 'S2'), ctx());
+      assert.strictEqual(S.speed(q), 2); assert.strictEqual(q.store.timed.speed_hour, 4600); assert.ok(Math.abs(S.income(q) - 2) < 1e-9, 'a speed hour is a separate timer');
+    } finally { S.clock.now = () => 1000; }
+  }));
+  test('Income 3 Hours (ASK-66): pack grants share the timer, and an old income_hour entry is folded in', () => verified(() => {
+    S.clock.now = () => 1000;
+    try {
+      const p = prof(); S.syncPass(p, 'rookie_kit', true); S.syncPass(p, 'starter_pack', true); S.processReceipt(p, receipt('income_3h', 'K1'), ctx());
+      assert.strictEqual(p.store.timed.income, 1000 + 3600 + 3600 + 10800); assert.ok(Math.abs(S.income(p) - 2) < 1e-9); assert.strictEqual(p.store.timed.income_hour, undefined);
+      const o = prof(); o.store.timed.income_hour = 9000; S.foldTimers(o); assert.deepStrictEqual(o.store.timed, { income: 9000 });
+      const b = prof(); b.store.timed.income_hour = 5000; b.store.timed.income = 7000; b.store.timed.speed_hour = 3000; S.foldTimers(b); assert.deepStrictEqual(b.store.timed, { income: 7000, speed_hour: 3000 }, 'the later end wins');
+      const c = prof(); c.store.timed.income_hour = 8000; c.store.timed.income = 2000; S.foldTimers(c); assert.strictEqual(c.store.timed.income, 8000);
+      const f = prof(); f.store.timed.income_hour = 5000; S.foldTimers(f); assert.ok(Math.abs(S.income(f) - 2) < 1e-9, 'a folded boost still doubles income'); const d = prof(); d.store.timed.income_hour = 'x'; S.foldTimers(d); assert.deepStrictEqual(d.store.timed, {});
     } finally { S.clock.now = () => 1000; }
   }));
   test('profile v7: the store block is added without touching anything else and a damaged block is repaired', () => {
@@ -162,10 +189,10 @@ module.exports = function register({ test, assert, read }) {
   test('Rookie Kit: Candy Pop plus one Income Hour, granted once however often it is re-synced', () => verified(() => {
     const p = withPads(prof()); const base = M.totalRate(p); S.clock.now = () => 1000;
     try {
-      S.syncPass(p, 'rookie_kit', true); assert.strictEqual(p.cosmetics.candy_pop, true); assert.strictEqual(p.store.timed.income_hour, 4600); assert.strictEqual(p.store.granted['rookie_kit/income_hour'], true);
+      S.syncPass(p, 'rookie_kit', true); assert.strictEqual(p.cosmetics.candy_pop, true); assert.strictEqual(p.store.timed.income, 4600); assert.strictEqual(p.store.granted['rookie_kit/income_hour'], true);
       assert.ok(Math.abs(M.totalRate(p) - 2 * base) < 1e-9);
-      S.clock.now = () => 2000; S.syncPass(p, 'rookie_kit', true); S.syncPass(p, 'rookie_kit', true); assert.strictEqual(p.store.timed.income_hour, 4600, 'a re-sync adds no time');
-      S.syncPass(p, 'rookie_kit', false); S.clock.now = () => 3000; S.syncPass(p, 'rookie_kit', true); assert.strictEqual(p.store.timed.income_hour, 4600, 'refund and rebuy is not a second grant');
+      S.clock.now = () => 2000; S.syncPass(p, 'rookie_kit', true); S.syncPass(p, 'rookie_kit', true); assert.strictEqual(p.store.timed.income, 4600, 'a re-sync adds no time');
+      S.syncPass(p, 'rookie_kit', false); S.clock.now = () => 3000; S.syncPass(p, 'rookie_kit', true); assert.strictEqual(p.store.timed.income, 4600, 'refund and rebuy is not a second grant');
     } finally { S.clock.now = () => 1000; }
   }));
   test('refund: a pass that is no longer owned takes its style back, unless another owned pass or a free reward covers it', () => verified(() => {
@@ -203,7 +230,7 @@ module.exports = function register({ test, assert, read }) {
     const p = withPads(prof()); const base = M.totalRate(p);
     S.syncPass(p, 'starter_pack', true);
     assert.ok(S.autoCollect(p) && S.storageBonus(p) === 25 && !S.isVip(p) && S.slotBonus(p) === 0 && S.offlineBonus(p) === 0 && S.power(p) === 1 && S.speed(p) === 1);
-    assert.ok(Math.abs(S.income(p) - 2) < 1e-9, 'the Income Hour doubles income'); assert.strictEqual(p.store.timed.income_hour, 4600);
+    assert.ok(Math.abs(S.income(p) - 2) < 1e-9, 'the Income Hour doubles income'); assert.strictEqual(p.store.timed.income, 4600);
     const q = withPads(prof()); S.syncPass(q, 'value_bundle', true);
     assert.ok(S.autoCollect(q) && S.isVip(q) && S.storageBonus(q) === 25 && S.slotBonus(q) === 4 && S.offlineBonus(q) === 0.25 && q.cosmetics.galaxy === true);
     assert.ok(Math.abs(S.income(q) - 2 * 1.1) < 1e-9); assert.strictEqual(S.power(q), 1); assert.strictEqual(S.speed(q), 1); assert.strictEqual(q.money, prof().money, 'no cash');
@@ -235,7 +262,7 @@ module.exports = function register({ test, assert, read }) {
     const orders = [['rookie_kit', 'starter_pack', 'value_bundle', 'double_money', 'vip', 'storage'], ['double_money', 'storage', 'value_bundle', 'starter_pack', 'rookie_kit', 'vip'], ['starter_pack', 'value_upgrade', 'double_money', 'rookie_kit', 'value_bundle']];
     for (const o of orders) {
       const p = prof(); for (const k of o) S.syncPass(p, k, true);
-      assert.strictEqual(p.store.timed.income_hour, 4600 + 3600, o.join() + ': one hour from Rookie Kit, one from Starter Pack, no more' ); // both grants at the frozen clock
+      assert.strictEqual(p.store.timed.income, 4600 + 3600, o.join() + ': one hour from Rookie Kit, one from Starter Pack, no more' ); // both grants at the frozen clock
       assert.ok(Math.abs(S.income(p) - 2 * 2 * 1.1) < 1e-9 || Math.abs(S.income(p) - 2 * 1.1 * 2) < 1e-9, 'one Double Money, one VIP, one hour factor');
       assert.strictEqual(S.storageBonus(p), 25); assert.strictEqual(S.slotBonus(p), S.has(p, 'base_slots') ? 4 : 0);
     }
@@ -243,11 +270,11 @@ module.exports = function register({ test, assert, read }) {
   test('no double grant: re-syncing a bundle, and refund then rebuy, pays the Starter Pack hour once', () => verified(() => {
     S.clock.now = () => 1000;
     try {
-      const p = prof(); S.syncPass(p, 'starter_pack', true); S.syncPass(p, 'starter_pack', true); assert.strictEqual(p.store.timed.income_hour, 4600);
-      S.clock.now = () => 9000; S.syncPass(p, 'starter_pack', false); S.syncPass(p, 'starter_pack', true); assert.strictEqual(p.store.timed.income_hour, 4600, 'rebuy is not a second hour');
+      const p = prof(); S.syncPass(p, 'starter_pack', true); S.syncPass(p, 'starter_pack', true); assert.strictEqual(p.store.timed.income, 4600);
+      S.clock.now = () => 9000; S.syncPass(p, 'starter_pack', false); S.syncPass(p, 'starter_pack', true); assert.strictEqual(p.store.timed.income, 4600, 'rebuy is not a second hour');
       assert.deepStrictEqual(Object.keys(p.store.granted), ['starter_pack/income_hour']);
-      S.clock.now = () => 1000; const q = prof(); S.syncPass(q, 'rookie_kit', true); S.syncPass(q, 'starter_pack', true); assert.strictEqual(q.store.timed.income_hour, 4600 + 3600, 'each pack gives its own hour, once');
-      S.syncPass(q, 'value_bundle', true); S.syncPass(q, 'value_bundle', true); assert.strictEqual(q.store.timed.income_hour, 8200);
+      S.clock.now = () => 1000; const q = prof(); S.syncPass(q, 'rookie_kit', true); S.syncPass(q, 'starter_pack', true); assert.strictEqual(q.store.timed.income, 4600 + 3600, 'each pack gives its own hour, once');
+      S.syncPass(q, 'value_bundle', true); S.syncPass(q, 'value_bundle', true); assert.strictEqual(q.store.timed.income, 8200);
     } finally { S.clock.now = () => 1000; }
   }));
   test('refund: parts lapse unless another pass covers them; the cosmetic is revoked and an equipped Galaxy falls back to basic', () => verified(() => {

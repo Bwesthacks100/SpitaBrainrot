@@ -2402,6 +2402,7 @@ Config.WorldEventScenes = {
 -- Effects: vip (income + title), money / power / speed (multiplier Value), autocollect, storage (+Value slots), slots (+Value pads),
 -- offline (+Value of the offline rate), cosmetic (Value = spit style id), bundle (Styles = spit style ids, Includes = pass keys, Grants = one-time grants),
 -- timedIncome / timedSpeed (Value x for Seconds), cash (Money).
+-- Timer (optional, timed products): the name of the shared timer a product adds its Seconds to; default is its own Key. Income Hour and Income 3 Hours share Timer "income", so they add up on one clock under one cap and double income once, never 4x.
 -- Bundle gating (optional): Needs = pass keys that must ALL be owned (directly or through another bundle) before the bundle can be bought,
 -- Unless = pass keys that, when ALL are owned, hide the bundle. A bundle whose Includes are all owned is hidden too.
 -- TargetPrice is the planned Robux price (owner reference prices); it is data only, a price is never shown or charged by this code.
@@ -2437,7 +2438,8 @@ Config.Products = {
 	{ Key = "value_bundle", Name = "Value Bundle", Kind = "pass", Enabled = false, Id = nil, Effect = "bundle", Includes = { "double_money", "vip", "auto_collect", "offline_boost", "storage", "base_slots", "galaxy_spit" }, Unless = { "auto_collect", "storage" }, TargetPrice = 999, Desc = "Double Money, VIP, Auto Collect, Offline Boost, Extra Storage, Extra Pads and the Galaxy spit style in one pack." },
 	{ Key = "value_upgrade", Name = "Value Upgrade", Kind = "pass", Enabled = false, Id = nil, Effect = "bundle", Includes = { "double_money", "vip", "offline_boost", "base_slots", "galaxy_spit" }, Needs = { "auto_collect", "storage" }, TargetPrice = 749, Desc = "For Starter Pack owners: Double Money, VIP, Offline Boost, Extra Pads and the Galaxy spit style. Together with the Starter Pack it is the full Value Bundle." },
 	{ Key = "offline_boost", Name = "Offline Boost", Kind = "pass", Enabled = false, Id = nil, Effect = "offline", Value = 0.25, TargetPrice = 199, Desc = "Earn 25% more while you are away." },
-	{ Key = "income_hour", Name = "Income Hour", Kind = "product", Enabled = false, Id = nil, Effect = "timedIncome", Value = 2, Seconds = 3600, TargetPrice = 79, Desc = "Double income for one hour." },
+	{ Key = "income_hour", Name = "Income Hour", Kind = "product", Enabled = false, Id = nil, Effect = "timedIncome", Timer = "income", Value = 2, Seconds = 3600, TargetPrice = 79, Desc = "Double income for one hour." },
+	{ Key = "income_3h", Name = "Income 3 Hours", Kind = "product", Enabled = false, Id = nil, Effect = "timedIncome", Timer = "income", Value = 2, Seconds = 10800, TargetPrice = 199, Desc = "Double income for three hours." },
 	{ Key = "speed_hour", Name = "Speed Hour", Kind = "product", Enabled = false, Id = nil, Effect = "timedSpeed", Value = 2, Seconds = 3600, TargetPrice = 79, Desc = "Double speed level for one hour." },
 	{ Key = "cash_pack", Name = "Cash Pack", Kind = "product", Enabled = false, Id = nil, Effect = "cash", Money = 25000, TargetPrice = 99, Desc = "A fixed $25,000. Always the same amount." },
 }
