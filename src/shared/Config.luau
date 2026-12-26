@@ -787,6 +787,8 @@ Config.RarityAuraTuning = {
 	AuraMaxRange = 40, -- studs; caps the light on very large models (PointLight allows 60)
 	AuraLifeMin = 0.8, -- seconds a particle lives
 	AuraLifeMax = 1.6,
+	AuraPeakAt = 0.3, -- share of a particle's life when it is biggest and most visible (it fades in and out around it)
+	AuraPeakTransparency = 0.35, -- particle transparency at that peak
 }
 -- Fusion reveal card and mutation machine spin (client/ProgressionClient).
 Config.Reveal = { PopSeconds = 0.55, HoldSeconds = 3, CardWidth = 220, CardHeight = 240, SpinSteps = 12, SpinStep = 0.1 }

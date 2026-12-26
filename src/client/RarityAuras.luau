@@ -52,7 +52,7 @@ local function newAura(): Aura
 	e.Lifetime = NumberRange.new(T.AuraLifeMin, T.AuraLifeMax)
 	e.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.3, 0.35),
+		NumberSequenceKeypoint.new(T.AuraPeakAt, T.AuraPeakTransparency),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	e.Parent = p
@@ -91,7 +91,7 @@ local function style(e: Entry, a: Aura)
 	a.particles.Color = ColorSequence.new(row.Color)
 	a.particles.Size = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0),
-		NumberSequenceKeypoint.new(0.3, size),
+		NumberSequenceKeypoint.new(T.AuraPeakAt, size),
 		NumberSequenceKeypoint.new(1, 0),
 	})
 	a.particles.Speed = NumberRange.new(speed / 2, speed)
