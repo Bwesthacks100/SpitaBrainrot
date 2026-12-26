@@ -68,11 +68,12 @@ function processReceipt(p, info, ctx) {
   return { ok: true, decision: 'granted', duplicate: false, key: x.Key };
 }
 const promptFinished = (_p, _key, purchased) => ({ ok: purchased, decision: 'none', reason: purchased ? null : 'cancelled' });
-function snapshot(p, now) { return PRODUCTS.map((x) => { const [ok, why] = availability(x); return { key: x.Key, name: x.Name, desc: x.Desc, kind: x.Kind, available: ok, reason: why, owned: owns(p, x.Key), timedLeft: timedLeft(p, x.Key, now) }; }); }
+const describe = (x) => x.Desc.split('{value}').join(String(x.Value));
+function snapshot(p, now) { return PRODUCTS.map((x) => { const [ok, why] = availability(x); return { key: x.Key, name: x.Name, desc: describe(x), kind: x.Kind, available: ok, reason: why, owned: owns(p, x.Key), timedLeft: timedLeft(p, x.Key, now) }; }); }
 
 M.storeHook.income = income; M.storeHook.slots = slotBonus; M.storeHook.storage = storageBonus; M.storeHook.offline = offlineBonus;
 
-module.exports = { K, PRODUCTS, clock, defaults, product, productById, availability, income, power, speed, storageBonus, slotBonus, offlineBonus, autoCollect, isVip, syncPass, processReceipt, promptFinished, snapshot };
+module.exports = { describe, K, PRODUCTS, clock, defaults, product, productById, availability, income, power, speed, storageBonus, slotBonus, offlineBonus, autoCollect, isVip, syncPass, processReceipt, promptFinished, snapshot };
 
 function deliverTiers(p) { const n = Math.min(p.store.pendingTiers || 0, 20 - p.treadmillTier); p.treadmillTier += n; p.store.pendingTiers -= n; }
 module.exports.deliverTiers = deliverTiers;

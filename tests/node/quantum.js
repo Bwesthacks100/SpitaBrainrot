@@ -33,4 +33,12 @@ module.exports = test => {
    for(const file of ['ShopClient','StoreClient']) assert(fs.readFileSync(`src/client/${file}.luau`,'utf8').includes('Offers.render'));
    for(const k of ['tier_1','tier_3','tier_4']) assert(S.product(k).Desc.includes('RESET on rebirth'));
  });
+ test('Quantum text follows the offer Value: no hard-coded multiplier in the Desc, the snapshot or the nameplate', () => {
+   const q = S.product('quantum');
+   assert(q.Desc.includes('{value}') && !/\b2x\b/.test(q.Desc));
+   assert(S.describe(q).includes(`${q.Value}x treadmill`));
+   const old = q.Value; try { q.Value = 3; assert(S.describe(q).includes('3x treadmill') && !S.describe(q).includes('2x')); } finally { q.Value = old; }
+   const logic = fs.readFileSync('src/server/StoreLogic.luau', 'utf8'); assert(logic.includes('desc = StoreLogic.describe(p)'));
+   const wb = fs.readFileSync('src/server/WorldBuilder.luau', 'utf8'); assert(!/PERMANENT · 2x/.test(wb) && wb.includes('LEVEL GAIN"):format(gain)'));
+ });
 };

@@ -929,7 +929,11 @@ local function quantumLook(st: Model, enabled: boolean)
 	text.BackgroundTransparency = 0.2
 	text.BackgroundColor3 = Color3.fromRGB(22, 18, 48)
 	text.TextColor3 = Color3.fromRGB(130, 235, 255)
-	text.Text = "QUANTUM TREADMILL\nPERMANENT · 2x LEVEL GAIN"
+	local gain = 2
+	for _, p in Config.Products do
+		if p.Effect == "quantum" then gain = p.Value end
+	end
+	text.Text = ("QUANTUM TREADMILL\nPERMANENT · %dx LEVEL GAIN"):format(gain)
 	text.Font = Enum.Font.GothamBold
 	text.TextSize = 16
 	text.Parent = gui
