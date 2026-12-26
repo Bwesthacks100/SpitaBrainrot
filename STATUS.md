@@ -9,7 +9,9 @@ Base: main 55f26ea. Branch agent-office-ask-61-spit-path-shop-design-mission-spi
 
 - Review fix 2 (Bo): free route to all 3 revives, durable online-only gift credit state machine, shared income timer to avoid 4x, STATUS values.
 
-- Review fix 3 (Bo): gift recovery keeps the reservation on unknown/failed reads, fences late writes with an abortedTxns list, adds timeout/late-write test cases.
+- Review fix 3 (Bo): gift recovery keeps the reservation on unknown/failed reads, (superseded by fix 4), adds timeout/late-write test cases.
+
+- Review fix 4 (Sol): gift recovery is roll-forward only (no cross-profile abort fence); release only after a 24 h quiescence plus durable read; DataService changes named; late-write tests kept.
 
 ## Next
 Re-check by the reviewer, then push and open one PR against main titled "Spit path shop plan". Not merged by me.

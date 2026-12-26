@@ -249,30 +249,38 @@ Payment and delivery are **two separate steps**, so a failed save or a missing f
    same server with a loaded, writable profile. The existing creature gift cannot be reused as is
    (`SocialService.luau:674` needs a live target; `SocialLogic.prepare/apply` reserve and remove *inventory items*, not
    `store.giftCredits`). The build adds a **credit transfer** next to it with a durable state machine:
-   - `held` -> **reserve**: the buyer's credit becomes `reserved = { to = friendId, txn }` and the buyer is **saved**
-     first; a reserved credit cannot be reserved again, sent again or redeemed.
+   - `held` -> **reserve**: the buyer's credit becomes `reserved = { to = friendId, txn, at }` and the buyer is **saved**
+     first; a reserved credit cannot be reserved again, sent again, redirected or redeemed.
    - **deliver**: the friend's profile gets `cosmetics[id] = true` and `store.giftsIn[creditId] = true` (idempotent: a
      repeat is a no-op) and is saved.
    - **consume**: only after the friend's save is confirmed, the buyer's credit is deleted and saved.
-   - **recovery (a reservation is released only when delivery is provably impossible):**
-     - The decision is made from a **durable read of the friend's stored profile** (`giftsIn[creditId]`), never from
-       memory. If the marker is stored, the credit is consumed.
-     - If the read fails, times out or the friend's profile is not loadable, the answer is **unknown**: the
-       reservation is **kept** and recovery retries later. Unknown never releases and never consumes.
-     - **Pending writes cannot commit later.** Delivery is one save attempt per `txn` that holds the friend's session
-       lock. Before a credit may return to `held`, recovery must either see that attempt acknowledged (then consume) or
-       **abort it with a fence**: the reservation records `txn` and an `abortedTxns` entry is saved on the buyer, and
-       the delivery write applies only if its `txn` is not in that list (checked inside the same profile update that
-       sets `giftsIn`, so a late-landing write after an abort changes nothing). Only after the abort is saved does the
-       credit go back to `held`.
-     - An in-memory marker that is not yet saved counts as pending, not delivered; the credit is consumed only after
-       the save is acknowledged.
-   - A reserved credit older than a long timeout (for example 24 h) with a still-unknown result stays reserved and is
-     shown as "sending" to the buyer; support can resolve it by hand. It is never auto-released on a read failure.
-   Required recovery tests (Node mirror plus a Studio spec): friend save times out then lands late after abort (no
-   second delivery); friend save times out then fails (credit released only after the fence); friend marker read fails
-   (reservation kept); buyer save fails after reserve; buyer leaves during delivery; friend leaves mid-write; repeat
-   delivery with the same `txn` (no-op); two sends of one credit (second refused).
+   - **recovery is roll-forward only; there is no abort fence.** A reserved credit is bound to one friend and one
+     `txn`. The abort-list idea from the previous draft is dropped: the friend's `UpdateAsync` cannot atomically read a
+     list stored on the buyer's key, and `DataService.saveWithin` lets a timed-out write land later, so a fence across
+     two profiles cannot be made safe.
+     - Delivery is **idempotent on the recipient** (`giftsIn[creditId]` plus `cosmetics[id]`), so repeating it, or a late
+       first write landing after a retry, produces the same state. That is what makes retry safe.
+     - On a failed, timed-out or unknown result the reservation **stays**. Recovery retries delivery to the **same
+       friend** with the same `txn` whenever both are online, until the friend's save is **acknowledged**; then the
+       credit is consumed. The buyer cannot redirect, resend or redeem a reserved credit, so one credit can never reach
+       two people.
+     - Consume needs a stored proof: the acknowledgement of a friend save that contains the marker (see DataService
+       changes below), or a durable read of the friend's profile that shows `giftsIn[creditId]`.
+     - **The only release path is quiescence:** a reserved credit may return to `held` only if it is older than a
+       safe margin (24 h, far beyond any DataStore write timeout; the value is a `Config.Store` constant) **and** a durable
+       read of the friend's stored profile shows no marker **and** the friend's session lock is not held. Until then it
+       is shown to the buyer as "sending to <friend>". A failed or unknown read never releases.
+   - **DataService changes this needs** (named, not designed in detail): (1) a per-save result that distinguishes
+     "acknowledged and landed" from "timed out, may still land" (today `saveWithin` abandons the wait but the write can
+     land later); a timed-out save is treated as unknown, never as failed; (2) a read-only fetch of another user's stored
+     profile without taking the lease (for the marker check); (3) a way to read the lease/lock state. These are the
+     riskiest part of the gift build, which is why it is sized M to L.
+   Required recovery tests (Node mirror plus a Studio spec): friend save times out then lands late after a retry (one
+   delivery, credit consumed once); friend save times out then fails and the retry succeeds; friend save times out and
+   the friend never returns (credit stays reserved, cannot be sent elsewhere or redeemed); marker read fails (reservation
+   kept); release only after the margin with a clean durable read; buyer save fails after reserve; buyer leaves during
+   delivery; friend leaves mid-write; repeat delivery with the same `txn` (no-op); two sends of one credit (second
+   refused); crash between the friend's acknowledged save and the buyer's consume (next join consumes, no duplicate).
    Offline delivery is **not** designed (it would need a mailbox entry kind, a recipient-side claim and an offline
    profile write); it is out of scope, and a credit simply waits until the friend is online with the buyer.
 
