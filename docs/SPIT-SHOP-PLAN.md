@@ -13,6 +13,21 @@ Code read for this plan (line numbers are as of this branch, based on main 55f26
 `Chase` (300), `LoginRewards` (2210), `PlaytimeRewards` (2220), `CalendarRewards` (2249), `Seasons` (2275),
 `Store` (2404), `Products` (2414). Rules: `docs/STORE-GO-LIVE.md`.
 
+## Rule used to judge "not pay-to-win"
+
+A paid item may sell **looks, convenience, storage and income pace**. It must **not** change spit distance, runner
+speed, the chase wall, creature odds or what a run yields, **unless a free player gets the same thing at the same
+rate by playing**. Applied to this plan:
+
+- **Rejected on that rule:** Power Hour, Calm Wall Hour, a paid Speed Hour inside any bundle, Luck Hour, 3-hour
+  Power/Speed packs, streak saver, paid doubled daily rewards, and any paid cash (season, daily). Section 6 and 7 give
+  the reasons and the compliant alternatives.
+- **One kept exception, with parity:** Second Wind (section 5). Every player gets one free revive a day, so the paid
+  part only adds convenience beyond a free baseline. If agent_reco judges that still too close to pay-to-win, drop it:
+  the rest of the plan stands without it.
+- The **existing** catalog already sells `double_power`, `double_speed` and `speed_hour`. They are outside this plan,
+  which never bundles or discounts them; whether to keep them is flagged in section 11.
+
 ## 0. What the game already gives us
 
 - **The run.** A shot rolls the creature on landing (`ChaseService.luau:364`), then a 3 s countdown and an escape
@@ -28,7 +43,7 @@ Code read for this plan (line numbers are as of this branch, based on main 55f26
   `profile.cosmetics[id]`, which the store (`galaxy_spit`) and the 21-day calendar (`bubblegum`, day 7) already set.
   `Config.SpitStyleBonus` is off, so all styles are purely visual.
 - **Free rewards.** Login streak (7 days, resets on a missed day, `EventsLogic.luau:147`), playtime, chest, missions,
-  calendar. `Config.Store` says nothing here is for sale; items 5.2 and 5.3 below change that, which is an owner decision.
+  calendar. `Config.Store` says nothing here is for sale; bundles (sold at a discount) relax that, which is an owner decision (section 11). Selling on the free daily rewards is not offered.
 - **Rules already settled** (`STORE-GO-LIVE.md`): no paid random items; **M1 keeps `cash_pack` out of every bundle**
   (cash buys the Mutation Machine, which is random); disclose resets and stacking in the Hub description; never
   disable a product that has sold; no prices in descriptions.
@@ -88,11 +103,11 @@ join and would erase them.
 
 | | |
 |---|---|
-| **Price** | **349 Robux** |
+| **Price** | **329 Robux** |
 | **Type** | Game pass |
-| **What a buyer gets** | `auto_collect` + `storage` (+25 creature slots) + one-time Income Hour + one-time Speed Hour. Reference value 199 + 149 + 79 + 79 = 506, so **31% off**. |
-| **Fields** | `Key="starter_pack"`, `Kind="pass"`, `Effect="bundle"`, `Includes={"auto_collect","storage"}`, `Grants={income_hour, speed_hour}`, `TargetPrice=349`, `Enabled=false`, `Id=nil`. `StoreLogic`'s `pass(profile, effect)` lookup must also accept an included key. |
-| **Balance** | Convenience only: no extra spit power, speed or luck. The two hours are one-time. Not pay-to-win. |
+| **What a buyer gets** | `auto_collect` + `storage` (+25 creature slots) + one-time Income Hour (3 hours is not used; 1 hour). Reference value 199 + 149 + 79 = 427, so **329 is 23% off**. |
+| **Fields** | `Key="starter_pack"`, `Kind="pass"`, `Effect="bundle"`, `Includes={"auto_collect","storage"}`, `Grants={income_hour}`, `TargetPrice=329`, `Enabled=false`, `Id=nil`. `StoreLogic`'s `pass(profile, effect)` lookup must also accept an included key. |
+| **Balance** | Convenience and income pace only: no spit power, runner speed, wall or luck effect. The one Income Hour is one-time. The Speed Hour was removed from this pack because it raises runner speed. |
 | **Roblox-rule risk** | **Low to medium.** The discount claim must be true against the live single prices (they are regional); do not print a "% off" number in the Hub text. Buying a bundle that overlaps with passes the player already owns is allowed but feels bad: the UI should show the owned parts and the Starter Pack should be hidden once the player owns both included passes. |
 | **Appeal** | **Medium-high** for players past their first hour. |
 | **Parts touched** | None of the alley. `StoreLogic`, `StoreClient`. |
@@ -132,173 +147,175 @@ free by playing would devalue progression.
 | | |
 |---|---|
 | **Type** | Game passes (permanent) |
-| **Fields** | `Kind="pass"`, `Effect="cosmetic"`, `Value="neon_sunset"` etc., `Enabled=false`, `Id=nil`, `TargetPrice`. For the Trail Set, `Effect="cosmetic"` with `Value` as a list, or `Effect="bundle"` with `Styles={...}` (new). Data rows: `WorldData.spitStyles` (append). Client: `SpitStyle.LOOKS` (new trail kinds). UI: the Spit shop's styles list says "unlock by spitting into new zones" (`ShopClient.luau:145`, `:369`) and `EconomyLogic.snapshot` fills in a zone name from `zones[i-1]`; paid styles need a "Store" label instead. |
+| **Fields** | `Kind="pass"`, `Effect="cosmetic"`, `Value="neon_sunset"` etc., `Enabled=false`, `Id=nil`, `TargetPrice`. For the Trail Set, `Effect="cosmetic"` with `Value` as a list, or `Effect="bundle"` with `Styles={...}` (new). Data rows: `WorldData.spitStyles` (append). Client: `SpitStyle.LOOKS` (new trail kinds). UI: the Spit shop's styles list says "unlock by spitting into new zones" (`ShopClient.luau:145`, `:369`) and `EconomyLogic.snapshot` fills in a zone name from `zones[i-1]`; paid styles need a "Store" label instead; this is a text change in the existing Spit shop list, not a new panel. |
+| **Unlock rule (entitlement only)** | Today `EconomyLogic.spitUnlocked` (`:392`) unlocks style *i* when `bestDistance` passes zone *i-1*, and `WorldData.zones` has 12 entries whose last bound is `math.huge`, so style 13 can never unlock by distance and style 14 and later have no zone. That is an accident of the current data, not a rule. The build must add an explicit flag on each paid row (`WorldData.spitStyles` field `paid = true`) and make `spitUnlocked` return `profile.cosmetics[id] == true` for flagged rows, with no distance path. A Node test must assert that every paid row is locked at `bestDistance = math.huge`, and `EconomyLogic.snapshot` must send no zone name for it. |
 | **Balance** | **None.** No row is added to `Config.SpitStyleBonus` (it is off anyway), so these never change distance, wall, luck or mutation. A test that no paid style has a bonus row is cheap and should be added when building. |
 | **Roblox-rule risk** | **Low.** Cosmetic, fixed, non-random. Two small things: a refund of a pass is picked up on join but `syncPass` does not remove `profile.cosmetics[id]`, so a refunded style stays (a revoke step is a small fix); and reduced-motion and Graphics Low must scale the new particles the way the existing ones do (`SpitStyle.decorate`). |
 | **Appeal** | **High.** Trails are seen by everyone near the launch pad and are the cheapest thing for a child to want. |
-| **Stretch (not in the build order)** | Separate **impact effects** (the `impact` field of a row is mostly unused; `SpitStyle.impact` draws one ring) sold apart from the trail would need a second equip slot (`profile.spitImpact`) and a data version bump. Not worth it before the single styles sell. |
+| **Excluded item: separate impact effects** | Not offered, no price, no product. Separate **impact effects** (the `impact` field of a row is mostly unused; `SpitStyle.impact` draws one ring) sold apart from the trail would need a second equip slot (`profile.spitImpact`) and a data version bump. Not worth it before the single styles sell. |
 | **Parts touched** | None of the alley. `WorldData.spitStyles` (append only), `SpitStyle.luau`, `ShopClient.luau` text, `Config.Products`. |
+
 
 ## 5. Run-based product: Second Wind (revive after the wall)
 
-### 5.1 Design
+### 5.1 Design, with free parity
 
 When the wall catches the runner, the server holds the pending creature for a short window and offers **Second Wind**:
 the runner stands up where they were caught and the wall is pushed back by a fixed gap. It is **not random**: the
-creature was already rolled at the reveal (`ChaseService.luau:364`), so reviving keeps that exact creature and rolls
-nothing new. If the runner is caught again, it is lost (a revive is once per run).
+creature was already rolled at the reveal (`ChaseService.luau:364`), so a revive keeps that exact creature and rolls
+nothing new. One revive per run; caught again means lost.
 
-- **Price:** **29 Robux** for one (`revive_1`) and **69 Robux** for three (`revive_3`, 21% off). Developer products
-  (consumable). A bought revive is stored as a token in `profile.store.revives` (new field) so a buyer is never
-  forced to pay while frozen under a prompt; the capture panel offers "Use Second Wind (2 left)" or "Buy".
-- **Caps:** at most **3 revives used per player per day** (server day from `EventsMath.dayOf`), at most 6 unused tokens
-  held, at most 1 per run. Purchases beyond the held cap are refused before the prompt, like `tier_cap`.
-- **Free comfort for balance:** a player keeps the free instant retry; nothing is taken away.
+**Parity for free players (the pay-to-win answer):**
+- Every player gets **1 free Second Wind per day** (server day from `EventsMath.dayOf`), no purchase, no login streak.
+- A daily mission can grant one more (`Config.DailyMissions`, a fixed reward, once a day).
+- Purchases only add tokens up to a **total of 3 uses per day**. So a free player has 1 to 2 of the 3, the buyer 3. The
+  edge is one extra revive a day, never an unlimited one, and the free baseline covers the normal losses.
+- If agent_reco finds even that too much, drop Second Wind; nothing else depends on it.
+
+- **Price:** **29 Robux** for one (`revive_1`), **69 Robux** for three (`revive_3`). Developer products (consumable).
+  Tokens live in `profile.store.revives` so nobody has to pay while frozen under a prompt.
+- **Caps:** 3 uses per day total, 6 unused tokens held, 1 per run. A purchase over the held cap is refused before the
+  prompt (like `tier_cap`).
+- **UI placement (existing UI only):** the capture result is already drawn by `ChaseHud.captured`
+  (`ChaseHud.luau:358`). Two buttons are added to that same panel: "Second Wind (2 left today)" and, when no token is
+  left and a product is available, "Get more", which opens the existing Store panel. No new screen.
 
 ### 5.2 Fields
 
 Existing: `Key`, `Name`, `Kind="product"`, `Enabled=false`, `Id=nil`, `Effect`, `Value`, `Desc`, `TargetPrice`.
-New: `Effect="revive"`, `Value=1` or `3` (tokens), plus `Config.Chase.ReviveWindowSeconds` (about 8), `Config.Chase.ReviveGapSeconds`
-(initial 2.0 s of wall travel, to be tuned) and `Config.Store.ReviveDailyCap = 3`, `ReviveHeldCap = 6`.
+New: `Effect="revive"`, `Value=1` or `3`; `Config.Chase.ReviveWindowSeconds` (about 8), `Config.Chase.ReviveGapSeconds`
+(start at 2.0 s of wall travel); `Config.Store.ReviveDailyCap = 3`, `ReviveFreePerDay = 1`, `ReviveHeldCap = 6`.
 
 ### 5.3 Balance
 
-- It saves **one creature per use**. The creature's rarity is set by how far the player reached, so a revive on a high
-  zone is worth far more than a revive on grassland. At a flat 29 Robux this is cheap for the top zones. Mitigations in
-  order of preference: the daily cap of 3; a higher price tier for zones above Mythic (`revive_1_high` at 59, adds one
-  Dashboard item); or limit revives to zones the player has already cleared once (`profile.bestDistance`).
-- The gap is the tuning knob. It must **not** guarantee an escape: a runner who is slower than the wall (the
-  `ChaseMath.suggestion` "speed" case) is caught again. The build must include a `ChaseMath` simulation in
-  `tests/node` that reports the revive success rate by zone and speed level; aim for roughly 60 to 70% so it helps
-  without being a purchase of the creature.
-- Nothing changes in the free path, the wall's speed or the creature odds.
+- Saves one creature per use. A creature's rarity follows the zone reached, so a revive in a high zone is worth more.
+  The daily cap and the free baseline bound that; an optional higher price tier for zones above Mythic is a later
+  option (one more Dashboard item), not part of the plan.
+- The gap must **not** guarantee an escape. The build includes a `ChaseMath` simulation in `tests/node` that prints the
+  revive success rate by zone and speed level; target roughly 60 to 70%.
+- The free path, wall speed and creature odds do not change.
 
 ### 5.4 Roblox-rule risk
 
-**Medium.** Not random and not hidden, so it is not a paid random item, but:
-1. a developer product prompt during a run must not strand the player: the prompt is shown only after capture, the
-   runner is already frozen, and the receipt is granted even if the window has passed (it becomes a token);
-2. the receipt must be idempotent (existing `processReceipt` covers it) and a refunded token is a token (no revoke);
-3. state clearly in the Hub text what it does and its daily cap, and that it keeps the same creature.
+**Medium.** Not random and not hidden, so not a paid random item, but the prompt appears mid-run: it is shown only after
+capture while the runner is frozen, and a receipt that arrives after the window still becomes a token. Idempotency is the
+existing `processReceipt`. The Hub text must state the daily cap and that it keeps the same creature.
 
 ### 5.5 Appeal
 
-**High**, the strongest hook in the alley: it sells relief at the exact moment of loss. It is also the item most open to
-a pay-to-win complaint, so the caps matter.
+**High**: it sells relief at the moment of loss. Even with parity, it is the item most open to a fairness complaint.
 
 ### 5.6 Parts touched (alley code and world)
 
-**None of the world or the alley.** The runner is moved by the same server code that already positions them
-(`placeAtImpact`, `recoverFromCapture`, `ChaseService.luau:310`), and the wall is a record that clients draw
-(`RunState` / `RunSync`, `WallVisual.luau`), so a different wall start in a new `RunState` is all it needs.
-Code to change: `ChaseService.luau` (a revive call and a hold window before `recoverFromCapture`), `RunLogic.luau`
-(a new legal edge `Resolved -> Escape` used only by revive; settle must not count the capture until the window ends, so
-`SocialLogic.noteRun` and the listeners fire once), `StoreLogic.luau` and `StoreService.luau` (token, cap, product),
-`ChaseHud.luau` (the capture panel), `tests/node/mirror.js` (RunLogic mirror), `Types.luau` (`RunState`). Data: the
-`store` table gains fields; `StoreLogic.clean` fills defaults for missing keys, so a `Config.Data.Version` bump is
-likely not needed (to be confirmed when building).
+**None of the world or the alley.** The runner is moved by the server code that already places them
+(`placeAtImpact`, `recoverFromCapture`, `ChaseService.luau:310`); the wall is a record clients draw (`RunState` /
+`RunSync`, `WallVisual.luau`), so a different wall start in a new `RunState` is enough. Code: `ChaseService.luau` (hold
+window before `recoverFromCapture`), `RunLogic.luau` (a new legal edge `Resolved -> Escape` used only by revive;
+`SocialLogic.noteRun` and the listeners must fire once, after the window ends), `StoreLogic.luau`, `StoreService.luau`,
+`ChaseHud.luau`, `tests/node/mirror.js`, `Types.luau`. `StoreLogic.clean` fills defaults for missing `store` keys, so a
+`Config.Data.Version` bump is probably not needed (to confirm when building).
 
 ## 6. Longer boosts
 
-The mechanism exists (`timedIncome`, `timedSpeed`, stacked up to 24 h). New rows reuse it.
+The existing mechanism (`timedIncome`, stacked up to 24 h) is the only one that stays.
 
-| Key | Price | Effect | Notes |
-|---|---|---|---|
-| `power_hour` | **99** | spit power level x2 for 1 h (`timedPower`, new) | Does **not** stack with the `double_power` pass (use the larger of the two); the existing speed hour does multiply with its pass, so state the rule for each in the description. |
-| `calm_wall_hour` | **79** | the chase wall is 10% slower for 1 h (`timedWallSlow`, new) | Reuses the wall-slow path that `ChaseService.luau:504` already applies for Ice styles. Deterministic. |
-| `income_3h`, `speed_3h` | **199** each | 3 h of the existing Income or Speed hour (`Seconds=10800`) | 16% off 3 x 79. |
-| `power_3h` | **249** | 3 h of `power_hour` | 16% off 3 x 99. |
-| `luck_hour` | **do not build at launch** | +luck | See risk. |
+| Candidate | Verdict | Reason |
+|---|---|---|
+| **Income 3 Hours** (`income_3h`) | **Offer, 199 Robux** | `Seconds=10800` on the existing `timedIncome` effect; 16% off 3 x 79. Income pace only. Developer product. Fields: `Kind="product"`, `Effect="timedIncome"`, `Value=2`, `Seconds=10800`, `Enabled=false`, `Id=nil`, `TargetPrice=199`. Balance: same as the existing hour, longer. Rule risk: low (say it counts down offline and stacks to 24 h). Appeal: medium. Parts touched: none of the alley; `Config.Products` only. |
+| **Power Hour** | **Rejected** | Doubling spit power reaches farther zones and rarer creatures for payers only. Free players cannot get the same at the same rate. |
+| **Calm Wall Hour** | **Rejected** | A slower wall means more escapes for payers only. |
+| **Speed Hour / 3-hour Speed or Power packs** | **Not added** | Same reason. (`speed_hour` and `double_speed` already exist in the catalog; see section 11.) |
+| **Luck Hour** | **Rejected** | A paid luck boost changes odds, which `STORE-GO-LIVE.md` 2.1 and M1 treat as a paid random item; it would need odds disclosure and PolicyService gating. |
 
-- **Type:** developer products. **Fields:** existing `Kind="product"`, `Effect`, `Value`, `Seconds`, `Enabled=false`,
-  `Id=nil`, `TargetPrice`; new effects `timedPower` and `timedWallSlow` (small additions to `applyProduct` and to
-  `StoreLogic.power`, and to the wall-speed line in `ChaseService.onLaunch`).
-- **Balance:** `power_hour` and `calm_wall_hour` are mild pay-to-win (they reach farther zones or survive more), but
-  they are time-limited, capped at 24 h, and their free equivalents exist in play (Power upgrades, Ice style, world
-  events). `luck_hour` is the one boost that **changes odds**. `STORE-GO-LIVE.md` 2.1 calls the current design "pay for
-  advantage, not paid randomness" because no paid item touches the roll directly. A paid luck boost would, so it needs the
-  odds disclosure and the PolicyService gate of M1 before it can be sold. Skip it.
-- **Roblox-rule risk:** `power_hour`, `calm_wall_hour`, 3 h packs: **low** (same family as the existing hours; the
-  description must say it counts down offline and stacks to 24 h). `luck_hour`: **medium-high**.
-- **Appeal:** **medium** (repeat purchases from engaged players; the existing hours already cover income and speed).
-- **Parts touched:** none of the alley. `Config.Products`, `StoreLogic`, one line in `ChaseService.onLaunch`
-  (the wall-speed factor, the same line Ice already uses), `StoreClient` countdown row.
+Compliant alternative for players who want to "spend to feel stronger": the cosmetic styles in section 4.
 
-## 7. Gifting, double rewards, streak-saver
+## 7. Gifting, double rewards, streak saver
 
-### 7.1 Gifting to friends
+### 7.1 Gifting to friends (cosmetics only), with a durable path
 
-Roblox has no gift button for passes or developer products, so a gift is a developer product the buyer pays for and the
-server grants **to someone else**. To stay simple and safe: **cosmetics only**, **friends in the same server only**.
+Payment and delivery are **two separate steps**, so a failed save or a missing friend can never lose the gift:
+
+1. **Buy a gift credit** (developer product). The server first saves a **gift intent** in the buyer's profile
+   (`store.giftIntent = { id, key, at }`, one open intent at a time; a second prompt is refused while one is open) and
+   only then calls `PromptProductPurchase`. The `ProcessReceipt` for that product turns the open intent into a
+   **gift credit** `store.giftCredits[PurchaseId] = { key }`. It uses the existing receipt log, so it is granted once and
+   the buyer is saved before the receipt is acknowledged. The receipt is tied to its intent by the product key plus the
+   open intent id, not by anything in memory; if no intent is open the credit is still granted and can be sent later.
+2. **Send the credit** (a free action, no Robux). The player picks a friend (`IsFriendsWith`) in the Store panel's gift
+   row. The server moves the credit to the friend with the **existing durable two-profile transfer and mailbox protocol**
+   (`SocialLogic`, as creature gifts do: `txn`, `deliver = "mailbox"`), keyed by the credit id so the recipient side is
+   idempotent. The friend does not need to be online: the mailbox entry is delivered when they join, and claiming it sets
+   `cosmetics[id]`. If either save fails, the transfer's existing recovery (retry, credit stays with the buyer until the
+   recipient write is confirmed) applies.
+
+If the friend leaves, nothing is lost: the gift stays as an unsent credit in the buyer's Store panel, which the Hub
+description states ("a gift you have not sent yet stays with you"). A credit can also be redeemed by the buyer for
+themselves. This replaces the earlier "grant the buyer silently" idea.
 
 | | |
 |---|---|
-| **Price** | Same as the single style: `gift_neon_sunset` 99, `gift_pixel_pulse` 99, `gift_cherry_blossom` 149, `gift_trail_set` 249 |
-| **Type** | Developer products (a gift is consumable for the buyer) |
-| **Fields** | `Kind="product"`, `Effect="giftCosmetic"`, `Value="neon_sunset"` (or a list), `Enabled=false`, `Id=nil`, `TargetPrice`. The server picks the recipient before the prompt (`Players:GetPlayerByUserId`, friend check), keeps the choice in memory keyed by the buyer, and `applyProduct` grants `cosmetics[id]` to the recipient's profile. |
+| **Price** | `gift_neon_sunset` 99, `gift_pixel_pulse` 99, `gift_cherry_blossom` 149, `gift_trail_set` 249 |
+| **Type** | Developer products (consumable for the buyer) |
+| **Fields** | `Kind="product"`, `Effect="giftCosmetic"`, `Value="neon_sunset"` (or a list), `Enabled=false`, `Id=nil`, `TargetPrice`; profile fields `store.giftIntent`, `store.giftCredits`; mailbox entry kind `cosmetic` (new, next to the creature kind). |
 | **Balance** | None (cosmetic). |
-| **Roblox-rule risk** | **Medium.** The receipt is for the buyer, so the recipient must still be in the server when it arrives; if not, the product must fall back to granting the buyer (never `NotProcessedYet` forever). Do not allow gifting to non-friends (harassment and spam surface), and rate-limit prompts as `StoreService` does. Re-read the current developer-product policy before building; I could not check it from a signed-in Hub. |
-| **Appeal** | **Medium-high.** Gifts spread the cosmetics, and friends who receive one often become buyers. |
-| **Parts touched** | None of the alley. `StoreService`, `StoreLogic`, `StoreClient` (a "Gift" button next to Buy). |
+| **Roblox-rule risk** | **Medium.** Gifting is not native for products; the two-step design keeps the receipt idempotent and recoverable. Friends only, rate limited like `StoreService`. Re-read the developer-product policy before building. |
+| **Appeal** | **Medium-high.** |
+| **UI placement** | The existing Store panel: a "Gift" button beside each cosmetic row and a "Gift credits" row with "Send" and "Use myself". The mailbox that already shows creature gifts shows the cosmetic gift. No new screen. |
+| **Parts touched** | None of the alley. `StoreService`, `StoreLogic`, `SocialLogic` mailbox kind, `StoreClient`. |
 
-### 7.2 Paid double rewards on the free daily rewards
+### 7.2 Paid double rewards on the daily and login rewards
 
-**Daily Boost** pass at **199 Robux**: doubles the `Money` and `Seconds` parts of the **login, playtime and chest**
-payouts (`EventsLogic.payout`, `EventsLogic.luau:96`). It does **not** double Shards (the rebirth currency), packs,
-creatures, the exclusive creature or cosmetics. Fields: `Kind="pass"`, `Effect="dailyDouble"`, `Value=2`.
-Balance: low (the largest login reward is 8000 cash on day 7). Roblox-rule risk: **low**. Appeal: **low to medium**.
-Conflict: `Config.Store` currently says nothing here is for sale; agent_reco decides if daily rewards may be sold at all.
-Parts touched: `EventsLogic` payout (server), `EventsClient` text. No alley.
+**Does not fit, not offered.** The login, playtime and chest payouts are cash and income seconds
+(`EventsLogic.payout`, `EventsLogic.luau:96`). Cash buys the Mutation Machine, a random outcome, so paying Robux for
+more of it is the same indirect paid-random path that M1 blocks for `cash_pack`. It could return only after M1(b)
+(region gating) is built, and it would double the Money and Seconds part only, never Shards. No product key, no
+Dashboard item.
 
 ### 7.3 Streak saver
 
-Developer product at **39 Robux**, restores the streak after exactly one missed day (`EventsLogic.login` resets it when
-`l.day ~= day - 1`). **Recommendation: do not build.** It sells fear of losing a streak to a young audience, the payout
-it protects is small, and it needs a new state to track which day is forgiven. If the owner wants it anyway, give
-every player one free save a week and make the paid version stack no further. Roblox-rule risk: **low** by the
-written rules, **medium** for player trust. Appeal: **low to medium**. Parts touched: `EventsLogic`, `EventsClient`; no alley.
+**Not offered.** Same cash reasoning is not the issue here (it adds no cash); the reasons are that it sells fear of losing
+a streak to a young audience, protects a small payout, and needs new state. If agent_reco overrules, give every player a
+free save a week first. No product key, no price, no Dashboard item.
 
 ## 8. Season pass (outline only)
 
-- **Shape.** An 8-week season, 30 levels. A free track and a premium track. Levels come from things players already do
-  (spits taken, escapes, missions done), read from the same records as `Config.DailyMissions`. Rewards are fixed and
-  visible in advance: exclusive spit styles and trails, titles, cash, Income/Speed hours, never a creature roll,
-  never a "mystery" reward. No Robux level-skips.
-- **Price.** **399 Robux** for the premium track, **a developer product** (`season_premium`) that sets a
-  `profile.season.premium = "s1"` flag, so one product is reused every season (a game pass would need a new one each
-  season). Alternative worth a look later: Roblox Subscriptions (not assessed here).
-- **Fields (new).** `Kind="product"`, `Effect="season"`, `Season="s1"`, `Enabled=false`, `Id=nil`, `TargetPrice=399`; reward
-  data in a new `Config.SpitSeason` table. **Do not use the name `Config.Seasons`**: it already holds the date-based
-  holiday boosts (`Config.luau:2275`).
-- **Balance.** Cosmetic and small cash; exclusive trails are the draw.
-- **Roblox-rule risk.** **Medium.** Expiring rewards pressure children; offer a catch-up path (the missed
-  season's trail returns later in the shop at a higher price) and publish what the premium track contains before buying.
-- **Appeal.** **High** for engaged players, **but the largest build** and a content treadmill.
-- **Parts touched.** None of the alley. A new HUD panel and `EventsLogic` progress hook.
+- **Shape.** An 8-week season, 30 levels, a free and a premium track. Levels come from things players already do (spits,
+  escapes, missions) via the same records as `Config.DailyMissions`. **Rewards are fixed, visible in advance, and
+  contain no cash and no income seconds** (so Robux cannot fund the Machine): exclusive spit styles and trails, titles,
+  and badges only. No random rewards, no Robux level skips.
+- **Price.** **399 Robux**, a developer product (`season_premium`) that sets `profile.season.premium = "s1"`, so one
+  product is reused each season.
+- **Fields (new).** `Kind="product"`, `Effect="season"`, `Season="s1"`, `Enabled=false`, `Id=nil`, `TargetPrice=399`;
+  rewards in a new `Config.SpitSeason` table. Do not name it `Config.Seasons` (it holds the date-based holiday boosts,
+  `Config.luau:2275`).
+- **UI placement.** A **"Season" tab inside the existing Events panel** (`EventsClient.luau:281` already has the tabs
+  Daily, Quests, Calendar, World, built with `PanelKit`). No new panel. Buying uses the existing Store panel row.
+- **Balance.** Cosmetic only.
+- **Roblox-rule risk.** **Medium.** Expiring rewards pressure children; plan a catch-up path (the missed season's trail
+  returns later in the shop) and show the premium contents before purchase.
+- **Appeal.** **High** for engaged players; the largest build.
+- **Parts touched.** None of the alley. `EventsLogic` progress hook, `EventsClient` tab.
 
 ## 9. Ranked build order
 
-All steps ship disabled. Each step ends with `npm test` green **including the alley guard unedited**, and the Dashboard
-work for it (section 10) waits until the owner decides to start `RulesVerified`.
+All steps ship disabled. Each step ends with `npm test` green **with the alley guard hashes unedited**.
 
 | # | Build | Size | Why this order |
 |---|---|---|---|
-| 1 | **Trails and Rookie Kit** (section 4 and 3.1): 3 new styles + Candy Pop, passes, bundle and one-time grant support in `StoreLogic`, "Store" label in the Spit shop | **M** (about 3 to 5 days) | Zero pay-to-win, uses the path `galaxy_spit` already proves, and the 49 Robux first purchase is the best conversion item. Builds the `Includes`/`Grants`/`Styles` support that step 2 reuses. |
-| 2 | **Starter Pack, Value Bundle, Value upgrade** (3.2, 3.3) | **S to M** (about 2 days after step 1) | Mostly config rows; makes the existing 10 passes sell as sets. |
-| 3 | **Second Wind** (section 5) | **L** (about 1.5 to 2 weeks with the balance simulation) | Highest appeal and the only item inside the run, but touches the run state machine, so it needs the most tests and a balance review. |
-| 4 | Boosts: Power Hour, Calm Wall Hour, 3-hour packs (section 6) | **S** (about 2 days) | Reuses timed boosts. |
-| 5 | Gift cosmetics (7.1) | **M** (about 3 days) | Needs steps 1 and 4's patterns, plus the recipient edge cases. |
-| 6 | Daily Boost (7.2) | **S** | Only if the owner agrees to sell on free rewards. |
-| 7 | Season pass (section 8) | **XL** | Outline only; do after the shop has data. |
+| 1 | **Trails and Rookie Kit** (section 4, 3.1): new styles with an entitlement-only unlock, passes, bundle and one-time grant support | **M** (about 3 to 5 days) | No pay-to-win, uses the path `galaxy_spit` already proves, and the 49 Robux kit is the best first purchase. Builds the `Includes`/`Grants`/`Styles` support step 2 reuses. |
+| 2 | **Starter Pack, Value Bundle, Value upgrade** (3.2, 3.3) | **S to M** (about 2 days after step 1) | Mostly config rows; sells the existing passes as sets. |
+| 3 | **Gift cosmetics** (7.1) | **M** (about 3 to 4 days) | Pure cosmetic, extends step 1, and reuses the existing durable transfer. Chosen before Second Wind because it has no fairness question. |
+| 4 | **Income 3 Hours** (section 6) | **S** (about half a day) | One config row on the existing mechanism. |
+| 5 | **Second Wind** (section 5), only if agent_reco accepts the free-parity rule | **L** (about 1.5 to 2 weeks with the balance simulation) | Highest appeal, but touches the run state machine and carries the fairness risk. |
+| 6 | **Season pass** (section 8) | **XL** | Outline only; do after the shop has data. |
 
-Not planned: streak saver, `luck_hour` (see 7.3 and 6).
+Not planned: Power Hour, Calm Wall Hour, Luck Hour, speed packs, paid daily double, streak saver, separate impact effects.
 
 ## 10. Creator Dashboard items agent_reco would need to create
 
-**Nothing was created.** Prices are proposals; names are short and descriptions must follow `STORE-GO-LIVE.md` section 5
-rules (no price, no "chance"/"lucky"/"mystery", say what resets or stacks). Developer products need regional pricing
-opt-in. Singles from `STORE-GO-LIVE.md` 5.1 and 5.2 (the 10 passes and the hours) must exist before the bundles that
-include them.
+**Nothing was created.** Prices are proposals; descriptions follow `STORE-GO-LIVE.md` section 5 (no price, no
+"chance"/"lucky"/"mystery", say what resets or stacks). Developer products need regional pricing opt-in. The existing
+singles from `STORE-GO-LIVE.md` 5.1 and 5.2 must exist before the bundles that include them.
 
 | Build | Hub type | Name | Proposed price | `Config.Products` key |
 |---|---|---|---|---|
@@ -307,41 +324,39 @@ include them.
 | 1 | Game pass | Pixel Pulse | 99 | `pixel_pulse` |
 | 1 | Game pass | Cherry Blossom | 149 | `cherry_blossom` |
 | 1 | Game pass | Trail Set | 249 | `trail_set` |
-| 2 | Game pass | Starter Pack | 349 | `starter_pack` |
+| 2 | Game pass | Starter Pack | 329 | `starter_pack` |
 | 2 | Game pass | Value Bundle | 999 | `value_bundle` |
 | 2 | Game pass | Value Bundle Upgrade | 749 | `value_upgrade` |
-| 3 | Developer product | Second Wind | 29 | `revive_1` |
-| 3 | Developer product | Second Wind x3 | 69 | `revive_3` |
-| 4 | Developer product | Power Hour | 99 | `power_hour` |
-| 4 | Developer product | Calm Wall Hour | 79 | `calm_wall_hour` |
+| 3 | Developer product | Gift: Neon Sunset | 99 | `gift_neon_sunset` |
+| 3 | Developer product | Gift: Pixel Pulse | 99 | `gift_pixel_pulse` |
+| 3 | Developer product | Gift: Cherry Blossom | 149 | `gift_cherry_blossom` |
+| 3 | Developer product | Gift: Trail Set | 249 | `gift_trail_set` |
 | 4 | Developer product | Income 3 Hours | 199 | `income_3h` |
-| 4 | Developer product | Speed 3 Hours | 199 | `speed_3h` |
-| 4 | Developer product | Power 3 Hours | 249 | `power_3h` |
-| 5 | Developer product | Gift: Neon Sunset | 99 | `gift_neon_sunset` |
-| 5 | Developer product | Gift: Pixel Pulse | 99 | `gift_pixel_pulse` |
-| 5 | Developer product | Gift: Cherry Blossom | 149 | `gift_cherry_blossom` |
-| 5 | Developer product | Gift: Trail Set | 249 | `gift_trail_set` |
-| 6 | Game pass | Daily Boost | 199 | `daily_boost` |
-| 7 | Developer product | Season Pass (premium track) | 399 | `season_premium` |
+| 5 | Developer product | Second Wind | 29 | `revive_1` |
+| 5 | Developer product | Second Wind x3 | 69 | `revive_3` |
+| 6 | Developer product | Season Pass (premium track) | 399 | `season_premium` |
 
-Totals: **9 game passes** and **12 developer products** on top of the 16 already planned. Icons: 512x512, no text that
-disagrees with the description, no real brands, no Robux logo. The Candy Pop style is sold only through the Rookie
-Kit and the bundles, never as its own pass. Never delete a product that has sold.
+Totals: **8 game passes** and **8 developer products** on top of the 16 already planned. Icons: 512x512, no text that
+disagrees with the description, no real brands, no Robux logo. Candy Pop is sold only through the Rookie Kit. Never
+delete a product that has sold.
 
 ## 11. Open decisions for agent_reco
 
 1. The single prices in section 2 (all discount claims follow them).
-2. Whether `Config.Store`'s "nothing for sale on free rewards, nothing discounted" principle may be relaxed: bundles are
-   discounted by definition and 7.2 sells on daily rewards.
-3. Second Wind: flat 29 or a higher price for high zones, and whether the daily cap is 3.
-4. Whether M1 is resolved before any `cash_pack` bundle is ever considered (this plan never includes it).
+2. `Config.Store` says nothing is discounted; bundles are discounted by definition. May that be relaxed?
+3. Second Wind: accept the free-parity rule (1 free a day, 3 total), or drop it.
+4. The catalog already contains `double_power`, `double_speed` and `speed_hour`, which fail the rule in this plan. This
+   plan does not bundle them; keep, rename as "boosts" or remove is a separate call.
+5. Cash paid with Robux (daily double, season cash) stays out until M1 is resolved.
 
 ## 12. Not checked
 
-- No code ran and no Studio test was done; this is a design. Whether `StoreLogic.clean` really avoids a
-  `Config.Data.Version` bump for new `store` fields was read, not tested.
-- Roblox rules were taken from `docs/STORE-GO-LIVE.md` and not re-read from a signed-in Creator Hub. Gifting, discount
-  wording, streak or expiry pressure toward minors, and Subscriptions need a fresh read before building.
-- The revive success rate, the gap length and the 10% wall slow are starting values, not simulated.
-- Prices are not tested against the audience or the Robux earn/spend of the real economy.
-- Visual look of the new trail kinds (`comet`, `pixel`, `petals`, `candy`) was not prototyped.
+- No code ran and no Studio test was done; this is a design. Whether `StoreLogic.clean` avoids a `Config.Data.Version`
+  bump for new `store` fields was read, not tested. That the last zone bound is `math.huge` was read from
+  `WorldData.luau:190` and `Config.Rarity`, not run.
+- Roblox rules were taken from `docs/STORE-GO-LIVE.md`, not re-read from a signed-in Creator Hub. Gifting, discount
+  wording, expiring-reward pressure toward minors and Subscriptions need a fresh read before building.
+- Whether the `SocialLogic` transfer protocol can carry a cosmetic entry unchanged was read, not tried.
+- The revive success rate, the gap length and the prices are starting values, not simulated or market-tested.
+- The look of the new trail kinds (`comet`, `pixel`, `petals`, `candy`) was not prototyped.
+- The doc was not rendered in a browser; table column counts were checked by script.

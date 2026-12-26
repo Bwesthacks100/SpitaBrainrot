@@ -5,9 +5,10 @@ Base: main 55f26ea. Branch agent-office-ask-61-spit-path-shop-design-mission-spi
 ## Done
 - docs/SPIT-SHOP-PLAN.md: first purchase (Rookie Kit 49), Starter Pack 349, Value Bundle 999 / upgrade 749, cosmetic trails (99/99/149, set 249), Second Wind revive (29 / 69, 3 a day), boosts, gifting, daily double and streak saver (not recommended), season pass outline, ranked build order, Creator Dashboard table (9 passes, 12 products), alley "parts touched" line for every item (none of the alley).
 - npm test: 422 passed, alley guard hashes untouched.
+- Review fix (Bo): Power/Calm Wall/Luck hours, speed hour in Starter, paid daily double, streak saver and paid season cash rejected; Second Wind gets 1 free revive a day; durable two-step gift credit; entitlement-only unlock for paid styles; season is a tab in the Events panel; revive buttons sit in ChaseHud.captured.
 
 ## Next
-Review, then push and open one PR against main titled "Spit path shop plan". Not merged by me.
+Re-check by the reviewer, then push and open one PR against main titled "Spit path shop plan". Not merged by me.
 Not checked: Roblox rules re-read in a signed-in Hub; revive gap and prices are not simulated or market-tested.
 
 --- Previous status ---
