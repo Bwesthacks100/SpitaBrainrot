@@ -1,18 +1,23 @@
 # ASK-60 (PR #25) — Make every reward claim work (Events panel)
 
 Base: origin/main a85a188 (PR #23 and #24 merged). Branch agent-office-ask-60-fixing-spitabrainrot-reward-claiming-pr. Do not merge; no publish, no Robux, offers stay disabled.
-Out of scope: spit alley, store/Quantum/DataService save-timeout design, product IDs.
+Out of scope, untouched: spit alley, store/Quantum code, DataService save/lease/receipt save-timeout code, product IDs.
 
-## Root cause (reproduced in a managed Studio copy, build/Ask60Repro.rbxlx)
-- Unpublished/Studio place: DataStore throws "You must publish this place to the web to access DataStore", DataService.load marks the profile read-only.
-- EventsService.handle then refuses every claim with `no_profile`, but EventsService.snapshot is built from the temporary default profile, so login/chest/calendar look claimable and the buttons are green (sync: claimable 3, reply: login false no_profile).
-- The only feedback is Hud.notice ("Still loading") in the HUD banner, which sits under the open Events panel (ZIndex 1 vs 10): the click looks dead.
+## Root cause (reproduced in a managed Studio copy)
+Studio/unpublished place: the DataStore load fails, so the profile is read-only. EventsService refused every claim with `no_profile`, but the snapshot came from the temporary default profile, so the buttons were green. The only feedback was the HUD banner under the open Events panel.
 
-## In progress
-- DataService: Studio-only in-memory backend + DataService.mode(player). EventsService: mode in snapshot, distinct replies (readonly/no_profile/rate), always resync. EventsClient: buttons from the same flags, pending state, feedback in the panel status line.
+## Done
+- 5c42b9d STATUS with the repro.
+- fec54df DataService Studio session store + mode(); EventsService replies/resync/snapshot mode; EventsLogic one chest rule; EventsClient buttonState, pending, status line, mode banner; SocialService.checkAchievements returns/exposed; Node mirrors + 13 specs.
+- 0e3f03e tests/studio/Rewards.spec.luau (embedded RewardsSpec), tests/studio/EventsPanel.spec.luau (client), Menus.badgesChanged, screenshots.
+- 4a9f9fa rate limit before validation (junk requests limited too).
+- Records: state/TESTS.md T-077, DECISIONS, TASKS, CURRENT.
 
 ## Next
-Implement, Node + Studio specs, rebuild, verify in managed Studio, record state/TESTS.md, PR #25.
+Office review, then `gh pr create --repo Bwesthacks100/SpitaBrainrot --base main` (PR #25), record the link here and in state/CURRENT.md. Do not merge.
+
+How to test: `npm test` (422); `python3 tools/build_place.py build/X.rbxlx`; open it in a separate Studio, solo Play; client spec first (tests/studio/EventsPanel.spec.luau via eval_client_runtime), then `require(game.ServerScriptService.RewardsSpec)()` and the other specs (QuantumSpec leaves the player unloaded).
+Not checked: real mouse/touch/gamepad click on the buttons; a published place / real DataStore; real-clock rollover; multi-player server.
 
 --- Previous status ---
 

@@ -1,7 +1,9 @@
 # Current handoff
 
-ASK-58 material upgrade (PR #24, branch agent-office-ask-59-pr-24-spitabrainrot-roblox-material, based on main a742650 with PR #23 merged) is built and tested; open as [PR #24](https://github.com/Bwesthacks100/SpitaBrainrot/pull/24) against main (review passed for 43b2499; not merged by me).
+ASK-60 reward claiming (PR #25, branch agent-office-ask-60-fixing-spitabrainrot-reward-claiming-pr, based on main a85a188 with PR #23 and #24 merged).
 
-Done: 2 realistic variants (`SB_Grass` on the boundary ground, `SB_Bricks` on its four walls) from Creator Store asset 8222649062; low-graphics fallback; `AlleyMaterialsSpec` proving the alley, its entrance, Lighting and the physical world are unchanged; 409 Node tests; all embedded specs on the rebuilt place; before/after shots in `docs/screenshots/ask-58`. See `state/TESTS.md` T-076 and `docs/ZONE-ASSET-AUDIT.md` ASK-58.
+Root cause: in Studio/unpublished places the DataStore load fails, so the profile is read-only. EventsService refused every claim (`no_profile`) while the panel, built from the temporary default profile, showed the buttons green. The only feedback sat under the open panel.
 
-Next: wait for agent_reco's review of the PR. Open question for agent_reco: Cobblestone on the plaza/lobby/path floors (changes friction and footsteps) and a wood look that fits the palette. Offers stay Enabled = false; nothing published or bought.
+Fix: a Studio-only in-memory session store (`DataService.mode`), a published game stays read-only with a clear "not saved" banner, one reply plus a resync per claim, buttons driven by the server flags, feedback in the panel status line, and a live badge. Evidence in `state/TESTS.md` T-077 and `docs/screenshots/ask-60`.
+
+Next: office review, then open PR #25 against main (do not merge). Offers stay Enabled = false; nothing published or bought.
