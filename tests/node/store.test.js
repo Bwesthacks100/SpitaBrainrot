@@ -8,7 +8,7 @@ module.exports = function register({ test, assert, read }) {
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const prof = () => M.newProfile();
   const withPads = (p, n = 2, rarity = 'Rare') => { for (let i = 1; i <= n; i++) { p.inventory.push({ id: 'p' + i, creature: 'Toasty Toado', rarity, distance: 1, acquired: 1, placed: true }); p.placements[String(i)] = 'p' + i; } return p; };
-  const ids = { vip: 101, double_money: 102, double_power: 103, double_speed: 104, auto_collect: 105, storage: 106, base_slots: 107, galaxy_spit: 108, offline_boost: 109, income_hour: 201, speed_hour: 202, cash_pack: 203, neon_sunset: 110, pixel_pulse: 111, cherry_blossom: 112, trail_set: 113, rookie_kit: 114 };
+  const ids = { vip: 101, double_money: 102, double_power: 103, double_speed: 104, auto_collect: 105, storage: 106, base_slots: 107, galaxy_spit: 108, offline_boost: 109, income_hour: 201, speed_hour: 202, cash_pack: 203, neon_sunset: 110, pixel_pulse: 111, cherry_blossom: 112, trail_set: 113, rookie_kit: 114, starter_pack: 115, value_bundle: 116, value_upgrade: 117 };
   // Runs `fn` with every product verified, enabled and numbered, then puts the real catalog back.
   function verified(fn) {
     const saved = S.PRODUCTS.map((p) => ({ Enabled: p.Enabled, Id: p.Id })), rules = S.K.RulesVerified;
@@ -20,13 +20,13 @@ module.exports = function register({ test, assert, read }) {
 
   console.log('Store (11): catalog');
   test('every product ships disabled with no id, and the rules are unverified: nothing can be bought', () => {
-    assert.strictEqual(S.PRODUCTS.length, 21); assert.strictEqual(S.K.RulesVerified, 0);
+    assert.strictEqual(S.PRODUCTS.length, 24); assert.strictEqual(S.K.RulesVerified, 0);
     for (const p of S.PRODUCTS) { assert.strictEqual(p.Enabled, false, p.Key); assert.strictEqual(p.Id, undefined, p.Key + ' has no id'); assert.deepStrictEqual(S.availability(p), [false, 'disabled'], p.Key); }
     const cfg = read('src/shared/Config.luau'); const products = cfg.slice(cfg.indexOf('Config.Products = {'), cfg.indexOf('\n}\n', cfg.indexOf('Config.Products = {')));
-    assert.strictEqual((products.match(/Enabled = false/g) || []).length, 21); assert.strictEqual((products.match(/Id = nil/g) || []).length, 21);
+    assert.strictEqual((products.match(/Enabled = false/g) || []).length, 24); assert.strictEqual((products.match(/Id = nil/g) || []).length, 24);
     assert.ok(!/\bId = \d/.test(products) && !/ProductId|GamePassId|rbxassetid/i.test(products), 'no invented ids');
     assert.ok(S.snapshot(prof(), 5).every((x) => x.available === false && x.reason === 'disabled' && x.owned === false));
-    const keys = S.PRODUCTS.map((p) => p.Key); assert.strictEqual(new Set(keys).size, 21);
+    const keys = S.PRODUCTS.map((p) => p.Key); assert.strictEqual(new Set(keys).size, 24);
     for (const need of ['vip', 'double_money', 'double_power', 'double_speed', 'auto_collect', 'storage', 'base_slots', 'galaxy_spit', 'offline_boost', 'neon_sunset', 'pixel_pulse', 'cherry_blossom', 'trail_set', 'rookie_kit']) assert.ok(keys.includes(need), need);
   });
   test('a product is available only when verified AND enabled AND numbered, in that order of reasons', () => {
@@ -182,6 +182,86 @@ module.exports = function register({ test, assert, read }) {
     try { const p = withPads(prof()); const base = M.totalRate(p); S.syncPass(p, 'trail_set', true); assert.ok(Math.abs(M.totalRate(p) - 2 * base) < 1e-9); assert.strictEqual(p.cosmetics.galaxy, true); S.syncPass(p, 'trail_set', false); assert.ok(Math.abs(M.totalRate(p) - base) < 1e-9); assert.strictEqual(p.cosmetics.galaxy, undefined); }
     finally { if (saved === undefined) delete x.Includes; else x.Includes = saved; }
   }));
+  test('catalog: Starter Pack, Value Bundle and Value Upgrade: prices, parts, reference TargetPrices, no excluded key, no "% off"', () => {
+    const sp = S.product('starter_pack'), vb = S.product('value_bundle'), vu = S.product('value_upgrade');
+    assert.deepStrictEqual([sp.TargetPrice, vb.TargetPrice, vu.TargetPrice], [329, 999, 749]);
+    assert.deepStrictEqual(sp.Includes, ['auto_collect', 'storage']); assert.deepStrictEqual(sp.Grants, [{ Effect: 'timedIncome', Key: 'income_hour', Seconds: 3600 }]);
+    assert.deepStrictEqual(vb.Includes, ['double_money', 'vip', 'auto_collect', 'offline_boost', 'storage', 'base_slots', 'galaxy_spit']);
+    assert.deepStrictEqual(vu.Includes, vb.Includes.filter((k) => k !== 'auto_collect' && k !== 'storage'));
+    assert.deepStrictEqual(vu.Needs, ['auto_collect', 'storage']); assert.deepStrictEqual(vb.Unless, ['auto_collect', 'storage']);
+    const refs = { double_money: 399, vip: 249, auto_collect: 199, offline_boost: 199, storage: 149, base_slots: 149, galaxy_spit: 149, income_hour: 79, speed_hour: 79, double_power: 299, double_speed: 299, cash_pack: 99 };
+    for (const [k, v] of Object.entries(refs)) assert.strictEqual(S.product(k).TargetPrice, v, k);
+    for (const x of [sp, vb, vu]) {
+      assert.strictEqual(x.Enabled, false); assert.strictEqual(x.Id, undefined); assert.strictEqual(x.Kind, 'pass'); assert.strictEqual(x.Effect, 'bundle');
+      for (const bad of ['cash_pack', 'double_power', 'double_speed', 'speed_hour']) assert.ok(!(x.Includes || []).includes(bad) && !(x.Grants || []).some((g) => g.Key === bad), x.Key + ' has no ' + bad);
+      for (const k of x.Includes) assert.ok(S.product(k) && S.product(k).Kind === 'pass', k + ' is a pass');
+      assert.ok(!/%|\boff\b|discount|\bsale\b|Robux|\d{3}/i.test(x.Name + ' ' + x.Desc), x.Key + ' prints no price or discount');
+    }
+    assert.strictEqual(S.K.RulesVerified, 0);
+  });
+  test('ownership by inclusion: each bundle gives the effects of its parts (and nothing it does not list)', () => verified(() => {
+    const p = withPads(prof()); const base = M.totalRate(p);
+    S.syncPass(p, 'starter_pack', true);
+    assert.ok(S.autoCollect(p) && S.storageBonus(p) === 25 && !S.isVip(p) && S.slotBonus(p) === 0 && S.offlineBonus(p) === 0 && S.power(p) === 1 && S.speed(p) === 1);
+    assert.ok(Math.abs(S.income(p) - 2) < 1e-9, 'the Income Hour doubles income'); assert.strictEqual(p.store.timed.income_hour, 4600);
+    const q = withPads(prof()); S.syncPass(q, 'value_bundle', true);
+    assert.ok(S.autoCollect(q) && S.isVip(q) && S.storageBonus(q) === 25 && S.slotBonus(q) === 4 && S.offlineBonus(q) === 0.25 && q.cosmetics.galaxy === true);
+    assert.ok(Math.abs(S.income(q) - 2 * 1.1) < 1e-9); assert.strictEqual(S.power(q), 1); assert.strictEqual(S.speed(q), 1); assert.strictEqual(q.money, prof().money, 'no cash');
+    assert.deepStrictEqual(q.store.timed, {}, 'the Value Bundle grants no hour');
+    const u = prof(); S.syncPass(u, 'value_upgrade', true); assert.ok(S.isVip(u) && !S.autoCollect(u) && S.storageBonus(u) === 0 && S.slotBonus(u) === 4);
+    assert.ok(S.cosmetics(q).includes('galaxy') && base > 0);
+  }));
+  test('upgrade path: Starter Pack + Value Upgrade equals the full Value Bundle; the full bundle is hidden after the pack, the upgrade before it', () => verified(() => {
+    const fresh = prof(); const vis = (p) => ['starter_pack', 'value_bundle', 'value_upgrade'].filter((k) => S.canPrompt(p, S.product(k)));
+    assert.deepStrictEqual(vis(fresh), ['starter_pack', 'value_bundle']);
+    const a = prof(); S.syncPass(a, 'starter_pack', true); assert.deepStrictEqual(vis(a), ['value_upgrade'], 'pack owned: pack and full bundle gone, upgrade shown');
+    S.syncPass(a, 'value_upgrade', true); assert.deepStrictEqual(vis(a), []);
+    const full = prof(); S.syncPass(full, 'value_bundle', true);
+    for (const f of ['autoCollect', 'isVip']) assert.strictEqual(S[f](a), S[f](full), f);
+    for (const f of ['storageBonus', 'slotBonus', 'offlineBonus', 'power', 'speed']) assert.strictEqual(S[f](a), S[f](full), f);
+    assert.deepStrictEqual(S.cosmetics(a).sort(), S.cosmetics(full).sort()); assert.strictEqual(a.cosmetics.galaxy, true);
+    assert.deepStrictEqual(vis(full), [], 'value bundle owned: nothing left');
+    const singles = prof(); S.syncPass(singles, 'auto_collect', true); assert.deepStrictEqual(vis(singles), ['starter_pack', 'value_bundle']);
+    S.syncPass(singles, 'storage', true); assert.deepStrictEqual(vis(singles), ['value_upgrade'], 'both singles act like the pack');
+    assert.strictEqual(S.canPrompt(null, S.product('starter_pack')), false);
+    const a2 = prof(); S.syncPass(a2, 'starter_pack', true); const snap = S.snapshot(a2, 5); const sp = snap.find((x) => x.key === 'starter_pack'), vu = snap.find((x) => x.key === 'value_upgrade');
+    assert.strictEqual(sp.hidden, true); assert.strictEqual(vu.hidden, false);
+    assert.deepStrictEqual(sp.parts.map((x) => [x.key, x.owned]), [['auto_collect', true], ['storage', true]]);
+    assert.deepStrictEqual(vu.parts.map((x) => x.owned), [false, false, false, false, false]);
+    const one = prof(); S.syncPass(one, 'auto_collect', true); assert.deepStrictEqual(S.snapshot(one, 5).find((x) => x.key === 'starter_pack').parts.map((x) => x.owned), [true, false]);
+    assert.strictEqual(S.snapshot(one, 5).find((x) => x.key === 'rookie_kit').parts, undefined);
+  }));
+  test('no double grant: bundles and their parts bought in any order never stack an effect or repeat a grant', () => verified(() => {
+    const orders = [['rookie_kit', 'starter_pack', 'value_bundle', 'double_money', 'vip', 'storage'], ['double_money', 'storage', 'value_bundle', 'starter_pack', 'rookie_kit', 'vip'], ['starter_pack', 'value_upgrade', 'double_money', 'rookie_kit', 'value_bundle']];
+    for (const o of orders) {
+      const p = prof(); for (const k of o) S.syncPass(p, k, true);
+      assert.strictEqual(p.store.timed.income_hour, 4600 + 3600, o.join() + ': one hour from Rookie Kit, one from Starter Pack, no more' ); // both grants at the frozen clock
+      assert.ok(Math.abs(S.income(p) - 2 * 2 * 1.1) < 1e-9 || Math.abs(S.income(p) - 2 * 1.1 * 2) < 1e-9, 'one Double Money, one VIP, one hour factor');
+      assert.strictEqual(S.storageBonus(p), 25); assert.strictEqual(S.slotBonus(p), S.has(p, 'base_slots') ? 4 : 0);
+    }
+  }));
+  test('no double grant: re-syncing a bundle, and refund then rebuy, pays the Starter Pack hour once', () => verified(() => {
+    S.clock.now = () => 1000;
+    try {
+      const p = prof(); S.syncPass(p, 'starter_pack', true); S.syncPass(p, 'starter_pack', true); assert.strictEqual(p.store.timed.income_hour, 4600);
+      S.clock.now = () => 9000; S.syncPass(p, 'starter_pack', false); S.syncPass(p, 'starter_pack', true); assert.strictEqual(p.store.timed.income_hour, 4600, 'rebuy is not a second hour');
+      assert.deepStrictEqual(Object.keys(p.store.granted), ['starter_pack/income_hour']);
+      S.clock.now = () => 1000; const q = prof(); S.syncPass(q, 'rookie_kit', true); S.syncPass(q, 'starter_pack', true); assert.strictEqual(q.store.timed.income_hour, 4600 + 3600, 'each pack gives its own hour, once');
+      S.syncPass(q, 'value_bundle', true); S.syncPass(q, 'value_bundle', true); assert.strictEqual(q.store.timed.income_hour, 8200);
+    } finally { S.clock.now = () => 1000; }
+  }));
+  test('refund: parts lapse unless another pass covers them; the cosmetic is revoked and an equipped Galaxy falls back to basic', () => verified(() => {
+    const p = withPads(prof()); const base = M.totalRate(p); p.bestDistance = 0;
+    S.syncPass(p, 'value_bundle', true); S.syncPass(p, 'double_money', true); p.spit = 'galaxy';
+    S.syncPass(p, 'value_bundle', false);
+    assert.ok(S.has(p, 'double_money') && !S.has(p, 'vip') && !S.autoCollect(p) && S.storageBonus(p) === 0 && S.slotBonus(p) === 0 && S.offlineBonus(p) === 0);
+    assert.ok(Math.abs(M.totalRate(p) - 2 * base) < 1e-9, 'only the single Double Money is left');
+    assert.strictEqual(p.cosmetics.galaxy, undefined); assert.strictEqual(p.spit, 'basic');
+    const q = prof(); q.bestDistance = 0; S.syncPass(q, 'value_bundle', true); S.syncPass(q, 'galaxy_spit', true); q.spit = 'galaxy'; S.syncPass(q, 'value_bundle', false); assert.strictEqual(q.cosmetics.galaxy, true); assert.strictEqual(q.spit, 'galaxy', 'the single Galaxy pass still covers it');
+    const r = prof(); S.syncPass(r, 'starter_pack', true); S.syncPass(r, 'auto_collect', true); S.syncPass(r, 'starter_pack', false); assert.ok(S.autoCollect(r) && S.storageBonus(r) === 0);
+    S.syncPass(r, 'auto_collect', false); assert.ok(!S.autoCollect(r));
+    const s = prof(); S.syncPass(s, 'starter_pack', true); S.syncPass(s, 'value_upgrade', true); S.syncPass(s, 'starter_pack', false); assert.ok(S.isVip(s) && !S.autoCollect(s), 'the upgrade alone keeps its own parts');
+  }));
   test('SpitStyle: pixel, petals and candy draw their own shapes (not the default dot); comet lengthens the trail; Low and reduced scale the rate', () => {
     const ss = read('src/client/SpitStyle.luau');
     for (const [k, shape] of [['pixel', 'block'], ['petals', 'petal'], ['candy', 'bubble']]) assert.ok(new RegExp('\\b' + k + ' = \\{[^\\n]*shape = "' + shape + '"').test(ss), k);
@@ -196,6 +276,11 @@ module.exports = function register({ test, assert, read }) {
   });
 
   console.log('Store (11): Luau source contracts (no live spend, no client grants)');
+  test('Luau source: canPrompt follows Includes / Needs / Unless, the snapshot lists parts, the client shows them and the prompt answers not_needed', () => {
+    const lg = read('src/server/StoreLogic.luau'), sv = read('src/server/StoreService.luau'), cl = read('src/client/StoreClient.luau');
+    assert.ok(/p\.Includes and hasAll\(profile, p\.Includes\)/.test(lg) && /p\.Needs and not hasAll/.test(lg) && /p\.Unless and hasAll/.test(lg) && /owned = has\(profile, key\)/.test(lg));
+    assert.ok(/"not_needed"/.test(sv) && /not_needed = /.test(cl) && /p\.hidden and not p\.owned and p\.parts/.test(cl) && /includes: /.test(cl) && /\(owned\)/.test(cl));
+  });
   test('Luau StoreService: a client can only sync or ask for a prompt; nothing a client sends grants anything', () => {
     const sv = read('src/server/StoreService.luau');
     assert.ok(/action == "sync"/.test(sv) && /action == "prompt"/.test(sv) && !/action == "(grant|claim|buy|own|unlock)"/.test(sv));

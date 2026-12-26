@@ -952,3 +952,8 @@ Result: PASSED for what it covers. Limits: no real mouse/touch/gamepad click on 
 - Trail looks run through the real `SpitStyle.decorate` in that copy: candy_pop 16 round pastel sprites (Low graphics 5, reduced motion 7), pixel_pulse square blocks, cherry_blossom flat petal ovals (23), neon_sunset Trail lifetime 0.5 -> 1.25 (reduced motion keeps 0.5) and aura rate 34 -> 3.4 at reduced + Low; no sprites left behind after the ball is destroyed.
 - Limits: no screenshot of the Spit shop list or the trails; no client Play run of the Spit shop buttons (simulated input can't click GuiButtons); nothing published or bought.
 
+
+### T-079 ASK-65 Starter Pack, Value Bundle, Value Upgrade (branch agent-office-ask-65-starter-pack-and-value-bundle-mission), 2026-12-26
+- `npm test`: 437 passed, 0 failed (alley guard hashes unedited). New specs: catalog and TargetPrices, no excluded key, no "% off", ownership by inclusion, upgrade path and Needs/Unless visibility, no double grant (any order, re-sync, refund and rebuy), refund (parts lapse, Galaxy revoked, equipped falls back).
+- Studio (same separate managed Baseplate copy, not agent_reco's place; Config, StoreLogic and StoreSpec patched in, Play): StoreSpec 0 failures, EconomySpec 0 failures, 24 products.
+- Limits: no Store-panel screenshot (the client UI is not in that copy); nothing published or bought.

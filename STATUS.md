@@ -1,3 +1,19 @@
+# ASK-65 - Starter Pack and Value Bundle (mission "Spit shop build, part one", task 2 of 3)
+
+Branch agent-office-ask-65-starter-pack-and-value-bundle-mission, based on the ASK-64 branch. No push, no PR, no publish, no Robux.
+Alley / DataService / every ID untouched; alley guard hashes unedited; RulesVerified 0.
+
+## Done
+- Config.Products: starter_pack 329, value_bundle 999, value_upgrade 749 (Enabled=false, Id=nil); TargetPrice on the 12 singles; optional `Needs` / `Unless` fields.
+- StoreLogic.canPrompt hides a bundle whose Includes are all owned, applies Needs / Unless; snapshot `parts` {key, name, owned}. StoreService returns `not_needed`. StoreClient shows "includes: ... (owned)" and hides rows that do not fit.
+- Tests: Node 437 pass; Studio StoreSpec and EconomySpec 0 failures (managed copy). docs/STORE-GO-LIVE.md 5.1c; state/TESTS.md T-079.
+
+## Next
+Task 3 (Income 3 Hours) builds on this branch.
+Not checked: no Store-panel screenshot (client UI not run); Income Hour is once per pack (two hours with Rookie Kit plus Starter Pack).
+
+--- Previous status ---
+
 # ASK-64 — Trail styles and Rookie Kit (mission "Spit shop build, part one", task 1 of 3)
 
 Branch agent-office-ask-64-trail-styles-and-rookie-kit-mission, based on main. No push, no PR, no publish, no Robux.

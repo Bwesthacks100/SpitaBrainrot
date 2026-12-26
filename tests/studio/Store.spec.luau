@@ -57,7 +57,7 @@ return function(): number
 		allOff = allOff and p.Enabled == false and select(1, StoreLogic.availability(p)) == false
 		noIds = noIds and p.Id == nil
 	end
-	check("every shipped product is disabled with no id; the rules are unverified", allOff and noIds and Config.Store.RulesVerified == 0 and #Config.Products == 21)
+	check("every shipped product is disabled with no id; the rules are unverified", allOff and noIds and Config.Store.RulesVerified == 0 and #Config.Products == 24)
 	local base = withPads(prof(), 2)
 	local rate = EconomyLogic.totalRate(base)
 	check("a default profile has neutral entitlements", StoreLogic.income(base) == 1 and StoreLogic.power(base) == 1 and StoreLogic.speed(base) == 1 and EconomyLogic.totalRate(base) == rate and not StoreLogic.autoCollect(base))
@@ -67,7 +67,7 @@ return function(): number
 	check("with the shipped catalog a receipt grants nothing", liveRes.decision == "not_processed" and same(live, liveBefore))
 
 	-- fixtures on a temporary, numbered copy
-	local ids: { [string]: number } = { vip = 101, double_money = 102, double_power = 103, double_speed = 104, auto_collect = 105, storage = 106, base_slots = 107, galaxy_spit = 108, offline_boost = 109, income_hour = 201, speed_hour = 202, cash_pack = 203, neon_sunset = 110, pixel_pulse = 111, cherry_blossom = 112, trail_set = 113, rookie_kit = 114 }
+	local ids: { [string]: number } = { vip = 101, double_money = 102, double_power = 103, double_speed = 104, auto_collect = 105, storage = 106, base_slots = 107, galaxy_spit = 108, offline_boost = 109, income_hour = 201, speed_hour = 202, cash_pack = 203, neon_sunset = 110, pixel_pulse = 111, cherry_blossom = 112, trail_set = 113, rookie_kit = 114, starter_pack = 115, value_bundle = 116, value_upgrade = 117 }
 	local saved = {}
 	for i, p in Config.Products do
 		saved[i] = { Enabled = p.Enabled, Id = p.Id }
@@ -204,6 +204,75 @@ return function(): number
 	rk.spit = "candy_pop"
 	StoreLogic.syncPass(rk, "rookie_kit", false)
 	check("a refunded pass revokes its style and an equipped one falls back", rk.cosmetics.candy_pop == nil and rk.spit == "basic" and not EconomyLogic.spitUnlocked(rk, #WorldData.spitStyles))
+
+	-- Starter Pack, Value Bundle, Value Upgrade (ASK-65)
+	StoreLogic.clock = function()
+		return 1000
+	end
+	local sp, vb, vu = StoreLogic.product("starter_pack"), StoreLogic.product("value_bundle"), StoreLogic.product("value_upgrade")
+	local refs: { [string]: number } = { double_money = 399, vip = 249, auto_collect = 199, offline_boost = 199, storage = 149, base_slots = 149, galaxy_spit = 149, income_hour = 79, speed_hour = 79, double_power = 299, double_speed = 299, cash_pack = 99 }
+	local refsOk = sp.TargetPrice == 329 and vb.TargetPrice == 999 and vu.TargetPrice == 749
+	for k, v in refs do
+		refsOk = refsOk and StoreLogic.product(k).TargetPrice == v
+	end
+	check("bundle TargetPrices and the 12 reference prices", refsOk)
+	local cleanBundles = true
+	for _, b in { sp, vb, vu } do
+		for _, bad in { "cash_pack", "double_power", "double_speed", "speed_hour" } do
+			cleanBundles = cleanBundles and not table.find(b.Includes, bad)
+			for _, g in b.Grants or {} do
+				cleanBundles = cleanBundles and g.Key ~= bad
+			end
+		end
+		cleanBundles = cleanBundles and not string.find(string.lower(b.Name .. " " .. b.Desc), "%%") and not string.find(string.lower(b.Desc), "%f[%a]off%f[%A]")
+	end
+	check("no excluded key in any bundle and no percent text", cleanBundles and #vb.Includes == 7 and #vu.Includes == 5 and #sp.Includes == 2)
+	local function visible(p: any): string
+		local out = {}
+		for _, k in { "starter_pack", "value_bundle", "value_upgrade" } do
+			if StoreLogic.canPrompt(p, StoreLogic.product(k)) then
+				table.insert(out, k)
+			end
+		end
+		return table.concat(out, ",")
+	end
+	local a = withPads(prof(), 2)
+	check("a fresh player sees Starter Pack and Value Bundle", visible(a) == "starter_pack,value_bundle")
+	StoreLogic.syncPass(a, "starter_pack", true)
+	check("Starter Pack: its passes work, one hour doubles income, the full bundle is hidden, the upgrade shown", StoreLogic.autoCollect(a) and StoreLogic.storageBonus(a) == 25 and not StoreLogic.isVip(a) and StoreLogic.income(a) == 2 and a.store.timed.income_hour == 4600 and visible(a) == "value_upgrade")
+	local a2 = copy(a)
+	local snapSp = nil
+	for _, row in StoreLogic.snapshot(a2, 5) do
+		if row.key == "starter_pack" then
+			snapSp = row
+		end
+	end
+	check("the snapshot lists the owned parts and hides the pack", snapSp ~= nil and snapSp.hidden == true and #snapSp.parts == 2 and snapSp.parts[1].owned and snapSp.parts[2].owned)
+	StoreLogic.syncPass(a, "value_upgrade", true)
+	local full = prof()
+	StoreLogic.syncPass(full, "value_bundle", true)
+	check("Starter Pack + Upgrade equals the Value Bundle", StoreLogic.isVip(a) == StoreLogic.isVip(full) and StoreLogic.storageBonus(a) == StoreLogic.storageBonus(full) and StoreLogic.slotBonus(a) == 4 and StoreLogic.slotBonus(full) == 4 and StoreLogic.offlineBonus(a) == StoreLogic.offlineBonus(full) and StoreLogic.autoCollect(a) and StoreLogic.autoCollect(full) and a.cosmetics.galaxy == true and full.cosmetics.galaxy == true and visible(a) == "" and visible(full) == "")
+	check("Value Bundle: no hour, no cash, no power or speed", next(full.store.timed) == nil and StoreLogic.power(full) == 1 and StoreLogic.speed(full) == 1 and full.money == prof().money)
+	local singles = prof()
+	StoreLogic.syncPass(singles, "auto_collect", true)
+	StoreLogic.syncPass(singles, "storage", true)
+	check("both singles act as the Starter Pack for the upgrade path", visible(singles) == "value_upgrade")
+	local all = prof()
+	for _, k in { "rookie_kit", "starter_pack", "value_bundle", "double_money", "vip", "storage" } do
+		StoreLogic.syncPass(all, k, true)
+	end
+	StoreLogic.syncPass(all, "value_bundle", true)
+	check("no double grant: two pack hours at most, one Double Money, one VIP", all.store.timed.income_hour == 8200 and StoreLogic.income(all) == 2 * 2 * 1.1 and StoreLogic.storageBonus(all) == 25)
+	StoreLogic.syncPass(all, "starter_pack", false)
+	StoreLogic.syncPass(all, "starter_pack", true)
+	check("refund then rebuy: no second Starter Pack hour", all.store.timed.income_hour == 8200 and all.store.granted["starter_pack/income_hour"] == true)
+	local rf = prof()
+	rf.bestDistance = 0
+	StoreLogic.syncPass(rf, "value_bundle", true)
+	StoreLogic.syncPass(rf, "double_money", true)
+	rf.spit = "galaxy"
+	StoreLogic.syncPass(rf, "value_bundle", false)
+	check("refund: parts lapse unless another pass covers them; Galaxy revoked and unequipped", not StoreLogic.isVip(rf) and not StoreLogic.autoCollect(rf) and StoreLogic.storageBonus(rf) == 0 and StoreLogic.income(rf) == 2 and rf.cosmetics.galaxy == nil and rf.spit == "basic")
 	StoreLogic.clock = function()
 		return os.time()
 	end

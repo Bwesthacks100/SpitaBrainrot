@@ -11,6 +11,7 @@ const K = Object.fromEntries([...block('Config.Store = {').matchAll(/^\t(\w+) = 
 const PRODUCTS = [...block('Config.Products = {').matchAll(/^\t\{ (.+) \},?$/gm)].map((m) => {
   const o = {};
   let row = m[1]; // nested tables first, so their Effect/Key fields do not leak into the product
+  row = row.replace(/(Includes|Needs|Unless) = \{ ([^}]*) \}/g, (_, f, l) => { o[f] = [...l.matchAll(/"([^"]*)"/g)].map((q) => q[1]); return ''; });
   row = row.replace(/Styles = \{ ([^}]*) \}/, (_, l) => { o.Styles = [...l.matchAll(/"([^"]*)"/g)].map((q) => q[1]); return ''; });
   row = row.replace(/Grants = \{ (.*) \}, TargetPrice/, (_, l) => { o.Grants = [...l.matchAll(/\{ ([^}]*) \}/g)].map((q) => Object.fromEntries([...q[1].matchAll(/(\w+) = ("[^"]*"|-?[0-9.]+)/g)].map((x) => [x[1], x[2][0] === '"' ? x[2].slice(1, -1) : Number(x[2])]))); return 'TargetPrice'; });
   for (const x of row.matchAll(/(\w+) = ("[^"]*"|-?[0-9.]+|nil|true|false)/g)) {
@@ -88,7 +89,7 @@ function processReceipt(p, info, ctx) {
 }
 const promptFinished = (_p, _key, purchased) => ({ ok: purchased, decision: 'none', reason: purchased ? null : 'cancelled' });
 const describe = (x) => x.Desc.split('{value}').join(String(x.Value));
-function snapshot(p, now) { return PRODUCTS.map((x) => { const [ok, why] = availability(x); return { key: x.Key, name: x.Name, desc: describe(x), kind: x.Kind, available: ok, reason: why, styles: x.Styles, owned: owns(p, x.Key), timedLeft: timedLeft(p, x.Key, now) }; }); }
+function snapshot(p, now) { return PRODUCTS.map((x) => { const [ok, why] = availability(x); const parts = x.Includes ? x.Includes.map((k) => ({ key: k, name: product(k) ? product(k).Name : k, owned: has(p, k) })) : undefined; return { parts, hidden: !canPrompt(p, x), key: x.Key, name: x.Name, desc: describe(x), kind: x.Kind, available: ok, reason: why, styles: x.Styles, owned: owns(p, x.Key), timedLeft: timedLeft(p, x.Key, now) }; }); }
 
 M.storeHook.income = income; M.storeHook.slots = slotBonus; M.storeHook.storage = storageBonus; M.storeHook.offline = offlineBonus;
 
@@ -97,4 +98,12 @@ module.exports = { cosmetics, has, describe, K, PRODUCTS, clock, defaults, produ
 function deliverTiers(p) { const n = Math.min(p.store.pendingTiers || 0, 20 - p.treadmillTier); p.treadmillTier += n; p.store.pendingTiers -= n; }
 module.exports.deliverTiers = deliverTiers;
 module.exports.quantum = p => pass(p, 'quantum') ? 2 : 1;
-module.exports.canPrompt = (p, x) => !!p && (x.Effect !== 'treadmillTier' || (!(p.store.pendingTiers || 0) && p.treadmillTier + x.Value <= 20));
+const hasAll = (p, keys) => keys.every((k) => has(p, k));
+function canPrompt(p, x) {
+  if (!p) return false;
+  if (x.Includes && hasAll(p, x.Includes)) return false;
+  if (x.Needs && !hasAll(p, x.Needs)) return false;
+  if (x.Unless && hasAll(p, x.Unless)) return false;
+  return x.Effect !== 'treadmillTier' || (!(p.store.pendingTiers || 0) && p.treadmillTier + x.Value <= 20);
+}
+module.exports.canPrompt = canPrompt;

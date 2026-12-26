@@ -2402,6 +2402,9 @@ Config.WorldEventScenes = {
 -- Effects: vip (income + title), money / power / speed (multiplier Value), autocollect, storage (+Value slots), slots (+Value pads),
 -- offline (+Value of the offline rate), cosmetic (Value = spit style id), bundle (Styles = spit style ids, Includes = pass keys, Grants = one-time grants),
 -- timedIncome / timedSpeed (Value x for Seconds), cash (Money).
+-- Bundle gating (optional): Needs = pass keys that must ALL be owned (directly or through another bundle) before the bundle can be bought,
+-- Unless = pass keys that, when ALL are owned, hide the bundle. A bundle whose Includes are all owned is hidden too.
+-- TargetPrice is the planned Robux price (owner reference prices); it is data only, a price is never shown or charged by this code.
 Config.Store = {
 	StoreRateCount = 6,
 	StoreRateWindow = 5,
@@ -2417,23 +2420,26 @@ Config.Products = {
 	{ Key = "tier_1", Name = "+1 treadmill tier", Kind = "product", Enabled = false, Id = nil, Effect = "treadmillTier", Value = 1, TargetPrice = 149, Desc = "Bypasses cash and speed requirements. Applied tiers RESET on rebirth. Delayed overflow is saved for the next rebirth." },
 	{ Key = "tier_3", Name = "+3 treadmill tiers", Kind = "product", Enabled = false, Id = nil, Effect = "treadmillTier", Value = 3, TargetPrice = 359, Desc = "Bypasses cash and speed requirements. Applied tiers RESET on rebirth. Delayed overflow is saved for the next rebirth." },
 	{ Key = "tier_4", Name = "+4 treadmill tiers", Kind = "product", Enabled = false, Id = nil, Effect = "treadmillTier", Value = 4, TargetPrice = 449, Desc = "Bypasses cash and speed requirements. Applied tiers RESET on rebirth. Delayed overflow is saved for the next rebirth." },
-	{ Key = "vip", Name = "VIP", Kind = "pass", Enabled = false, Id = nil, Effect = "vip", Value = 0.1, Desc = "A VIP title and +10% income." },
-	{ Key = "double_money", Name = "Double Money", Kind = "pass", Enabled = false, Id = nil, Effect = "money", Value = 2, Desc = "Pads earn twice as much." },
-	{ Key = "double_power", Name = "Double Power", Kind = "pass", Enabled = false, Id = nil, Effect = "power", Value = 2, Desc = "Your spits travel with twice the power." },
-	{ Key = "double_speed", Name = "Double Speed", Kind = "pass", Enabled = false, Id = nil, Effect = "speed", Value = 2, Desc = "Your runner moves with twice the speed level." },
-	{ Key = "auto_collect", Name = "Auto Collect", Kind = "pass", Enabled = false, Id = nil, Effect = "autocollect", Value = 1, Desc = "Pad cash is collected for you." },
-	{ Key = "storage", Name = "Extra Storage", Kind = "pass", Enabled = false, Id = nil, Effect = "storage", Value = 25, Desc = "Room for 25 more creatures." },
-	{ Key = "base_slots", Name = "Extra Pads", Kind = "pass", Enabled = false, Id = nil, Effect = "slots", Value = 4, Desc = "Four more display pads in your base." },
-	{ Key = "galaxy_spit", Name = "Galaxy Spit", Kind = "pass", Enabled = false, Id = nil, Effect = "cosmetic", Value = "galaxy", Desc = "The Galaxy spit style." },
+	{ Key = "vip", Name = "VIP", Kind = "pass", Enabled = false, Id = nil, Effect = "vip", Value = 0.1, TargetPrice = 249, Desc = "A VIP title and +10% income." },
+	{ Key = "double_money", Name = "Double Money", Kind = "pass", Enabled = false, Id = nil, Effect = "money", Value = 2, TargetPrice = 399, Desc = "Pads earn twice as much." },
+	{ Key = "double_power", Name = "Double Power", Kind = "pass", Enabled = false, Id = nil, Effect = "power", Value = 2, TargetPrice = 299, Desc = "Your spits travel with twice the power." },
+	{ Key = "double_speed", Name = "Double Speed", Kind = "pass", Enabled = false, Id = nil, Effect = "speed", Value = 2, TargetPrice = 299, Desc = "Your runner moves with twice the speed level." },
+	{ Key = "auto_collect", Name = "Auto Collect", Kind = "pass", Enabled = false, Id = nil, Effect = "autocollect", Value = 1, TargetPrice = 199, Desc = "Pad cash is collected for you." },
+	{ Key = "storage", Name = "Extra Storage", Kind = "pass", Enabled = false, Id = nil, Effect = "storage", Value = 25, TargetPrice = 149, Desc = "Room for 25 more creatures." },
+	{ Key = "base_slots", Name = "Extra Pads", Kind = "pass", Enabled = false, Id = nil, Effect = "slots", Value = 4, TargetPrice = 149, Desc = "Four more display pads in your base." },
+	{ Key = "galaxy_spit", Name = "Galaxy Spit", Kind = "pass", Enabled = false, Id = nil, Effect = "cosmetic", Value = "galaxy", TargetPrice = 149, Desc = "The Galaxy spit style." },
 	{ Key = "neon_sunset", Name = "Neon Sunset", Kind = "pass", Enabled = false, Id = nil, Effect = "cosmetic", Value = "neon_sunset", TargetPrice = 99, Desc = "The Neon Sunset spit style." },
 	{ Key = "pixel_pulse", Name = "Pixel Pulse", Kind = "pass", Enabled = false, Id = nil, Effect = "cosmetic", Value = "pixel_pulse", TargetPrice = 99, Desc = "The Pixel Pulse spit style." },
 	{ Key = "cherry_blossom", Name = "Cherry Blossom", Kind = "pass", Enabled = false, Id = nil, Effect = "cosmetic", Value = "cherry_blossom", TargetPrice = 149, Desc = "The Cherry Blossom spit style." },
 	{ Key = "trail_set", Name = "Trail Set", Kind = "pass", Enabled = false, Id = nil, Effect = "bundle", Styles = { "neon_sunset", "pixel_pulse", "cherry_blossom" }, TargetPrice = 249, Desc = "Three spit styles: Neon Sunset, Pixel Pulse and Cherry Blossom." },
 	{ Key = "rookie_kit", Name = "Rookie Kit", Kind = "pass", Enabled = false, Id = nil, Effect = "bundle", Styles = { "candy_pop" }, Grants = { { Effect = "timedIncome", Key = "income_hour", Seconds = 3600 } }, TargetPrice = 49, Desc = "The Candy Pop spit style, sold only here, and one Income Hour: double income for one hour, once." },
-	{ Key = "offline_boost", Name = "Offline Boost", Kind = "pass", Enabled = false, Id = nil, Effect = "offline", Value = 0.25, Desc = "Earn 25% more while you are away." },
-	{ Key = "income_hour", Name = "Income Hour", Kind = "product", Enabled = false, Id = nil, Effect = "timedIncome", Value = 2, Seconds = 3600, Desc = "Double income for one hour." },
-	{ Key = "speed_hour", Name = "Speed Hour", Kind = "product", Enabled = false, Id = nil, Effect = "timedSpeed", Value = 2, Seconds = 3600, Desc = "Double speed level for one hour." },
-	{ Key = "cash_pack", Name = "Cash Pack", Kind = "product", Enabled = false, Id = nil, Effect = "cash", Money = 25000, Desc = "A fixed $25,000. Always the same amount." },
+	{ Key = "starter_pack", Name = "Starter Pack", Kind = "pass", Enabled = false, Id = nil, Effect = "bundle", Includes = { "auto_collect", "storage" }, Grants = { { Effect = "timedIncome", Key = "income_hour", Seconds = 3600 } }, TargetPrice = 329, Desc = "Auto Collect, Extra Storage and one Income Hour: double income for one hour, once." },
+	{ Key = "value_bundle", Name = "Value Bundle", Kind = "pass", Enabled = false, Id = nil, Effect = "bundle", Includes = { "double_money", "vip", "auto_collect", "offline_boost", "storage", "base_slots", "galaxy_spit" }, Unless = { "auto_collect", "storage" }, TargetPrice = 999, Desc = "Double Money, VIP, Auto Collect, Offline Boost, Extra Storage, Extra Pads and the Galaxy spit style in one pack." },
+	{ Key = "value_upgrade", Name = "Value Upgrade", Kind = "pass", Enabled = false, Id = nil, Effect = "bundle", Includes = { "double_money", "vip", "offline_boost", "base_slots", "galaxy_spit" }, Needs = { "auto_collect", "storage" }, TargetPrice = 749, Desc = "For Starter Pack owners: Double Money, VIP, Offline Boost, Extra Pads and the Galaxy spit style. Together with the Starter Pack it is the full Value Bundle." },
+	{ Key = "offline_boost", Name = "Offline Boost", Kind = "pass", Enabled = false, Id = nil, Effect = "offline", Value = 0.25, TargetPrice = 199, Desc = "Earn 25% more while you are away." },
+	{ Key = "income_hour", Name = "Income Hour", Kind = "product", Enabled = false, Id = nil, Effect = "timedIncome", Value = 2, Seconds = 3600, TargetPrice = 79, Desc = "Double income for one hour." },
+	{ Key = "speed_hour", Name = "Speed Hour", Kind = "product", Enabled = false, Id = nil, Effect = "timedSpeed", Value = 2, Seconds = 3600, TargetPrice = 79, Desc = "Double speed level for one hour." },
+	{ Key = "cash_pack", Name = "Cash Pack", Kind = "product", Enabled = false, Id = nil, Effect = "cash", Money = 25000, TargetPrice = 99, Desc = "A fixed $25,000. Always the same amount." },
 }
 
 Config.Data = {

@@ -174,6 +174,22 @@ Notes:
   `SpitStyleBonus` row, so they never change distance, wall, luck or mutation.
 - Candy Pop is not sold on its own: do not create a pass for it.
 
+### 5.1c Starter Pack and Value Bundle (ASK-65, step 2 of `docs/SPIT-SHOP-PLAN.md`)
+
+Three more game passes, all `Enabled = false`, `Id = nil`, `RulesVerified = 0`. Prices are agent_reco's reference prices in `TargetPrice`.
+
+| Key | Name | Contents | Default price |
+|-----|------|----------|---------------|
+| starter_pack | Starter Pack | Auto Collect, Extra Storage, one Income Hour (once) | 329 |
+| value_bundle | Value Bundle | Double Money, VIP, Auto Collect, Offline Boost, Extra Storage, Extra Pads, Galaxy spit | 999 |
+| value_upgrade | Value Upgrade | The Value Bundle minus Auto Collect and Extra Storage; for Starter Pack owners | 749 |
+
+Notes:
+- Never in a bundle: Cash Pack, Double Power, Double Speed, Speed Hour.
+- `Needs` / `Unless` (optional Config fields): Value Upgrade needs Auto Collect and Extra Storage (through the pack or the singles); Value Bundle is hidden from players who have both, so nobody pays 999 after the pack. Anything whose `Includes` are all owned is hidden too (Starter Pack after both passes). The server answers a hidden prompt with `not_needed`.
+- Ownership by inclusion: the pass lookup follows `Includes`, so owning a bundle and a part never stacks an effect. The pack's Income Hour is granted once per pack (Rookie Kit plus Starter Pack gives two hours).
+- Reference single prices (`TargetPrice`): double_money 399, vip 249, auto_collect 199, offline_boost 199, storage 149, base_slots 149, galaxy_spit 149, income_hour 79, speed_hour 79, double_power 299, double_speed 299, cash_pack 99. No text prints a "% off" number.
+
 ### 5.2 Developer products (6)
 
 | Key | Name | Description | Default price | Icon notes |
@@ -212,6 +228,9 @@ Notes for the owner when creating them:
 | cherry_blossom | pass | Cherry Blossom | | | |
 | trail_set | pass | Trail Set | | | |
 | rookie_kit | pass | Rookie Kit | | | |
+| starter_pack | pass | Starter Pack | | | |
+| value_bundle | pass | Value Bundle | | | |
+| value_upgrade | pass | Value Upgrade | | | |
 | tier_1 | product | +1 treadmill tier | | | |
 | tier_3 | product | +3 treadmill tiers | | | |
 | tier_4 | product | +4 treadmill tiers | | | |

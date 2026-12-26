@@ -126,9 +126,31 @@ function StoreLogic.deliverTiers(profile: any)
 	profile.store.pendingTiers = pending - delivered
 end
 
+local function hasAll(profile: any, keys: { string }): boolean
+	for _, key in keys do
+		if not has(profile, key) then
+			return false
+		end
+	end
+	return true
+end
+
+-- A bundle is offered only while it still adds something (some Include missing), its Needs are owned and its Unless are not all owned.
 function StoreLogic.canPrompt(profile: any, p: any): boolean
-	return profile ~= nil and (p.Effect ~= "treadmillTier" or
-		((profile.store.pendingTiers or 0) == 0 and profile.treadmillTier + p.Value <= TrainingMath.maxTier("Treadmill")))
+	if profile == nil then
+		return false
+	end
+	if p.Includes and hasAll(profile, p.Includes) then
+		return false
+	end
+	if p.Needs and not hasAll(profile, p.Needs) then
+		return false
+	end
+	if p.Unless and hasAll(profile, p.Unless) then
+		return false
+	end
+	return p.Effect ~= "treadmillTier" or
+		((profile.store.pendingTiers or 0) == 0 and profile.treadmillTier + p.Value <= TrainingMath.maxTier("Treadmill"))
 end
 
 function StoreLogic.income(profile: any): number
@@ -369,7 +391,16 @@ function StoreLogic.snapshot(profile: any, now: number): { any }
 	local out = {}
 	for _, p in Config.Products do
 		local ok, why = StoreLogic.availability(p)
+		local parts = nil
+		if p.Includes then
+			parts = {}
+			for _, key in p.Includes do
+				local inc = StoreLogic.product(key)
+				table.insert(parts, { key = key, name = if inc then inc.Name else key, owned = has(profile, key) })
+			end
+		end
 		table.insert(out, {
+			parts = parts,
 			key = p.Key, name = p.Name, desc = StoreLogic.describe(p), kind = p.Kind, available = ok, reason = why,
 			effect = p.Effect, value = p.Value, styles = p.Styles, id = p.Id, hidden = not StoreLogic.canPrompt(profile, p), pendingTiers = profile.store.pendingTiers,
 			owned = owns(profile, p.Key), timedLeft = timedLeft(profile, p.Key, now),

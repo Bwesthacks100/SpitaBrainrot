@@ -22,15 +22,23 @@ local items: { any } = {}
 local panel: PanelKit.Panel? = nil
 
 local WHY: { [string]: string } = {
-	disabled = "Not available yet", no_id = "Not available yet", unverified = "Not available yet", unknown_product = "Not available", purchase_pending = "Saving your purchase; please wait or rejoin", tier_cap = "This would exceed tier 20", prompt_failed = "Roblox purchase prompt unavailable", cooldown = "Wait a moment",
+	disabled = "Not available yet", no_id = "Not available yet", unverified = "Not available yet", unknown_product = "Not available", purchase_pending = "Saving your purchase; please wait or rejoin", not_needed = "You already have this or its parts", tier_cap = "This would exceed tier 20", prompt_failed = "Roblox purchase prompt unavailable", cooldown = "Wait a moment",
 }
 
 local function render(_tab: string, list: ScrollingFrame)
 	Offers.render(list)
 	for _, p in items do
 		if p.effect == "quantum" or p.effect == "treadmillTier" then continue end
+		if p.hidden and not p.owned and p.parts then continue end -- a bundle that no longer fits this player
 		local buttons: { PanelKit.ButtonSpec } = {}
 		local sub = p.desc
+		if p.parts then
+			local names = {}
+			for _, part in p.parts do
+				table.insert(names, if part.owned then part.name .. " (owned)" else part.name)
+			end
+			sub = sub .. "  -  includes: " .. table.concat(names, ", ")
+		end
 		if p.owned then
 			sub = p.desc .. "  -  owned"
 		elseif p.timedLeft > 0 then
