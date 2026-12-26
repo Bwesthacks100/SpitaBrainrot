@@ -132,10 +132,11 @@ function grant(p, r, ctx) {
 function payout(p, r, ctx, extra, mark) {
   return transact(p, () => { if (mark) mark(); const got = grant(p, r, ctx); if (ctx.fault) ctx.fault(); return { ok: true, reward: got, ...extra }; });
 }
-const chestWait = (p, now) => Math.max(0, p.events.chestAt + E.ChestSeconds - now);
+// A stamp more than a whole period in the future is damage and frees the chest; a few seconds of skew does not (ASK-60).
+const chestWait = (p, now) => (p.events.chestAt > now + E.ChestSeconds ? 0 : Math.max(0, p.events.chestAt + E.ChestSeconds - now));
 function chest(p, ctx) {
   const wait = chestWait(p, ctx.now);
-  if (wait > 0 && p.events.chestAt <= ctx.now) return fail('wait', { wait });
+  if (wait > 0) return fail('wait', { wait });
   return payout(p, { Money: E.ChestMoney, Seconds: E.ChestIncomeSeconds }, ctx, {}, () => { p.events.chestAt = ctx.now; });
 }
 function loginState(p, now) {
@@ -144,7 +145,7 @@ function loginState(p, now) {
 }
 function login(p, ctx) {
   const day = dayOf(ctx.now), l = p.events.login;
-  if (l.day === day) return fail('claimed');
+  if (loginState(p, ctx.now).claimed) return fail('claimed');
   const streak = l.day === day - 1 ? l.streak + 1 : 1;
   return payout(p, loginReward(streak), ctx, { streak, position: ((streak - 1) % T.login.length) + 1 }, () => { p.events.login.day = day; p.events.login.streak = streak; });
 }
@@ -246,6 +247,45 @@ function serviceWorld(ev) { if (ev) setWorld(ev.def.Income, ev.def.Luck, ev.def.
 
 M.bonusHook.income = bonusIncome;
 
+// ---- EventsService (ASK-60): snapshot, one reply per request, rate limit, profile modes ----
+// `entry` mirrors a DataService entry: { profile, mode } with mode 'saved' | 'studio_memory' | 'readonly' | 'loading'.
+const ACTIONS = new Set(['sync', 'chest', 'login', 'playtime', 'mission', 'calendar', 'returning']);
+const canClaimMode = (mode) => mode === 'saved' || mode === 'studio_memory';
+function snapshot(entry, stats, now) {
+  if (!entry || !entry.profile) return null;
+  const p = entry.profile, canClaim = canClaimMode(entry.mode);
+  const login = loginState(p, now), missions = missionList(p, stats, now), play = playtimeState(p, now), cal = calendarView(p, now), wait = chestWait(p, now);
+  let claimable = (wait === 0 ? 1 : 0) + (login.claimed ? 0 : 1) + (p.events.returning.ready ? 1 : 0);
+  for (const m of missions) if (m.ready && !m.claimed) claimable++;
+  for (const r of play.rewards) if (r.ready && !r.claimed) claimable++;
+  for (const d of cal.days) if (d.status === 'today' || d.status === 'missed') claimable++;
+  return { now, mode: entry.mode, canClaim, chestWait: wait, login, playtime: play, missions, calendar: cal, returning: p.events.returning.ready, claimable: canClaim ? claimable : 0 };
+}
+function makeService() {
+  const buckets = new Map(), replies = [], syncs = [];
+  const allow = (key, t) => { const b = buckets.get(key); if (!b || t - b.start >= E.EventsRateWindow) { buckets.set(key, { start: t, n: 1 }); return true; } if (b.n >= E.EventsRateCount) return false; b.n++; return true; };
+  const reply = (action, ok, reason, data) => { const r = { action, ok, reason: reason || null, data: data || null }; replies.push(r); return r; };
+  function handle(entry, action, a, stats, c) {
+    if (action === 'sync') { syncs.push(snapshot(entry, stats, c.now)); return { action, ok: true, reason: null }; }
+    const usable = entry && entry.profile && canClaimMode(entry.mode) ? entry.profile : null;
+    if (!usable) { syncs.push(snapshot(entry, stats, c.now)); return reply(action, false, entry && entry.mode === 'readonly' ? 'readonly' : 'no_profile'); }
+    const r = action === 'chest' ? chest(usable, c) : action === 'login' ? login(usable, c) : action === 'playtime' ? claimPlaytime(usable, a, c)
+      : action === 'mission' ? claimMission(usable, a, stats, c) : action === 'calendar' ? claimCalendar(usable, a, c) : claimReturn(usable, c);
+    syncs.push(snapshot(entry, stats, c.now)); // after a refusal too
+    return reply(action, r.ok, r.reason, r);
+  }
+  function request(entry, action, a, stats, c, clockSeconds) {
+    if (typeof action !== 'string' || !ACTIONS.has(action)) return reply(typeof action === 'string' ? action.slice(0, 32) : '?', false, 'bad_request');
+    if (!allow(entry, clockSeconds)) { if (action !== 'sync') return reply(action, false, 'rate'); return { action, ok: false, reason: 'rate' }; }
+    return handle(entry, action, a, stats, c);
+  }
+  return { handle, request, replies, syncs };
+}
+function playtimeState(p, now) {
+  const pt = p.events.playtime; rollPlaytime(pt, dayOf(now));
+  return { seconds: pt.seconds, rewards: T.playtime.map((r) => ({ id: r.Id, minutes: r.Minutes, ready: pt.seconds >= r.Minutes * 60, claimed: pt.claimed[r.Id] !== undefined, reward: r })) };
+}
+
 module.exports = { E, T, defaults, clean, dayOf, weekday, weekOf, civil, daysFromCivil, easter, season, weekend, bonus, hash, slotOf, eventOf, activeEvent, upcoming, loginReward, calendarStale, calendarStatus, calendarReward,
   pick, missionById, setWorld, setSeason, clearBonus, bonusIncome, bonusLuck, bonusMutation, grant, chestWait, chest, loginState, login, addPlaytime, claimPlaytime, rollMissions, missionList, claimMission,
-  calendarOpen, calendarView, claimCalendar, checkReturn, claimReturn, worldTick, worldSettle, rewardText, rewardParts, refreshBonuses, serviceWorld, svc };
+  calendarOpen, calendarView, claimCalendar, checkReturn, claimReturn, worldTick, worldSettle, rewardText, rewardParts, refreshBonuses, serviceWorld, svc, snapshot, makeService, playtimeState, canClaimMode };

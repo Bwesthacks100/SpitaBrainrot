@@ -51,4 +51,14 @@ class Server {
   }
   renewAll() { for (const k of Object.keys(this.entries)) { const e = this.entries[k]; if (e.locked && !e.loadFailed && !e.lost) this.save(k); } }
 }
-module.exports = { makeBackend, Server, LOCK };
+// ASK-60: the Studio session store and the backend choice of DataService.realBackend.
+const accessDenied = (err) => { const m = String(err).toLowerCase(); return m.includes('publish') || m.includes('api access') || m.includes('access to api'); };
+// env: { studio, getStoreError?, updateError? } -> 'datastore' | 'studio_memory' | 'failing'
+function pickBackend(env) {
+  if (env.getStoreError) return env.studio ? 'studio_memory' : 'failing';
+  if (env.updateError && accessDenied(env.updateError)) return env.studio ? 'studio_memory' : 'failing';
+  return env.updateError ? 'failing' : 'datastore';
+}
+function memoryBackend() { return makeBackend('old'); } // same UpdateAsync semantics, nothing outside this server
+function modeOf(e) { if (!e) return 'loading'; if (e.loadFailed || e.lost) return 'readonly'; return e.memory ? 'studio_memory' : 'saved'; }
+module.exports = { makeBackend, Server, LOCK, accessDenied, pickBackend, memoryBackend, modeOf };

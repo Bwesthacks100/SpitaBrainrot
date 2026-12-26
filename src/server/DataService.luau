@@ -3,6 +3,9 @@
 --  * dev/Studio use an isolated store name, never the production key space
 --  * a failed load NEVER falls back to defaults that can be saved over real data
 --  * session lock stops two servers writing one profile
+--  * Studio only (ASK-60): when the DataStore cannot be reached at all (unpublished place, API access off) profiles
+--    live in an in-memory store for this test session, so rewards and purchases can be tested; nothing is persisted
+--    and mode() says "studio_memory". A published game never uses it: a failed load there stays read-only.
 
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
@@ -23,7 +26,7 @@ local StoreLogic = require(script.Parent:WaitForChild("StoreLogic"))
 
 local DataService = {}
 
-type Entry = { profile: Types.Profile, key: string, session: string, locked: boolean, loadFailed: boolean, dirty: boolean, lost: boolean }
+type Entry = { profile: Types.Profile, key: string, session: string, locked: boolean, loadFailed: boolean, dirty: boolean, lost: boolean, memory: boolean }
 local entries: { [Player]: Entry } = {}
 
 -- Backend is injectable so specs can run without DataStore access.
@@ -31,13 +34,56 @@ export type Backend = {
 	update: (key: string, fn: (old: any) -> any) -> (boolean, any),
 }
 
+-- Studio-only session store: UpdateAsync semantics (the callback sees a copy, nil cancels) without persistence.
+local memoryStore: { [string]: any } = {}
+local studioMemory = false
+
+local function memoryBackend(): Backend
+	return {
+		update = function(key, fn)
+			local ok, result = pcall(fn, Util.deepCopy(memoryStore[key]))
+			if not ok then
+				return false, result
+			end
+			if result ~= nil then
+				memoryStore[key] = Util.deepCopy(result)
+			end
+			return true, Util.deepCopy(memoryStore[key])
+		end,
+	}
+end
+
+-- The DataStore refused because this place may not use it at all, as opposed to a passing outage.
+local function accessDenied(err: any): boolean
+	local s = string.lower(tostring(err))
+	return string.find(s, "publish", 1, true) ~= nil or string.find(s, "api access", 1, true) ~= nil or string.find(s, "access to api", 1, true) ~= nil
+end
+
+-- In Studio only: switch this server to the session store once the DataStore turned out to be unreachable.
+local function useStudioMemory(err: any): boolean
+	if not RunService:IsStudio() then
+		return false -- a published game never fakes a save
+	end
+	if not studioMemory then
+		studioMemory = true
+		warn(("[Spit] DataStore unavailable in Studio (%s); using the in-memory test store. Progress lasts until this playtest stops and is NOT saved."):format(tostring(err)))
+	end
+	return true
+end
+
 local function realBackend(): Backend
-	-- GetDataStore throws when API access is off (unpublished local place). Treat that as a failed
-	-- load: the session stays read-only on default data and nothing is ever saved.
+	if studioMemory then
+		return memoryBackend()
+	end
+	-- GetDataStore throws when API access is off (unpublished local place). In a live game that is a failed
+	-- load: the session stays read-only on default data and nothing is ever saved. In Studio it is the session store.
 	local okStore, store = pcall(function()
 		return DataStoreService:GetDataStore(DataService.storeName())
 	end)
 	if not okStore then
+		if useStudioMemory(store) then
+			return memoryBackend()
+		end
 		return {
 			update = function()
 				return false, "DataStore unavailable: " .. tostring(store)
@@ -46,9 +92,13 @@ local function realBackend(): Backend
 	end
 	return {
 		update = function(key, fn)
-			return pcall(function()
+			local ok, result = pcall(function()
 				return store:UpdateAsync(key, fn)
 			end)
+			if not ok and accessDenied(result) and useStudioMemory(result) then
+				return memoryBackend().update(key, fn)
+			end
+			return ok, result
 		end,
 	}
 end
@@ -300,7 +350,7 @@ function DataService.load(player: Player): Entry
 			return { profile = p, lock = { jobId = jobId, session = session, at = os.time() }, stamp = stamp }
 		end)
 		if committed(ok, result, stamp) and profile then
-			local e: Entry = { profile = profile, key = key, session = session, locked = true, loadFailed = false, dirty = false, lost = false }
+			local e: Entry = { profile = profile, key = key, session = session, locked = true, loadFailed = false, dirty = false, lost = false, memory = backend == nil and studioMemory }
 			entries[player] = e
 			return e
 		end
@@ -311,7 +361,7 @@ function DataService.load(player: Player): Entry
 	end
 	warn(("[Spit] profile load failed for %d: %s (session is read-only, nothing will be saved)"):format(player.UserId, tostring(lastErr)))
 	-- Temporary defaults let the player play, but loadFailed blocks every save.
-	local e: Entry = { profile = DataService.defaultProfile(), key = key, session = session, locked = false, loadFailed = true, dirty = false, lost = false }
+	local e: Entry = { profile = DataService.defaultProfile(), key = key, session = session, locked = false, loadFailed = true, dirty = false, lost = false, memory = false }
 	entries[player] = e
 	return e
 end
@@ -342,6 +392,25 @@ end
 function DataService.isReadOnly(player: Player): boolean
 	local e = entries[player]
 	return e == nil or e.loadFailed or e.lost
+end
+
+-- What happens to this player's progress: "saved" (DataStore), "studio_memory" (Studio session store, lost when the
+-- playtest stops), "readonly" (load failed or ownership lost: nothing is saved, so nothing may be earned) or "loading".
+function DataService.mode(player: Player): string
+	local e = entries[player]
+	if e == nil then
+		return "loading"
+	elseif e.loadFailed or e.lost then
+		return "readonly"
+	elseif e.memory then
+		return "studio_memory"
+	end
+	return "saved"
+end
+
+-- Studio specs only: the session store, or nil when this server is not using it.
+function DataService.studioStore(): { [string]: any }?
+	return if studioMemory and RunService:IsStudio() then memoryStore else nil
 end
 
 function DataService.markDirty(player: Player)
