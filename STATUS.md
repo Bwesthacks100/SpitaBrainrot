@@ -1,3 +1,24 @@
+# ASK-59 (PR #24) — Material upgrade from Creator Store asset 8222649062
+
+Base: origin/main a742650 (PR #23 merged). Branch agent-office-ask-59-pr-24-spitabrainrot-roblox-material. Do not merge; no publish, no Robux, offers stay disabled.
+Hard rule: the spit alley (Workspace.Alley incl. zones, SafeLine, Lobby.LaunchPad) and Lighting are never changed.
+
+## Done
+- Asset inspected in a throwaway Studio: 8 MaterialVariants, 0 scripts, IsPublicDomain = true, creator nootnootMM, price 0. Texture sizes cannot be read (no API permission, anonymous download 401).
+- 5 SB_* variants (Bricks, Grass, Wood, WoodPlanks, Fabric) in assets/material-variants, wired into default.project.json and tools/build_place.py.
+- Config.MaterialUpgrade, src/shared/MaterialUpgrade.luau, WorldBuilder.applyMaterialUpgrade, client MaterialQuality (graphics 1 clears the names).
+- tests/studio/AlleyMaterials.spec.luau with baselines recorded from the unchanged main build (build/before.rbxlx, sha256 557ffd0a...): alley 6632 lines 745529404/1842546050, world 3037 lines 962799703/358173496.
+- "Before" screenshots in docs/screenshots/ask-58 (6). Client GraphicsTexture before: 84.2 MB.
+
+## Next
+1. Node tests in tests/node/run.js (variants, no scripts, SB_ names, alley baseline present, config, build wiring).
+2. Rebuild, open build/SpitABrainrot.rbxlx in a managed Studio (check MaterialUpgrade exists), run AlleyMaterialsSpec + all embedded specs, solo Play, "after" screenshots, memory number.
+3. docs (ASSET-INVENTORY, ZONE-ASSET-AUDIT), state/TESTS.md, state/CURRENT.md, then READY_FOR_REVIEW.
+
+Not checked yet: everything in Studio after the change.
+
+--- Previous status ---
+
 # ASK-57 — Store go-live prep, task 2 of 2: real-money test plan
 
 Doc only: docs/ROBUX-TEST-PLAN.md (builds on docs/STORE-GO-LIVE.md, left unchanged). No code, tests, purchase or publish.
