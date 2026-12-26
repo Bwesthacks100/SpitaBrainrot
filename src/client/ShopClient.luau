@@ -1,8 +1,7 @@
 --!strict
 -- Economy screens inside the interface framework (UiKit canvas, Menus focus/close, Hud for cash and
--- notices): the training tier panel (ASK-47: the lobby Spit Power shop and your spit platform sell platform tiers,
--- the Running Speed shop and your treadmill sell treadmill tiers; one "next tier" button with its price and
--- requirement) and a base management panel opened at the Storage station:
+-- notices): the training tier panel (ASK-47; ASK-54: only the lobby shops sell tiers, the Spit Power shop platform
+-- tiers and the Running Speed shop treadmill tiers; one "next tier" button with its price and requirement) and a base management panel opened at the Storage station:
 -- stored creatures (place, favourite, sell), pads (take off, swap), every upgrade, spit styles.
 -- Display only: every action is a request the server validates.
 
@@ -32,7 +31,11 @@ local feedback: TextLabel
 local manage: Frame
 local manageList: ScrollingFrame
 local manageFeedback: TextLabel
+local equipBestButton: TextButton -- beside "No space available" after a placement fails on a full base (ASK-54)
 local shopButtons: { [string]: TextButton } = {}
+local styleList: ScrollingFrame -- the Spit shop's spit styles with Equip buttons (ASK-54)
+local styleKey = ""
+local SHOP_HEIGHT, SPIT_SHOP_HEIGHT = 290, 520
 local snapshot: { [string]: any } = {}
 local openKind: string? = nil
 local manageOpen = false
@@ -48,12 +51,12 @@ local STEPS: { any } = { 1, 5, 10, 25, "MAX" }
 local REASONS: { [string]: string } = {
 	unaffordable = "Not enough cash", max_level = "Already maxed", too_far = "Walk closer to the station",
 	bad_count = "Pick a size", nothing = "Nothing to do", no_profile = "Still loading", favorite = "Unfavourite it first",
-	base_full = "Base is full - buy Base Capacity", pad_taken = "That pad is taken", locked = "Spit further to unlock",
+	base_full = "No space available", already_best = "Your pads already hold your best creatures", pad_taken = "That pad is taken", locked = "Spit further to unlock",
 	already_placed = "Already placed", not_your_base = "That is not your base", storage_full = "Storage full",
 	needs_training = "Train more first", bad_track = "Could not do that",
 }
--- Lobby shops and station prompts open the panel for one training track.
-local TRACK_OF: { [string]: string } = { Power = "SpitPlatform", SpitPlatform = "SpitPlatform", Speed = "Treadmill", Treadmill = "Treadmill" }
+-- The lobby shops open the panel for one training track (the stations themselves have no prompt, ASK-54).
+local TRACK_OF: { [string]: string } = { Power = "SpitPlatform", Speed = "Treadmill" }
 local TRACK_TITLE: { [string]: string } = { SpitPlatform = "Spit Platform", Treadmill = "Treadmill" }
 local UPGRADE_NAMES: { [string]: string } = {
 	Luck = "Luck", Offline = "Offline Rate", Storage = "Storage", Base = "Base Capacity", Mutation = "Mutation Chance",
@@ -112,8 +115,58 @@ local function one(n: number): string
 	return if r % 1 == 0 then tostring(math.floor(r)) else ("%.1f"):format(r)
 end
 
+-- The Spit shop's style list (ASK-54): every style with Equip / Equipped / Locked and, when bonuses are on, its
+-- perk. Rebuilt only when what it shows changes. The Items panel keeps its own list.
+local function refreshStyles()
+	local sp = snapshot.spit
+	local on = openKind == "SpitPlatform" and sp ~= nil
+	styleList.Visible = on
+	if not on then
+		return
+	end
+	local parts = { sp.equipped }
+	for _, s in sp.styles do
+		table.insert(parts, s.id .. (if s.unlocked then "u" else "l") .. (s.bonus or ""))
+	end
+	local key = table.concat(parts, "|")
+	if key == styleKey then
+		return
+	end
+	styleKey = key
+	for _, c in styleList:GetChildren() do
+		if not c:IsA("UIListLayout") then
+			c:Destroy()
+		end
+	end
+	local title = label(styleList, UDim2.new(1, -8, 0, 26), UDim2.new(), 18)
+	title.Text = "Spit styles (unlock by spitting into new zones)"
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextColor3 = Color3.fromRGB(255, 220, 90)
+	title.LayoutOrder = 0
+	for i, s in sp.styles do
+		focusKey = "shopstyle" .. s.id
+		local r = Instance.new("Frame")
+		r.BackgroundColor3 = Color3.fromRGB(50, 46, 85)
+		r.Size = UDim2.new(1, -8, 0, math.max(40, UiKit.touch() + 6))
+		r.LayoutOrder = i
+		r.Parent = styleList
+		Instance.new("UICorner").Parent = r
+		local t = label(r, UDim2.new(0.62, 0, 1, 0), UDim2.new(0, 8, 0, 0), 14)
+		t.TextXAlignment = Enum.TextXAlignment.Left
+		t.TextWrapped = true
+		local perk = if s.bonus then "\n" .. s.bonus else ""
+		t.Text = (if s.unlocked then s.name else ("%s  (reach %s)"):format(s.name, s.zone)) .. perk
+		local equipped = sp.equipped == s.id
+		local b = button(r, if equipped then "Equipped" else if s.unlocked then "Equip" else "Locked", UDim2.new(0.3, 0, 1, -8), if equipped then Color3.fromRGB(230, 170, 40) else if s.unlocked then GOOD else BAD, function()
+			request("equipSpit", s.id)
+		end)
+		b.Position = UDim2.new(0.68, 0, 0, 4)
+	end
+end
+
 -- The tier panel for `openKind` (a training track). Affordability uses the live cash from the economy snapshot.
 local function refreshShop()
+	refreshStyles()
 	local trackName = openKind
 	local d = trackName and TrainingFx.snapshot[trackName]
 	if not (trackName and d) then
@@ -407,7 +460,9 @@ end
 function ShopClient.build()
 	shopFrame, shopTitle = UiKit.panel("Shop", "Shop", function()
 		Menus.close()
-	end, 290)
+	end, function()
+		return if openKind == "SpitPlatform" then SPIT_SHOP_HEIGHT else SHOP_HEIGHT -- the Spit shop also lists styles
+	end)
 	shopStats = label(shopFrame, UDim2.new(1, -20, 0, 80), UDim2.new(0, 10, 0, 48), 17)
 	shopStats.TextXAlignment = Enum.TextXAlignment.Left
 	local rowF = Instance.new("Frame")
@@ -416,10 +471,24 @@ function ShopClient.build()
 	rowF.Position = UDim2.new(0, 10, 0, 134)
 	rowF.Parent = shopFrame
 	UiKit.tall(rowF, 70, 10)
+	styleList = Instance.new("ScrollingFrame")
+	styleList.Name = "SpitStyles"
+	styleList.BackgroundTransparency = 1
+	styleList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	styleList.CanvasSize = UDim2.new()
+	styleList.ScrollBarThickness = 6
+	styleList.Visible = false
+	styleList.Parent = shopFrame
+	local styleLayout = Instance.new("UIListLayout")
+	styleLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	styleLayout.Padding = UDim.new(0, 4)
+	styleLayout.Parent = styleList
 	UiKit.onLayout(function() -- content starts below the (scaled) close button
 		local h = UiKit.headerHeight()
 		shopStats.Position = UDim2.new(0, 10, 0, h)
 		rowF.Position = UDim2.new(0, 10, 0, h + 82)
+		styleList.Position = UDim2.new(0, 10, 0, h + 82 + UiKit.touch() + 30)
+		styleList.Size = UDim2.new(1, -20, 1, -(h + 82 + UiKit.touch() + 30 + 40))
 	end, rowF)
 	feedback = label(shopFrame, UDim2.new(1, -20, 0, 26), UDim2.new(0, 10, 1, -34), 15)
 	local layout = Instance.new("UIListLayout")
@@ -446,7 +515,16 @@ function ShopClient.build()
 		Menus.close()
 	end)
 	manageList = UiKit.scroller(manage, 52, 40)
-	manageFeedback = label(manage, UDim2.new(1, -20, 0, 30), UDim2.new(0, 10, 1, -34), 15)
+	manageFeedback = label(manage, UDim2.new(1, -140, 0, 30), UDim2.new(0, 10, 1, -34), 15) -- room for Equip best on the right
+	-- "Equip best" sits beside the "No space available" message: the server puts your strongest creatures (money/s)
+	-- on the pads and the weaker ones go back to storage.
+	equipBestButton = button(manage, "Equip best", UDim2.new(0, 120, 0, 30), Color3.fromRGB(230, 170, 40), function()
+		equipBestButton.Visible = false
+		request("equipBest")
+	end)
+	equipBestButton.AnchorPoint = Vector2.new(1, 1) -- bottom-aligned: the touch minimum makes it taller than the label
+	equipBestButton.Position = UDim2.new(1, -10, 1, -4)
+	equipBestButton.Visible = false
 	Menus.register("inventory", manage, function()
 		manageOpen = true
 		builtKey = ""
@@ -485,6 +563,7 @@ function ShopClient.start()
 		if TRACK_OF[kind] then
 			openKind = TRACK_OF[kind]
 			feedback.Text = ""
+			UiKit.refit(shopFrame) -- taller for the Spit shop's style list
 			refresh()
 			Menus.open("shop")
 		elseif kind == "Manage" then
@@ -492,10 +571,17 @@ function ShopClient.start()
 		end
 	end)
 	Remotes.get("EconomyReply").OnClientEvent:Connect(function(action: string, ok: boolean, reason: string?, data: any)
+		if action == "seenSpit" then
+			return -- the style notice's bookkeeping: no sound, no feedback line
+		end
 		local text: string
 		if ok then
 			if action == "upgrade" then
 				text = ("Bought +%d for $%s"):format(data.count or 0, fmt(data.cost or 0))
+			elseif action == "equipSpit" then
+				text = "Spit style equipped"
+			elseif action == "equipBest" then
+				text = ("Equipped your best: %d on, %d back to storage"):format(#(data.placed or {}), #(data.removed or {}))
 			elseif action == "sell" or action == "sellSpare" then
 				text = ("Sold for $%s"):format(EconomyText.abbrev(data.price or 0))
 			else
@@ -508,6 +594,7 @@ function ShopClient.start()
 		local col = if ok then Color3.fromRGB(130, 255, 150) else Color3.fromRGB(255, 130, 120)
 		feedback.Text, feedback.TextColor3 = text, col
 		manageFeedback.Text, manageFeedback.TextColor3 = text, col
+		equipBestButton.Visible = action == "place" and not ok and reason == "base_full"
 	end)
 end
 

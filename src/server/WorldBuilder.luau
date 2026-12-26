@@ -8,6 +8,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Types = require(Shared:WaitForChild("Types"))
 local WorldData = require(Shared:WaitForChild("WorldData"))
 local TrainingMath = require(Shared:WaitForChild("TrainingMath"))
+local LaunchMath = require(Shared:WaitForChild("LaunchMath"))
 
 local Lighting = game:GetService("Lighting")
 local PhysicsService = game:GetService("PhysicsService")
@@ -84,7 +85,7 @@ local function part(parent: Instance, name: string, size: Vector3, pos: Vector3,
 end
 
 function WorldBuilder.padSpec(): Types.PadSpec
-	return { position = Config.World.PadPosition, radius = Config.Shot.PadRadius }
+	return LaunchMath.padSpec()
 end
 
 function WorldBuilder.build()
@@ -98,10 +99,9 @@ function WorldBuilder.build()
 	-- Lobby floor: pad sits at its front edge.
 	part(lobby, "Floor", Vector3.new(120, 2, 90), Vector3.new(0, 0, 25), Color3.fromRGB(190, 190, 200))
 
-	local padPart = part(lobby, "LaunchPad", Vector3.new(Config.Shot.PadRadius * 2, 0.4, Config.Shot.PadRadius * 2), pad, Color3.fromRGB(150, 70, 210))
-	padPart.Shape = Enum.PartType.Cylinder
-	padPart.Size = Vector3.new(0.4, Config.Shot.PadRadius * 2, Config.Shot.PadRadius * 2)
-	padPart.Orientation = Vector3.new(0, 0, 90)
+	-- A large rectangle that almost reaches both walls (ASK-54); its size comes from Config.World.AlleyWidth.
+	local spec = LaunchMath.padSpec()
+	part(lobby, "LaunchPad", Vector3.new(spec.halfX * 2, 0.4, spec.halfZ * 2), pad, Color3.fromRGB(150, 70, 210))
 
 	-- Safe line: bright strip on the lobby side of the pad (runners must cross back over it).
 	part(safe, "SafeLine", Vector3.new(120, 0.2, 2), Vector3.new(0, 1.05, Config.World.SafeLineZ), Color3.fromRGB(80, 220, 120))
@@ -492,7 +492,9 @@ function WorldBuilder.buildPlaza(lobby: Folder)
 	end
 	local sign = scenery(cpart(plaza, "FountainSign", Vector3.new(28, 6, 1), CFrame.new(c.X, 50, c.Z), Color3.fromRGB(30, 30, 50)))
 	titleSign(sign)
-	-- Station pads on the ring (marked, with labels; the features behind them come in later tasks).
+	-- Station pads on the ring, each with an "Open" prompt (ProgressionService sends ShopOpen with the station name).
+	-- ASK-54: the stations without a screen of their own (Store, Trade, Mailbox, Events, Passes, Rankings, VIP) had no
+	-- prompt at all; they now open the existing panel for their feature (Store, Social tabs, Events).
 	local stations = Instance.new("Folder")
 	stations.Name = "Stations"
 	stations.Parent = lobby
@@ -503,13 +505,71 @@ function WorldBuilder.buildPlaza(lobby: Folder)
 		pad.Transparency = 0.2
 		pad.CanCollide = false
 		pad:SetAttribute("Station", st.name)
-		if st.screen then -- stations with a screen of their own open it from a prompt (ProgressionService)
-			prompt(pad, "Open", st.name, { Kind = "Station", Station = st.name })
-		end
+		prompt(pad, "Open", st.name, { Kind = "Station", Station = st.name })
 		local tag = scenery(cpart(stations, st.name .. "_Tag", Vector3.new(1, 1, 1), CFrame.new(pos + Vector3.new(0, 6, 0)), st.color, Enum.Material.Neon, Enum.PartType.Ball))
 		tag.Transparency = 0.4
 		billboard(tag, st.name:upper(), 2.5, 200)
+		if st.name == "Rankings" then
+			WorldBuilder.buildRankingsBoard(lobby, a)
+		end
 	end
+end
+
+-- The plaza Rankings board (ASK-54, Config.RankingsBoard): an opaque panel behind the Rankings station facing the
+-- fountain, with a SurfaceGui holding a title and a scrolling list of one row per rank. SocialService writes the
+-- text; the client (RankingsBoard) only scrolls it.
+function WorldBuilder.buildRankingsBoard(lobby: Instance, angle: number): Part
+	local R = Config.RankingsBoard
+	local c = Config.World.PlazaCenter
+	local base = Vector3.new(c.X + math.sin(angle) * R.RankBoardRadius, 1 + R.RankBoardLift + R.RankBoardHeight / 2, c.Z - math.cos(angle) * R.RankBoardRadius)
+	local board = scenery(cpart(lobby, "RankingsBoard", Vector3.new(R.RankBoardWidth, R.RankBoardHeight, 1), CFrame.lookAt(base, Vector3.new(c.X, base.Y, c.Z)), Color3.fromRGB(28, 24, 48)))
+	for _, side in { -1, 1 } do
+		local post = board.CFrame * CFrame.new(side * (R.RankBoardWidth / 2 - 1), -(R.RankBoardHeight + R.RankBoardLift) / 2, 0.6)
+		scenery(cpart(board, "Post" .. side, Vector3.new(1, R.RankBoardLift, 1), post, Color3.fromRGB(105, 64, 38), Enum.Material.Wood))
+	end
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Gui"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = R.RankBoardPixelsPerStud
+	gui.LightInfluence = 0
+	gui.Parent = board
+	local title = Instance.new("TextLabel")
+	title.Name = "Title"
+	title.Size = UDim2.new(1, 0, 0, R.RankBoardTitlePx)
+	title.BackgroundColor3 = Color3.fromRGB(255, 220, 60)
+	title.TextColor3 = Color3.fromRGB(28, 24, 48)
+	title.Font = Enum.Font.FredokaOne
+	title.TextScaled = true
+	title.Text = "TOP 100"
+	title.Parent = gui
+	local list = Instance.new("ScrollingFrame")
+	list.Name = "List"
+	list.Position = UDim2.fromOffset(0, R.RankBoardTitlePx)
+	list.Size = UDim2.new(1, 0, 1, -R.RankBoardTitlePx)
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.ScrollBarThickness = 8
+	list.CanvasSize = UDim2.fromOffset(0, Config.Social.BoardTop * R.RankBoardRowPx)
+	list.Parent = gui
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = list
+	for i = 1, Config.Social.BoardTop do
+		local row = Instance.new("TextLabel")
+		row.Name = "Row" .. i
+		row.LayoutOrder = i
+		row.Size = UDim2.new(1, -12, 0, R.RankBoardRowPx)
+		row.BackgroundTransparency = if i % 2 == 0 then 1 else 0.85
+		row.BackgroundColor3 = Color3.new(1, 1, 1)
+		row.TextColor3 = if i <= 3 then Color3.fromRGB(255, 220, 60) else Color3.new(1, 1, 1)
+		row.Font = Enum.Font.GothamBold
+		row.TextSize = 30
+		row.TextXAlignment = Enum.TextXAlignment.Left
+		row.Text = ""
+		row.Parent = list
+	end
+	return board
 end
 
 local function baseFrame(slot: number): CFrame
@@ -602,7 +662,7 @@ end
 
 -- Training stations (ASK-47): one treadmill and one spit platform per base on a slab behind the back fence. Each is
 -- a Model "Treadmill" / "SpitPlatform" under the base's "Training" folder holding an invisible, non-colliding,
--- non-queryable Hitbox (the server's standing check, the label and the upgrade prompt), the Visual (the cleaned
+-- non-queryable Hitbox (the server's standing check and the label; no prompt, tiers are sold at the lobby shops), the Visual (the cleaned
 -- source for the tier's Look; everything inert) and, for walking on, the treadmill's belt or the platform's Deck.
 -- Attributes Track, Slot, Tier, Look and Grade tell the client which effects to draw.
 local TRAIN = Config.Training
@@ -825,7 +885,6 @@ local function buildTraining(model: Model, slot: number, at: (number, number, nu
 			deck.Transparency = 1
 			deck.CanQuery, deck.CanTouch, deck.CastShadow = false, false, false
 		end
-		prompt(hitbox, "Upgrade", TRAIN_NAMES[track], { Kind = "Train", Track = track, Slot = slot })
 		dressTraining(station, track, 1)
 	end
 end

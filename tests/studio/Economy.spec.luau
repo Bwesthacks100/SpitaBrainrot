@@ -120,6 +120,53 @@ return function(): number
 	local m2: any = DataService.migrate({ version = 2, money = 9, inventory = { { id = "x", creature = "a", rarity = "Common", distance = 1, acquired = 0, placed = true } } })
 	check("v2 -> current keeps fields and gives placed items pads", m2 ~= nil and m2.version == Config.Data.Version and m2.money == 9 and m2.placements["1"] == "x" and m2.baseLevel == 1)
 
+	-- Equip best (ASK-54): a full base of Commons takes the Rare and the Epic; two Commons go back to storage.
+	local eb = profile()
+	for i = 1, EconomyLogic.slots(eb) do
+		table.insert(eb.inventory, item("c" .. i))
+		EconomyLogic.place(eb, "c" .. i, nil)
+	end
+	table.insert(eb.inventory, item("r", "Rare"))
+	table.insert(eb.inventory, item("e", "Epic"))
+	eb.padCash["2"] = 30
+	local ebCount, ebMoney = #eb.inventory, eb.money
+	check("equip best: a full base refuses a plain place", EconomyLogic.place(eb, "r", nil).reason == "base_full")
+	local ebr = EconomyLogic.equipBest(eb)
+	local stored = 0
+	for _, it in eb.inventory do
+		if not it.placed then
+			stored += 1
+		end
+	end
+	check("equip best: the stronger two go on, two weakest go to storage", ebr.ok and #ebr.placed == 2 and #ebr.removed == 2 and #eb.inventory == ebCount and stored == 2)
+	check("equip best: income rises and the removed pad cash is banked", EconomyLogic.totalRate(eb) == (EconomyLogic.slots(eb) - 2) * EconomyMath.itemIncome("Common", nil) + EconomyMath.itemIncome("Rare", nil) + EconomyMath.itemIncome("Epic", nil) and eb.money - ebMoney == ebr.collected)
+	check("equip best: a second press changes nothing", EconomyLogic.equipBest(eb).reason == "already_best")
+
+	-- Spit styles (ASK-54): bonuses off by default, only the equipped unlocked style counts, Galaxy stays cosmetic.
+	local sb = profile()
+	local fireIndex, galaxyIndex = 0, 0
+	for i, st in WorldData.spitStyles do
+		if st.id == "fire" then fireIndex = i elseif st.id == "galaxy" then galaxyIndex = i end
+	end
+	sb.bestDistance = WorldData.zones[galaxyIndex - 1].upper + 1
+	sb.spit = "fire"
+	local none = EconomyLogic.styleBonus(sb)
+	check("spit style bonus is off by default", Config.SpitStyleBonus.SpitBonusEnabled == 0 and none.distance == 0 and none.wallSlow == 0 and none.luck == 0 and none.mutation == 0)
+	Config.SpitStyleBonus.SpitBonusEnabled = 1
+	local fire = EconomyLogic.styleBonus(sb)
+	sb.spit = "galaxy"
+	local galaxy = EconomyLogic.styleBonus(sb)
+	sb.spit, sb.bestDistance = "fire", 0
+	local locked = EconomyLogic.styleBonus(sb)
+	Config.SpitStyleBonus.SpitBonusEnabled = 0
+	check("spit style bonus: Fire +5% distance when on; Galaxy and a locked style give nothing", fire.distance == 0.05 and galaxy.distance == 0 and galaxy.luck == 0 and locked.distance == 0 and fireIndex > 1)
+	local seenP = profile()
+	seenP.bestDistance = WorldData.zones[fireIndex - 1].upper + 1
+	check("spit style notice: a locked style cannot be marked seen", EconomyLogic.markSpitSeen(seenP, "galaxy").reason == "locked")
+	local ms = EconomyLogic.markSpitSeen(seenP, "fire")
+	check("spit style notice: marking the newest marks the earlier unlocked ones, once", ms.ok and seenP.spitSeen.fire and seenP.spitSeen.slime and EconomyLogic.markSpitSeen(seenP, "fire").reason == "nothing")
+	check("spitSeen survives migration and defaults to a table", type((DataService.migrate({ version = 1 }) :: any).spitSeen) == "table")
+
 	local mig: any = DataService.migrate({ version = 2, money = 1e6, power = 300, speedLevel = 150, inventory = {} })
 	check("migrated stats are kept and the save starts on the tiers it qualifies for", mig.power == 300 and mig.speedLevel == 150 and mig.spitPlatformTier == 8 and mig.treadmillTier == 8)
 	local sold = profile()

@@ -113,6 +113,7 @@ export type Profile = {
 	events: any, -- EventsMath.defaults(): chest, login streak, playtime, missions, calendar, welcome-back, world-event claims
 	store: { owned: { [string]: boolean }, timed: { [string]: number }, receipts: { [string]: any } }, -- entitlements, timed boosts and the idempotency log of processed receipts
 	cosmetics: { [string]: boolean }, -- granted cosmetics (spit style ids)
+	spitSeen: { [string]: boolean }, -- spit styles whose "unlocked" notice the player has seen (ASK-54)
 }
 
 export type ShotRejection =
@@ -135,6 +136,7 @@ export type ShotResult = {
 	rarity: RarityName?,
 	style: string?, -- the shooter's equipped spit style id (cosmetic only)
 	powerLevel: number?, -- 10 x the shooter's spit platform tier at release (SpitAudio's 0-200 scale), for sound selection
+	power: number?, -- the shooter's spit level (Power) at release, for the release volume (ASK-54)
 }
 
 export type RunPhase = "Idle" | "Charging" | "Flight" | "Reveal" | "Countdown" | "Escape" | "Resolved"
@@ -174,7 +176,8 @@ export type RunSync = {
 
 export type PadSpec = {
 	position: Vector3,
-	radius: number,
+	halfX: number, -- across the hallway
+	halfZ: number, -- along it
 }
 
 return {}

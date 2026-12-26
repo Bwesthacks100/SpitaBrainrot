@@ -20,6 +20,12 @@ local s = audio.play(26, Vector3.new(0, 4, 0))
 assert(s and s.SoundId == "rbxassetid://80823876684258" and s.SoundGroup == settings.effectsGroup())
 local AUDIO = require(game.ReplicatedStorage.Shared.Config).SpitAudio
 assert(math.abs(s.Volume - AUDIO.ReleaseVolume) < 0.001, "raised release gain") -- Volume is a float32 property
+-- ASK-54: 20% quieter above spit level (Power) 400; 400 itself and a missing power keep the full gain.
+assert(audio.volumeFor(400) == AUDIO.ReleaseVolume and audio.volumeFor(nil) == AUDIO.ReleaseVolume and audio.volumeFor(0/0) == AUDIO.ReleaseVolume, "full gain up to 400")
+assert(math.abs(audio.volumeFor(401) - AUDIO.ReleaseVolume * 0.8) < 1e-9 and math.abs(audio.volumeFor(1e6) - AUDIO.ReleaseVolume * 0.8) < 1e-9, "-20% above 400")
+local loud = audio.play(26, Vector3.new(0, 4, 0), 401)
+assert(loud and math.abs(loud.Volume - AUDIO.ReleaseVolume * 0.8) < 0.001, "a strong shooter's release plays at 80%")
+if loud.Parent then loud.Parent:Destroy() end
 assert(s.TimePosition <= AUDIO.ReleaseOffsetSeconds, "offset never above Config")
 assert(audio.offsetFor("x", 0) == 0, "unknown length plays from the start")
 assert(audio.offsetFor("x", 0.5) == 0.5 * AUDIO.ReleaseOffsetMaxShare, "short clip keeps most of its sound")

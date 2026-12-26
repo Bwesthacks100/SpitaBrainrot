@@ -238,7 +238,10 @@ function UiKit.button(parent: Instance, text: string, size: UDim2, color: Color3
 end
 
 -- A menu frame with a title, a close button and a safe-area aware size. `onClose` is called by the X.
-function UiKit.panel(name: string, title: string, onClose: () -> (), height: number?): (Frame, TextLabel)
+-- `height` is a fixed design height, or a function read on every fit so one panel can change height (UiKit.refit).
+local panelFits: { [Instance]: (UiLayout.Layout) -> () } = setmetatable({}, { __mode = "k" }) :: any
+
+function UiKit.panel(name: string, title: string, onClose: () -> (), height: (number | () -> number)?): (Frame, TextLabel)
 	local canvas = UiKit.build()
 	local f = Instance.new("Frame")
 	f.Name = name
@@ -268,12 +271,22 @@ function UiKit.panel(name: string, title: string, onClose: () -> (), height: num
 		x.Size = UDim2.fromOffset(touch, touch)
 		t.Size = UDim2.new(1, -(touch + 28), 0, math.min(36, touch))
 		local r = UiLayout.panel(l.designW, l.designH, l.margin)
-		local h = if height then math.min(height, r.h) else r.h
+		local want = if type(height) == "function" then height() elseif type(height) == "number" then height else nil
+		local h = if want then math.min(want, r.h) else r.h
 		f.Position = UDim2.fromOffset(r.x, r.y + (r.h - h) / 2)
 		f.Size = UDim2.fromOffset(r.w, h)
 	end
+	panelFits[f] = fit
 	UiKit.onLayout(fit, f)
 	return f, t
+end
+
+-- Re-fits a panel made by UiKit.panel (after its height function's answer changed).
+function UiKit.refit(f: Instance)
+	local fit = panelFits[f]
+	if fit and UiKit.layout then
+		fit(UiKit.layout)
+	end
 end
 
 -- Design-pixel height of a menu header at the current scale (see UiLayout.headerHeight).

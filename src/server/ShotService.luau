@@ -112,9 +112,13 @@ function ShotService.start(onPlaced: ((Player) -> ())?)
 			ChaseService.onCancel(player)
 			return rejectTo(player, r.reason or "no_character")
 		end
-		local distance = r.distance :: number
-		local pad = WorldBuilder.padSpec().position
-		local launchOrigin = Vector3.new(origin.X, pad.Y, origin.Z)
+		-- An equipped Fire-type style may add distance (ASK-54; zero while Config.SpitStyleBonus is off).
+		local bonus = EconomyLogic.styleBonus(profile).distance
+		local distance = math.min(Config.Shot.MaxDistance, (r.distance :: number) * (1 + bonus))
+		if bonus > 0 then
+			r.flightTime = LaunchMath.flightTime(distance)
+		end
+		local launchOrigin = LaunchMath.launchOrigin(origin, WorldBuilder.padSpec())
 		local logicalImpact = launchOrigin + WorldBuilder.Forward * distance
 		local newBest = distance > profile.bestDistance
 		if newBest then
@@ -143,6 +147,7 @@ function ShotService.start(onPlaced: ((Player) -> ())?)
 			rarity = LaunchMath.rarityFor(logical),
 			style = profile.spit,
 			powerLevel = profile.spitPlatformTier * 10, -- the spit platform tier on SpitAudio's 0-200 level scale (ASK-47)
+			power = profile.power, -- the shooter's spit level, for the release volume (ASK-54)
 		}
 		ChaseService.onLaunch(player, { landing = landing, logical = logical, impact = impact, origin = launchOrigin, flightTime = r.flightTime :: number }, profile)
 		Remotes.get("ShotResult"):FireAllClients(result)

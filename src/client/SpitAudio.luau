@@ -44,7 +44,13 @@ function SpitAudio.assetFor(level: any): string?
 	return IDS[index]
 end
 
-function SpitAudio.play(level: any, origin: Vector3?): Sound?
+-- Release volume for a shooter with spit level (Power) `power`: 20% lower above QuietAbovePower (ASK-54).
+function SpitAudio.volumeFor(power: any): number
+	local quiet = type(power) == "number" and power == power and power > AUDIO.QuietAbovePower
+	return AUDIO.ReleaseVolume * (if quiet then AUDIO.QuietVolumeScale else 1)
+end
+
+function SpitAudio.play(level: any, origin: Vector3?, power: any?): Sound?
 	local id = SpitAudio.assetFor(level)
 	if not id or not origin then
 		return nil
@@ -60,7 +66,7 @@ function SpitAudio.play(level: any, origin: Vector3?): Sound?
 	local sound = Instance.new("Sound")
 	sound.Name = "SpitRelease"
 	sound.SoundId = id
-	sound.Volume = AUDIO.ReleaseVolume -- raised from the default 0.5
+	sound.Volume = SpitAudio.volumeFor(power) -- raised from the default 0.5; quieter for strong shooters
 	sound.TimePosition = SpitAudio.offsetFor(id, if sound.IsLoaded then sound.TimeLength else nil) -- earlier onset; audible alignment needs confirmation
 	sound.SoundGroup = SettingsApply.effectsGroup()
 	sound.RollOffMaxDistance = 80

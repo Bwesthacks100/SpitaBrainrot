@@ -173,7 +173,7 @@ local function unfreeze(rec: Rec, speed: number?)
 	end
 	if hum then
 		local s = rec.saved
-		hum.WalkSpeed = speed or (s and s.walkSpeed) or Config.Chase.DefaultWalkSpeed
+		hum.WalkSpeed = speed or (s and s.walkSpeed) or Config.WalkCap.BaseWalkSpeed
 		hum.JumpPower = if s then s.jumpPower else 50
 		hum.JumpHeight = if s then s.jumpHeight else 7.2
 	end
@@ -489,6 +489,10 @@ function ChaseService.onLaunch(player: Player, shot: Shot, profile: Types.Profil
 		shot.landing, shot.logical, shot.impact, shot.origin, profile.speedLevel * StoreLogic.speed(profile)
 	rec.item = item
 	rec.zoneRarity, rec.luckLevel, rec.mutationLevel = rarity, (profile.upgrades.Luck or 0) + ProgressionLogic.luckLevels(profile) + bonusLuckLevels(player), (profile.upgrades.Mutation or 0) + bonusLevels(player, { "EventMutation" }, Config.Upgrades.Mutation.Step)
+	-- Spit style bonuses (ASK-54; all zero while Config.SpitStyleBonus is off): luck and mutation chance as levels.
+	local style = EconomyLogic.styleBonus(profile)
+	rec.luckLevel += style.luck / Config.Upgrades.Luck.Step
+	rec.mutationLevel += style.mutation / Config.Upgrades.Mutation.Step
 	-- Compressed travel with the WalkSpeed soft cap (ChaseMath.runPlan): the run is balanced in logical studs and
 	-- played in physical studs; the runner's WalkSpeed and the wall share one cap factor, so the outcome never changes
 	-- and the movement budget below (acceptStep) refills at the capped WalkSpeed.
@@ -497,6 +501,10 @@ function ChaseService.onLaunch(player: Player, shot: Shot, profile: Types.Profil
 	rec.wallStart = plan.wallStart
 	rec.runnerSpeed = plan.runnerSpeed
 	rec.wallTime = plan.wallTime
+	if style.wallSlow > 0 then -- an Ice-type style slows the wall (ASK-54); its arrival time follows
+		rec.wallSpeed = plan.wallSpeed * (1 - style.wallSlow)
+		rec.wallTime = ChaseMath.wallCrossTime(plan.wallStart, rec.wallSpeed, 0)
+	end
 	rec.saved, rec.recoverAt = nil, nil
 	RunLogic.launch(rec.logic, item, now(), shot.flightTime)
 	disconnectAll(rec)
@@ -543,14 +551,15 @@ function ChaseService.start(h: Hooks)
 		end
 		local profile = DataService.get(player)
 		-- Placement assigns the first free pad on the player's base (Economy owns the pads).
-		local ok = profile ~= nil and EconomyLogic.place(profile, itemId, nil).ok
+		local r = if profile then EconomyLogic.place(profile, itemId, nil) else { ok = false, reason = "no_profile" }
+		local ok = r.ok
 		if ok then
 			DataService.markDirty(player)
 			if hooks.onPlaced then
 				hooks.onPlaced(player)
 			end
 		end
-		Remotes.get("PlaceResult"):FireClient(player, itemId, ok)
+		Remotes.get("PlaceResult"):FireClient(player, itemId, ok, r.reason) -- "base_full" offers Equip best (ASK-54)
 	end)
 	RunService.Heartbeat:Connect(step)
 end

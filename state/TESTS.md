@@ -864,3 +864,33 @@ Build `build/SpitABrainrot.rbxlx` (SHA-256 `5b5e2b24294d382771f20b9879fe524a5c51
   - Volcano end: both restored the fountain, the spray and a zero CameraOffset.
   - No errors on the server or either client.
 - Not checked: frame time on a real phone; the Events countdown fix on the real 30-minute schedule (checked on a shortened one).
+
+## T-073 ASK-54 PR #21 upgrades batch
+- `npm test`: 380 passed, 0 failed (new checks: station prompts gone and shop-only buys, the 9-step guide order and the trainer HOLD hint, skin-coloured cheeks, quiet release above Power 400, alley-axis flight camera and up-and-over reveal turn, base walk 21.6, rectangle pad, plaza station prompts, Equip best mirror + source).
+- Studio, build/Check54.rbxlx then build/Check54b.rbxlx (after the camera fix), managed copies:
+  - Server specs Economy, Interface, Training, Launch, Chase, Progression, Social, Events, Store: 0 failures. TrainingStationsSpec: 2733 checks (no prompt on any hitbox).
+  - Client specs Animator (2 cheeks equal `skinColor`, no drift) and SpitAudio (80% at Power 401, full at 400): PASS.
+  - Live: WalkSpeed 21.6; LaunchPad Block 30 x 0.4 x 12; all 12 plaza stations have a prompt; Store/Passes/VIP -> store, Trade/Mailbox/Rankings -> social (Rankings on Boards), Events -> events, Index -> index.
+  - Equip best: 8 Commons on pads + a Rare in storage; PlaceCreature -> "No space available" + Equip best; equipBest -> Rare on a pad, one Common back in storage, inventory 9 -> 9, rate 8.8 -> 35.2. Items panel shows the button beside the message.
+  - Guide at stage 7: the HOLD hint shows on the spit platform and hides off it.
+  - Camera: a 54-stud shot started side-on; the look vector's sideways share was 0.00 on all 45 samples through flight, reveal and countdown.
+  - No script errors in the runtime log.
+- Screenshots: docs/screenshots/ask-54.
+- Not checked: phones/tablets, a real mouse/touch press of Equip best (the remote it sends was fired), multiplayer.
+- Earlier follow-ups (#6, #8 and a superseded #10a), build/Check54c then build/Check54d:
+  - npm test 382/0. Server specs Economy (now with spit-style bonus and seen checks), Interface, Training, Launch, Chase, Progression, Social, Events, Store: 0 failures; TrainingStationsSpec 2733.
+  - #6 live: leaderstats Longest Spit / Rebirths follow the profile (1234 / 3); RankingsBoard has 100 rows, rotates the four headline boards; with a 30-entry test backend 31 rows show and the client scrolls (CanvasPosition 0 -> 179 in 4 s); the board stands on two posts above the station label.
+  - #8 live: unlocking Fire shows "New spit style unlocked: Fire - open the Spit shop to equip"; spitSeen gets slime, bubblegum and fire in one request; the Spit shop panel (405 px) lists the styles and Equip sets profile.spit = "fire"; the Speed shop stays 226 px with no style list.
+  - Superseded #10a check before PR #20 merged (see T-074 for the retained implementation). EventsService snapshot "next" skips the running event (spec + node); startEvent / endEvent re-sync every player.
+  - No script errors.
+- Earlier check against PR #17/#18 at cb7b239. No treadmill prompt or station-side buy path exists. Overlap probe on the 30-wide pad found the Grassland tiki idols (z 4.6..7.4), the first torch pair (z ~ -1) and the vine panels (|x| 14.7..15.1) on it. After PadWallGap 2 (28 wide), TikiAt 20 and TorchFrom 27 the probe finds nothing on the pad. build/Check54f: ZoneAssetPartsSpec 3932, ShopModelsSpec 55952, StationChestsSpec 1157, TrainingStationsSpec 2733, the nine gameplay specs 0 failures. npm test 382/0.
+
+### T-073 recheck after PR #20 merged, 2026-12-25
+
+- Rebased on `93d85f1`. The countdown implementation and tests match PR #20. Both the Events station handler and scene startup are in `EventsClient`.
+- Reproduced a full board stopping at 380 of 3,730 pixels in Studio. Each title change reset the timer before the last rows could appear. The new client regression failed before the fix and passed after long lists began using the available time between pauses.
+- `npm test` passed 387/387. Built `build/Ask54Final.rbxlx` from the source at `2931577` (8,202,825 bytes, SHA-256 `d463b95f18312f91b1c72fe95e0e8b90518315c84218688419ffa1b2cb4e0346`).
+- Studio 0.751.0.7511605, local managed place, solo Play. All 13 embedded specs passed. Launch, Chase, Economy, Interface, Progression, Social, Events, Store and Training each returned zero failures. ZoneAssetParts counted 3,932 checks, ShopModels 55,952, StationChests 1,157 and TrainingStations 2,733.
+- Client specs run via `eval_client_runtime` in solo Play passed. Animator measured zero drift, SpitAudio checked volume and routing, RankingsBoard passed four checks and WorldEventScenes passed 43.
+- Studio server and two clients, same build. With a 100-entry in-memory board, Player2 saw rank 100 and reached 3,730/3,730 pixels for Longest Spit and Rebirths. Player1 with reduced motion stayed at zero. Both saw Longest Spit and Rebirths for both players. Targeted `ShopOpen` messages opened Events for Player1 and Social for Player2 (Rankings).
+- No script errors. Output showed the expected local DataStore access warnings and simulated profile failures in the server tests. No live persistence, published leaderboards, physical devices, audible playback or real-input Equip best checks.

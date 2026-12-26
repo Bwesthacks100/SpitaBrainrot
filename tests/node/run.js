@@ -168,9 +168,36 @@ test('shot from outside the pad is rejected (begin and release)', () => {
 });
 test('pad geometry: inside, slack edge, outside, NaN', () => {
   assert.ok(M.isOnPad(0, 0, 0, 0, 3));
-  assert.ok(M.isOnPad(M.C.shot.PadRadius + 3, 0, 0, 0, 3));
-  assert.ok(!M.isOnPad(M.C.shot.PadRadius + 3.01, 0, 0, 0, 3));
+  assert.ok(M.isOnPad(M.padHalfX() + 3, 0, 0, 0, 3));
+  assert.ok(!M.isOnPad(M.padHalfX() + 3.01, 0, 0, 0, 3));
+  assert.ok(M.isOnPad(0, M.padHalfZ() + 3, 0, 0, 3));
+  assert.ok(!M.isOnPad(0, -M.padHalfZ() - 3.01, 0, 0, 3));
+  assert.ok(M.isOnPad(M.padHalfX(), M.padHalfZ(), 0, 0, 0), 'the corners count: it is a rectangle, not a circle');
   assert.ok(!M.isOnPad(NaN, 0, 0, 0, 3));
+});
+test('ASK-54: the launch pad is a large rectangle sized from Config.World.AlleyWidth, 2 studs short of each wall', () => {
+  const cfg = read('src/shared/Config.luau');
+  const width = Number(/AlleyWidth = (\d+),/.exec(cfg)[1]);
+  assert.strictEqual(M.padHalfX() * 2, width - 4, 'almost reaches both walls (28 of 32)');
+  assert.ok(M.padHalfX() * 2 > 2 * 6 * 2, 'much larger than the old 12-stud circle');
+  assert.ok(M.padHalfZ() * 2 === 12 && M.C.shot.PadDepth === 12);
+  assert.ok(num('SafeLineZ') > M.padHalfZ() + M.C.shot.PadSlack, 'the pad stays on the alley side of the safe line');
+  const lm = read('src/shared/LaunchMath.luau');
+  assert.ok(/halfX = Config\.World\.AlleyWidth \/ 2 - S\.PadWallGap/.test(lm) && /math\.abs\(dx\) <= pad\.halfX \+ slack and math\.abs\(dz\) <= pad\.halfZ \+ slack/.test(lm));
+  const wb = read('src/server/WorldBuilder.luau');
+  assert.ok(/part\(lobby, "LaunchPad", Vector3\.new\(spec\.halfX \* 2, 0\.4, spec\.halfZ \* 2\)/.test(wb) && !/PadRadius/.test(wb + cfg) && !/Enum\.PartType\.Cylinder\n\tpadPart/.test(wb));
+  // The launch X stays on the pad, so the lag slack never puts a landing point in a wall.
+  assert.strictEqual(M.launchOriginX(M.padHalfX() + 3, 0), M.padHalfX());
+  assert.strictEqual(M.launchOriginX(-40, 0), -M.padHalfX());
+  assert.strictEqual(M.launchOriginX(4, 0), 4);
+  assert.ok(M.padHalfX() < width / 2, 'inside the wall face');
+  // Clear of the merged ASK-52 Grassland dressing (rebased onto PR #17/#18): vines stand ~1.3 proud of the wall face,
+  // the idols (about 2.8 deep) and the first torch must stand past the pad's far edge (gate at SafeLineZ, pad to z -6).
+  assert.ok(width / 2 - M.padHalfX() >= 1.5, 'the pad edge stays off the vine panels');
+  const farEdge = num('SafeLineZ') - (0 - M.padHalfZ()); // studs past the gate to the pad's alley-side edge
+  assert.ok(num('TikiAt') - 1.4 > farEdge && num('TorchFrom') - 0.3 > farEdge, `idols (${num('TikiAt')}) and torches (${num('TorchFrom')}) start past the pad (${farEdge})`);
+  assert.ok(/LaunchMath\.launchOrigin\(origin, WorldBuilder\.padSpec\(\)\)/.test(read('src/server/ShotService.luau')));
+  assert.ok(/LaunchMath\.isOnPad\(r\.Position, LaunchMath\.padSpec\(\), 0\)/.test(read('src/client/TutorialClient.luau')), 'the guide uses the same rectangle');
 });
 test('cancelled input: no shot, no cooldown, can start again', () => {
   const st = M.newState();
@@ -759,7 +786,7 @@ test('migration never overwrites an existing inventory or a current profile', ()
   assert.deepStrictEqual(out.inventory, inv, 'existing inventory kept');
   const v2 = { version: 2, money: 9, inventory: [item('x'), item('y')] };
   assert.deepStrictEqual(M.migrateProfile(JSON.parse(JSON.stringify(v2))), { ...v2, version: M.C.dataVersion, power: 10, speedLevel: 0, treadmillTier: 1, spitPlatformTier: 1, bestDistance: 0, settings: UI.settingsDefaults(), tutorial: UI.veteran(), lastLogout: 0,
-    placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic',
+    placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic', spitSeen: {},
     progression: M.defaultProgression(), discovered: { toasty_toado: { first: 0, mutations: { Normal: true } } }, ...M.socialDefaults(), events: require('./eventsmirror').defaults(), cosmetics: {}, store: { owned: {}, timed: {}, receipts: {} }, records: { ...M.socialDefaults().records, longestSpit: item('x').distance } });
 });
 test('future versions and non-tables are refused rather than mangled', () => {
@@ -851,6 +878,40 @@ test('cheeks use a Weld offset, never a world CFrame write; no WeldConstraint', 
   const s = read('src/client/SpitAnimator.luau');
   assert.ok(!s.includes('WeldConstraint') && !/c\.CFrame\s*=/.test(s) && s.includes('w.C0 ='));
 });
+test('ASK-54: the two cheek bubbles take the face / skin colour (BodyColors.HeadColor3, else the head), set on every charge', () => {
+  const s = read('src/client/SpitAnimator.luau');
+  assert.ok(/function SpitAnimator\.skinColor\(character: Model\): Color3/.test(s) && /bc\.HeadColor3/.test(s) && /return head\.Color/.test(s));
+  assert.ok(/local skin = SpitAnimator\.skinColor\(char :: Model\)\s*for _, c in cheeks do\s*c\.Color = skin/.test(s), 'every charge recolours both cheeks');
+  assert.ok(!/fromRGB\(120, 235, 120\)/.test(s), 'the fixed green is gone');
+});
+test('ASK-54: the flight camera always looks straight down the hallway (alley axis, no side view, also with reduced motion)', () => {
+  const r = read('src/client/CameraRig.luau');
+  const begin = r.slice(r.indexOf('function CameraRig.begin('), r.indexOf('function CameraRig.cinematic('));
+  assert.ok(/function CameraRig\.flightEye\(follow: Vector3\): Vector3/.test(r) && /Config\.World\.Forward/.test(r));
+  assert.ok(!/Vector3\.new\(60, 18, 0\)/.test(r), 'the reduced-motion side view is gone');
+  assert.ok(!/-dir\.Unit/.test(begin) && (begin.match(/CameraRig\.flightEye\(/g) || []).length === 2, 'both paths use the alley axis, not the shot direction');
+  assert.ok(/if root and LaunchMath\.isOnPad\(root\.Position, LaunchMath\.padSpec\(\), 0\) then\s*CameraRig\.faceAlley\(\) -- a launch pad charge/.test(read('src/client/Bootstrap.client.luau')), 'only a charge on the pad turns the camera down the alley');
+  const f = read('src/client/FlightController.luau');
+  assert.strictEqual((f.match(/CameraRig\.recover\(true\)/g) || []).length, 2, 'the hand-back keeps facing the alley');
+  // Eye for a point at the pad (Forward = 0,0,-1): 26 studs toward home and 12 up, so the view looks along -Z.
+  const eye = (p) => ({ x: p.x, y: p.y + 12, z: p.z + 26 });
+  const e = eye({ x: 3, y: 10, z: 0 }); assert.ok(e.x === 3 && e.z === 26 && e.y === 22);
+});
+test('ASK-54: the reveal turn toward home goes up and over, never through a side view', () => {
+  const r = read('src/client/CameraRig.luau');
+  assert.ok(/function CameraRig\.cinematicFrame\(startCF: CFrame, target: CFrame, a: number\): CFrame/.test(r));
+  assert.ok(/CameraRig\.cinematicFrame\(startCF, target, a\)/.test(r) && !/startCF:Lerp\(target, a\)/.test(r), 'no plain CFrame lerp');
+  // Mirror: start behind the ball looking down the alley (-Z), end behind the runner looking home (+Z), both at x = 4.
+  const lerp = (p, q, a) => p + (q - p) * a;
+  const start = { eye: [4, 22, 26], look: [0, -0.4, -0.92] }, end = { eye: [4, 11, -22], look: [0, -0.2, 0.98] };
+  for (let i = 1; i < 20; i++) {
+    const a = i / 20;
+    const eye = start.eye.map((v, k) => lerp(v, end.eye[k], a)); eye[1] += Math.sin(a * Math.PI) * 18;
+    const focus = start.eye.map((v, k) => lerp(v + start.look[k] * 30, end.eye[k] + end.look[k] * 30, a));
+    const d = focus.map((v, k) => v - eye[k]), len = Math.hypot(...d);
+    assert.ok(Math.abs(d[0] / len) < 1e-9, `frame ${i}: no sideways look`);
+  }
+});
 test('delayed camera recovery is tied to a flight generation', () => {
   const s = read('src/client/FlightController.luau');
   assert.strictEqual((s.match(/currentOwnFlight == myFlight/g) || []).length, 3);
@@ -869,6 +930,87 @@ test('item income = rarity income x mutation factor; base total sums occupied pa
   const p = withItems(mkItem('a', 'Common'), mkItem('b', 'Rare', { mutation: 'Golden' }), mkItem('c', 'Epic'));
   M.ePlace(p, 'a'); M.ePlace(p, 'b'); // c stays in storage
   assert.strictEqual(M.totalRate(p), 1 + 50);
+});
+test('ASK-54 equip best: the strongest creatures (money/s) go on the pads, the weakest go back to storage, nothing is lost', () => {
+  const p = withItems();
+  for (let i = 0; i < 8; i++) p.inventory.push(mkItem('c' + i, 'Common')); // a full 8-pad base of $1/s creatures
+  for (let i = 0; i < 8; i++) assert.ok(M.ePlace(p, 'c' + i).ok);
+  p.inventory.push(mkItem('r', 'Rare'), mkItem('e', 'Epic'));
+  assert.strictEqual(M.ePlace(p, 'r').reason, 'base_full', 'the base is full: the old "no space" case');
+  p.padCash['3'] = 40; p.padCash['8'] = 5;
+  const before = p.inventory.length, rate0 = M.totalRate(p), money0 = p.money;
+  const r = M.eEquipBest(p);
+  assert.ok(r.ok);
+  assert.deepStrictEqual(r.placed.sort(), ['e', 'r']);
+  assert.strictEqual(r.removed.length, 2);
+  assert.strictEqual(p.inventory.length, before, 'taken-off creatures stay in storage');
+  for (const id of r.removed) { const it = p.inventory.find((x) => x.id === id); assert.ok(it && !it.placed, id + ' is in storage, unplaced'); }
+  assert.ok(M.totalRate(p) > rate0 && M.totalRate(p) === 6 * 1 + 25 + 125);
+  assert.strictEqual(p.money - money0, r.collected, 'stored pad cash of the removed creatures is banked');
+  assert.strictEqual(M.eEquipBest(p).reason, 'already_best', 'a second press changes nothing');
+  // Ties keep the creature already on a pad; reserved (trade) creatures are never moved.
+  const q = withItems();
+  for (let i = 0; i < 8; i++) { q.inventory.push(mkItem('k' + i, 'Rare')); M.ePlace(q, 'k' + i); }
+  q.inventory.push(mkItem('z', 'Rare'));
+  assert.strictEqual(M.eEquipBest(q).reason, 'already_best', 'an equal creature never displaces one on a pad');
+  q.inventory[0].reserved = true; q.inventory[0].rarity = 'Common';
+  q.inventory.push(mkItem('m', 'Mythic'));
+  const rq = M.eEquipBest(q);
+  assert.ok(rq.ok && rq.placed.includes('m') && !rq.removed.includes('k0') && q.inventory[0].placed, 'the reserved weak one stays put');
+  // Fewer creatures than pads: everything goes on, nothing comes off.
+  const few = withItems(mkItem('a', 'Rare'), mkItem('b', 'Common'));
+  const rf = M.eEquipBest(few);
+  assert.ok(rf.ok && rf.placed.length === 2 && rf.removed.length === 0);
+});
+test('ASK-54 equip best: server action, mirror matches the Luau, and the button sits beside "No space available"', () => {
+  const el = read('src/server/EconomyLogic.luau'), es = read('src/server/EconomyService.luau');
+  assert.ok(/function EconomyLogic\.equipBest\(profile: Types\.Profile\): Result/.test(el) && /EconomyMath\.itemIncome\(item\.rarity, item\.mutation\)/.test(el));
+  assert.ok(/local r = EconomyLogic\.unplace\(profile, i\)/.test(el) && /fail\("already_best"\)/.test(el), 'removal goes through unplace (cash banked, item kept)');
+  assert.ok(/equipBest = true,/.test(es) && /r = EconomyLogic\.equipBest\(profile\)/.test(es), 'validated, rate-limited action');
+  const sc = read('src/client/ShopClient.luau'), hud = read('src/client/ChaseHud.luau'), cc = read('src/client/ChaseClient.luau');
+  assert.ok(/base_full = "No space available"/.test(sc) && /equipBestButton\.Visible = action == "place" and not ok and reason == "base_full"/.test(sc) && /request\("equipBest"\)/.test(sc));
+  assert.ok(/elseif full then "No space available"/.test(hud) && /showEquipBest\(full\)/.test(hud));
+  assert.ok(/FireServer\("equipBest"\)/.test(cc) && /ChaseHud\.placed\(itemId, ok, reason\)/.test(cc));
+  assert.ok(/FireClient\(player, itemId, ok, r\.reason\)/.test(read('src/server/ChaseService.luau')), 'the after-run placement says why it failed');
+});
+test('ASK-54 #8: spit style notice (once per style, reminder once per session until equipped) and bonuses OFF by default', () => {
+  const cfg = read('src/shared/Config.luau');
+  const block = cfg.slice(cfg.indexOf('Config.SpitStyleBonus = {'), cfg.indexOf('Config.SpitAudio = {'));
+  assert.ok(/SpitBonusEnabled = 0,/.test(block), 'bonuses ship switched off');
+  const row = (id) => { const m = new RegExp(`\\t${id} = \\{ Distance = ([0-9.]+), WallSlow = ([0-9.]+), Mutation = ([0-9.]+), Luck = ([0-9.]+),`).exec(block); return m && m.slice(1).map(Number); };
+  assert.deepStrictEqual(row('fire'), [0.05, 0, 0, 0]); assert.deepStrictEqual(row('ice'), [0, 0.05, 0, 0]);
+  assert.deepStrictEqual(row('toxic'), [0, 0, 0.05, 0]); assert.deepStrictEqual(row('rainbow'), [0, 0, 0, 0.03]);
+  assert.strictEqual(row('galaxy'), null, 'the Galaxy pass style stays cosmetic');
+  const el = read('src/server/EconomyLogic.luau');
+  assert.ok(/B\.SpitBonusEnabled ~= 1 or not row then\s*return none/.test(el) && /if not EconomyLogic\.spitUnlocked\(profile, i\) then\s*return none/.test(el), 'equipped and unlocked only, nothing while off');
+  assert.ok(/for j = 1, i do/.test(el) && /seen = i <= 1 or profile\.spitSeen\[style\.id\] == true/.test(el));
+  assert.ok(/seenSpit = true,/.test(read('src/server/EconomyService.luau')) && /EconomyLogic\.markSpitSeen\(profile, a\)/.test(read('src/server/EconomyService.luau')));
+  // Where each bonus lands: distance on the shot, wall speed on the chase, luck and mutation on the catch roll.
+  assert.ok(/\(r\.distance :: number\) \* \(1 \+ bonus\)/.test(read('src/server/ShotService.luau')));
+  const ch = read('src/server/ChaseService.luau');
+  assert.ok(/rec\.wallSpeed = plan\.wallSpeed \* \(1 - style\.wallSlow\)/.test(ch) && /rec\.luckLevel \+= style\.luck \/ Config\.Upgrades\.Luck\.Step/.test(ch) && /rec\.mutationLevel \+= style\.mutation \/ Config\.Upgrades\.Mutation\.Step/.test(ch));
+  assert.ok(/spitSeen = \{\},/.test(read('src/server/DataService.luau')) && /"spitSeen" \}/.test(read('src/server/DataService.luau')));
+  // Notice rule mirror (SpitStyleNotice.decide).
+  const decide = (styles, equipped, atSpot, reminded) => {
+    let newest = null, unseen = false;
+    for (const st of styles) if (st.unlocked && st.id !== 'basic') { newest = st; unseen = unseen || !st.seen; }
+    if (newest && unseen) return [newest.name, newest.id];
+    if (newest && equipped === 'basic' && atSpot && !reminded) return [newest.name, null];
+    return [null, null];
+  };
+  const st = (id, unlocked, seen) => ({ id, name: id, unlocked, seen });
+  assert.deepStrictEqual(decide([st('basic', true, true), st('slime', false, false)], 'basic', true, false), [null, null], 'nothing unlocked yet');
+  assert.deepStrictEqual(decide([st('basic', true, true), st('slime', true, false), st('fire', true, false)], 'basic', false, false), ['fire', 'fire'], 'one notice names the newest');
+  assert.deepStrictEqual(decide([st('basic', true, true), st('fire', true, true)], 'basic', false, false), [null, null], 'seen: no notice away from the spots');
+  assert.deepStrictEqual(decide([st('basic', true, true), st('fire', true, true)], 'basic', true, false), ['fire', null], 'reminder at the pad or platform');
+  assert.deepStrictEqual(decide([st('basic', true, true), st('fire', true, true)], 'basic', true, true), [null, null], 'once per session');
+  assert.deepStrictEqual(decide([st('basic', true, true), st('fire', true, true)], 'fire', true, false), [null, null], 'stops once a style is equipped');
+  const sn = read('src/client/SpitStyleNotice.luau');
+  assert.ok(/New spit style unlocked: %s - open the Spit shop to equip/.test(sn) && /Hud\.notice\(text\)/.test(sn) && /NoticeSeconds = 4,/.test(cfg), 'shown for 4 s');
+  const sc = read('src/client/ShopClient.luau');
+  assert.ok(/local function refreshStyles\(\)/.test(sc) && /openKind == "SpitPlatform" and sp ~= nil/.test(sc) && /request\("equipSpit", s\.id\)/.test(sc), 'the Spit shop lists the styles with Equip buttons');
+  assert.ok(/SpitStyleNotice\.start\(\)/.test(read('src/client/Bootstrap.client.luau')));
+  assert.ok(/if Hud\.inPursuit\(\) then\s*waiting = true/.test(sn) && /elseif waiting then\s*check\(spot\)/.test(sn), 'a mid-chase unlock waits until the HUD is back');
 });
 test('display slots are 8/12/16/24/32/48/64 and base level is clamped', () => {
   assert.deepStrictEqual(M.C.econ.slots, [8, 12, 16, 24, 32, 48, 64]);
@@ -1558,13 +1700,22 @@ test('rail layout adds columns instead of overflowing, and hidden menus cost no 
 });
 
 test('tutorial: steps follow the facts in order and the server accepts one step at a time', () => {
-  const f = { onPad: false, shot: false, won: false, placed: false, collected: false, upgraded: false };
+  const f = { onPad: false, shot: false, won: false, placed: false, collected: false, treadmill: false, trainer: false, speedShop: false, spitShop: false };
   assert.strictEqual(UI.stageFor(f), 1);
   assert.strictEqual(UI.stageFor({ ...f, onPad: true }), 2);
   assert.strictEqual(UI.stageFor({ ...f, shot: true }), 3);
   assert.strictEqual(UI.stageFor({ ...f, shot: true, won: true }), 4);
   assert.strictEqual(UI.stageFor({ ...f, placed: true }), 1, 'a later fact never skips an earlier step');
-  assert.strictEqual(UI.stageFor({ onPad: true, shot: true, won: true, placed: true, collected: true, upgraded: true }), UI.STEPS.length + 1);
+  assert.strictEqual(UI.stageFor({ onPad: true, shot: true, won: true, placed: true, collected: true, treadmill: true, trainer: true, speedShop: true, spitShop: true }), UI.STEPS.length + 1);
+  // ASK-54 order: spit -> collect -> treadmill -> spit trainer -> Speed shop -> Spit shop.
+  assert.deepStrictEqual(UI.STEPS, ['pad', 'charge', 'run', 'place', 'collect', 'treadmill', 'trainer', 'speedshop', 'spitshop']);
+  const collected = { ...f, onPad: true, shot: true, won: true, placed: true, collected: true };
+  assert.strictEqual(UI.stageFor(collected), 6, 'the treadmill comes right after collecting');
+  assert.strictEqual(UI.stageFor({ ...collected, trainer: true, speedShop: true }), 6, 'a platform hit or shop visit never skips the treadmill');
+  assert.strictEqual(UI.stageFor({ ...collected, treadmill: true }), 7);
+  assert.strictEqual(UI.stageFor({ ...collected, treadmill: true, trainer: true }), 8);
+  assert.strictEqual(UI.stageFor({ ...collected, treadmill: true, trainer: true, spitShop: true }), 8, 'the Speed shop comes before the Spit shop');
+  assert.strictEqual(UI.stageFor({ ...collected, treadmill: true, trainer: true, speedShop: true }), 9);
   const s = UI.tutorialDefault();
   assert.deepStrictEqual(UI.advance(s, 3), { ok: false, reason: 'out_of_order' });
   assert.deepStrictEqual(UI.advance(s, 'x'), { ok: false, reason: 'bad_stage' });
@@ -1581,9 +1732,11 @@ test('tutorial text covers every action and explains why a short shot is safer',
   const src = read('src/shared/TutorialLogic.luau');
   for (const id of UI.STEPS) assert.ok(src.includes(`id = "${id}"`), id);
   assert.ok(/short spit is the safer one/i.test(src) && /wall is slow/i.test(src), 'short shot safer explanation');
-  for (const t of ['Pad', 'Charge', 'Line', 'BasePad', 'Collect', 'Train']) assert.ok(src.includes(`target = "${t}"`), t);
+  for (const t of ['Pad', 'Charge', 'Line', 'BasePad', 'Collect', 'Treadmill', 'Trainer', 'SpeedShop', 'SpitShop']) assert.ok(src.includes(`target = "${t}"`), t);
   const c = read('src/client/TutorialClient.luau');
-  for (const fn of ['targetPosition("Pad")', 'kind == "Line"', 'kind == "BasePad"', 'kind == "Collect"', 'kind == "Train"']) assert.ok(c.includes(fn.replace('targetPosition("Pad")', 'kind == "Pad"')), fn);
+  for (const fn of ['kind == "Pad"', 'kind == "Line"', 'kind == "BasePad"', 'kind == "Collect"', 'kind == "Treadmill"', 'kind == "Trainer"', 'kind == "SpeedShop"', 'kind == "SpitShop"']) assert.ok(c.includes(fn), fn);
+  // The trainer step shows the launch pad's HOLD hint once you stand on your spit platform.
+  assert.ok(/target == "Trainer" and player:GetAttribute\("Training"\) == "SpitPlatform"/.test(c) && /GetAttributeChangedSignal\("Training"\):Connect\(refresh\)/.test(c), 'trainer HOLD hint');
   assert.ok(/Skip guide/.test(c) && /function TutorialClient\.replay/.test(c), 'skip and replay exist');
 });
 test('an existing player with progress never sees the guide; a new one does', () => {
@@ -1954,6 +2107,55 @@ test('fusion: three identical creatures become one stronger version; the preview
   assert.deepStrictEqual(M.fuse(p, ['t1', 't2', 't3'], 'f1', ctx()), { ok: false, reason: 'repeat' }, 'committed once');
   assert.strictEqual(M.fuse(p, ['t1', 't2', 't3'], 'f2', ctx()).reason, 'unknown_item', 'the inputs are gone');
 });
+test('ASK-54: every plaza station has an Open prompt and Store/Passes/VIP, Trade/Mailbox/Rankings and Events open their panel', () => {
+  const wb = read('src/server/WorldBuilder.luau');
+  const plaza = wb.slice(wb.indexOf('function WorldBuilder.buildPlaza'), wb.indexOf('local function baseFrame'));
+  assert.ok(/\n\t\tprompt\(pad, "Open", st\.name, \{ Kind = "Station", Station = st\.name \}\)/.test(plaza) && !/if st\.screen then/.test(plaza), 'no station is left without a prompt');
+  const store = read('src/client/StoreClient.luau'), social = read('src/client/SocialClient.luau'), events = read('src/client/EventsClient.luau');
+  assert.ok(/kind == "Store" or kind == "Passes" or kind == "VIP" then\s*Menus\.open\("store"\)/.test(store));
+  assert.ok(/\{ Trade = "trade", Mailbox = "mail", Rankings = "boards" \}/.test(social) && /p:setTab\(tab\)\s*Menus\.open\("social"\)/.test(social));
+  assert.ok(/kind == "Events" then[^\n]*\n\s*Menus\.open\("events"\)/.test(events));
+  const handled = new Set(['Index', 'Rebirth', 'Mutation', 'Fusion', 'Tutorial', 'Store', 'Passes', 'VIP', 'Trade', 'Mailbox', 'Rankings', 'Events']);
+  const names = [...wb.slice(wb.indexOf('local STATIONS = {'), wb.indexOf('WorldBuilder.StationNames')).matchAll(/name = "(\w+)"/g)].map((m) => m[1]);
+  assert.strictEqual(names.length, 12);
+  for (const st of names) assert.ok(handled.has(st), st + ' has a handler');
+  assert.ok(/d\.Triggered:Connect/.test(read('src/server/ProgressionService.luau')), 'ProgressionService wires every station prompt');
+});
+test('ASK-54 #6: top 100, four headline boards, a plaza Rankings board and leaderstats (Longest Spit, Rebirths)', () => {
+  const cfg = read('src/shared/Config.luau');
+  assert.ok(/BoardTop = 100,/.test(cfg) && /HeadlineBoards = 4,/.test(cfg) && /BoardRefreshSeconds = 60,/.test(cfg), 'top 100 behind the 60 s cache');
+  assert.ok(/\{ Label = "Longest Spit", Stat = "longestSpit" \}/.test(cfg) && /\{ Label = "Rebirths", Stat = "rebirths" \}/.test(cfg));
+  const ss = read('src/server/SocialService.luau');
+  assert.ok(/local nameCache: \{ \[number\]: string \} = \{\}/.test(ss) && /nameCache\[userId\] = name/.test(ss), 'names are looked up once per user, not 100 times a minute');
+  assert.ok(/function SocialService\.leaderstats\(player: Player\)/.test(ss) && /f\.Name = "leaderstats"/.test(ss) && /SocialService\.leaderstats\(player\)/.test(ss));
+  assert.ok(/SocialService\.leaderstats\(player\) -- the player list/.test(read('src/server/Bootstrap.server.luau')), 'kept current on every stats sync');
+  assert.ok(/function SocialService\.showOnRankingsBoard\(index: number\)/.test(ss) && /math\.min\(S\.HeadlineBoards, #S\.Boards\)/.test(ss) && /task\.wait\(S\.BoardDisplaySeconds\)/.test(ss));
+  const wb = read('src/server/WorldBuilder.luau');
+  assert.ok(/function WorldBuilder\.buildRankingsBoard\(lobby: Instance, angle: number\): Part/.test(wb) && /if st\.name == "Rankings" then\s*WorldBuilder\.buildRankingsBoard\(lobby, a\)/.test(wb));
+  assert.ok(/for i = 1, Config\.Social\.BoardTop do/.test(wb) && /gui\.SizingMode = Enum\.SurfaceGuiSizingMode\.PixelsPerStud/.test(wb));
+  const rb = read('src/client/RankingsBoard.luau');
+  assert.ok(/ClientState\.reducedMotion then\s*list\.CanvasPosition = Vector2\.zero/.test(rb) && /RankBoardViewDistance/.test(rb), 'scrolls locally, never under reduced motion');
+  assert.ok(/task\.spawn\(RankingsBoard\.start\)/.test(read('src/client/Bootstrap.client.luau')));
+  // Leave time for both pauses even with all 100 rows filled.
+  const n = (k) => Number(new RegExp(k + ' = ([0-9.]+),').exec(cfg)[1]);
+  const px = n('RankBoardScrollPx'), pause = n('RankBoardPauseSeconds');
+  const display = n('BoardDisplaySeconds');
+  assert.ok(display > 2 * pause && px > 0);
+  const off = (t, range) => {
+    if (range <= 0) return 0;
+    const speed = Math.max(px, range / (display - 2 * pause));
+    const u = t % (pause * 2 + range / speed);
+    return Math.max(0, Math.min(range, (u - pause) * speed));
+  };
+  assert.strictEqual(off(1, 200), 0);
+  assert.strictEqual(off(pause + 2, 200), 2 * px);
+  assert.strictEqual(off(pause + 200 / px + 1, 200), 200);
+  assert.strictEqual(off(pause * 2 + 200 / px + 0.5, 200), 0, 'starts over');
+  const full = n('BoardTop') * n('RankBoardRowPx') - n('RankBoardHeight') * n('RankBoardPixelsPerStud') + n('RankBoardTitlePx');
+  assert.strictEqual(off(display - pause / 2, full), full, 'rank 100 appears before the title changes');
+  // The board sits between the station ring (46) and the plaza edge (60).
+  assert.ok(n('RankBoardRadius') > 46 + 5 && n('RankBoardRadius') < 60);
+});
 test('fusion validates ownership, favourites, pads, matching and the end of the ladder', () => {
   const p = trio();
   assert.strictEqual(M.fusePlan(p, ['t1', 't2']).reason, 'bad_count'); assert.strictEqual(M.fusePlan(p, 'x').reason, 'bad_count');
@@ -2030,15 +2232,16 @@ test('guide drains every satisfied stage one acknowledgement at a time, also on 
     }
     return { s, sent };
   };
-  const all = { onPad: true, shot: true, won: true, placed: true, collected: true, upgraded: true };
+  const all = { onPad: true, shot: true, won: true, placed: true, collected: true, treadmill: true, trainer: true, speedShop: true, spitShop: true };
   assert.ok(sim(all, false).s.done, 'replay with everything already satisfied finishes');
   assert.strictEqual(sim(all, false).sent, UI.STEPS.length, 'one request per stage');
   assert.ok(sim(all, true).s.done, 'a dropped / throttled first request is repeated');
-  const partial = { onPad: true, shot: true, won: true, placed: true, collected: true, upgraded: false };
+  const partial = { ...all, treadmill: false };
   const r = sim(partial, false); assert.ok(!r.s.done && r.s.stage === 6, 'stops at the first unsatisfied stage');
   assert.strictEqual(UI.nextRequest(UI.tutorialDefault(), { ...all }, 2, 10, 10.5, 2), null, 'waits for the answer');
   assert.strictEqual(UI.nextRequest(UI.tutorialDefault(), { ...all }, 2, 10, 13, 2), 2, 'then asks again');
-  assert.ok(/sendAdvance\(\) -- drain/.test(read('src/client/TutorialClient.luau')) && /TrainingGain"\)\.OnClientEvent:Connect\(function\(\)\s*setFact\("upgraded"\)/.test(read('src/client/TutorialClient.luau')));
+  assert.ok(/sendAdvance\(\) -- drain/.test(read('src/client/TutorialClient.luau')) && /setFact\(if track == "Treadmill" then "treadmill" else "trainer"\)/.test(read('src/client/TutorialClient.luau'))
+    && /kind == "Speed" then\s*setFact\("speedShop"\)/.test(read('src/client/TutorialClient.luau')) && /kind == "Power" then\s*setFact\("spitShop"\)/.test(read('src/client/TutorialClient.luau')));
 });
 test('rebirth goals are evaluated live from cash and owned creatures (earn / catch / sell flip them without a sync)', () => {
   const g0 = M.goalState(0, 0, M.zoneCaught([mkItem('a')]));
@@ -3025,6 +3228,18 @@ test('tier rows: 20 per track, cost x3.2 from $1,000, gains x1.13, rising requir
   }
   M.C.platform.forEach((r, i) => assert.ok(i === 0 ? r.window === 0 : r.window > M.C.platform[i - 1].window && M.C.tiers.SuperPerfect.meter - r.window > M.C.tiers.Perfect.meter, 'window ' + (i + 1)));
 });
+test('ASK-54: normal walking is 35% faster (16 -> 21.6) outside the chase; the chase WalkSpeed curve is unchanged', () => {
+  const cfg = read('src/shared/Config.luau');
+  const base = Number(/BaseWalkSpeed = ([0-9.]+),/.exec(cfg)[1]);
+  assert.ok(Math.abs(base - 16 * 1.35) < 1e-9, 'Roblox default 16 + 35%');
+  assert.ok(M.C.walk.min === 20 && M.C.walk.knee === 60 && M.C.walk.max === 120, 'soft cap untouched');
+  assert.ok(base < M.C.walk.max, 'below the WalkSpeed soft cap');
+  const boot = read('src/server/Bootstrap.server.luau');
+  assert.ok(/StarterPlayer"\)\.CharacterWalkSpeed = Config\.WalkCap\.BaseWalkSpeed/.test(boot) && /ChaseService\.canStart\(owner\)/.test(boot), 'set for new characters, never mid-chase');
+  assert.ok(/or Config\.WalkCap\.BaseWalkSpeed/.test(read('src/server/ChaseService.luau')) && !/DefaultWalkSpeed/.test(cfg), 'the chase restores the new base speed');
+  // Training never multiplies it: the treadmill grows the logical speed level, which only the chase reads.
+  assert.ok(!/WalkSpeed/.test(read('src/server/TrainingService.luau')) && !/WalkSpeed/.test(read('src/server/TrainingLogic.luau')));
+});
 test('WalkSpeed soft cap: exact from 20 to the knee, smooth above it, never above 120; 1,200 studs take about 10 s at the cap', () => {
   assert.deepStrictEqual(M.C.walk, { min: 20, knee: 60, max: 120 });
   assert.strictEqual(M.walkSpeed(0), 20); assert.strictEqual(M.walkSpeed(-5), 20); assert.strictEqual(M.walkSpeed(NaN), 20); assert.strictEqual(M.walkSpeed(Infinity), 20);
@@ -3112,7 +3327,7 @@ test('training is server-authoritative: position polled on the server, hits time
   assert.ok(/s\.chargeAt = clock/.test(sv) && /TrainingLogic\.hit\(profile, clock - began/.test(sv), 'the hold is timed by the server');
   assert.ok(/standingOn\(player\) ~= "SpitPlatform"/.test(sv) && (sv.match(/standingOn\(player\) ~= "SpitPlatform"/g) || []).length === 2, 'standing checked at both ends');
   assert.ok(/clock < s\.readyAt/.test(sv) && /HitCooldownSeconds/.test(sv), 'cooldown');
-  assert.ok(/TrainingMath\.isTrack\(a\)/.test(sv) && /T\.TrainRange/.test(sv) && /TrainingLogic\.buyTier\(profile, a\)/.test(sv), 'buy by track, near a station or shop');
+  assert.ok(/TrainingMath\.isTrack\(a\)/.test(sv) && /T\.TrainRange/.test(sv) && /TrainingLogic\.buyTier\(profile, a\)/.test(sv), 'buy by track, near the shop');
   assert.ok(/hooks\.busy\(player\)/.test(sv), 'no training during a chase');
   assert.ok(/Players\.PlayerRemoving:Connect\(detach\)/.test(sv) && /limiter:forget\(player\)/.test(sv) && /CharacterRemoving/.test(sv) && /s\.chargeAt = nil/.test(sv), 'leave and respawn cleanup');
   assert.ok(!/DataStoreService|GetDataStore|HttpService|loadstring|require\(\d|getfenv|setfenv|MarketplaceService/.test(sv + read('src/server/TrainingLogic.luau') + read('src/shared/TrainingMath.luau') + read('src/client/TrainingFx.luau')), 'nothing unsafe and no second save');
@@ -3147,7 +3362,12 @@ test('stations: one treadmill and one platform per base behind the back fence, i
   assert.ok(/scenery\(cpart\(station, "Hitbox"/.test(tr) && /hitbox\.Transparency = 1/.test(tr), 'hitbox is invisible and inert');
   assert.ok(/item\.Anchored, item\.CanCollide, item\.CanTouch, item\.CanQuery = true, false, false, false/.test(tr) && /belt\.CanCollide = true/.test(tr), 'visual inert, only the belt is walkable');
   assert.ok(/TRAIN_CLASSES\[item\.ClassName\]/.test(tr) && /"Treadmill" \.\. look/.test(tr), 'allowlist and look by tier');
-  assert.ok(/prompt\(hitbox, "Upgrade"/.test(tr) && /Kind = "Train"/.test(tr));
+  // ASK-54: upgrades are sold only at the Speed and Spit shops; the stations have no prompt and the server
+  // accepts a tier purchase only near the matching shop counter.
+  assert.ok(!/prompt\(hitbox/.test(tr) && !/Kind = "Train"/.test(tr), 'no upgrade prompt on the stations');
+  const tsv = read('src/server/TrainingService.luau');
+  assert.ok(/if not near\(player, shopCounter\(SHOP_OF\[a\]\), T\.TrainRange\) then/.test(tsv) && !/"Train"/.test(tsv), 'buy only at the lobby shop');
+  assert.ok(/local TRACK_OF: \{ \[string\]: string \} = \{ Power = "SpitPlatform", Speed = "Treadmill" \}/.test(read('src/client/ShopClient.luau')), 'only the shops open the tier panel');
   // The slab starts at the last row's floor edge, so the stations never overlap pads, chests (front) or the spawn (front).
   const T = M.C.training, rows = 8, sp = M.C.world.PadSpacing, z1 = ((rows - 1) / 2) * sp + 6, back = z1 + 1;
   assert.ok(back + num('BackGap') > z1 + 1 && num('BackGap') + num('PlatformLength') < num('SlabDepth'), 'stations fit on the slab behind the fence');
@@ -3273,6 +3493,15 @@ test('ASK-50 training shot is broadcast only after successful server grading', (
   assert.ok(client.includes('TrainingImpact'));
 });
 
+test('ASK-54: spit release is 20% quieter above spit level (Power) 400, for launches and trainer hits', () => {
+  const cfg = read('src/shared/Config.luau'), audio = read('src/client/SpitAudio.luau');
+  assert.ok(/QuietAbovePower = 400,/.test(cfg) && /QuietVolumeScale = 0\.8,/.test(cfg));
+  assert.ok(/power > AUDIO\.QuietAbovePower/.test(audio) && /sound\.Volume = SpitAudio\.volumeFor\(power\)/.test(audio));
+  assert.ok(read('src/server/ShotService.luau').includes('power = profile.power,') && read('src/server/TrainingService.luau').includes('power = profile.power,'), 'both broadcasts carry the power');
+  assert.ok(read('src/client/FlightController.luau').includes('SpitAudio.play(result.powerLevel, result.origin, result.power)') && read('src/client/TrainingFx.luau').includes('SpitAudio.play(shot.powerLevel, shot.origin, shot.power)'));
+  const vol = (power) => 0.7 * (typeof power === 'number' && power === power && power > 400 ? 0.8 : 1);
+  assert.strictEqual(vol(400), 0.7); assert.ok(Math.abs(vol(401) - 0.56) < 1e-9); assert.strictEqual(vol(undefined), 0.7);
+});
 test('ASK-50 signage and training shot tuning lives in Config', () => {
   const config = read('src/shared/Config.luau');
   for (const key of ['CampModelId', 'GateModelId', 'SignCampY', 'SignCampHeight', 'SignCampTextSize', 'SignCampDrop', 'SignCampOutset', 'SignCampLegShare', 'SignCampPillarSize', 'SignGateLegShare', 'SignGatePillarSize', 'SignPillarColor', 'SignGateSize', 'SignGateRaise', 'SignGateHeight', 'SignGateDrop', 'SignFrontOffset',

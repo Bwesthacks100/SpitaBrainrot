@@ -24,6 +24,10 @@ Config.Balance = {
 -- above it (1,200 studs at 120 studs/s is a 10 s run), and raised to WalkMin below it. ChaseMath.runPlan scales the
 -- wall by the same factor, so who wins never changes; only the seconds stretch or shrink.
 Config.WalkCap = {
+	-- ASK-54: the normal (out-of-chase) WalkSpeed in the lobby, camps and on the way to the pad: Roblox's default 16
+	-- plus 35%. The chase runner's WalkSpeed below is set by ChaseMath.runPlan and does not use it. Training (PR #15)
+	-- grows the logical speed level only, so the treadmill never multiplies this value.
+	BaseWalkSpeed = 21.6,
 	WalkMin = 20, -- the level-0 runner on the 1:1 zones
 	WalkKnee = 60,
 	WalkMax = 120,
@@ -69,7 +73,11 @@ Config.Shot = {
 	TimestampTolerance = 1.0, -- allowed |client claim - server measurement|
 	CooldownSeconds = 1.0, -- after flight lands
 	MaxDistance = 100000, -- clamps launch distance (logical studs; WorldData.localDistance maps it onto the alley)
-	PadRadius = 6,
+	-- The launch pad is a rectangle across the hallway (ASK-54, was a 6-stud-radius circle): it stops PadWallGap studs
+	-- short of each wall, so its width follows Config.World.AlleyWidth (LaunchMath.padSpec), and is PadDepth long.
+	-- 2 studs keeps it clear of the Grassland vine panels, which stand about 1.3 studs proud of each wall face (ASK-52).
+	PadWallGap = 2,
+	PadDepth = 12,
 	PadSlack = 3, -- extra studs of lag tolerance for the server check
 	RateLimitCount = 12,
 	RateLimitWindow = 2,
@@ -313,7 +321,6 @@ Config.Chase = {
 	ClaimRateWindow = 2,
 	DissolveSeconds = 1.0,
 	ResultSeconds = 6,
-	DefaultWalkSpeed = 16, -- restored when the saved value is unavailable
 }
 
 -- Fixed creature list per rarity; the server picks one at random on impact (collection.md).
@@ -744,8 +751,26 @@ Config.MutationShimmer = { LifeMin = 0.6, LifeMax = 1.2, SpeedMin = 1, SpeedMax 
 Config.Reveal = { PopSeconds = 0.55, HoldSeconds = 3, CardWidth = 220, CardHeight = 240, SpinSteps = 12, SpinStep = 0.1 }
 -- Spit release sound (client/SpitAudio): gain and playback start in seconds. The 0.5 s offset is provisional until heard.
 -- The offset is capped at ReleaseOffsetMaxShare of the clip's loaded TimeLength; an unknown length plays from the start.
+-- Spit style bonuses (ASK-54): small perks for some EARNED styles, applied by the server to the equipped style only
+-- (EconomyLogic.styleBonus). OFF until the owner sets SpitBonusEnabled = 1. Styles without a row (Galaxy, the pass
+-- style, among them) stay cosmetic. Distance multiplies the shot, WallSlow slows the chase wall, Mutation and Luck add
+-- that chance to the catch roll. A new style is announced once (Config.Ui.NoticeSeconds) and the reminder repeats at
+-- the launch pad or spit platform at most once per session until a non-basic style is equipped.
+Config.SpitStyleBonus = {
+	SpitBonusEnabled = 0,
+	Styles = {
+		fire = { Distance = 0.05, WallSlow = 0, Mutation = 0, Luck = 0, Text = "+5% spit distance" },
+		ice = { Distance = 0, WallSlow = 0.05, Mutation = 0, Luck = 0, Text = "the wall runs 5% slower" },
+		toxic = { Distance = 0, WallSlow = 0, Mutation = 0.05, Luck = 0, Text = "+5% mutation chance" },
+		rainbow = { Distance = 0, WallSlow = 0, Mutation = 0, Luck = 0.03, Text = "+3% luck" },
+	},
+}
+
 Config.SpitAudio = {
 	ReleaseVolume = 0.7,
+	-- ASK-54: the release is 20% quieter for a shooter whose spit level (the Power stat on the HUD) is above 400.
+	QuietAbovePower = 400,
+	QuietVolumeScale = 0.8,
 	ReleaseOffsetSeconds = 0.5,
 	ReleaseOffsetMaxShare = 0.4,
 }
@@ -815,18 +840,19 @@ Config.ZoneDressing = {
 		GrassFloorPart = "Baseplate",
 		GrassFloorTile = Config.World.AlleyWidth,
 		-- Two Tiki Idols at the front, one against each wall, facing the walkway: TikiHeight tall, the face's
-		-- front TikiInner studs from the centre, centred TikiAt studs past the gate.
+		-- front TikiInner studs from the centre, centred TikiAt studs past the gate. ASK-54: the launch pad now
+		-- spans the first 18 studs past the gate (to z -6), so the idols stand just beyond its far edge, not on it.
 		TikiModel = "134817609305868",
 		TikiHeight = 6,
 		TikiInner = HALF - 3.8,
-		TikiAt = 6,
+		TikiAt = 20,
 		-- Tiki Torches lining both walls behind the idols: TorchCount per side from TorchFrom to TorchTo studs
 		-- past the gate, TorchHeight tall, inner edge TorchInner studs from the centre. Their flames are
 		-- Config.ZoneTorchFire (client); the source's emitters, light and sound are dropped by the cleaner.
 		TorchModel = "660798597",
 		TorchHeight = 7,
 		TorchInner = HALF - 3.4,
-		TorchFrom = 13,
+		TorchFrom = 27, -- ASK-54: the same 7 studs behind the idols as before, so none stands on the launch pad
 		TorchTo = 95,
 		TorchCount = 9,
 		-- Palms outside the walls and in front of the gate. Height in studs; Inner the studs from the centre to
@@ -2095,21 +2121,45 @@ Config.Social = {
 	GlobalTopic = "SpitRareFinds",
 	SessionPollSeconds = 0.5, -- how often open trades are ticked (countdown, expiry, commit)
 	SweepSeconds = 15, -- how often transfers are reconciled and achievements checked
-	BoardTop = 10,
+	BoardTop = 100, -- ASK-54: a real top 100 (one GetSortedAsync page of 100 per board per refresh)
 	BoardRefreshSeconds = 60,
+	HeadlineBoards = 4, -- the first this many Boards lead the panel and rotate on the Rankings board in the plaza
+	BoardDisplaySeconds = 12, -- the plaza Rankings board shows each headline board this long
 	BoardStoreName = "SpitBrainrotBoards",
 	BoardScoreMax = 9007199254740991, -- OrderedDataStore values are integers
+	-- Headline boards first (ASK-54): the achievements players compete on. Power and Speed are inputs, so they follow.
 	Boards = {
-		{ Id = "power", Name = "Power", Stat = "power" },
-		{ Id = "speed", Name = "Speed", Stat = "speed" },
 		{ Id = "spit", Name = "Longest spit", Stat = "longestSpit" },
+		{ Id = "rebirths", Name = "Rebirths", Stat = "rebirths" },
 		{ Id = "money", Name = "Lifetime money", Stat = "lifetimeMoney" },
 		{ Id = "income", Name = "Income / s", Stat = "income" },
-		{ Id = "rebirths", Name = "Rebirths", Stat = "rebirths" },
+		{ Id = "power", Name = "Power", Stat = "power" },
+		{ Id = "speed", Name = "Speed", Stat = "speed" },
 		{ Id = "discoveries", Name = "Discoveries", Stat = "discoveries" },
 		{ Id = "escapes", Name = "Escapes", Stat = "escapes" },
 		{ Id = "streak", Name = "Win streak", Stat = "bestStreak" },
 	},
+	-- The player list (leaderstats, ASK-54): these stats show beside every name in the server.
+	Leaderstats = {
+		{ Label = "Longest Spit", Stat = "longestSpit" },
+		{ Label = "Rebirths", Stat = "rebirths" },
+	},
+}
+
+-- The plaza Rankings board (ASK-54): a SurfaceGui panel behind the Rankings station, facing the fountain. The server
+-- writes the current headline board's top 100; each client scrolls it slowly while it is in view (not under
+-- reduced motion). Studs and pixels; one row per rank.
+Config.RankingsBoard = {
+	RankBoardRadius = 56, -- studs from the plaza centre (the stations stand at 46, the plaza edge is 60)
+	RankBoardWidth = 16,
+	RankBoardHeight = 20,
+	RankBoardLift = 10, -- the panel stands on two posts this high, above the station's floating RANKINGS label
+	RankBoardPixelsPerStud = 50,
+	RankBoardTitlePx = 130,
+	RankBoardRowPx = 46,
+	RankBoardScrollPx = 40, -- minimum pixels per second, faster for long lists to finish before rotation
+	RankBoardPauseSeconds = 2.5, -- held at the top before scrolling and at the bottom before starting over
+	RankBoardViewDistance = 90, -- only a camera this close scrolls it
 }
 
 -- Achievements unlock once from a records stat reaching Goal; Reward is cash, Title (optional) becomes selectable.

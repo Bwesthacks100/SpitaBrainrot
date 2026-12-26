@@ -1,4 +1,36 @@
-# ASK-55 — PR #20 (first planned as #21): show the Volcano and Alien world events
+# ASK-54 — PR #21 — Spit a Brainrot upgrades batch
+
+[PR #21](https://github.com/Bwesthacks100/SpitaBrainrot/pull/21) is open against main.
+
+Rebased on `origin/main` at `93d85f1`, including [PR #20](https://github.com/Bwesthacks100/SpitaBrainrot/pull/20).
+The duplicate countdown commit and its local revert were dropped. The Events station opens the existing
+panel and `WorldEventScenes.start()` still runs. PR #20 owns the countdown and both event scenes.
+
+## Completed
+
+- **1 and 3** — Training upgrades are sold only at the Speed and Spit counters. The nine-step guide follows
+  the first run and collection with treadmill, trainer (HOLD hint), Speed shop and Spit shop.
+- **2 and 11** — Cheeks follow the player's face colour. Launch and training releases are 20% quieter above Power 400.
+- **4** — Equip best appears beside “No space available” after a run and in Items. Weaker creatures return to storage,
+  their cash is banked, and trade reservations stay intact.
+- **5** — Normal walking is 21.6. The owner kept the chase minimum at 20.
+- **6** — Top 100 with Longest spit, Rebirths, Lifetime money and Income/s first. The plaza board cycles through these
+  four and adjusts its scroll speed to reach rank 100. The player list shows Longest Spit and Rebirths.
+- **7** — The flight camera stays on the alley axis through the turn toward home.
+- **8** — Four-second unlock notice and style list in the Spit shop. Bonuses remain off (`SpitBonusEnabled = 0`).
+- **9** — A 28 × 12 pad follows the alley width with a two-stud clearance on each side. The Grassland idols and
+  torches now start past its far edge. Launch X is clamped to the pad.
+- **10** — PR #20 covers the countdown, Volcano and Alien Visit. Catchable monsters remain separate work.
+- **12** — All 12 plaza stations have an Open prompt routed to the corresponding panel or tab.
+
+## Verification
+
+Run `npm test` and `python3 tools/build_place.py build/Ask54Final.rbxlx`.
+See T-073 in `state/TESTS.md` and the screenshots under `docs/screenshots/ask-54`.
+
+---
+
+# ASK-55 — PR #20 (merged) — Volcano and Alien world events
 
 Task (agent_reco, ad hoc): world events volcano and alien only tint the screen and shower particles; nothing is
 modelled. Part a (client-side, driven by the existing WorldEvent attributes): a volcano eruption at the plaza fountain
@@ -19,7 +51,7 @@ PR title was "PR #21: ...", retitled "PR #20: ..." to match GitHub. Branched fro
 - Docs: ZONE-ASSET-AUDIT (ASK-55 section), ASSET-INVENTORY, state/DECISIONS, TESTS T-074, CURRENT.
 - Verified: npm test 375/0; client spec 39 checks; 9 server specs 0 failures; no runtime errors; phone profile.
 - Part b proposal sent to Pam (per-player claims, zone-based creature, storage respected, 2 per event, deterministic
-  shared AlienPath + server-owned prompts, quota persisted, rate limited). Waiting for approval; nothing built.
+  shared AlienPath + server-owned prompts, quota persisted, rate limited). Approved for a separate PR. See Open decisions below.
 
 - 5c2146d: the ship leaves from where it is when the event ends mid-arrival (was a jump to the landing spot); spec case.
 - Final build build/Ask55final.rbxlx (SHA-256 0aca474246c1...): client spec 39 checks, 9 server specs 0 failures.
@@ -34,7 +66,7 @@ PR title was "PR #21: ...", retitled "PR #20: ..." to match GitHub. Branched fro
 - Nothing.
 
 ## Next step
-- agent_reco reviews and merges PR #20. Then part b as the next PR from main; post the plan first.
+- PR #20 merged at 93d85f1. Plan part b after #21 merges.
 
 ## Open decisions
 - None. Part b approved by agent_reco (all five recommendations: per-player claims, best zone + 1 rarity, no catch

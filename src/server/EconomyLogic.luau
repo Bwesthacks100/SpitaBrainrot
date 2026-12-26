@@ -139,6 +139,66 @@ function EconomyLogic.place(profile: Types.Profile, itemId: any, pad: any): Resu
 	return { ok = true, pad = target }
 end
 
+-- "Equip best" (ASK-54): the pads end up holding the strongest creatures you own (highest money/s). Weaker pad
+-- creatures are taken off (their stored cash is banked, as unplace does) and stay in your storage, where every
+-- creature already lives, so nothing is lost and storage never overflows. Reserved creatures (in a trade) are left
+-- exactly where they are. Ties keep the creature already on a pad. Returns the ids placed and taken off.
+function EconomyLogic.equipBest(profile: Types.Profile): Result
+	local slots = EconomyLogic.slots(profile)
+	local fixed = 0
+	local candidates: { Types.InventoryItem } = {}
+	for _, item in profile.inventory do
+		if item.reserved then
+			if padOf(profile, item.id) then
+				fixed += 1
+			end
+		else
+			table.insert(candidates, item)
+		end
+	end
+	local function rate(item: Types.InventoryItem): number
+		return EconomyMath.itemIncome(item.rarity, item.mutation)
+	end
+	table.sort(candidates, function(x, y)
+		local rx, ry = rate(x), rate(y)
+		if rx ~= ry then
+			return rx > ry
+		end
+		local px, py = padOf(profile, x.id) ~= nil, padOf(profile, y.id) ~= nil
+		if px ~= py then
+			return px
+		end
+		return x.id < y.id
+	end)
+	local keep: { [string]: boolean } = {}
+	for i = 1, math.min(#candidates, math.max(0, slots - fixed)) do
+		keep[candidates[i].id] = true
+	end
+	local removed: { string } = {}
+	local banked = 0
+	for i = 1, slots do
+		local id = profile.placements[tostring(i)]
+		local item = id and findItem(profile, id)
+		if item and not item.reserved and not keep[item.id] then
+			local r = EconomyLogic.unplace(profile, i)
+			banked += r.collected or 0
+			table.insert(removed, item.id)
+		end
+	end
+	local placed: { string } = {}
+	for _, item in candidates do
+		if keep[item.id] and not padOf(profile, item.id) then
+			if EconomyLogic.place(profile, item.id, nil).ok then
+				table.insert(placed, item.id)
+			end
+		end
+	end
+	if #placed == 0 and #removed == 0 then
+		return fail("already_best")
+	end
+	return { ok = true, placed = placed, removed = removed, collected = banked }
+end
+
 -- Moves a creature to an empty pad or swaps two occupied pads. Stored cash travels with the item.
 function EconomyLogic.swap(profile: Types.Profile, a: any, b: any): Result
 	local pa, pb = padIndex(profile, a), padIndex(profile, b)
@@ -357,6 +417,52 @@ function EconomyLogic.equipSpit(profile: Types.Profile, id: any): Result
 	return fail("bad_value")
 end
 
+-- The equipped style's gameplay bonus (ASK-54, Config.SpitStyleBonus): all zero while the switch is off, for a style
+-- without a row (cosmetic ones like Galaxy) and for a style the profile no longer has unlocked.
+export type StyleBonus = { distance: number, wallSlow: number, mutation: number, luck: number }
+function EconomyLogic.styleBonus(profile: Types.Profile): StyleBonus
+	local none = { distance = 0, wallSlow = 0, mutation = 0, luck = 0 }
+	local B = Config.SpitStyleBonus
+	local row = (B.Styles :: any)[profile.spit]
+	if B.SpitBonusEnabled ~= 1 or not row then
+		return none
+	end
+	for i, style in WorldData.spitStyles do
+		if style.id == profile.spit then
+			if not EconomyLogic.spitUnlocked(profile, i) then
+				return none
+			end
+			return { distance = row.Distance, wallSlow = row.WallSlow, mutation = row.Mutation, luck = row.Luck }
+		end
+	end
+	return none
+end
+
+-- The player has seen the "new spit style" notice naming `id` (an unlocked style), which covers every unlocked style
+-- up to it, so a returning player with several new ones gets one notice. Stored so it is shown once.
+function EconomyLogic.markSpitSeen(profile: Types.Profile, id: any): Result
+	if type(id) ~= "string" then
+		return fail("bad_value")
+	end
+	for i, style in WorldData.spitStyles do
+		if style.id == id then
+			if not EconomyLogic.spitUnlocked(profile, i) then
+				return fail("locked")
+			end
+			local marked = 0
+			for j = 1, i do
+				local s = WorldData.spitStyles[j]
+				if not profile.spitSeen[s.id] and EconomyLogic.spitUnlocked(profile, j) then
+					profile.spitSeen[s.id] = true
+					marked += 1
+				end
+			end
+			return if marked > 0 then { ok = true, marked = marked } else fail("nothing")
+		end
+	end
+	return fail("bad_value")
+end
+
 -- Display snapshot: plain data only, sent to the owning client.
 function EconomyLogic.snapshot(profile: Types.Profile): { [string]: any }
 	local pads = {}
@@ -382,7 +488,12 @@ function EconomyLogic.snapshot(profile: Types.Profile): { [string]: any }
 	local rate = EconomyLogic.totalRate(profile)
 	local styles = {}
 	for i, style in WorldData.spitStyles do
-		table.insert(styles, { id = style.id, name = style.name, unlocked = EconomyLogic.spitUnlocked(profile, i), zone = WorldData.zones[i - 1] and WorldData.zones[i - 1].theme or "" })
+		local row = (Config.SpitStyleBonus.Styles :: any)[style.id]
+		table.insert(styles, {
+			id = style.id, name = style.name, unlocked = EconomyLogic.spitUnlocked(profile, i), zone = WorldData.zones[i - 1] and WorldData.zones[i - 1].theme or "",
+			seen = i <= 1 or profile.spitSeen[style.id] == true,
+			bonus = if row and Config.SpitStyleBonus.SpitBonusEnabled == 1 then row.Text else nil,
+		})
 	end
 	local items = {}
 	for _, item in profile.inventory do

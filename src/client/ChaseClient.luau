@@ -218,9 +218,10 @@ local function onRunState(st: Types.RunState)
 		CameraRig.cinematic(function()
 			local _, root = character()
 			local p = if root then root.Position else at
-			-- Behind the runner (farther from home), looking toward home.
+			-- Behind the runner (farther from home), looking straight up the hallway toward home (ASK-54: along the
+			-- alley axis, not angled at the pad's centre).
 			local eye = p + Config.World.Forward * 22 + Vector3.new(0, 10, 0)
-			return CFrame.lookAt(eye, Vector3.new(home.X, p.Y + 4, home.Z))
+			return CFrame.lookAt(eye, Vector3.new(p.X, p.Y + 4, home.Z))
 		end, if ClientState.reducedMotion then 0.05 else Config.Chase.CinematicSeconds)
 		-- After cinematic(): it recovers an active flight camera first, which would re-enable controls.
 		CameraRig.setControlsEnabled(false)
@@ -250,8 +251,16 @@ function ChaseClient.start()
 	ChaseHud.onPlace(function(itemId: string)
 		Remotes.get("PlaceCreature"):FireServer(itemId)
 	end)
-	Remotes.get("PlaceResult").OnClientEvent:Connect(function(itemId: string, ok: boolean)
-		ChaseHud.placed(itemId, ok)
+	Remotes.get("PlaceResult").OnClientEvent:Connect(function(itemId: string, ok: boolean, reason: string?)
+		ChaseHud.placed(itemId, ok, reason)
+	end)
+	ChaseHud.onEquipBest(function()
+		Remotes.get("EconomyRequest"):FireServer("equipBest")
+	end)
+	Remotes.get("EconomyReply").OnClientEvent:Connect(function(action: string, ok: boolean, reason: string?, data: any)
+		if action == "equipBest" then
+			ChaseHud.equippedBest(ok, reason, if ok and type(data) == "table" then data.placed else nil)
+		end
 	end)
 	Remotes.get("RunState").OnClientEvent:Connect(onRunState)
 	Remotes.get("RunSync").OnClientEvent:Connect(function(sync: Types.RunSync)

@@ -32,12 +32,14 @@ local panelRarity: TextLabel
 local panelIncome: TextLabel
 local panelTip: TextLabel
 local placeButton: TextButton
+local equipBestButton: TextButton -- beside the "no space" message when the base is full (ASK-54)
 local sound: Sound
 local panelToken = 0
 local PANEL_SIZE = UDim2.new(0.92, 0, 0, 250)
 local BANNER_SIZE = UDim2.new(0.95, 0, 0, 60)
 local itemId: string? = nil -- the creature the success panel offers to place
 local placeCallback: ((string) -> ())? = nil
+local equipBestCallback: (() -> ())? = nil
 
 local function text(parent: Instance, size: UDim2, pos: UDim2, textSize: number): TextLabel
 	local t = Instance.new("TextLabel")
@@ -158,6 +160,29 @@ function ChaseHud.build()
 			placeCallback(itemId)
 		end
 	end)
+	-- Shown beside "No space available": the server swaps the weakest pad creatures for stronger ones (they stay in
+	-- storage), so the new catch goes on a pad if it is among your best.
+	equipBestButton = Instance.new("TextButton")
+	equipBestButton.Name = "EquipBest"
+	equipBestButton.AnchorPoint = Vector2.new(1, 1)
+	equipBestButton.Position = UDim2.new(0.95, 0, 1, -16)
+	equipBestButton.Size = UDim2.new(0.34, 0, 0, 44)
+	equipBestButton.Font = Enum.Font.FredokaOne
+	equipBestButton.TextSize = 20
+	equipBestButton.TextScaled = true
+	equipBestButton.Text = "Equip best"
+	equipBestButton.BackgroundColor3 = Color3.fromRGB(230, 170, 40)
+	equipBestButton.TextColor3 = Color3.new(1, 1, 1)
+	equipBestButton.Visible = false
+	equipBestButton.Parent = panel
+	Instance.new("UICorner", equipBestButton)
+	equipBestButton.Activated:Connect(function()
+		if equipBestCallback and equipBestButton.Active then
+			equipBestButton.Active = false
+			equipBestButton.Text = "Equipping..."
+			equipBestCallback()
+		end
+	end)
 
 	sound = Instance.new("Sound")
 	sound.Name = "WallProximity"
@@ -172,14 +197,50 @@ function ChaseHud.onPlace(cb: (string) -> ())
 	placeCallback = cb
 end
 
--- Server answer to the placement request. Passive income arrives with the Economy task.
-function ChaseHud.placed(id: string, ok: boolean)
+function ChaseHud.onEquipBest(cb: () -> ())
+	equipBestCallback = cb
+end
+
+-- The place button at full width, or narrowed to sit beside Equip best.
+local function showEquipBest(on: boolean)
+	equipBestButton.Visible = on
+	equipBestButton.Active = on
+	equipBestButton.Text = "Equip best"
+	placeButton.AnchorPoint = if on then Vector2.new(0, 1) else Vector2.new(0.5, 1)
+	placeButton.Position = if on then UDim2.new(0.05, 0, 1, -16) else UDim2.new(0.5, 0, 1, -16)
+	placeButton.Size = if on then UDim2.new(0.54, -6, 0, 44) else UDim2.new(0.9, 0, 0, 44)
+end
+
+-- Server answer to the placement request. A full base shows "No space available" with Equip best beside it.
+function ChaseHud.placed(id: string, ok: boolean, reason: string?)
 	if id ~= itemId then
 		return
 	end
-	placeButton.Text = if ok then "Placed on your base! It earns while you play" else "Could not place"
+	local full = not ok and reason == "base_full"
+	placeButton.Text = if ok then "Placed on your base! It earns while you play" elseif full then "No space available" else "Could not place"
 	placeButton.BackgroundColor3 = if ok then Color3.fromRGB(70, 70, 90) else Color3.fromRGB(160, 70, 60)
-	placeButton.Active = not ok
+	placeButton.Active = not ok and not full
+	showEquipBest(full)
+end
+
+-- Server answer to Equip best: `placedIds` are the creatures now on pads that were not before.
+function ChaseHud.equippedBest(ok: boolean, reason: string?, placedIds: { string }?)
+	if not equipBestButton.Visible then
+		return
+	end
+	local mine = false
+	for _, id in placedIds or {} do
+		mine = mine or id == itemId
+	end
+	showEquipBest(false)
+	placeButton.Active = false
+	if ok then
+		placeButton.Text = if mine then "Equipped your best - it is on a pad now" else "Equipped your best - this one stays in storage"
+		placeButton.BackgroundColor3 = Color3.fromRGB(70, 70, 90)
+	else
+		placeButton.Text = if reason == "already_best" then "Your pads already hold your best - it stays in storage" else "Could not equip"
+		placeButton.BackgroundColor3 = Color3.fromRGB(160, 70, 60)
+	end
 end
 
 local function formatNumber(n: number): string
@@ -287,6 +348,7 @@ function ChaseHud.success(state: Types.RunState, reduced: boolean)
 	placeButton.Text = "Place on your base"
 	placeButton.BackgroundColor3 = Color3.fromRGB(60, 160, 90)
 	placeButton.Visible = true
+	showEquipBest(false)
 	if not reduced then
 		panel.Size = UDim2.new(0.3, 0, 0, 80)
 		TweenService:Create(panel, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = PANEL_SIZE }):Play()
@@ -304,6 +366,7 @@ function ChaseHud.captured(state: Types.RunState, reduced: boolean)
 	panelTip.Visible = true
 	itemId = nil
 	placeButton.Visible = false
+	showEquipBest(false)
 	if not reduced then
 		-- Cartoon squash: flattened and wide, then bouncing up to size.
 		panel.Size = UDim2.new(0.98, 0, 0, 60)

@@ -15,7 +15,7 @@ local NAMES = {
 	"RunState", -- server -> clients (Types.RunState); Reveal/Countdown go to the runner only
 	"RunSync", -- server -> runner (Types.RunSync), wall position every Config.Chase.SyncInterval
 	"PlaceCreature", -- client -> server (itemId: string); validated against the inventory
-	"PlaceResult", -- server -> client (itemId: string, ok: boolean)
+	"PlaceResult", -- server -> client (itemId: string, ok: boolean, reason: string?); "base_full" offers Equip best
 	"RunFinishClaim", -- client -> server (runId: number); the server re-samples, the claim proves nothing
 	"EconomyRequest", -- client -> server (action: string, a: any, b: any); every action is validated and rate-limited
 	"EconomyReply", -- server -> client (action: string, ok: boolean, reason: string?, data: table?)

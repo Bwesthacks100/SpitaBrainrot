@@ -7,17 +7,32 @@ local TutorialLogic = {}
 
 export type Step = { id: string, title: string, text: string, target: string }
 export type State = { stage: number, done: boolean, skipped: boolean }
-export type Facts = { onPad: boolean, shot: boolean, won: boolean, placed: boolean, collected: boolean, upgraded: boolean }
+export type Facts = {
+	onPad: boolean,
+	shot: boolean,
+	won: boolean,
+	placed: boolean,
+	collected: boolean,
+	treadmill: boolean,
+	trainer: boolean,
+	speedShop: boolean,
+	spitShop: boolean,
+}
 
+-- Order (ASK-54): spit -> collect -> treadmill -> spit trainer -> Speed shop -> Spit shop.
 -- `target` names what the arrows point at: Pad (launch pad), Charge (the charge meter on screen),
--- Line (safe line), BasePad (a free pad of your base), Collect (your Collect All), Train (your treadmill).
+-- Line (safe line), BasePad (a free pad of your base), Collect (your Collect All), Treadmill / Trainer (your
+-- treadmill / spit platform behind the base), SpeedShop / SpitShop (the lobby shop counters).
 TutorialLogic.steps = {
 	{ id = "pad", title = "Walk to the launch pad", text = "Follow the arrows from your base to the glowing pad.", target = "Pad" },
 	{ id = "charge", title = "Hold to charge, release to spit", text = "Hold the mouse button, screen or right trigger, then let go on a bright colour. A short spit is the safer one: you land close to home, the run is short and the wall is slow. A far spit finds better creatures but the wall is faster.", target = "Charge" },
 	{ id = "run", title = "Run home!", text = "Your creature is grabbed where you land. Run back across the safe line before the wall catches you.", target = "Line" },
 	{ id = "place", title = "Put it on a pad", text = "Open Inventory (or use the placement button after the run) and place your creature on a pad at your base.", target = "BasePad" },
 	{ id = "collect", title = "Collect your cash", text = "Placed creatures earn money all the time. Walk over a pad or press Collect All.", target = "Collect" },
-	{ id = "upgrade", title = "Train at your base", text = "Behind your base: stand on your treadmill for speed, hold and release on your spit platform for power. More power spits further, more speed outruns the wall. Cash buys better tiers.", target = "Train" },
+	{ id = "treadmill", title = "Run on your treadmill", text = "Behind your base: stand on your treadmill to train speed. More speed outruns the wall.", target = "Treadmill" },
+	{ id = "trainer", title = "Hit your spit trainer", text = "Stand on your spit platform, hold the button and let go on a bright colour to train power. More power spits further.", target = "Trainer" },
+	{ id = "speedshop", title = "Visit the Speed shop", text = "The Running Speed shop in the lobby sells better treadmill tiers for cash.", target = "SpeedShop" },
+	{ id = "spitshop", title = "Visit the Spit shop", text = "The Spit Power shop next to it sells better spit platform tiers for cash.", target = "SpitShop" },
 } :: { Step }
 
 function TutorialLogic.default(): State
@@ -40,7 +55,7 @@ end
 
 -- The step the facts say the player is on: the first one not yet satisfied (steps are in order).
 function TutorialLogic.stageFor(f: Facts): number
-	local met = { f.onPad or f.shot, f.shot, f.won, f.placed, f.collected, f.upgraded }
+	local met = { f.onPad or f.shot, f.shot, f.won, f.placed, f.collected, f.treadmill, f.trainer, f.speedShop, f.spitShop }
 	for i, ok in met do
 		if not ok then
 			return i

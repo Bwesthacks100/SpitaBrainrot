@@ -92,7 +92,7 @@ function FlightController.play(result: Types.ShotResult)
 	if not result.ok or not result.origin or not result.impact or not result.distance or not result.flightTime then
 		return
 	end
-	SpitAudio.play(result.powerLevel, result.origin)
+	SpitAudio.play(result.powerLevel, result.origin, result.power)
 	local mine = result.userId == Players.LocalPlayer.UserId
 	local reduced = mine and ClientState.reducedMotion
 	local tier = Config.Tiers[result.tier :: Types.TierName]
@@ -132,7 +132,7 @@ function FlightController.play(result: Types.ShotResult)
 			ClientState.bestDistance = result.personalBest or ClientState.bestDistance
 			task.delay(0.8, function()
 				if currentOwnFlight == myFlight and not ClientState.runCamera then
-					CameraRig.recover()
+					CameraRig.recover(true) -- back to the normal camera, still facing down the alley (ASK-54)
 				end
 			end)
 			task.delay(4, function()
@@ -178,7 +178,7 @@ function FlightController.play(result: Types.ShotResult)
 			finish()
 		end
 		if mine and currentOwnFlight == myFlight and CameraRig.isActive() and not ClientState.runCamera then
-			CameraRig.recover()
+			CameraRig.recover(true)
 		end
 	end)
 end

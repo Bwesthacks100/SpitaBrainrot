@@ -1,6 +1,7 @@
 --!strict
 -- First-run guide: a step panel, animated arrows from where you stand to the next target (base ->
--- launch pad -> safe line -> your pad -> Collect All -> shop) and a bobbing marker over the target.
+-- launch pad -> safe line -> your pad -> Collect All -> treadmill -> spit trainer -> Speed shop -> Spit shop,
+-- ASK-54) and a bobbing marker over the target.
 -- The client only OBSERVES what happened (it reads server events and snapshots); the server stores
 -- how far the guide got, one step at a time (UiService). Skip and Replay are always available.
 
@@ -12,13 +13,17 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local TutorialLogic = require(Shared:WaitForChild("TutorialLogic"))
+local LaunchMath = require(Shared:WaitForChild("LaunchMath"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 
 local TutorialClient = {}
 
 local player = Players.LocalPlayer
-local facts: TutorialLogic.Facts = { onPad = false, shot = false, won = false, placed = false, collected = false, upgraded = false }
+local facts: TutorialLogic.Facts = {
+	onPad = false, shot = false, won = false, placed = false, collected = false,
+	treadmill = false, trainer = false, speedShop = false, spitShop = false,
+}
 local runLive = false
 local snapshot: { [string]: any } = {}
 local lastPadCash = 0
@@ -88,11 +93,16 @@ local function targetPosition(kind: string): Vector3?
 	elseif kind == "Collect" and base then
 		local p = base:FindFirstChild("CollectAll")
 		return if p and p:IsA("BasePart") then p.Position else nil
-	elseif kind == "Train" and base then
+	elseif (kind == "Treadmill" or kind == "Trainer") and base then
 		local holder = base:FindFirstChild("Training")
-		local st = holder and holder:FindFirstChild("Treadmill")
+		local st = holder and holder:FindFirstChild(if kind == "Treadmill" then "Treadmill" else "SpitPlatform")
 		local hb = st and st:FindFirstChild("Hitbox")
 		return if hb and hb:IsA("BasePart") then hb.Position else nil
+	elseif kind == "SpeedShop" or kind == "SpitShop" then
+		local shops = workspace:FindFirstChild("Shops")
+		local m = shops and shops:FindFirstChild(if kind == "SpeedShop" then "SpeedShop" else "PowerShop")
+		local c = m and m:FindFirstChild("Counter")
+		return if c and c:IsA("BasePart") then c.Position else nil
 	end
 	return nil
 end
@@ -218,7 +228,9 @@ local function refresh()
 	end
 	local on = active()
 	panel.Visible = on
-	chargeHint.Visible = on and TutorialLogic.steps[shownStep()] ~= nil and TutorialLogic.steps[shownStep()].target == "Charge"
+	-- The "HOLD" hint shows at the launch pad step and, once you arrive on your spit platform, at the trainer step.
+	local target = TutorialLogic.steps[shownStep()] and TutorialLogic.steps[shownStep()].target
+	chargeHint.Visible = on and (target == "Charge" or (target == "Trainer" and player:GetAttribute("Training") == "SpitPlatform"))
 	if not on then
 		hideArrows()
 		return
@@ -260,7 +272,10 @@ local function seed()
 	facts.won = s > 3
 	facts.placed = s > 4
 	facts.collected = s > 5
-	facts.upgraded = s > 6
+	facts.treadmill = s > 6
+	facts.trainer = s > 7
+	facts.speedShop = s > 8
+	facts.spitShop = s > 9
 end
 
 local synced = false
@@ -379,8 +394,7 @@ function TutorialClient.start()
 		end
 		if r and not facts.onPad and os.clock() - lastCheck > Config.Tutorial.PadPollSeconds then
 			lastCheck = os.clock()
-			local d = Vector3.new(r.Position.X - Config.World.PadPosition.X, 0, r.Position.Z - Config.World.PadPosition.Z).Magnitude
-			if d <= Config.Shot.PadRadius then
+			if LaunchMath.isOnPad(r.Position, LaunchMath.padSpec(), 0) then
 				setFact("onPad")
 			end
 		end
@@ -403,10 +417,19 @@ function TutorialClient.start()
 		refresh()
 	end)
 	Remotes.get("EconomySync").OnClientEvent:Connect(TutorialClient.onSnapshot)
-	-- The last step is met by any training gain (ASK-47); stageFor keeps the order, so an early gain still counts.
-	Remotes.get("TrainingGain").OnClientEvent:Connect(function()
-		setFact("upgraded")
+	-- A treadmill gain meets the treadmill step and a platform hit the trainer step; opening a lobby shop meets its
+	-- step. stageFor keeps the order, so an early gain or visit still counts.
+	Remotes.get("TrainingGain").OnClientEvent:Connect(function(track: string)
+		setFact(if track == "Treadmill" then "treadmill" else "trainer")
 	end)
+	Remotes.get("ShopOpen").OnClientEvent:Connect(function(kind: string)
+		if kind == "Speed" then
+			setFact("speedShop")
+		elseif kind == "Power" then
+			setFact("spitShop")
+		end
+	end)
+	player:GetAttributeChangedSignal("Training"):Connect(refresh)
 	Remotes.get("UiSync").OnClientEvent:Connect(function(s: any)
 		if s and s.tutorial then
 			TutorialClient.onSync(s.tutorial)

@@ -306,6 +306,16 @@ function SocialClient.start()
 	Menus.registerButton({ id = "social", side = "left", label = "Trade", icon = "🤝", order = 40, available = function()
 		return true
 	end, badge = unread })
+	-- Plaza stations (ASK-54): Trade, Mailbox and Rankings open this panel on their tab.
+	local STATION_TAB: { [string]: string } = { Trade = "trade", Mailbox = "mail", Rankings = "boards" }
+	Remotes.get("ShopOpen").OnClientEvent:Connect(function(kind: string)
+		local tab = STATION_TAB[kind]
+		local p = panel
+		if tab and p then
+			p:setTab(tab)
+			Menus.open("social")
+		end
+	end)
 	Remotes.get("SocialSync").OnClientEvent:Connect(function(s: any)
 		local before = unread()
 		snap = s

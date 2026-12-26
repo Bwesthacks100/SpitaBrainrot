@@ -20,12 +20,15 @@ local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local ChargeMeter = require(script.Parent:WaitForChild("ChargeMeter"))
 local SpitAnimator = require(script.Parent:WaitForChild("SpitAnimator"))
+local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local FlightController = require(script.Parent:WaitForChild("FlightController"))
 local ChaseHud = require(script.Parent:WaitForChild("ChaseHud"))
 local ChaseClient = require(script.Parent:WaitForChild("ChaseClient"))
 local ShopClient = require(script.Parent:WaitForChild("ShopClient"))
 local CreatureAnimator = require(script.Parent:WaitForChild("CreatureAnimator"))
 local CreatureLabels = require(script.Parent:WaitForChild("CreatureLabels"))
+local RankingsBoard = require(script.Parent:WaitForChild("RankingsBoard"))
+local SpitStyleNotice = require(script.Parent:WaitForChild("SpitStyleNotice"))
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local SettingsApply = require(script.Parent:WaitForChild("SettingsApply"))
@@ -76,6 +79,8 @@ Remotes.get("ShopOpen").OnClientEvent:Connect(function(kind: string)
 end)
 task.spawn(CreatureAnimator.start)
 task.spawn(CreatureLabels.start)
+task.spawn(RankingsBoard.start)
+SpitStyleNotice.start()
 task.spawn(ZoneEffects.start)
 task.spawn(WaterMotion.start)
 task.spawn(GlitchMotion.start)
@@ -129,6 +134,11 @@ InputController.start({
 			trainingRequest:FireServer("hitBegin")
 		else
 			chargeBegin:FireServer()
+			local char = player.Character
+			local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root and LaunchMath.isOnPad(root.Position, LaunchMath.padSpec(), 0) then
+				CameraRig.faceAlley() -- a launch pad charge always looks straight down the hallway (ASK-54)
+			end
 		end
 		SpitAnimator.beginCharge()
 		ChargeMeter.show(true)

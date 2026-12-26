@@ -2,7 +2,7 @@
 -- Per-base pass over the training stations (ASK-47). Run after the world is built (live server):
 -- require(game.ServerScriptService.TrainingStationsSpec) -> number of checks, or an error naming the first failure.
 -- Every base has a treadmill and a spit platform on the slab behind its back fence: inert visuals, an invisible
--- non-colliding hitbox with the upgrade prompt, one walkable surface, no scripts, and no overlap with the pads, the
+-- non-colliding hitbox with no prompt (ASK-54: tiers are sold at the lobby shops), one walkable surface, no scripts, and no overlap with the pads, the
 -- station chests, the spawn, the base floor or a neighbouring base. A look swap by tier is exercised on one base.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -81,8 +81,7 @@ for slot = 1, Config.World.SpawnSlots do
 		check(st:GetAttribute("Tier") ~= nil and st:GetAttribute("Look") ~= nil and st:GetAttribute("Grade") ~= nil, label .. ": tier, look and grade")
 		local hb = st:FindFirstChild("Hitbox") :: Part
 		check(hb ~= nil and hb.Transparency == 1 and not hb.CanCollide and not hb.CanQuery and not hb.CanTouch, label .. ": hitbox invisible and inert")
-		local pr = hb:FindFirstChildOfClass("ProximityPrompt")
-		check(pr ~= nil and pr:GetAttribute("Kind") == "Train" and pr:GetAttribute("Track") == track and pr:GetAttribute("Slot") == slot, label .. ": upgrade prompt")
+		check(st:FindFirstChildWhichIsA("ProximityPrompt", true) == nil, label .. ": no upgrade prompt (ASK-54: tiers are sold at the lobby shops)")
 		local visual = st:FindFirstChild("Visual") :: Model
 		check(visual ~= nil, label .. ": visual")
 		local walk = 0
@@ -176,7 +175,7 @@ for _, tier in { 1, 6, 11, 16, 20, 2 } do
 	check((sign:FindFirstChild("Speed") :: TextLabel).Text == speed and (sign:FindFirstChild("Requirement") :: TextLabel).Text == requirement, label .. ": sign text " .. speed .. " / " .. requirement)
 	local bolt = sign:FindFirstChild("Bolt") :: TextLabel
 	check(bolt.Text == T.Sign.Bolt and bolt.TextColor3 == look.IconColor, label .. ": bolt in the look's colour")
-	check(#hitbox:GetChildren() == 2, label .. ": one sign and one prompt on the hitbox")
+	check(#hitbox:GetChildren() == 1, label .. ": only the sign on the hitbox (no prompt since ASK-54)")
 end
 check((st8:FindFirstChild("Visual") :: Model):FindFirstChild("Pad") == nil, "the pad goes with the gold look")
 check((((st8.Parent :: Instance).SpitPlatform :: Model).Hitbox :: Part):FindFirstChild("Billboard") ~= nil, "the platform keeps its label")

@@ -505,7 +505,7 @@ agent_reco asked for a read-only audit first (Phase 1, reported to Pam), then ap
 
 Screenshots (`docs/screenshots/ask-47`): 1 treadmill training (popup and HUD), 2 platform charge, 3 platform hit popup, 4 tier panel after a purchase, 5 Treadmill T16 and Spit Platform T18, 6 the rebirth confirmation.
 
-## ASK-55 · Alien Visit models (PR #21) · 2026-12-25
+## ASK-55 · Alien Visit models (PR #20) · 2026-12-25
 
 agent_reco supplied two Creator Store assets for the Alien Visit world event: alien 4709665913 "alien" by vegetanija2 (verified creator, free, 2020) and ship 93095867317942 "Alien Ship" by Tristanwitchboy (verified creator, free, 2024). Both were loaded with `InsertService:LoadAsset` into ServerStorage of a throwaway baseplate Studio, which does not sanitise, and every descendant was listed: **0 scripts in either** (get_asset_details and preview_asset also report 0). Each was cloned to the origin with its base on y = 0, exported with `export_rbxm` and cleaned by `tools/rbxm_to_rbxmx.py` (no `--rig`) into `assets/world-events/<id>.rbxmx`. They are embedded as `ReplicatedStorage.Assets.WorldEvents.<id>.<Alien|AlienShip>` and listed in `assets/manifest.json` (`worldEventModels`). **Rights for a public release remain unverified**, like the other Creator Store models.
 

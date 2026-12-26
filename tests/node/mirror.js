@@ -37,7 +37,7 @@ const C = {
   tiers: Object.fromEntries(ORDER.map((n) => [n, tier(n)])),
   risk: { comfortable: num('ComfortableSpare'), close: num('CloseSpare'), dangerous: num('DangerousSpare') },
   shot: Object.fromEntries(['MeterPeriod', 'MinHoldSeconds', 'MaxChargeSeconds', 'TimestampTolerance',
-    'CooldownSeconds', 'MaxDistance', 'PadRadius', 'PadSlack', 'MinTime'].map((k) => [k, k === 'MinTime' ? 0 : num(k)])),
+    'CooldownSeconds', 'MaxDistance', 'PadWallGap', 'PadDepth', 'PadSlack', 'MinTime'].map((k) => [k, k === 'MinTime' ? 0 : num(k)])),
   flight: { MinTime: num('MinTime'), MaxTime: num('MaxTime'), TimePerStud: num('TimePerStud') },
   rarity: [...cfgSrc.matchAll(/\{ Bound = ([0-9.]+|math\.huge), Name = "(\w+)" \}/g)]
     .map((m) => ({ bound: m[1] === 'math.huge' ? Infinity : Number(m[1]), name: m[2] })),
@@ -53,8 +53,12 @@ const spareSeconds = (d, lvl) => (d + lead(d)) / wallSpeed(d) - d / runnerSpeed(
 const riskLabel = (s) => (s >= C.risk.comfortable ? 'comfortable' : s >= C.risk.close ? 'close' : s >= C.risk.dangerous ? 'dangerous' : 'upgrade');
 const rarityFor = (d) => (C.rarity.find((r) => d <= r.bound) || C.rarity[C.rarity.length - 1]).name;
 const flightTime = (d) => Math.max(C.flight.MinTime, Math.min(C.flight.MaxTime, C.flight.MinTime + d * C.flight.TimePerStud));
+// LaunchMath.padSpec / isOnPad / launchOrigin (ASK-54: a rectangle almost as wide as the hallway).
+const padHalfX = () => num('AlleyWidth') / 2 - C.shot.PadWallGap;
+const padHalfZ = () => C.shot.PadDepth / 2;
 const isOnPad = (x, z, px, pz, slack) => Number.isFinite(x) && Number.isFinite(z) &&
-  (x - px) ** 2 + (z - pz) ** 2 <= (C.shot.PadRadius + slack) ** 2;
+  Math.abs(x - px) <= padHalfX() + slack && Math.abs(z - pz) <= padHalfZ() + slack;
+const launchOriginX = (x, px) => Math.min(px + padHalfX(), Math.max(px - padHalfX(), x));
 // WalkSpeed soft cap (LaunchMath.walkSpeed / compression / capFactor / physicalSpare).
 C.walk = { min: num('WalkMin'), knee: num('WalkKnee'), max: num('WalkMax') };
 function walkSpeed(v) {
@@ -330,7 +334,7 @@ const earned = (p, amount) => { if (p.records && amount > 0) p.records.lifetimeM
 // ---- EconomyLogic mirror (src/server/EconomyLogic.luau) ----
 const defaultProgression = () => ({ rebirths: 0, totalRebirths: 0, bestRebirths: 0, prestige: 0, shards: 0, perks: {}, title: C.titles[0].name, claimed: {}, txn: '', fuseTxn: '' });
 const newProfile = () => ({ version: C.dataVersion, money: 0, power: C.B.StartPower, speedLevel: 0, treadmillTier: 1, spitPlatformTier: 1, bestDistance: 0, settings: require('./uimirror').settingsDefaults(), tutorial: require('./uimirror').tutorialDefault(), progression: defaultProgression(), discovered: {},
-  lastLogout: 0, inventory: [], placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic', ...socialDefaults(), events: require('./eventsmirror').defaults(), cosmetics: {}, store: { owned: {}, timed: {}, receipts: {} } });
+  lastLogout: 0, inventory: [], placements: {}, padCash: {}, baseLevel: 1, upgrades: {}, offline: { accounted: 0, pending: 0, away: 0, claimedAt: 0 }, spit: 'basic', spitSeen: {}, ...socialDefaults(), events: require('./eventsmirror').defaults(), cosmetics: {}, store: { owned: {}, timed: {}, receipts: {} } });
 const eFail = (reason) => ({ ok: false, reason });
 const eSlots = (p) => Math.min(C.econ.slots[C.econ.slots.length - 1], slotCount(p.baseLevel) + storeHook.slots(p));
 const eFind = (p, id) => { if (typeof id !== 'string') return [null, null]; const i = p.inventory.findIndex((x) => x.id === id); return i < 0 ? [null, null] : [p.inventory[i], i]; };
@@ -352,6 +356,26 @@ function ePlace(p, itemId, pad) {
   else { target = ePad(p, pad); if (!target) return eFail('bad_pad'); if (p.placements[String(target)] !== undefined) return eFail('pad_taken'); }
   p.placements[String(target)] = item.id; item.placed = true;
   return { ok: true, pad: target };
+}
+// EconomyLogic.equipBest (ASK-54): strongest creatures (money/s) onto the pads; weaker ones back to storage.
+function eEquipBest(p) {
+  const slots = eSlots(p);
+  let fixed = 0;
+  const cands = [];
+  for (const it of p.inventory) { if (it.reserved) { if (padOfItem(p, it.id)) fixed++; } else cands.push(it); }
+  const rate = (it) => itemIncome(it.rarity, it.mutation);
+  cands.sort((x, y) => (rate(y) - rate(x)) || ((padOfItem(p, y.id) ? 1 : 0) - (padOfItem(p, x.id) ? 1 : 0)) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+  const keep = new Set(cands.slice(0, Math.max(0, slots - fixed)).map((it) => it.id));
+  const removed = [], placed = [];
+  let banked = 0;
+  for (let i = 1; i <= slots; i++) {
+    const id = p.placements[String(i)];
+    const [it] = id ? eFind(p, id) : [];
+    if (it && !it.reserved && !keep.has(it.id)) { banked += eUnplace(p, i).collected || 0; removed.push(it.id); }
+  }
+  for (const it of cands) if (keep.has(it.id) && !padOfItem(p, it.id) && ePlace(p, it.id).ok) placed.push(it.id);
+  if (!placed.length && !removed.length) return eFail('already_best');
+  return { ok: true, placed, removed, collected: banked };
 }
 function eSwap(p, a, b) {
   const pa = ePad(p, a), pb = ePad(p, b);
@@ -886,6 +910,6 @@ module.exports = {
   luckChance, mutationChance, assistBonus, hasRoom, MUTATIONS, pickMutation, nextRarity, rollOutcome, IDLES, CARRY_KEYS, SOUND_KEYS,
   eSnapshotLite, textOf, abbrevN, KINDS, speedFor, spitUnlocked, eEquipSpit, SPIT_IDS, mutationFactor, itemIncome, sellPrice, baseTotal, slotCount, incomeMultiplier, offlineRateFor, storageCapacity, powerFor, upgradeCost, planUpgrade,
   offlineCapSeconds, offlineAmount, effectiveRate, timeToFirstUpgrades, dailyEstimate, newProfile, ePlace, eSwap, eUnplace, eCollect, eCollectAll,
-  eFavorite, eSell, eBuyUpgrade, eAccrue, eAccountOffline, eClaimOffline, totalRate, padRate, slug, recipeFor, signature, roster, zones, zoneFor,
+  eFavorite, eSell, eBuyUpgrade, eEquipBest, eAccrue, eAccountOffline, eClaimOffline, totalRate, padRate, slug, recipeFor, signature, roster, zones, zoneFor,
   localDistance, padLocal, baseRows, compressRun, ORDER, meterValue, tierForMeter, distance, wallSpeed, runnerSpeed, lead, spareSeconds,
-  riskLabel, rarityFor, isOnPad, predict, newState, begin, cancel, release, flightTime, NUM, value };
+  riskLabel, rarityFor, isOnPad, padHalfX, padHalfZ, launchOriginX, predict, newState, begin, cancel, release, flightTime, NUM, value };
