@@ -302,6 +302,7 @@ function EventsClient.start()
 		snap = s
 		syncedAt = os.clock()
 		refresh()
+		Menus.badgesChanged() -- the Events badge counts what can be claimed now
 	end)
 	Remotes.get("EventsReply").OnClientEvent:Connect(function(action: string, ok: boolean, reason: string?, data: any?)
 		for k in pending do

@@ -31,6 +31,11 @@ function Menus.onChange(fn: () -> ())
 	table.insert(listeners, fn)
 end
 
+-- A rail badge count may have changed; the rail is redrawn only when a count really differs.
+function Menus.badgesChanged()
+	notify()
+end
+
 function Menus.register(id: string, frame: GuiObject, onOpen: (() -> ())?, onClose: (() -> ())?)
 	menus[id] = { id = id, frame = frame, onOpen = onOpen, onClose = onClose }
 end
