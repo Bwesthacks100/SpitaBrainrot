@@ -12,7 +12,7 @@ Hard rule kept: the spit alley (Workspace.Alley incl. zones, SafeLine, Lobby.Lau
 - Docs: docs/ASSET-INVENTORY.md and docs/ZONE-ASSET-AUDIT.md (ASK-58), state/DECISIONS.md, state/CURRENT.md.
 
 ## Next
-Wait for the office review ("review passed"), then push and open PR #24 against main (not merged by me). Final commit hash is in the READY_FOR_REVIEW line.
+PR opened: [PR #24](https://github.com/Bwesthacks100/SpitaBrainrot/pull/24) against main. Review passed for 43b2499. Not merged by me; waiting for agent_reco's review and the open decision on plaza/lobby floors.
 
 How to test: `npm test`; `python3 tools/build_place.py`; open build/SpitABrainrot.rbxlx in a separate Studio, solo Play, `require(game.ServerScriptService.AlleyMaterialsSpec)` (17,288 checks).
 Not checked: phone, tablet, console, a real 8-player server; framerate; texture dimensions; texture provenance beyond the public-domain flag; plaza/lobby floors (left plain).
