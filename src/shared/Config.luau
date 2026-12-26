@@ -762,7 +762,7 @@ Config.RarityAura = {
 	Legendary = { Enabled = false, Color = Config.RarityStyle.Legendary.Color, Intensity = 0.48, Brightness = 1.6, Range = 1, Rate = 14, Size = 0.32, Speed = 0.11, Highlight = false, Outline = 0.3 },
 	Mythic = { Enabled = false, Color = Config.RarityStyle.Mythic.Color, Intensity = 0.55, Brightness = 1.8, Range = 1.05, Rate = 16, Size = 0.35, Speed = 0.11, Highlight = false, Outline = 0.2 },
 	Godly = { Enabled = true, Color = Config.RarityStyle.Godly.Color, Intensity = 0.62, Brightness = 2, Range = 1.1, Rate = 18, Size = 0.38, Speed = 0.12, Highlight = true, Outline = 0.1 },
-	Secret = { Enabled = false, Color = Config.RarityStyle.Secret.Color, Intensity = 0.69, Brightness = 2.1, Range = 1.12, Rate = 19, Size = 0.39, Speed = 0.12, Highlight = true, Outline = 0.08 }, -- off: its dark purple reads as a shadow, not a glow
+	Secret = { Enabled = true, Color = Config.RarityStyle.Secret.Color, Intensity = 0.69, Brightness = 2.1, Range = 1.12, Rate = 19, Size = 0.39, Speed = 0.12, Highlight = true, Outline = 0.08 }, -- on (Godly and above); its dark purple is the faintest glow of the set
 	Divine = { Enabled = true, Color = Config.RarityStyle.Divine.Color, Intensity = 0.76, Brightness = 2.2, Range = 1.15, Rate = 20, Size = 0.4, Speed = 0.12, Highlight = true, Outline = 0.05 },
 	Cosmic = { Enabled = true, Color = Config.RarityStyle.Cosmic.Color, Intensity = 0.84, Brightness = 2.4, Range = 1.2, Rate = 22, Size = 0.42, Speed = 0.13, Highlight = true, Outline = 0.04 },
 	Eternal = { Enabled = true, Color = Config.RarityStyle.Eternal.Color, Intensity = 0.92, Brightness = 2.6, Range = 1.25, Rate = 24, Size = 0.44, Speed = 0.13, Highlight = true, Outline = 0.02 },

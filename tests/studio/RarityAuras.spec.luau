@@ -107,9 +107,11 @@ local ok, err = pcall(function()
 	local divine = spawnCreature("Divine", nil, Vector3.new(6, 0, -15))
 	local common = spawnCreature("Common", nil, Vector3.new(-6, 0, -15))
 	local secret = spawnCreature("Secret", nil, Vector3.new(0, 0, -25))
+	local mythic = spawnCreature("Mythic", nil, Vector3.new(-18, 0, -15))
 	local celestialCommon = spawnCreature("Common", "Celestial", Vector3.new(-12, 0, -15))
 	local celestialDivine = spawnCreature("Divine", "Celestial", Vector3.new(12, 0, -15))
-	local all = { godly, divine, common, secret, celestialCommon, celestialDivine }
+	local all = { godly, divine, common, secret, mythic, celestialCommon, celestialDivine }
+	local ON = 4 -- Godly, Secret, Divine, Celestial Divine
 	local before: { [Model]: { [BasePart]: Look } } = {}
 	local extents: { [Model]: Vector3 } = {}
 	for _, m in all do
@@ -119,11 +121,11 @@ local ok, err = pcall(function()
 	local shimmer = (celestialDivine:FindFirstChild("Body") :: BasePart):FindFirstChild("MutationShimmer") :: ParticleEmitter
 	check(shimmer ~= nil, "the Celestial mutation has its shimmer before the aura")
 	settle()
-	check(RarityAuras.count() == 3, "three auras: Godly, Divine, Celestial Divine (" .. RarityAuras.count() .. ")")
-	for _, m in { common, secret, celestialCommon } do
+	check(RarityAuras.count() == ON, "four auras: Godly, Secret, Divine, Celestial Divine (" .. RarityAuras.count() .. ")")
+	for _, m in { common, mythic, celestialCommon } do
 		check(auraOf(m) == nil and m:FindFirstChild(NAME) == nil, m.Name .. " (" .. tostring(m:GetAttribute("Rarity")) .. ") has no aura: tier off")
 	end
-	for _, m in { godly, divine, celestialDivine } do
+	for _, m in { godly, secret, divine, celestialDivine } do
 		local rarity = m:GetAttribute("Rarity") :: string
 		local row = ROWS[rarity]
 		local part = auraOf(m)
@@ -184,9 +186,9 @@ local ok, err = pcall(function()
 		unchanged(m, before[m], "graphics 1 " .. m.Name)
 	end
 	local pooled = RarityAuras.pooled()
-	check(pooled >= 3 and pooled <= T.AuraMaxCount, "detached auras wait in the pool (" .. pooled .. ")")
+	check(pooled >= ON and pooled <= T.AuraMaxCount, "detached auras wait in the pool (" .. pooled .. ")")
 	settings(3, false)
-	check(RarityAuras.count() == 3 and RarityAuras.pooled() == pooled - 3, "graphics 3: auras back from the pool")
+	check(RarityAuras.count() == ON and RarityAuras.pooled() == pooled - ON, "graphics 3: auras back from the pool")
 
 	-- Reduced motion: the glow and outline stay, particles fewer and still.
 	settings(3, true)
@@ -257,7 +259,7 @@ local ok, err = pcall(function()
 		m:Destroy()
 	end
 	settle()
-	check(RarityAuras.count() == 3, "back to three after the crowd left (" .. RarityAuras.count() .. ")")
+	check(RarityAuras.count() == ON, "back to four after the crowd left (" .. RarityAuras.count() .. ")")
 	check(RarityAuras.pooled() <= T.AuraMaxCount, "the pool never grows past the cap")
 
 	local edge = spawnCreature("Divine", nil, Vector3.new(0, 0, -(T.AuraMaxDistance - 1)))
@@ -311,7 +313,84 @@ local ok, err = pcall(function()
 	unchanged(carried, carriedLooks, "carried")
 	holder:Destroy()
 	settle()
-	check(not RarityAuras.tracking(carried) and RarityAuras.count() == 3, "carried creature gone: aura gone")
+	check(not RarityAuras.tracking(carried) and RarityAuras.count() == ON, "carried creature gone: aura gone")
+
+	-- Late identity: a model parented first and given CreatureId and Rarity afterwards (an import, a client-built model).
+	local late = CreatureModel.build(byRarity.Godly, nil)
+	local lateId = late:GetAttribute("CreatureId")
+	late:SetAttribute("CreatureId", nil)
+	late:SetAttribute("Rarity", nil)
+	late:PivotTo(CFrame.new(ORIGIN + Vector3.new(-6, 0, -30)))
+	late.Parent = folder
+	settle()
+	check(not RarityAuras.tracking(late) and auraOf(late) == nil, "no CreatureId yet: not a creature")
+	late:SetAttribute("Rarity", "Godly")
+	late:SetAttribute("CreatureId", lateId)
+	settle()
+	check(RarityAuras.tracking(late) and auraOf(late) ~= nil and glow(late).Color == ROWS.Godly.Color, "CreatureId set after parenting: aura on")
+	late:Destroy()
+	local waiting = RarityAuras.waiting()
+	local stray = Instance.new("Model")
+	stray.Parent = folder
+	settle()
+	check(RarityAuras.waiting() == waiting + 1, "a model without CreatureId is watched")
+	stray:Destroy()
+	settle()
+	check(RarityAuras.waiting() == waiting and RarityAuras.count() == ON, "the watch ends when it leaves")
+
+	-- Root replaced on a welded (unanchored) creature with its aura on: the aura moves to the new root and keeps following.
+	local mount = Instance.new("Part")
+	mount.Name = "AuraSpecMount"
+	mount.Anchored = true
+	mount.Transparency = 1
+	mount.CanCollide, mount.CanQuery, mount.CanTouch = false, false, false
+	mount.Size = Vector3.one
+	mount.CFrame = CFrame.new(ORIGIN + Vector3.new(8, 0, -30))
+	mount.Parent = folder
+	local welded = CreatureModel.build(byRarity.Divine, nil)
+	welded:PivotTo(mount.CFrame)
+	local function weldToMount(d: BasePart)
+		d.Anchored = false
+		local wc = Instance.new("WeldConstraint")
+		wc.Part0, wc.Part1 = mount, d
+		wc.Parent = d
+	end
+	for _, d in welded:GetDescendants() do
+		if d:IsA("BasePart") then
+			weldToMount(d)
+		end
+	end
+	local oldBody = welded:FindFirstChild("Body") :: BasePart
+	welded.PrimaryPart = oldBody
+	welded.Parent = folder
+	settle()
+	local wa = auraOf(welded) :: Part
+	local wWeld = wa and wa:FindFirstChildOfClass("WeldConstraint") :: WeldConstraint
+	check(wa ~= nil and not wa.Anchored and wWeld.Part0 == oldBody, "welded creature: aura welded to its root")
+	local newBody = Instance.new("Part")
+	newBody.Name = "NewBody"
+	newBody.Size = oldBody.Size * 1.5
+	newBody.CFrame = oldBody.CFrame
+	newBody.CanCollide, newBody.CanQuery, newBody.CanTouch = false, false, false
+	weldToMount(newBody)
+	newBody.Parent = welded
+	welded.PrimaryPart = newBody
+	oldBody:Destroy()
+	settle()
+	local wb = auraOf(welded) :: Part
+	local bWeld = wb and wb:FindFirstChildOfClass("WeldConstraint") :: WeldConstraint
+	check(wb ~= nil and bWeld.Part0 == newBody and bWeld.Part1 == wb, "root replaced: the aura is welded to the new root")
+	local _, wSize = welded:GetBoundingBox()
+	check(nearV(wb.Size, wSize * T.AuraFill, 0.05), "and resized to the new bounding box")
+	local at0 = wb.Position
+	mount.CFrame = mount.CFrame * CFrame.new(0, 3, 0)
+	task.wait()
+	task.wait()
+	check(nearV(wb.Position, at0 + Vector3.new(0, 3, 0), 0.05), "and it still follows the creature")
+	welded:Destroy()
+	mount:Destroy()
+	settle()
+	check(RarityAuras.count() == ON, "welded creature gone (" .. RarityAuras.count() .. ")")
 
 	-- Clean-up: a destroyed creature is forgotten; one taken out of the workspace hands its aura back to the pool.
 	local poolBefore = RarityAuras.pooled()
@@ -324,7 +403,7 @@ local ok, err = pcall(function()
 	check(RarityAuras.tracking(divine) and auraOf(divine) ~= nil, "back in the workspace: aura again")
 	godly:Destroy()
 	settle()
-	check(not RarityAuras.tracking(godly) and RarityAuras.count() == 2, "destroyed: forgotten (" .. RarityAuras.count() .. ")")
+	check(not RarityAuras.tracking(godly) and RarityAuras.count() == ON - 1, "destroyed: forgotten (" .. RarityAuras.count() .. ")")
 	folder:ClearAllChildren()
 	settle()
 	check(RarityAuras.count() == 0, "every spec creature removed: no aura left")

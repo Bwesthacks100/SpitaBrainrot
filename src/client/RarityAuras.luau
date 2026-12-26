@@ -26,6 +26,7 @@ type Aura = { part: Part, light: PointLight, particles: ParticleEmitter, highlig
 type Entry = { model: Model, root: BasePart?, aura: Aura?, dist: number, side: number, want: boolean, conns: { RBXScriptConnection } }
 
 local tracked: { [Model]: Entry } = {}
+local pending: { [Model]: RBXScriptConnection } = {} -- models in the workspace still waiting for a CreatureId
 local pool: { Aura } = {}
 local candidates: { Entry } = {} -- reused by every check
 local active = 0
@@ -171,25 +172,51 @@ local function untrack(e: Entry)
 	tracked[e.model] = nil
 end
 
+-- The root changed (removed, or a part arrived when there was none): an aura welded to or sized by the old one comes
+-- off, and the next check puts it on again around the new root.
+local function reroot(e: Entry)
+	if tracked[e.model] ~= e then
+		return
+	end
+	local root = rootOf(e.model)
+	if root ~= e.root then
+		e.root = root
+		detach(e)
+	end
+end
+
 local function track(inst: Instance)
-	if not inst:IsA("Model") or tracked[inst] or inst:GetAttribute("CreatureId") == nil then
+	if not inst:IsA("Model") or tracked[inst] then
 		return
 	end
 	local model = inst :: Model
+	if model:GetAttribute("CreatureId") == nil then
+		-- An imported or locally built model may get its identity after it is parented: wait for it (the watch is
+		-- dropped when the model leaves the workspace, see start).
+		if not pending[model] then
+			pending[model] = model:GetAttributeChangedSignal("CreatureId"):Connect(function()
+				local c = pending[model]
+				if c and model:GetAttribute("CreatureId") ~= nil then
+					pending[model] = nil
+					c:Disconnect()
+					track(model)
+				end
+			end)
+		end
+		return
+	end
 	local e: Entry = { model = model, root = rootOf(model), aura = nil, dist = 0, side = 0, want = false, conns = {} }
 	tracked[model] = e
 	-- The root is cached for the distance check (a part's Position allocates nothing; Model:GetPivot makes a CFrame).
 	-- Parts streamed in or swapped later pick a new one.
 	table.insert(e.conns, model.DescendantAdded:Connect(function(d)
 		if d:IsA("BasePart") and d.Name ~= RarityAuras.PartName and not (e.root and e.root:IsDescendantOf(model)) then
-			e.root = rootOf(model)
+			reroot(e)
 		end
 	end))
 	table.insert(e.conns, model.DescendantRemoving:Connect(function(d)
 		if d == e.root then
-			task.defer(function()
-				e.root = rootOf(model)
-			end)
+			task.defer(reroot, e) -- after the removal, so the old root is no longer a candidate
 		end
 	end))
 	table.insert(e.conns, model.AncestryChanged:Connect(function()
@@ -281,9 +308,24 @@ function RarityAuras.tracking(model: Model): boolean
 	return tracked[model] ~= nil
 end
 
+function RarityAuras.waiting(): number
+	local n = 0
+	for _ in pending do
+		n += 1
+	end
+	return n
+end
+
 function RarityAuras.start()
 	SettingsApply.onChange(RarityAuras.refresh)
 	workspace.DescendantAdded:Connect(track)
+	workspace.DescendantRemoving:Connect(function(d)
+		local c = pending[d :: any]
+		if c then
+			pending[d :: any] = nil
+			c:Disconnect()
+		end
+	end)
 	for _, d in workspace:GetDescendants() do
 		track(d)
 	end

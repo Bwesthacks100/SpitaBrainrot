@@ -62,9 +62,11 @@ module.exports = (test) => {
     assert.deepStrictEqual(styleColor('Divine'), [255, 240, 220], 'Divine is soft white');
   });
 
-  test('rarity aura: Godly and above are on (Secret off), Common to Mythic are off', () => {
+  test('rarity aura: Godly and every tier above it are on, Common to Mythic are off', () => {
     const on = rows().filter((x) => x.enabled).map((x) => x.name);
-    assert.deepStrictEqual(on, ['Godly', 'Divine', 'Cosmic', 'Eternal', 'Transcendent']);
+    assert.deepStrictEqual(on, ['Godly', 'Secret', 'Divine', 'Cosmic', 'Eternal', 'Transcendent']);
+    const names = rarities();
+    for (const x of rows()) assert.strictEqual(x.enabled, names.indexOf(x.name) >= names.indexOf('Godly'), x.name);
   });
 
   test('rarity aura: intensity rises with every tier and the strength never drops', () => {
@@ -156,6 +158,10 @@ module.exports = (test) => {
     assert.ok(/AncestryChanged[\s\S]*IsDescendantOf\(workspace\)[\s\S]*untrack\(e\)/.test(c), 'a removed creature is forgotten');
     assert.ok(/c:Disconnect\(\)/.test(c), 'its connections are released');
     assert.ok(/#pool < T\.AuraMaxCount/.test(c) && /table\.remove\(pool\)/.test(c), 'auras are pooled up to the cap');
+    assert.ok(/GetAttributeChangedSignal\("CreatureId"\)[\s\S]*track\(model\)/.test(c), 'a model that gets its CreatureId after it is parented is picked up');
+    assert.ok(/workspace\.DescendantRemoving[\s\S]*pending\[d :: any\] = nil/.test(c), 'the wait is dropped when the model leaves');
+    assert.ok(/local function reroot[\s\S]*if root ~= e\.root then\s*e\.root = root\s*detach\(e\)/.test(c), 'a new root takes the old aura off (no weld to a removed part)');
+    assert.ok(c.includes('task.defer(reroot, e)'), 'root removal handled after the removal');
     assert.ok(c.includes('SettingsApply.onChange(RarityAuras.refresh)'), 'graphics and reduced motion apply at once');
     assert.ok(c.includes('ClientState.reducedMotion') && c.includes('T.AuraReducedMotionSpeed'));
     const boot = read('src/client/Bootstrap.client.luau');
