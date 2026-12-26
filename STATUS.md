@@ -1,6 +1,6 @@
 # ASK-67 - Lighting.Technology = Voxel
 
-Branch agent-office-ask-67-lighting-technology-set-explicitly-to, based on origin/main c25aded. Pushed with a PR for review (do not merge); no publish. Store, products, IDs, DataService and the alley guard are untouched.
+Branch agent-office-ask-67-lighting-technology-set-explicitly-to, based on origin/main c25aded. Pushed; PR https://github.com/Bwesthacks100/SpitaBrainrot/pull/29 (base main, open, not merged, DO NOT MERGE); no publish. Store, products, IDs, DataService and the alley guard are untouched.
 
 ## Done
 - 3194737: tools/build_place.py writes Technology = 1 (Voxel) on Lighting (the only way: scripts cannot read or set it); tests/node/run.js regex updated and a new test builds the place and checks the Lighting item. npm test 448 pass.
@@ -13,7 +13,7 @@ Option B (also write ColorGrading Retro and Bloom 0 into the place Lighting): Al
 ## Next
 agent_reco picks: A drop it, B ship option B (needs sign-off for the two Lighting children and the Rare/Epic change), C investigate Rare/Epic first. Then rerun npm test, rebuild, all Studio specs and a solo playtest, and open the PR against main after review.
 Test: `npm test`; `python3 tools/build_place.py`; launch in a separate managed Studio; solo playtest; require(ServerScriptService.AlleyMaterialsSpec).
-Not checked: the migration notice (invisible to the tools), phone, console, 8 players, framerate.
+Migration dialog: observed on main, absent on this branch (T-081). Not checked: phone, console, 8 players, framerate.
 
 --- Previous status ---
 

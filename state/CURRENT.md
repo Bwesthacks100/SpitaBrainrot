@@ -1,6 +1,6 @@
 # Current handoff
 
-ASK-67 (Lighting.Technology = Voxel), branch agent-office-ask-67-lighting-technology-set-explicitly-to, based on origin/main c25aded. Pushed, PR open for review, DO NOT MERGE (needs an owner decision).
+ASK-67 (Lighting.Technology = Voxel), branch agent-office-ask-67-lighting-technology-set-explicitly-to, based on origin/main c25aded. Pushed, PR #29 (https://github.com/Bwesthacks100/SpitaBrainrot/pull/29, base main, open, DO NOT MERGE; needs an owner decision).
 
 Done: `tools/build_place.py` writes Technology = 1 (Voxel) on Lighting; Node test builds the place and checks it (npm test 448 pass). Evidence: `state/TESTS.md` T-081.
 
@@ -8,4 +8,4 @@ Found: Voxel alone is not look-neutral. Studio's migration normally adds Lightin
 
 Next (agent_reco decides): A) drop the change; B) also write those two children (guard passes, plaza, walls and Uncommon match main, but Rare and Epic stay brighter, cause unknown); C) investigate Rare and Epic first. Do not edit the guard.
 
-Not checked: the migration notice itself (not visible to the tools), phone, console, 8 players, framerate.
+Migration dialog observed on main and absent on this branch (T-081). Not checked: phone, console, 8 players, framerate.

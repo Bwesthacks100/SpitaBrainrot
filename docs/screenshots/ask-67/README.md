@@ -4,6 +4,7 @@ Same 17 cameras in each run (client camera Scriptable, HUD hidden, ClockTime 17.
 
 - `before-*`: main (c25aded) build, no Technology in the file (Studio's migration runs).
 - `after-voxel-*`: this branch, Technology = 1 (Voxel) only.
+- `migration-dialog-main-build.png`: the notice Studio shows when main's build opens (not shown by the Voxel build).
 - `optionB-*`: scratch build, Voxel plus the ColorGrading (Retro) and Bloom (0) children the migration adds. West wall matches main (mean difference 0.01); the Rare zone does not.
 
 Only 6 of the 17 views (plus the 2 Option B ones) are committed here (the full set is about 41 MB). Mean absolute RGB difference per pixel, main vs Voxel only (same build twice: 1.2 to 6.2):
