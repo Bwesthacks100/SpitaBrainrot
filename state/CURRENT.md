@@ -1,6 +1,6 @@
 # Current handoff
 
-ASK-67 (Lighting.Technology = Voxel), branch agent-office-ask-67-lighting-technology-set-explicitly-to, based on origin/main c25aded. NOT pushed, no PR (review first, and the result needs a decision).
+ASK-67 (Lighting.Technology = Voxel), branch agent-office-ask-67-lighting-technology-set-explicitly-to, based on origin/main c25aded. Pushed, PR open for review, DO NOT MERGE (needs an owner decision).
 
 Done: `tools/build_place.py` writes Technology = 1 (Voxel) on Lighting; Node test builds the place and checks it (npm test 448 pass). Evidence: `state/TESTS.md` T-081.
 

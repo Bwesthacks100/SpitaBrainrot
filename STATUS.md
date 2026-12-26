@@ -1,6 +1,6 @@
 # ASK-67 - Lighting.Technology = Voxel
 
-Branch agent-office-ask-67-lighting-technology-set-explicitly-to, based on origin/main c25aded. Local commits only: no push, no PR, no publish. Store, products, IDs, DataService and the alley guard are untouched.
+Branch agent-office-ask-67-lighting-technology-set-explicitly-to, based on origin/main c25aded. Pushed with a PR for review (do not merge); no publish. Store, products, IDs, DataService and the alley guard are untouched.
 
 ## Done
 - 3194737: tools/build_place.py writes Technology = 1 (Voxel) on Lighting (the only way: scripts cannot read or set it); tests/node/run.js regex updated and a new test builds the place and checks the Lighting item. npm test 448 pass.
