@@ -1,3 +1,22 @@
+# ASK-67 - Lighting.Technology = Voxel
+
+Branch agent-office-ask-67-lighting-technology-set-explicitly-to, based on origin/main c25aded. Local commits only: no push, no PR, no publish. Store, products, IDs, DataService and the alley guard are untouched.
+
+## Done
+- 3194737: tools/build_place.py writes Technology = 1 (Voxel) on Lighting (the only way: scripts cannot read or set it); tests/node/run.js regex updated and a new test builds the place and checks the Lighting item. npm test 448 pass.
+- Verified in separate managed Studios (T-081): main vs Voxel, 17 fixed cameras, all 12 zones, plaza, auras, treadmill, SB_Bricks/SB_Grass.
+
+## Finding (needs agent_reco)
+Voxel alone is NOT look-neutral. With no Technology in the file, Studio's migration adds Lighting children ColorGrading (Retro tonemapper) and Bloom (Intensity 0). With Technology = 1 it does not, so: AlleyMaterialsSpec fails (6630 lines vs 6632, exactly those two children) and the look changes (outdoors darker; Uncommon, Rare, Epic much brighter).
+Option B (also write ColorGrading Retro and Bloom 0 into the place Lighting): AlleyMaterialsSpec passes unedited (17,288), plaza, SB walls and Uncommon match main, but Rare and Epic stay brighter and the cause is unknown (a Technology = 2 control behaves the same).
+
+## Next
+agent_reco picks: A drop it, B ship option B (needs sign-off for the two Lighting children and the Rare/Epic change), C investigate Rare/Epic first. Then rerun npm test, rebuild, all Studio specs and a solo playtest, and open the PR against main after review.
+Test: `npm test`; `python3 tools/build_place.py`; launch in a separate managed Studio; solo playtest; require(ServerScriptService.AlleyMaterialsSpec).
+Not checked: the migration notice (invisible to the tools), phone, console, 8 players, framerate.
+
+--- Previous status ---
+
 # ASK-66 - Income 3 Hours (mission "Spit shop build, part one", task 3 of 3)
 
 Branch agent-office-ask-66-income-3-hours, based on the ASK-65 branch. Pushed; mission PR opened (https://github.com/Bwesthacks100/SpitaBrainrot/pull/28), not merged. No publish, no Robux, no IDs. Alley and guard hashes unedited; RulesVerified 0.
