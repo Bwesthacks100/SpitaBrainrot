@@ -13,6 +13,8 @@ Base: main 55f26ea. Branch agent-office-ask-61-spit-path-shop-design-mission-spi
 
 - Review fix 4 (Sol): gift recovery is roll-forward only (no cross-profile abort fence); release only after a 24 h quiescence plus durable read; DataService changes named; late-write tests kept.
 
+- Review fix 5 (Sol): no automatic gift release at all; credit stays bound to its friend until delivery is proven; recovery tests updated.
+
 ## Next
 Re-check by the reviewer, then push and open one PR against main titled "Spit path shop plan". Not merged by me.
 Not checked: Roblox rules re-read in a signed-in Hub; revive gap and prices are not simulated or market-tested.

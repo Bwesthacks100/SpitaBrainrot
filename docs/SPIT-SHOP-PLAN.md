@@ -266,19 +266,25 @@ Payment and delivery are **two separate steps**, so a failed save or a missing f
        two people.
      - Consume needs a stored proof: the acknowledgement of a friend save that contains the marker (see DataService
        changes below), or a durable read of the friend's profile that shows `giftsIn[creditId]`.
-     - **The only release path is quiescence:** a reserved credit may return to `held` only if it is older than a
-       safe margin (24 h, far beyond any DataStore write timeout; the value is a `Config.Store` constant) **and** a durable
-       read of the friend's stored profile shows no marker **and** the friend's session lock is not held. Until then it
-       is shown to the buyer as "sending to <friend>". A failed or unknown read never releases.
+     - **There is no automatic release, ever.** A reserved credit stays bound to the same friend and `txn` until
+       delivery is proven. Reservation age, an observed expired lease or an absent marker never prove that a pending or
+       retried write cannot land later (`DataService.saveUnlocked` does not reject an unchanged session just because its
+       lease timestamp expired), so none of them can free the credit to go to someone else. The buyer sees "sending to
+       <friend>"; the credit is delivered when the friend is next online with an acknowledged save.
+     - **Accepted cost:** if the friend never returns, the credit stays reserved for that friend. The paid gift is
+       cosmetic and was meant for them, so this is a small loss. A manual release by the owner (outside the game, from
+       durable proof) is the only other path and is not designed here. A recipient-side atomic protocol that could allow a
+       safe release was considered and not proposed, because it needs recipient-side transactions that DataService does
+       not offer.
    - **DataService changes this needs** (named, not designed in detail): (1) a per-save result that distinguishes
      "acknowledged and landed" from "timed out, may still land" (today `saveWithin` abandons the wait but the write can
      land later); a timed-out save is treated as unknown, never as failed; (2) a read-only fetch of another user's stored
-     profile without taking the lease (for the marker check); (3) a way to read the lease/lock state. These are the
+     profile without taking the lease (to prove an already-delivered marker for consume after a crash; never to release). These are the
      riskiest part of the gift build, which is why it is sized M to L.
    Required recovery tests (Node mirror plus a Studio spec): friend save times out then lands late after a retry (one
    delivery, credit consumed once); friend save times out then fails and the retry succeeds; friend save times out and
-   the friend never returns (credit stays reserved, cannot be sent elsewhere or redeemed); marker read fails (reservation
-   kept); release only after the margin with a clean durable read; buyer save fails after reserve; buyer leaves during
+   the friend never returns (credit stays reserved, cannot be sent elsewhere or redeemed, even after days); a retry after the credit is already old times out and a later recovery sees no marker and an expired lease (still reserved); marker read fails (reservation
+   kept); buyer save fails after reserve; buyer leaves during
    delivery; friend leaves mid-write; repeat delivery with the same `txn` (no-op); two sends of one credit (second
    refused); crash between the friend's acknowledged save and the buyer's consume (next join consumes, no duplicate).
    Offline delivery is **not** designed (it would need a mailbox entry kind, a recipient-side claim and an offline
