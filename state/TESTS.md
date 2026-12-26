@@ -937,3 +937,10 @@ Repro on unmodified main (`build/Ask60Repro.rbxlx`, solo Play): server log "prof
 - Note: QuantumSpec ends with `DataService.release(player)` and leaves the real player without a profile (`no_profile` afterwards). That was already true before this branch; run client checks before it, or reload the player.
 Result: PASSED for what it covers. Limits: no real mouse/touch/gamepad click on the buttons (simulated input can't reach GuiButtons); nothing on a published place or a real DataStore; no real-clock day/week rollover (the clock was injected); no multi-player server.
 
+
+### T-077a review recheck (Nia: rate-limit replies), 2026-12-26
+- Fix: EventsService.request sends at most one "rate" reply per player per EventsRateWindow (second limiter `rateNotice`, forgotten on leave). Junk and claims count against the same limit.
+- `npm test`: 422 passed, 0 failed; the flood test sends 4 windows x 1000 requests (login, junk, calendar) and allows at most EventsRateCount + 1 replies per window, with exactly one rate notice per window. Negative check: without the cap the mirror answered 4000 of 4000 and the test failed.
+- `python3 tools/build_place.py build/Ask60e.rbxlx`: 8,267,967 bytes, SHA-256 `b2427fae6de876eef44b5514db324c83db4e8d97f5d8db616f36dc44ca9e77b7`. Separate managed Studio, solo Play, mode studio_memory.
+- Live flood through the real remote from eval_client_runtime: 500 `login` + 500 junk actions in one burst -> 13 EventsReply in total (12 inside the limit, 1 "rate").
+- All 16 embedded server specs on that file: RewardsSpec, EventsSpec and the other gameplay specs 0 failures; ZoneAssetParts 3,932; ShopModels 55,952; StationChests 1,157; TrainingStations 2,745; AlleyMaterials 17,288. The client panel spec was not rerun on Ask60e (no client change since Ask60d, where it passed 20/20).
