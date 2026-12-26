@@ -52,6 +52,29 @@ Not checked: no Studio screenshot of the Spit shop list or the trails (no client
 
 --- Previous status ---
 
+# ASK-62 — Rarity aura system for creatures
+
+Base: origin/main 55f26ea (PR #25 merged). Branch agent-office-ask-62-rarity-aura-system-for-creature-models. Do not merge; no publish, no Robux, offers stay disabled.
+Out of scope, untouched: spit alley/hallway (AlleyMaterialsSpec 17,288 unchanged), store, Quantum, products, DataService. No server file changed.
+
+## Done
+- 86a7817 Config.RarityAura + Config.RarityAuraTuning, src/client/RarityAuras.luau, Bootstrap wiring.
+- a0d4265 tests/node/auras.js (7 tests), tests/studio/RarityAuras.spec.luau.
+- b2a86cc fix: a destroyed creature's aura was pooled and then destroyed (deferred untrack).
+- 0706444 strength tuned in a playtest (local light, clear outline, slower sparkles).
+- a1c9d72 distance from a cached root part (no CFrame per creature per check); 53b7f01 spec allocation check.
+- Records: state/TESTS.md T-078, DECISIONS, TASKS, CURRENT; screenshots docs/screenshots/ask-62.
+- 36335e8 merged origin/main (PR #26, docs only).
+- 11b9651 review (Hana): Secret on; late CreatureId picked up; aura rebuilt when the root changes; spec 251 checks; T-078a incl. a 2-client multiplayer check.
+
+## Next
+PR opened: [PR #27](https://github.com/Bwesthacks100/SpitaBrainrot/pull/27) against main, not merged; re-check requested. Open decision for agent_reco: the Secret aura is on but faint (dark purple); Common..Mythic off; each is one Enabled flag.
+
+How to test: `npm test` (429); `python3 tools/build_place.py`; open build/SpitABrainrot.rbxlx in a separate managed Studio, solo Play, run the 16 embedded server specs. Client spec: build a copy with tests/studio/RarityAuras.spec.luau as a ModuleScript (or wrap it in eval_client_runtime) and run it on the client (251 checks). To see auras: put a Godly/Divine creature on a pad (EconomyLogic.place + EconomyService.refresh on the server).
+Not checked: the real 3D monster models (not imported yet); phone/tablet/console; 3 to 8 players (2 clients checked); framerate profile.
+
+--- Previous status ---
+
 # ASK-61 — Spit path shop plan (docs only)
 
 Base: main 55f26ea. Branch agent-office-ask-61-spit-path-shop-design-mission-spit-path. Do not merge; no code, no product IDs, no publish, no Robux; every offer stays disabled.

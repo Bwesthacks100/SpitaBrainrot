@@ -747,6 +747,50 @@ Config.MutationLooks = {
 	Celestial = { Color = Color3.fromRGB(255, 250, 230), Mix = 0.85, Material = Enum.Material.Neon, Rate = 12 },
 }
 Config.MutationShimmer = { LifeMin = 0.6, LifeMax = 1.2, SpeedMin = 1, SpeedMax = 3, Size = 0.35 }
+-- Rarity auras (ASK-62, client/RarityAuras): a glow, soft particles and an optional outline around creatures of a rarity,
+-- keyed off the model's Rarity attribute (not its mutation: the Celestial mutation is not the Divine rarity). Each client
+-- draws them on a hidden part sized to the model's bounding box, so they fit any model (today's part creatures and
+-- imported meshes alike) and never change the creature's own colours or materials. Intensity (rises with tier) multiplies
+-- Brightness and Rate; Range, Size and Speed are per stud of the model's largest side (Range about 1 keeps the light on
+-- its own pad, 7 studs apart, so it does not tint the neighbours). Highlight adds an outline only (no fill) with
+-- OutlineTransparency Outline. Switch a tier on or off with Enabled. Values tuned on the base pads in a Studio playtest.
+Config.RarityAura = {
+	Common = { Enabled = false, Color = Config.RarityStyle.Common.Color, Intensity = 0.2, Brightness = 1, Range = 0.9, Rate = 8, Size = 0.25, Speed = 0.1, Highlight = false, Outline = 0.6 },
+	Uncommon = { Enabled = false, Color = Config.RarityStyle.Uncommon.Color, Intensity = 0.27, Brightness = 1, Range = 0.9, Rate = 8, Size = 0.25, Speed = 0.1, Highlight = false, Outline = 0.55 },
+	Rare = { Enabled = false, Color = Config.RarityStyle.Rare.Color, Intensity = 0.34, Brightness = 1.2, Range = 0.95, Rate = 10, Size = 0.27, Speed = 0.1, Highlight = false, Outline = 0.5 },
+	Epic = { Enabled = false, Color = Config.RarityStyle.Epic.Color, Intensity = 0.41, Brightness = 1.4, Range = 0.95, Rate = 12, Size = 0.29, Speed = 0.1, Highlight = false, Outline = 0.4 },
+	Legendary = { Enabled = false, Color = Config.RarityStyle.Legendary.Color, Intensity = 0.48, Brightness = 1.6, Range = 1, Rate = 14, Size = 0.32, Speed = 0.11, Highlight = false, Outline = 0.3 },
+	Mythic = { Enabled = false, Color = Config.RarityStyle.Mythic.Color, Intensity = 0.55, Brightness = 1.8, Range = 1.05, Rate = 16, Size = 0.35, Speed = 0.11, Highlight = false, Outline = 0.2 },
+	Godly = { Enabled = true, Color = Config.RarityStyle.Godly.Color, Intensity = 0.62, Brightness = 2, Range = 1.1, Rate = 18, Size = 0.38, Speed = 0.12, Highlight = true, Outline = 0.1 },
+	Secret = { Enabled = true, Color = Config.RarityStyle.Secret.Color, Intensity = 0.69, Brightness = 2.1, Range = 1.12, Rate = 19, Size = 0.39, Speed = 0.12, Highlight = true, Outline = 0.08 }, -- on (Godly and above); its dark purple is the faintest glow of the set
+	Divine = { Enabled = true, Color = Config.RarityStyle.Divine.Color, Intensity = 0.76, Brightness = 2.2, Range = 1.15, Rate = 20, Size = 0.4, Speed = 0.12, Highlight = true, Outline = 0.05 },
+	Cosmic = { Enabled = true, Color = Config.RarityStyle.Cosmic.Color, Intensity = 0.84, Brightness = 2.4, Range = 1.2, Rate = 22, Size = 0.42, Speed = 0.13, Highlight = true, Outline = 0.04 },
+	Eternal = { Enabled = true, Color = Config.RarityStyle.Eternal.Color, Intensity = 0.92, Brightness = 2.6, Range = 1.25, Rate = 24, Size = 0.44, Speed = 0.13, Highlight = true, Outline = 0.02 },
+	Transcendent = { Enabled = true, Color = Config.RarityStyle.Transcendent.Color, Intensity = 1, Brightness = 2.8, Range = 1.3, Rate = 26, Size = 0.46, Speed = 0.14, Highlight = true, Outline = 0 },
+}
+-- Rarity aura budget (client/RarityAuras): only the AuraMaxCount nearest creatures within AuraMaxDistance studs of the
+-- camera wear one (the creature carried on your own head counts as distance 0). Below AuraLightGraphics there is no aura
+-- at all; at graphics 2 the particle rate is scaled by AuraLowGraphicsRate and the outline needs AuraOutlineGraphics.
+-- Reduced motion keeps the glow and outline and scales the particles' rate and speed. Roblox draws at most 31 Highlights.
+Config.RarityAuraTuning = {
+	AuraMaxDistance = 90, -- studs from the camera
+	AuraKeepMargin = 10, -- studs past AuraMaxDistance a shown aura stays, so it does not flicker at the edge
+	AuraMaxCount = 12,
+	AuraInterval = 0.25, -- seconds between range checks
+	AuraLightGraphics = 2, -- lowest graphics level with any aura (graphics 1: none)
+	AuraParticleGraphics = 2, -- lowest graphics level with particles
+	AuraOutlineGraphics = 2, -- lowest graphics level with the Highlight outline
+	AuraFullGraphics = 3, -- graphics level with the full particle rate (below it: AuraLowGraphicsRate)
+	AuraLowGraphicsRate = 0.4, -- fraction of the particle rate at graphics 2
+	AuraReducedMotionRate = 0.3, -- fraction of the particle rate with reduced motion
+	AuraReducedMotionSpeed = 0, -- fraction of the particle speed with reduced motion (0: they twinkle in place)
+	AuraFill = 0.9, -- the hidden aura part is this share of the model's bounding box (stays inside it)
+	AuraMaxRange = 40, -- studs; caps the light on very large models (PointLight allows 60)
+	AuraLifeMin = 0.8, -- seconds a particle lives
+	AuraLifeMax = 1.6,
+	AuraPeakAt = 0.3, -- share of a particle's life when it is biggest and most visible (it fades in and out around it)
+	AuraPeakTransparency = 0.35, -- particle transparency at that peak
+}
 -- Fusion reveal card and mutation machine spin (client/ProgressionClient).
 Config.Reveal = { PopSeconds = 0.55, HoldSeconds = 3, CardWidth = 220, CardHeight = 240, SpinSteps = 12, SpinStep = 0.1 }
 -- Spit release sound (client/SpitAudio): gain and playback start in seconds. The 0.5 s offset is provisional until heard.
