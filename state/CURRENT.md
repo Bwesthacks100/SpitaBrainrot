@@ -6,4 +6,4 @@ Root cause: in Studio/unpublished places the DataStore load fails, so the profil
 
 Fix: a Studio-only in-memory session store (`DataService.mode`), a published game stays read-only with a clear "not saved" banner, one reply plus a resync per claim, buttons driven by the server flags, feedback in the panel status line, and a live badge. Evidence in `state/TESTS.md` T-077 and `docs/screenshots/ask-60`.
 
-Next: office review, then open PR #25 against main (do not merge). Offers stay Enabled = false; nothing published or bought.
+Opened as [PR #25](https://github.com/Bwesthacks100/SpitaBrainrot/pull/25) against main, not merged. The review fix (one rate reply per window) is in T-077a. Next: wait for the re-check and agent_reco's review. Offers stay Enabled = false; nothing published or bought.

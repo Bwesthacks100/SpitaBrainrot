@@ -13,8 +13,10 @@ Studio/unpublished place: the DataStore load fails, so the profile is read-only.
 - 4a9f9fa rate limit before validation (junk requests limited too).
 - Records: state/TESTS.md T-077, DECISIONS, TASKS, CURRENT.
 
+- ad1832a review fix (Nia): at most one "rate" reply per player per window; flood tests; T-077a (live flood 1000 requests -> 13 replies; all 16 specs pass on Ask60e).
+
 ## Next
-Office review, then `gh pr create --repo Bwesthacks100/SpitaBrainrot --base main` (PR #25), record the link here and in state/CURRENT.md. Do not merge.
+PR opened: [PR #25](https://github.com/Bwesthacks100/SpitaBrainrot/pull/25) against main. Not merged by me; waiting for the re-check and agent_reco's review.
 
 How to test: `npm test` (422); `python3 tools/build_place.py build/X.rbxlx`; open it in a separate Studio, solo Play; client spec first (tests/studio/EventsPanel.spec.luau via eval_client_runtime), then `require(game.ServerScriptService.RewardsSpec)()` and the other specs (QuantumSpec leaves the player unloaded).
 Not checked: real mouse/touch/gamepad click on the buttons; a published place / real DataStore; real-clock rollover; multi-player server.
