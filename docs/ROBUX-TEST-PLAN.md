@@ -97,6 +97,26 @@ the Store description; (c) nothing is granted to the other tester account B in t
 |----|-------|----------|----------|
 | P-11 | `quantum` is owned (P-01). Note the treadmill gain per tick. Rebirth (Progression window, confirm). After the reset, train again. | Rebirth completes; `treadmillTier` and `spitPlatformTier` reset to 1, speed level resets, **`store.owned.quantum` stays true** (a pass is never reset, `applyReset` in `ProgressionLogic` does not touch `store.owned`). The gain after rebirth is still **2x** the same tier's normal gain (and still stacks with the rebirth bonus). The Quantum offer still shows owned. | Screenshot of gain before and after; profile `store.owned` (D-06) |
 
+### 4.2a Getting a test account to rebirth (needed by P-11, T-04, T-05)
+
+A rebirth needs **$500,000** (`Config.Progression.RebirthMoneyBase`, x6 for each later rebirth, so a second
+rebirth on one account needs $3,000,000) **and** a creature caught in zone 12, the Infinity Realm
+(`RebirthZone`; the item's `distance` must exceed `ProgressionMath.rebirthZone().lower`, and exclusives do not
+count). `cash_pack` ($25,000) does not close that gap. Pick one:
+
+- **(a) Play it.** Grind a fresh account to the cash and the zone-12 catch. Slow, but needs no tooling. Budget
+  the time; do it **before** buying the tier/quantum items, or buy them while grinding.
+- **(b) Seed the test account's saved profile** (test universe only, account **offline**, Studio API access on as
+  in D-06, then off again): read `player_<UserId>` from `SpitBrainrotProfiles`, and in an `UpdateAsync` set
+  `profile.money = 500000` and add to `profile.inventory` one entry copied from an existing item with `distance`
+  above the zone-12 lower bound. Keep `lock` and `stamp` as the record had them. **Not verified**: whether this
+  write is accepted by the game's lock and stamp checks, so try it on a throwaway account first; if the next join
+  loads defaults or errors, fall back to (a). Never seed an account that has real data.
+
+One rebirth per account is the cheap plan: run **P-11 and T-04 together** on one account (owns `quantum`, has
+tier-product tiers applied, then rebirth once). Run T-05's post-rebirth check on a **second** seeded account, or
+mark it Not run.
+
 ### 4.3 Tier products: tier_1, tier_3, tier_4
 
 Start from a fresh account at treadmill tier 1 for T-01 to T-04. `Config.Treadmill` cap is 20 tiers
@@ -147,12 +167,12 @@ Use a cheap developer product, `income_hour`, for F-01 to F-05 unless noted.
 | Id | Case | Steps | Expected | Evidence |
 |----|------|-------|----------|----------|
 | F-01 | Cancelled prompt | Click buy, then **Cancel** in the Roblox prompt (or close it). Also for a pass. | Nothing is granted. **No receipt** in the profile. **Robux unchanged**. The server never sees a receipt, and the code path (`StoreLogic.promptFinished`) only reports `cancelled`. The Store window shows no change. The 5 s prompt cooldown may reply "cooldown" if you click again at once; that is expected. | Robux before/after; profile receipts count unchanged |
-| F-02 | Duplicate receipt | Roblox has **no way to force a redelivery**, so it cannot be provoked on demand. What can be observed: after a normal purchase, check `store.receipts` has **one** entry whose key is the `PurchaseId` and whose product key is right; after F-03 or F-04 (a redelivery that does happen) the grant arrives **once**: timer/tier/cash changed once. The Node fixture "retry" in `tests/node/store.test.js` covers the logged duplicate path (`duplicate = true`, pays nothing). | One receipt per purchase, one grant per receipt, redelivery after a rejoin pays nothing more | Receipt entries (D-06) vs Robux spent |
+| F-02 | Duplicate receipt | **A forced duplicate cannot be produced live**: Roblox has no way to force a redelivery. Live evidence is observational only: after any normal purchase, `store.receipts` holds **one** entry (key = the `PurchaseId`, product key right) and the effect applied once. The only live redelivery is F-04 (paid, left before the save): after that rejoin check the grant arrived **once**. The duplicate path itself (`duplicate = true`, pays nothing) is covered by the Node fixtures in `tests/node/store.test.js` only, and that is not a Robux test. | One receipt per purchase, one grant per receipt, redelivery after F-04 pays once | Receipt entries (D-06) vs Robux spent |
 | F-03 | Leave during the prompt | Click buy and leave the game while the Roblox prompt is open (do not confirm). | Nothing granted, Robux unchanged. Rejoin: no receipt. | Robux; profile |
 | F-04 | Leave after paying, before the save | Confirm the purchase, then **leave immediately** (within about a second, before the Store window updates). | Roblox redelivers the receipt on the next join (the server returned `NotProcessedYet` because there was no player, or the save did not complete). After rejoin the product is granted **exactly once**: one timer hour / one tier / one $25,000. Robux were spent once. | Value before, after rejoin; receipts count = 1 |
 | F-05 | Rejoin after a failed save | You cannot make DataStore fail on purpose in the live place. Use F-04 as the real-world version. If a `[Spit]` save warning appears in the server log during any test, note the time and check the product arrived on the next join. The failure paths themselves (`not_processed`, `failed`) are Node fixtures. | Same as F-04: granted once after redelivery | Server log, receipt count |
 | F-06 | Guards: `purchase_pending` and cooldown | (a) Buy a product, and in the same second try to rebirth or train-buy: while the receipt is pending the server answers **`purchase_pending`**. (b) Click buy twice within 5 s. | (a) refused with `purchase_pending`, it clears when the receipt save finishes; (b) second click answers **`cooldown`**, one prompt only. | Store/Progression reply text |
-| F-07 | Pass refund | After P-xx for a cheap pass, refund it (Roblox support/Transactions page, or ask the owner of the group to refund through the Hub). Rejoin. | `refreshPasses` on join reads `UserOwnsGamePassAsync` false and removes the entitlement (`store.owned[key] = nil`). The effect is gone on that join. A refund cannot be reversed by the game within a session. **Passes only.** Developer product refunds are not detected by the code. | Store window after rejoin; profile `store.owned` |
+| F-07 | **Optional.** Pass refund | After P-xx for a cheap pass, refund it (Roblox support/Transactions page, or ask the owner of the group to refund through the Hub). Rejoin. | `refreshPasses` on join reads `UserOwnsGamePassAsync` false and removes the entitlement (`store.owned[key] = nil`). The effect is gone on that join. Roblox may not let you refund your own test pass or a group may need to do it: if you cannot get a refund, mark this row **Blocked** (allowed; it does not block go-live) and say why. A refund cannot be reversed by the game within a session. **Passes only.** Developer product refunds are not detected by the code. | Store window after rejoin; profile `store.owned` |
 | F-08 | Client cannot grant | Not a Robux test. From the Developer Console, check that no client message can grant: the only store remote is `StoreRequest`, with actions `sync` and `prompt`. | A client-sent product id is ignored; `prompt` takes a **key**, not an id. | Code review plus a try with a made-up key: reply `unknown_product` |
 
 ## 6. Rules to keep in mind while testing

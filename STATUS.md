@@ -3,8 +3,8 @@
 Doc only: docs/ROBUX-TEST-PLAN.md (builds on docs/STORE-GO-LIVE.md, left unchanged). No code, tests, purchase or publish.
 Done: prerequisites/budget (21 purchases), 16-entry cases (P/T/H/C), failure cases (F), DataStore checks (D),
 switch-on steps with RulesVerified=1 last, 37-row pass/fail table, sign-off, Not checked.
-Next: office review, then ONE mission PR against main (titled "Store go-live prep") describing task 1 (rules and store review)
-and task 2 (this plan). Do not push or open the PR before the office says review passed.
+Next: re-review fixes (F-02, rebirth access 4.2a, F-07 optional) then ONE mission PR against main (titled "Store go-live prep") describing task 1 and task 2.
+Do not push or open the PR before the office says the re-check passed.
 Not checked: markdown not rendered in a browser (no renderer installed), nothing run against Roblox.
 
 --- Previous status ---
