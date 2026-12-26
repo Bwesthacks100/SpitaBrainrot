@@ -751,21 +751,22 @@ Config.MutationShimmer = { LifeMin = 0.6, LifeMax = 1.2, SpeedMin = 1, SpeedMax 
 -- keyed off the model's Rarity attribute (not its mutation: the Celestial mutation is not the Divine rarity). Each client
 -- draws them on a hidden part sized to the model's bounding box, so they fit any model (today's part creatures and
 -- imported meshes alike) and never change the creature's own colours or materials. Intensity (rises with tier) multiplies
--- Brightness and Rate; Range, Size and Speed are per stud of the model's largest side. Highlight adds an outline only
--- (no fill) with OutlineTransparency Outline. Switch a tier on or off with Enabled.
+-- Brightness and Rate; Range, Size and Speed are per stud of the model's largest side (Range about 1 keeps the light on
+-- its own pad, 7 studs apart, so it does not tint the neighbours). Highlight adds an outline only (no fill) with
+-- OutlineTransparency Outline. Switch a tier on or off with Enabled. Values tuned on the base pads in a Studio playtest.
 Config.RarityAura = {
-	Common = { Enabled = false, Color = Config.RarityStyle.Common.Color, Intensity = 0.2, Brightness = 1, Range = 2, Rate = 4, Size = 0.12, Speed = 0.3, Highlight = false, Outline = 0.6 },
-	Uncommon = { Enabled = false, Color = Config.RarityStyle.Uncommon.Color, Intensity = 0.27, Brightness = 1, Range = 2, Rate = 4, Size = 0.12, Speed = 0.3, Highlight = false, Outline = 0.6 },
-	Rare = { Enabled = false, Color = Config.RarityStyle.Rare.Color, Intensity = 0.34, Brightness = 1, Range = 2, Rate = 4, Size = 0.12, Speed = 0.3, Highlight = false, Outline = 0.6 },
-	Epic = { Enabled = false, Color = Config.RarityStyle.Epic.Color, Intensity = 0.41, Brightness = 1, Range = 2, Rate = 5, Size = 0.13, Speed = 0.3, Highlight = false, Outline = 0.55 },
-	Legendary = { Enabled = false, Color = Config.RarityStyle.Legendary.Color, Intensity = 0.48, Brightness = 1.2, Range = 2.2, Rate = 5, Size = 0.13, Speed = 0.35, Highlight = false, Outline = 0.5 },
-	Mythic = { Enabled = false, Color = Config.RarityStyle.Mythic.Color, Intensity = 0.55, Brightness = 1.2, Range = 2.2, Rate = 6, Size = 0.14, Speed = 0.35, Highlight = false, Outline = 0.5 },
-	Godly = { Enabled = true, Color = Config.RarityStyle.Godly.Color, Intensity = 0.62, Brightness = 1.5, Range = 2.5, Rate = 8, Size = 0.15, Speed = 0.4, Highlight = true, Outline = 0.45 },
-	Secret = { Enabled = false, Color = Config.RarityStyle.Secret.Color, Intensity = 0.69, Brightness = 1.5, Range = 2.5, Rate = 8, Size = 0.15, Speed = 0.4, Highlight = true, Outline = 0.4 }, -- off: its dark purple reads as a shadow, not a glow
-	Divine = { Enabled = true, Color = Config.RarityStyle.Divine.Color, Intensity = 0.76, Brightness = 1.6, Range = 2.6, Rate = 9, Size = 0.16, Speed = 0.4, Highlight = true, Outline = 0.35 },
-	Cosmic = { Enabled = true, Color = Config.RarityStyle.Cosmic.Color, Intensity = 0.84, Brightness = 1.7, Range = 2.7, Rate = 10, Size = 0.16, Speed = 0.45, Highlight = true, Outline = 0.3 },
-	Eternal = { Enabled = true, Color = Config.RarityStyle.Eternal.Color, Intensity = 0.92, Brightness = 1.8, Range = 2.8, Rate = 11, Size = 0.17, Speed = 0.45, Highlight = true, Outline = 0.25 },
-	Transcendent = { Enabled = true, Color = Config.RarityStyle.Transcendent.Color, Intensity = 1, Brightness = 2, Range = 3, Rate = 12, Size = 0.18, Speed = 0.5, Highlight = true, Outline = 0.2 },
+	Common = { Enabled = false, Color = Config.RarityStyle.Common.Color, Intensity = 0.2, Brightness = 1, Range = 0.9, Rate = 8, Size = 0.25, Speed = 0.1, Highlight = false, Outline = 0.6 },
+	Uncommon = { Enabled = false, Color = Config.RarityStyle.Uncommon.Color, Intensity = 0.27, Brightness = 1, Range = 0.9, Rate = 8, Size = 0.25, Speed = 0.1, Highlight = false, Outline = 0.55 },
+	Rare = { Enabled = false, Color = Config.RarityStyle.Rare.Color, Intensity = 0.34, Brightness = 1.2, Range = 0.95, Rate = 10, Size = 0.27, Speed = 0.1, Highlight = false, Outline = 0.5 },
+	Epic = { Enabled = false, Color = Config.RarityStyle.Epic.Color, Intensity = 0.41, Brightness = 1.4, Range = 0.95, Rate = 12, Size = 0.29, Speed = 0.1, Highlight = false, Outline = 0.4 },
+	Legendary = { Enabled = false, Color = Config.RarityStyle.Legendary.Color, Intensity = 0.48, Brightness = 1.6, Range = 1, Rate = 14, Size = 0.32, Speed = 0.11, Highlight = false, Outline = 0.3 },
+	Mythic = { Enabled = false, Color = Config.RarityStyle.Mythic.Color, Intensity = 0.55, Brightness = 1.8, Range = 1.05, Rate = 16, Size = 0.35, Speed = 0.11, Highlight = false, Outline = 0.2 },
+	Godly = { Enabled = true, Color = Config.RarityStyle.Godly.Color, Intensity = 0.62, Brightness = 2, Range = 1.1, Rate = 18, Size = 0.38, Speed = 0.12, Highlight = true, Outline = 0.1 },
+	Secret = { Enabled = false, Color = Config.RarityStyle.Secret.Color, Intensity = 0.69, Brightness = 2.1, Range = 1.12, Rate = 19, Size = 0.39, Speed = 0.12, Highlight = true, Outline = 0.08 }, -- off: its dark purple reads as a shadow, not a glow
+	Divine = { Enabled = true, Color = Config.RarityStyle.Divine.Color, Intensity = 0.76, Brightness = 2.2, Range = 1.15, Rate = 20, Size = 0.4, Speed = 0.12, Highlight = true, Outline = 0.05 },
+	Cosmic = { Enabled = true, Color = Config.RarityStyle.Cosmic.Color, Intensity = 0.84, Brightness = 2.4, Range = 1.2, Rate = 22, Size = 0.42, Speed = 0.13, Highlight = true, Outline = 0.04 },
+	Eternal = { Enabled = true, Color = Config.RarityStyle.Eternal.Color, Intensity = 0.92, Brightness = 2.6, Range = 1.25, Rate = 24, Size = 0.44, Speed = 0.13, Highlight = true, Outline = 0.02 },
+	Transcendent = { Enabled = true, Color = Config.RarityStyle.Transcendent.Color, Intensity = 1, Brightness = 2.8, Range = 1.3, Rate = 26, Size = 0.46, Speed = 0.14, Highlight = true, Outline = 0 },
 }
 -- Rarity aura budget (client/RarityAuras): only the AuraMaxCount nearest creatures within AuraMaxDistance studs of the
 -- camera wear one (the creature carried on your own head counts as distance 0). Below AuraLightGraphics there is no aura
