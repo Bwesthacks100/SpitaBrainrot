@@ -11,8 +11,8 @@ def script(name,cls,src,extra=''):
     return f'<Item class="{cls}" referent="{rid()}"><Properties><string name="Name">{name}</string>{extra}<ProtectedString name="Source"><![CDATA[{esc(src)}]]></ProtectedString></Properties></Item>'
 def folder(name,children):
     return f'<Item class="Folder" referent="{rid()}"><Properties><string name="Name">{name}</string></Properties>{"".join(children)}</Item>'
-def svc(cls,children,name=None):
-    return f'<Item class="{cls}" referent="{rid()}"><Properties><string name="Name">{name or cls}</string></Properties>{"".join(children)}</Item>'
+def svc(cls,children,name=None,props=''):
+    return f'<Item class="{cls}" referent="{rid()}"><Properties><string name="Name">{name or cls}</string>{props}</Properties>{"".join(children)}</Item>'
 def load(d,kind):
     out=[]
     for f in sorted(os.listdir(os.path.join(root,d))):
@@ -48,7 +48,11 @@ sss=svc('ServerScriptService',[folder('Server',load('src/server','m'))]+specs)
 sps=svc('StarterPlayer',[svc('StarterPlayerScripts',[folder('Client',load('src/client','m'))])])
 ws=svc('Workspace',[])
 ss=''.join(f'<SharedString md5="{k}">{v}</SharedString>' for k,v in shared.items())
-xml='<roblox version="4">'+ws+rs+sss+sps+svc('StarterGui',[])+svc('Lighting',[])+mats+(f'<SharedStrings>{ss}</SharedStrings>' if ss else '')+'</roblox>'
+# ASK-67: Lighting.Technology is not a script property (it needs plugin or higher security), so the place file is the only
+# place to set it. Without it Studio reports "Lighting Technology Migration: Compatibility is sunset, migrated to Voxel" on
+# every open. 1 = Enum.Technology.Voxel, what Roblox migrates to; no other Lighting property is written here.
+LIGHTING_PROPS='<token name="Technology">1</token>'
+xml='<roblox version="4">'+ws+rs+sss+sps+svc('StarterGui',[])+svc('Lighting',[],props=LIGHTING_PROPS)+mats+(f'<SharedStrings>{ss}</SharedStrings>' if ss else '')+'</roblox>'
 # Optional output path, e.g. when Studio has the default file open: build_place.py build/Other.rbxlx
 out=os.path.abspath(sys.argv[1]) if len(sys.argv)>1 else os.path.join(root,'build','SpitABrainrot.rbxlx')
 os.makedirs(os.path.dirname(out),exist_ok=True)

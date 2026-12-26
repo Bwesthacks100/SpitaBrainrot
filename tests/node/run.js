@@ -3126,12 +3126,30 @@ test('station chests: the project and the place build embed the chests, the Stud
   assert.strictEqual(project.tree.MaterialService.Studs.$path, 'assets/material-variants/Studs.rbxmx');
   const build = read('tools/build_place.py');
   assert.ok(/folder\('StationChests',model_items\('station-chests'\)\)/.test(build), 'StationChests folder in the place');
-  assert.ok(/svc\('MaterialService'/.test(build) && /svc\('Lighting',\[\]\)\+mats\+/.test(build), 'MaterialService in the place');
+  assert.ok(/svc\('MaterialService'/.test(build) && /svc\('Lighting',\[\],props=LIGHTING_PROPS\)\+mats\+/.test(build), 'MaterialService in the place');
   assert.ok(/StationChestsSpec/.test(build), 'the per-camp spec is embedded');
   const studs = read('assets/material-variants/Studs.rbxmx');
   assert.ok(/<Item class="MaterialVariant"/.test(studs) && /<string name="Name">Studs<\/string>/.test(studs));
   assert.ok(/<token name="BaseMaterial">256<\/token>/.test(studs) && /<float name="StudsPerTile">1<\/float>/.test(studs), 'Plastic base, 1 stud per tile');
   assert.ok(studs.includes('rbxassetid://10509831729') && studs.includes('rbxassetid://10509831753'), 'source maps');
+});
+
+test('lighting technology (ASK-67): the built place sets Lighting.Technology to Voxel and writes no other Lighting property', () => {
+  // Builds the real place file into a temp folder and reads its Lighting item back. Technology (1 = Enum.Technology.Voxel)
+  // can only be set in the file: scripts cannot write it, and without it Studio shows the Compatibility migration notice.
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'spit-place-'));
+  try {
+    const out = path.join(dir, 'Lighting.rbxlx');
+    require('child_process').execFileSync('python3', [path.join(root, 'tools', 'build_place.py'), out], { stdio: 'pipe', maxBuffer: 1 << 26 });
+    const xml = fs.readFileSync(out, 'utf8');
+    const items = xml.match(/<Item class="Lighting" referent="[^"]+"><Properties>.*?<\/Properties>/g) || [];
+    assert.strictEqual(items.length, 1, 'exactly one Lighting service in the place');
+    const props = [...items[0].matchAll(/<(\w+) name="(\w+)">([^<]*)<\/\1>/g)].map((m) => m[2] + '=' + m[3]);
+    assert.deepStrictEqual(props, ['Name=Lighting', 'Technology=1'], 'Technology Voxel (1) is the only Lighting property besides Name');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  assert.ok(/LIGHTING_PROPS='<token name="Technology">1<\/token>'/.test(read('tools/build_place.py')) && /Enum\.Technology\.Voxel/.test(read('tools/build_place.py')), 'documented as Voxel in the build script');
+  assert.ok(!/Technology/.test(read('src/server/WorldBuilder.luau')), 'no runtime write (not scriptable)');
+  for (const f of fs.readdirSync(path.join(root, 'src', 'client'))) assert.ok(!/\.Technology\b/.test(read('src/client/' + f)), f + ' does not touch Technology');
 });
 
 test('station chests: the cleaned file holds exactly the four approved chests with their lid hinge and stud texture', () => {
